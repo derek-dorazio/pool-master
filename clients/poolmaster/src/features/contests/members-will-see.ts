@@ -1,7 +1,17 @@
 import type { ContestScoringDto, ContestScoringRequest } from '@/lib/api';
-import { type ContestTierCounts, type SportNoun, formatContestRules, formatEntriesPerTeamSentence } from '@poolmaster/contract';
+import { type ContestRulesWords, type ContestTierCounts, type SportNoun, ContestType, formatContestRules, formatEntriesPerTeamSentence } from '@poolmaster/contract';
 import type { ContestRulesDraft } from './contest-rules-form';
-import { scoringSettingsUiFor } from './contest-scoring-settings';
+import { isPickEmScoring, scoringSettingsUiFor } from './contest-scoring-settings';
+
+/**
+ * The form's rules as the rules sentence words them, a pick'em's with the scoring it will have
+ * (#3379). Both come from one setup, whose answer pairs its contest type with its scoring, so a
+ * pick'em's draft always carries settings; null where it would not, and the preview says nothing.
+ */
+function rulesWords(configuration: ContestRulesDraft, draft: ContestScoringDto): ContestRulesWords | null {
+  if (configuration.contestType !== ContestType.PICK_EM) return configuration;
+  return isPickEmScoring(draft) ? { ...configuration, scoring: draft } : null;
+}
 
 /**
  * The rules sentence a contest's row reads to members, as Create and Edit contest preview it: its
@@ -21,8 +31,9 @@ export function membersWillSeeRules(
     byeCountsAsWin: boolean;
   },
 ) {
+  const words = rulesWords(configuration, draft);
   return [
-    formatContestRules(configuration, draft, tiers, participant, salaryCap),
+    words === null ? null : formatContestRules(words, tiers, participant, salaryCap),
     scoring ? scoringSettingsUiFor(scoring).describe(scoring, byeCountsAsWin) : null,
     `${formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad)}.`,
   ].filter((sentence) => sentence !== null).join(' ');

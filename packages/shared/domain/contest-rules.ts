@@ -318,24 +318,6 @@ export function fixedEntryLimitOf(contestType: ContestType): number | null {
 export const MaxEntriesPerSquadSchema = z.number().int().min(1).nullable()
   .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.');
 
-const withEntryLimit = { maxEntriesPerSquad: MaxEntriesPerSquadSchema };
-
-/**
- * Rules with an entries-per-team limit: what a template presets (its scoring is its own row,
- * #2018), one shape per contest type.
- */
-export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestType', [
-  extendRules(TieredContestRulesSchema, withEntryLimit),
-  extendRules(BudgetContestRulesSchema, withEntryLimit),
-  extendRules(RandomDrawContestRulesSchema, withEntryLimit),
-  extendRules(ClutchCardContestRulesSchema, withEntryLimit),
-  extendRules(PickEmContestRulesSchema, withEntryLimit),
-  extendRules(SquaresContestRulesSchema, withEntryLimit),
-  // Last, with bracket: see the note above `ContestRules`.
-  extendRules(SurvivorContestRulesSchema, withEntryLimit),
-  extendRules(BracketContestRulesSchema, withEntryLimit),
-]);
-
 const scoringSchema = ContestScoringRequestSchema.optional()
   .describe("The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.");
 

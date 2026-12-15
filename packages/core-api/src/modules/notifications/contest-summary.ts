@@ -30,6 +30,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestCutoffKind, contestCutoff, cutoffTiming } from '../contests/entry-window';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
+import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
 export interface ContestSummaryDeps {
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
@@ -103,7 +104,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     sportEvents,
     firstEvent: first,
     sportLeagueName: sportLeague?.name ?? '',
-    rules: (locale) => formatContestRules(rules, configuration.scoring, contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
+    rules: (locale) => formatContestRules(withScoringOfType(rules, configuration.scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad, locale),
     closesAt,
   };

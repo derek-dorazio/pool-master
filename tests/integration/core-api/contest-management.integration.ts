@@ -248,7 +248,7 @@ describe('Contest management integration', () => {
     expect(updatedContest.configuration.maxEntriesPerSquad).toBeNull();
 
     // A rules change that sends no scoring keeps the contest's (#2018).
-    expect(updatedContest.scoring).toEqual({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } });
+    expect(updatedContest.configuration.scoring).toEqual({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } });
 
     const openRes = await getApp().inject({
       method: 'POST',

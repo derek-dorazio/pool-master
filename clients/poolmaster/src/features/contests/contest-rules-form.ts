@@ -114,10 +114,12 @@ function parseWholeNumber(value: string, range: NumberRange) {
 
 /**
  * The rules the fields describe, every value set (#3162): the shape the API answers a template's
- * and a contest's rules in. The preview words it and the request sends it; nothing after the form
+ * and a contest's rules in, without the scoring it carries (#3379), which the scoring fields set. The preview words it and the request sends it; nothing after the form
  * fills in a value the commissioner left out, because the form starts from the setup's own.
  */
-export type ContestRulesDraft = ContestConfigTemplateDto['configuration'];
+export type ContestRulesDraft = ContestConfigTemplateDto['configuration'] extends infer Each
+  ? Each extends unknown ? Omit<Each, 'scoring'> : never
+  : never;
 
 type RulesResult =
   | { configuration: ContestRulesDraft; error: null }

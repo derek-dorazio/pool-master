@@ -8649,7 +8649,7 @@ export interface components {
             /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
             max: number;
         };
-        /** @description How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK (a pick'em with its settings, a survivor with none), or SQUARES_PERIOD_WIN (squares), which takes no settings. */
+        /** @description How a contest scores, as its contest type takes it: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK with a pick'em's settings, CORRECT_PICK with none for a survivor, or SQUARES_PERIOD_WIN for squares. */
         ContestScoringDto: ({
             /** @enum {string} */
             scoringDefinition: "STROKES_TO_PAR_TOTAL";
@@ -8693,7 +8693,7 @@ export interface components {
         }) | {
             /** @enum {string} */
             scoringDefinition: "CORRECT_PICK";
-            /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
+            /** @description Pick'em settings: what a correct pick scores and what it names. */
             settings: {
                 /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
                 pointsPerWin: number;
@@ -8702,7 +8702,10 @@ export interface components {
                  * @enum {string}
                  */
                 pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-            } | null;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "CORRECT_PICK";
         } | {
             /** @enum {string} */
             scoringDefinition: "SQUARES_PERIOD_WIN";
@@ -18411,6 +18414,48 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "BUDGET_PICK";
@@ -18424,6 +18469,48 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "RANDOM_DRAW";
@@ -18437,6 +18524,48 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "CLUTCH_CARD";
@@ -18450,6 +18579,48 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "PICK_EM";
@@ -18466,6 +18637,21 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "CORRECT_PICK";
+                    /** @description Pick'em settings: what a correct pick scores and what it names. */
+                    settings: {
+                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                        pointsPerWin: number;
+                        /**
+                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         * @enum {string}
+                         */
+                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                    };
+                };
             } | {
                 /** @enum {string} */
                 contestType: "SQUARES";
@@ -18477,6 +18663,11 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the grid scores (#711): a box wins a period. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "SQUARES_PERIOD_WIN";
+                };
             } | {
                 /** @enum {string} */
                 contestType: "SURVIVOR";
@@ -18490,6 +18681,11 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the survivor scores: correct picks, with no settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "CORRECT_PICK";
+                };
             } | {
                 /** @enum {string} */
                 contestType: "BRACKET";
@@ -18499,6 +18695,20 @@ export interface components {
                 contestId: string;
                 /** @description Maximum entries a team may make. Null means unlimited. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the bracket scores (#721): knockout round points. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                };
             };
             /** @description The bounds of the rules the commissioner may set on the contest (#2107). */
             rulesLimits: {
@@ -18515,64 +18725,6 @@ export interface components {
             };
             /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
             fixedEntryLimit: number | null;
-            /** @description How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft. */
-            scoring: ({
-                /** @enum {string} */
-                scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                /** @description To-par total settings: what an unplayed round scores against par. */
-                settings: {
-                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "FINISH_POSITION_POINTS";
-                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                settings: {
-                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                    places: {
-                        /** @description The finishing place, 1 the winner. */
-                        place: number;
-                        /** @description What that place scores. */
-                        points: number;
-                    }[];
-                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                settings: {
-                    /** @description What a win in the contest's first covered round scores. */
-                    pointsPerWin: number;
-                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                    roundMultiplier: number;
-                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                    upsetBonusPerSeed: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "COMPOSITE_TOTAL";
-                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                settings: Record<string, never>;
-            }) | {
-                /** @enum {string} */
-                scoringDefinition: "CORRECT_PICK";
-                /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                settings: {
-                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                    pointsPerWin: number;
-                    /**
-                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                     * @enum {string}
-                     */
-                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                } | null;
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "SQUARES_PERIOD_WIN";
-            };
             /** @description The bounds of each scoring setting the commissioner may set on the contest (#2018). */
             scoringBounds: {
                 /** @description The range of what one finishing place scores. */
@@ -18755,7 +18907,7 @@ export interface components {
             isDefault: boolean;
             /** @description Whether the template is currently selectable. */
             active: boolean;
-            /** @description The rules and entries-per-team limit a contest made from the template copies. */
+            /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
             configuration: {
                 /** @enum {string} */
                 contestType: "TIERED";
@@ -18765,6 +18917,48 @@ export interface components {
                 countedScores: number;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "BUDGET_PICK";
@@ -18774,6 +18968,48 @@ export interface components {
                 countedScores: number;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "RANDOM_DRAW";
@@ -18783,6 +19019,48 @@ export interface components {
                 countedScores: number;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "CLUTCH_CARD";
@@ -18792,6 +19070,48 @@ export interface components {
                 countedScores: number;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                    /** @description To-par total settings: what an unplayed round scores against par. */
+                    settings: {
+                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                        unplayedRoundToPar: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "FINISH_POSITION_POINTS";
+                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                    settings: {
+                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                        places: {
+                            /** @description The finishing place, 1 the winner. */
+                            place: number;
+                            /** @description What that place scores. */
+                            points: number;
+                        }[];
+                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                        didNotFinishPoints: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    scoringDefinition: "COMPOSITE_TOTAL";
+                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                    settings: Record<string, never>;
+                };
             } | {
                 /** @enum {string} */
                 contestType: "PICK_EM";
@@ -18804,6 +19124,21 @@ export interface components {
                 rankedTopN: number | null;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "CORRECT_PICK";
+                    /** @description Pick'em settings: what a correct pick scores and what it names. */
+                    settings: {
+                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                        pointsPerWin: number;
+                        /**
+                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                         * @enum {string}
+                         */
+                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                    };
+                };
             } | {
                 /** @enum {string} */
                 contestType: "SQUARES";
@@ -18811,6 +19146,11 @@ export interface components {
                 maxSquaresPerEntry: number;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the grid scores (#711): a box wins a period. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "SQUARES_PERIOD_WIN";
+                };
             } | {
                 /** @enum {string} */
                 contestType: "SURVIVOR";
@@ -18820,11 +19160,30 @@ export interface components {
                 reuseTeamsOnceAllUsed: boolean;
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the survivor scores: correct picks, with no settings. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "CORRECT_PICK";
+                };
             } | {
                 /** @enum {string} */
                 contestType: "BRACKET";
                 /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
+                /** @description How the bracket scores (#721): knockout round points. */
+                scoring: {
+                    /** @enum {string} */
+                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                    settings: {
+                        /** @description What a win in the contest's first covered round scores. */
+                        pointsPerWin: number;
+                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                        roundMultiplier: number;
+                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                        upsetBonusPerSeed: number;
+                    };
+                };
             };
             /** @description The bounds of the rules a contest from the template may set (#2107). */
             rulesLimits: {
@@ -18841,64 +19200,6 @@ export interface components {
             };
             /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
             fixedEntryLimit: number | null;
-            /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-            scoring: ({
-                /** @enum {string} */
-                scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                /** @description To-par total settings: what an unplayed round scores against par. */
-                settings: {
-                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                    unplayedRoundToPar: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "FINISH_POSITION_POINTS";
-                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                settings: {
-                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                    places: {
-                        /** @description The finishing place, 1 the winner. */
-                        place: number;
-                        /** @description What that place scores. */
-                        points: number;
-                    }[];
-                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                    didNotFinishPoints: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                settings: {
-                    /** @description What a win in the contest's first covered round scores. */
-                    pointsPerWin: number;
-                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                    roundMultiplier: number;
-                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                    upsetBonusPerSeed: number;
-                };
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "COMPOSITE_TOTAL";
-                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                settings: Record<string, never>;
-            }) | {
-                /** @enum {string} */
-                scoringDefinition: "CORRECT_PICK";
-                /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                settings: {
-                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                    pointsPerWin: number;
-                    /**
-                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                     * @enum {string}
-                     */
-                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                } | null;
-            } | {
-                /** @enum {string} */
-                scoringDefinition: "SQUARES_PERIOD_WIN";
-            };
             /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
             scoringBounds: {
                 /** @description The range of what one finishing place scores. */
@@ -19016,6 +19317,48 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BUDGET_PICK";
@@ -19029,6 +19372,48 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "RANDOM_DRAW";
@@ -19042,6 +19427,48 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "CLUTCH_CARD";
@@ -19055,6 +19482,48 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "PICK_EM";
@@ -19071,6 +19540,21 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                        /** @description Pick'em settings: what a correct pick scores and what it names. */
+                        settings: {
+                            /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                            pointsPerWin: number;
+                            /**
+                             * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                             * @enum {string}
+                             */
+                            pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                        };
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SQUARES";
@@ -19082,6 +19566,11 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the grid scores (#711): a box wins a period. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "SQUARES_PERIOD_WIN";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
@@ -19095,6 +19584,11 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the survivor scores: correct picks, with no settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BRACKET";
@@ -19104,6 +19598,20 @@ export interface components {
                     contestId: string;
                     /** @description Maximum entries a team may make. Null means unlimited. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the bracket scores (#721): knockout round points. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    };
                 };
                 /** @description The bounds of the rules the commissioner may set on the contest (#2107). */
                 rulesLimits: {
@@ -19120,64 +19628,6 @@ export interface components {
                 };
                 /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
-                /** @description How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft. */
-                scoring: ({
-                    /** @enum {string} */
-                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                    /** @description To-par total settings: what an unplayed round scores against par. */
-                    settings: {
-                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "FINISH_POSITION_POINTS";
-                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                    settings: {
-                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                        places: {
-                            /** @description The finishing place, 1 the winner. */
-                            place: number;
-                            /** @description What that place scores. */
-                            points: number;
-                        }[];
-                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                    settings: {
-                        /** @description What a win in the contest's first covered round scores. */
-                        pointsPerWin: number;
-                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                        roundMultiplier: number;
-                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                        upsetBonusPerSeed: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "COMPOSITE_TOTAL";
-                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                    settings: Record<string, never>;
-                }) | {
-                    /** @enum {string} */
-                    scoringDefinition: "CORRECT_PICK";
-                    /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                    settings: {
-                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                        pointsPerWin: number;
-                        /**
-                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                         * @enum {string}
-                         */
-                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                    } | null;
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "SQUARES_PERIOD_WIN";
-                };
                 /** @description The bounds of each scoring setting the commissioner may set on the contest (#2018). */
                 scoringBounds: {
                     /** @description The range of what one finishing place scores. */
@@ -19344,7 +19794,7 @@ export interface components {
                 isDefault: boolean;
                 /** @description Whether the template is currently selectable. */
                 active: boolean;
-                /** @description The rules and entries-per-team limit a contest made from the template copies. */
+                /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
                 configuration: {
                     /** @enum {string} */
                     contestType: "TIERED";
@@ -19354,6 +19804,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BUDGET_PICK";
@@ -19363,6 +19855,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "RANDOM_DRAW";
@@ -19372,6 +19906,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "CLUTCH_CARD";
@@ -19381,6 +19957,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "PICK_EM";
@@ -19393,6 +20011,21 @@ export interface components {
                     rankedTopN: number | null;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                        /** @description Pick'em settings: what a correct pick scores and what it names. */
+                        settings: {
+                            /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                            pointsPerWin: number;
+                            /**
+                             * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                             * @enum {string}
+                             */
+                            pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                        };
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SQUARES";
@@ -19400,6 +20033,11 @@ export interface components {
                     maxSquaresPerEntry: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the grid scores (#711): a box wins a period. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "SQUARES_PERIOD_WIN";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
@@ -19409,11 +20047,30 @@ export interface components {
                     reuseTeamsOnceAllUsed: boolean;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the survivor scores: correct picks, with no settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BRACKET";
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the bracket scores (#721): knockout round points. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    };
                 };
                 /** @description The bounds of the rules a contest from the template may set (#2107). */
                 rulesLimits: {
@@ -19430,64 +20087,6 @@ export interface components {
                 };
                 /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
-                /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-                scoring: ({
-                    /** @enum {string} */
-                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                    /** @description To-par total settings: what an unplayed round scores against par. */
-                    settings: {
-                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "FINISH_POSITION_POINTS";
-                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                    settings: {
-                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                        places: {
-                            /** @description The finishing place, 1 the winner. */
-                            place: number;
-                            /** @description What that place scores. */
-                            points: number;
-                        }[];
-                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                    settings: {
-                        /** @description What a win in the contest's first covered round scores. */
-                        pointsPerWin: number;
-                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                        roundMultiplier: number;
-                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                        upsetBonusPerSeed: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "COMPOSITE_TOTAL";
-                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                    settings: Record<string, never>;
-                }) | {
-                    /** @enum {string} */
-                    scoringDefinition: "CORRECT_PICK";
-                    /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                    settings: {
-                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                        pointsPerWin: number;
-                        /**
-                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                         * @enum {string}
-                         */
-                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                    } | null;
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "SQUARES_PERIOD_WIN";
-                };
                 /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                 scoringBounds: {
                     /** @description The range of what one finishing place scores. */
@@ -20145,7 +20744,7 @@ export interface components {
                 isDefault: boolean;
                 /** @description Whether the template is currently selectable. */
                 active: boolean;
-                /** @description The rules and entries-per-team limit a contest made from the template copies. */
+                /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
                 configuration: {
                     /** @enum {string} */
                     contestType: "TIERED";
@@ -20155,6 +20754,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BUDGET_PICK";
@@ -20164,6 +20805,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "RANDOM_DRAW";
@@ -20173,6 +20856,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "CLUTCH_CARD";
@@ -20182,6 +20907,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "PICK_EM";
@@ -20194,6 +20961,21 @@ export interface components {
                     rankedTopN: number | null;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                        /** @description Pick'em settings: what a correct pick scores and what it names. */
+                        settings: {
+                            /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                            pointsPerWin: number;
+                            /**
+                             * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                             * @enum {string}
+                             */
+                            pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                        };
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SQUARES";
@@ -20201,6 +20983,11 @@ export interface components {
                     maxSquaresPerEntry: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the grid scores (#711): a box wins a period. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "SQUARES_PERIOD_WIN";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
@@ -20210,11 +20997,30 @@ export interface components {
                     reuseTeamsOnceAllUsed: boolean;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the survivor scores: correct picks, with no settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BRACKET";
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the bracket scores (#721): knockout round points. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    };
                 };
                 /** @description The bounds of the rules a contest from the template may set (#2107). */
                 rulesLimits: {
@@ -20231,64 +21037,6 @@ export interface components {
                 };
                 /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
-                /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-                scoring: ({
-                    /** @enum {string} */
-                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                    /** @description To-par total settings: what an unplayed round scores against par. */
-                    settings: {
-                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "FINISH_POSITION_POINTS";
-                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                    settings: {
-                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                        places: {
-                            /** @description The finishing place, 1 the winner. */
-                            place: number;
-                            /** @description What that place scores. */
-                            points: number;
-                        }[];
-                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                    settings: {
-                        /** @description What a win in the contest's first covered round scores. */
-                        pointsPerWin: number;
-                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                        roundMultiplier: number;
-                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                        upsetBonusPerSeed: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "COMPOSITE_TOTAL";
-                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                    settings: Record<string, never>;
-                }) | {
-                    /** @enum {string} */
-                    scoringDefinition: "CORRECT_PICK";
-                    /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                    settings: {
-                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                        pointsPerWin: number;
-                        /**
-                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                         * @enum {string}
-                         */
-                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                    } | null;
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "SQUARES_PERIOD_WIN";
-                };
                 /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                 scoringBounds: {
                     /** @description The range of what one finishing place scores. */
@@ -31584,7 +32332,7 @@ export interface components {
                 isDefault: boolean;
                 /** @description Whether the template is currently selectable. */
                 active: boolean;
-                /** @description The rules and entries-per-team limit a contest made from the template copies. */
+                /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
                 configuration: {
                     /** @enum {string} */
                     contestType: "TIERED";
@@ -31594,6 +32342,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BUDGET_PICK";
@@ -31603,6 +32393,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "RANDOM_DRAW";
@@ -31612,6 +32444,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "CLUTCH_CARD";
@@ -31621,6 +32495,48 @@ export interface components {
                     countedScores: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                        /** @description To-par total settings: what an unplayed round scores against par. */
+                        settings: {
+                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                            unplayedRoundToPar: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "FINISH_POSITION_POINTS";
+                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                        settings: {
+                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                            places: {
+                                /** @description The finishing place, 1 the winner. */
+                                place: number;
+                                /** @description What that place scores. */
+                                points: number;
+                            }[];
+                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                            didNotFinishPoints: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        scoringDefinition: "COMPOSITE_TOTAL";
+                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                        settings: Record<string, never>;
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "PICK_EM";
@@ -31633,6 +32549,21 @@ export interface components {
                     rankedTopN: number | null;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                        /** @description Pick'em settings: what a correct pick scores and what it names. */
+                        settings: {
+                            /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                            pointsPerWin: number;
+                            /**
+                             * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                             * @enum {string}
+                             */
+                            pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                        };
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SQUARES";
@@ -31640,6 +32571,11 @@ export interface components {
                     maxSquaresPerEntry: number;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the grid scores (#711): a box wins a period. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "SQUARES_PERIOD_WIN";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "SURVIVOR";
@@ -31649,11 +32585,30 @@ export interface components {
                     reuseTeamsOnceAllUsed: boolean;
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the survivor scores: correct picks, with no settings. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "CORRECT_PICK";
+                    };
                 } | {
                     /** @enum {string} */
                     contestType: "BRACKET";
                     /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
+                    /** @description How the bracket scores (#721): knockout round points. */
+                    scoring: {
+                        /** @enum {string} */
+                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                        settings: {
+                            /** @description What a win in the contest's first covered round scores. */
+                            pointsPerWin: number;
+                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                            roundMultiplier: number;
+                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                            upsetBonusPerSeed: number;
+                        };
+                    };
                 };
                 /** @description The bounds of the rules a contest from the template may set (#2107). */
                 rulesLimits: {
@@ -31670,64 +32625,6 @@ export interface components {
                 };
                 /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
-                /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-                scoring: ({
-                    /** @enum {string} */
-                    scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                    /** @description To-par total settings: what an unplayed round scores against par. */
-                    settings: {
-                        /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                        unplayedRoundToPar: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "FINISH_POSITION_POINTS";
-                    /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                    settings: {
-                        /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                        places: {
-                            /** @description The finishing place, 1 the winner. */
-                            place: number;
-                            /** @description What that place scores. */
-                            points: number;
-                        }[];
-                        /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                        didNotFinishPoints: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                    /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                    settings: {
-                        /** @description What a win in the contest's first covered round scores. */
-                        pointsPerWin: number;
-                        /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                        roundMultiplier: number;
-                        /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                        upsetBonusPerSeed: number;
-                    };
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "COMPOSITE_TOTAL";
-                    /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                    settings: Record<string, never>;
-                }) | {
-                    /** @enum {string} */
-                    scoringDefinition: "CORRECT_PICK";
-                    /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                    settings: {
-                        /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                        pointsPerWin: number;
-                        /**
-                         * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                         * @enum {string}
-                         */
-                        pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                    } | null;
-                } | {
-                    /** @enum {string} */
-                    scoringDefinition: "SQUARES_PERIOD_WIN";
-                };
                 /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                 scoringBounds: {
                     /** @description The range of what one finishing place scores. */
@@ -31971,7 +32868,7 @@ export interface components {
                     isDefault: boolean;
                     /** @description Whether the template is currently selectable. */
                     active: boolean;
-                    /** @description The rules and entries-per-team limit a contest made from the template copies. */
+                    /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
                     configuration: {
                         /** @enum {string} */
                         contestType: "TIERED";
@@ -31981,6 +32878,48 @@ export interface components {
                         countedScores: number;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                            /** @description To-par total settings: what an unplayed round scores against par. */
+                            settings: {
+                                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                unplayedRoundToPar: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "FINISH_POSITION_POINTS";
+                            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                            settings: {
+                                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                places: {
+                                    /** @description The finishing place, 1 the winner. */
+                                    place: number;
+                                    /** @description What that place scores. */
+                                    points: number;
+                                }[];
+                                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                didNotFinishPoints: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                            settings: {
+                                /** @description What a win in the contest's first covered round scores. */
+                                pointsPerWin: number;
+                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                roundMultiplier: number;
+                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                upsetBonusPerSeed: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "COMPOSITE_TOTAL";
+                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                            settings: Record<string, never>;
+                        };
                     } | {
                         /** @enum {string} */
                         contestType: "BUDGET_PICK";
@@ -31990,6 +32929,48 @@ export interface components {
                         countedScores: number;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                            /** @description To-par total settings: what an unplayed round scores against par. */
+                            settings: {
+                                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                unplayedRoundToPar: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "FINISH_POSITION_POINTS";
+                            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                            settings: {
+                                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                places: {
+                                    /** @description The finishing place, 1 the winner. */
+                                    place: number;
+                                    /** @description What that place scores. */
+                                    points: number;
+                                }[];
+                                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                didNotFinishPoints: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                            settings: {
+                                /** @description What a win in the contest's first covered round scores. */
+                                pointsPerWin: number;
+                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                roundMultiplier: number;
+                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                upsetBonusPerSeed: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "COMPOSITE_TOTAL";
+                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                            settings: Record<string, never>;
+                        };
                     } | {
                         /** @enum {string} */
                         contestType: "RANDOM_DRAW";
@@ -31999,6 +32980,48 @@ export interface components {
                         countedScores: number;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                            /** @description To-par total settings: what an unplayed round scores against par. */
+                            settings: {
+                                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                unplayedRoundToPar: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "FINISH_POSITION_POINTS";
+                            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                            settings: {
+                                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                places: {
+                                    /** @description The finishing place, 1 the winner. */
+                                    place: number;
+                                    /** @description What that place scores. */
+                                    points: number;
+                                }[];
+                                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                didNotFinishPoints: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                            settings: {
+                                /** @description What a win in the contest's first covered round scores. */
+                                pointsPerWin: number;
+                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                roundMultiplier: number;
+                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                upsetBonusPerSeed: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "COMPOSITE_TOTAL";
+                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                            settings: Record<string, never>;
+                        };
                     } | {
                         /** @enum {string} */
                         contestType: "CLUTCH_CARD";
@@ -32008,6 +33031,48 @@ export interface components {
                         countedScores: number;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                            /** @description To-par total settings: what an unplayed round scores against par. */
+                            settings: {
+                                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                unplayedRoundToPar: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "FINISH_POSITION_POINTS";
+                            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                            settings: {
+                                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                places: {
+                                    /** @description The finishing place, 1 the winner. */
+                                    place: number;
+                                    /** @description What that place scores. */
+                                    points: number;
+                                }[];
+                                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                didNotFinishPoints: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                            settings: {
+                                /** @description What a win in the contest's first covered round scores. */
+                                pointsPerWin: number;
+                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                roundMultiplier: number;
+                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                upsetBonusPerSeed: number;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            scoringDefinition: "COMPOSITE_TOTAL";
+                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                            settings: Record<string, never>;
+                        };
                     } | {
                         /** @enum {string} */
                         contestType: "PICK_EM";
@@ -32020,6 +33085,21 @@ export interface components {
                         rankedTopN: number | null;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "CORRECT_PICK";
+                            /** @description Pick'em settings: what a correct pick scores and what it names. */
+                            settings: {
+                                /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                                pointsPerWin: number;
+                                /**
+                                 * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                                 * @enum {string}
+                                 */
+                                pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                            };
+                        };
                     } | {
                         /** @enum {string} */
                         contestType: "SQUARES";
@@ -32027,6 +33107,11 @@ export interface components {
                         maxSquaresPerEntry: number;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the grid scores (#711): a box wins a period. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "SQUARES_PERIOD_WIN";
+                        };
                     } | {
                         /** @enum {string} */
                         contestType: "SURVIVOR";
@@ -32036,11 +33121,30 @@ export interface components {
                         reuseTeamsOnceAllUsed: boolean;
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the survivor scores: correct picks, with no settings. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "CORRECT_PICK";
+                        };
                     } | {
                         /** @enum {string} */
                         contestType: "BRACKET";
                         /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
+                        /** @description How the bracket scores (#721): knockout round points. */
+                        scoring: {
+                            /** @enum {string} */
+                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                            settings: {
+                                /** @description What a win in the contest's first covered round scores. */
+                                pointsPerWin: number;
+                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                roundMultiplier: number;
+                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                upsetBonusPerSeed: number;
+                            };
+                        };
                     };
                     /** @description The bounds of the rules a contest from the template may set (#2107). */
                     rulesLimits: {
@@ -32057,64 +33161,6 @@ export interface components {
                     };
                     /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                     fixedEntryLimit: number | null;
-                    /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-                    scoring: ({
-                        /** @enum {string} */
-                        scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                        /** @description To-par total settings: what an unplayed round scores against par. */
-                        settings: {
-                            /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                            unplayedRoundToPar: number;
-                        };
-                    } | {
-                        /** @enum {string} */
-                        scoringDefinition: "FINISH_POSITION_POINTS";
-                        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                        settings: {
-                            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                            places: {
-                                /** @description The finishing place, 1 the winner. */
-                                place: number;
-                                /** @description What that place scores. */
-                                points: number;
-                            }[];
-                            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                            didNotFinishPoints: number;
-                        };
-                    } | {
-                        /** @enum {string} */
-                        scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                        settings: {
-                            /** @description What a win in the contest's first covered round scores. */
-                            pointsPerWin: number;
-                            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                            roundMultiplier: number;
-                            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                            upsetBonusPerSeed: number;
-                        };
-                    } | {
-                        /** @enum {string} */
-                        scoringDefinition: "COMPOSITE_TOTAL";
-                        /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                        settings: Record<string, never>;
-                    }) | {
-                        /** @enum {string} */
-                        scoringDefinition: "CORRECT_PICK";
-                        /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                        settings: {
-                            /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                            pointsPerWin: number;
-                            /**
-                             * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                             * @enum {string}
-                             */
-                            pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                        } | null;
-                    } | {
-                        /** @enum {string} */
-                        scoringDefinition: "SQUARES_PERIOD_WIN";
-                    };
                     /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                     scoringBounds: {
                         /** @description The range of what one finishing place scores. */
@@ -32361,7 +33407,7 @@ export interface components {
                         isDefault: boolean;
                         /** @description Whether the template is currently selectable. */
                         active: boolean;
-                        /** @description The rules and entries-per-team limit a contest made from the template copies. */
+                        /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
                         configuration: {
                             /** @enum {string} */
                             contestType: "TIERED";
@@ -32371,6 +33417,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "BUDGET_PICK";
@@ -32380,6 +33468,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "RANDOM_DRAW";
@@ -32389,6 +33519,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "CLUTCH_CARD";
@@ -32398,6 +33570,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "PICK_EM";
@@ -32410,6 +33624,21 @@ export interface components {
                             rankedTopN: number | null;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "CORRECT_PICK";
+                                /** @description Pick'em settings: what a correct pick scores and what it names. */
+                                settings: {
+                                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                                    pointsPerWin: number;
+                                    /**
+                                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                                     * @enum {string}
+                                     */
+                                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                                };
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "SQUARES";
@@ -32417,6 +33646,11 @@ export interface components {
                             maxSquaresPerEntry: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the grid scores (#711): a box wins a period. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "SQUARES_PERIOD_WIN";
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "SURVIVOR";
@@ -32426,11 +33660,30 @@ export interface components {
                             reuseTeamsOnceAllUsed: boolean;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the survivor scores: correct picks, with no settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "CORRECT_PICK";
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "BRACKET";
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the bracket scores (#721): knockout round points. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            };
                         };
                         /** @description The bounds of the rules a contest from the template may set (#2107). */
                         rulesLimits: {
@@ -32447,64 +33700,6 @@ export interface components {
                         };
                         /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                         fixedEntryLimit: number | null;
-                        /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-                        scoring: ({
-                            /** @enum {string} */
-                            scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                            /** @description To-par total settings: what an unplayed round scores against par. */
-                            settings: {
-                                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                                unplayedRoundToPar: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "FINISH_POSITION_POINTS";
-                            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                            settings: {
-                                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                                places: {
-                                    /** @description The finishing place, 1 the winner. */
-                                    place: number;
-                                    /** @description What that place scores. */
-                                    points: number;
-                                }[];
-                                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                                didNotFinishPoints: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                            settings: {
-                                /** @description What a win in the contest's first covered round scores. */
-                                pointsPerWin: number;
-                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                                roundMultiplier: number;
-                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                                upsetBonusPerSeed: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "COMPOSITE_TOTAL";
-                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                            settings: Record<string, never>;
-                        }) | {
-                            /** @enum {string} */
-                            scoringDefinition: "CORRECT_PICK";
-                            /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                            settings: {
-                                /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                                pointsPerWin: number;
-                                /**
-                                 * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                                 * @enum {string}
-                                 */
-                                pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                            } | null;
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "SQUARES_PERIOD_WIN";
-                        };
                         /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                         scoringBounds: {
                             /** @description The range of what one finishing place scores. */
@@ -32749,7 +33944,7 @@ export interface components {
                         isDefault: boolean;
                         /** @description Whether the template is currently selectable. */
                         active: boolean;
-                        /** @description The rules and entries-per-team limit a contest made from the template copies. */
+                        /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
                         configuration: {
                             /** @enum {string} */
                             contestType: "TIERED";
@@ -32759,6 +33954,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "BUDGET_PICK";
@@ -32768,6 +34005,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "RANDOM_DRAW";
@@ -32777,6 +34056,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "CLUTCH_CARD";
@@ -32786,6 +34107,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "PICK_EM";
@@ -32798,6 +34161,21 @@ export interface components {
                             rankedTopN: number | null;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "CORRECT_PICK";
+                                /** @description Pick'em settings: what a correct pick scores and what it names. */
+                                settings: {
+                                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                                    pointsPerWin: number;
+                                    /**
+                                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                                     * @enum {string}
+                                     */
+                                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                                };
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "SQUARES";
@@ -32805,6 +34183,11 @@ export interface components {
                             maxSquaresPerEntry: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the grid scores (#711): a box wins a period. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "SQUARES_PERIOD_WIN";
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "SURVIVOR";
@@ -32814,11 +34197,30 @@ export interface components {
                             reuseTeamsOnceAllUsed: boolean;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the survivor scores: correct picks, with no settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "CORRECT_PICK";
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "BRACKET";
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the bracket scores (#721): knockout round points. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            };
                         };
                         /** @description The bounds of the rules a contest from the template may set (#2107). */
                         rulesLimits: {
@@ -32835,64 +34237,6 @@ export interface components {
                         };
                         /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                         fixedEntryLimit: number | null;
-                        /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-                        scoring: ({
-                            /** @enum {string} */
-                            scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                            /** @description To-par total settings: what an unplayed round scores against par. */
-                            settings: {
-                                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                                unplayedRoundToPar: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "FINISH_POSITION_POINTS";
-                            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                            settings: {
-                                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                                places: {
-                                    /** @description The finishing place, 1 the winner. */
-                                    place: number;
-                                    /** @description What that place scores. */
-                                    points: number;
-                                }[];
-                                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                                didNotFinishPoints: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                            settings: {
-                                /** @description What a win in the contest's first covered round scores. */
-                                pointsPerWin: number;
-                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                                roundMultiplier: number;
-                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                                upsetBonusPerSeed: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "COMPOSITE_TOTAL";
-                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                            settings: Record<string, never>;
-                        }) | {
-                            /** @enum {string} */
-                            scoringDefinition: "CORRECT_PICK";
-                            /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                            settings: {
-                                /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                                pointsPerWin: number;
-                                /**
-                                 * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                                 * @enum {string}
-                                 */
-                                pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                            } | null;
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "SQUARES_PERIOD_WIN";
-                        };
                         /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                         scoringBounds: {
                             /** @description The range of what one finishing place scores. */
@@ -33153,7 +34497,7 @@ export interface components {
                         isDefault: boolean;
                         /** @description Whether the template is currently selectable. */
                         active: boolean;
-                        /** @description The rules and entries-per-team limit a contest made from the template copies. */
+                        /** @description The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring's settings, never its definition. */
                         configuration: {
                             /** @enum {string} */
                             contestType: "TIERED";
@@ -33163,6 +34507,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "BUDGET_PICK";
@@ -33172,6 +34558,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "RANDOM_DRAW";
@@ -33181,6 +34609,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "CLUTCH_CARD";
@@ -33190,6 +34660,48 @@ export interface components {
                             countedScores: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the contest scores (#2018): its participant scoring definition with its settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "STROKES_TO_PAR_TOTAL";
+                                /** @description To-par total settings: what an unplayed round scores against par. */
+                                settings: {
+                                    /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                                    unplayedRoundToPar: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "FINISH_POSITION_POINTS";
+                                /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+                                settings: {
+                                    /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                                    places: {
+                                        /** @description The finishing place, 1 the winner. */
+                                        place: number;
+                                        /** @description What that place scores. */
+                                        points: number;
+                                    }[];
+                                    /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                                    didNotFinishPoints: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                scoringDefinition: "COMPOSITE_TOTAL";
+                                /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+                                settings: Record<string, never>;
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "PICK_EM";
@@ -33202,6 +34714,21 @@ export interface components {
                             rankedTopN: number | null;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the pick'em scores (#2018, #2452): correct picks, with what one scores and names. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "CORRECT_PICK";
+                                /** @description Pick'em settings: what a correct pick scores and what it names. */
+                                settings: {
+                                    /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                                    pointsPerWin: number;
+                                    /**
+                                     * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                                     * @enum {string}
+                                     */
+                                    pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+                                };
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "SQUARES";
@@ -33209,6 +34736,11 @@ export interface components {
                             maxSquaresPerEntry: number;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the grid scores (#711): a box wins a period. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "SQUARES_PERIOD_WIN";
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "SURVIVOR";
@@ -33218,11 +34750,30 @@ export interface components {
                             reuseTeamsOnceAllUsed: boolean;
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the survivor scores: correct picks, with no settings. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "CORRECT_PICK";
+                            };
                         } | {
                             /** @enum {string} */
                             contestType: "BRACKET";
                             /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
+                            /** @description How the bracket scores (#721): knockout round points. */
+                            scoring: {
+                                /** @enum {string} */
+                                scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+                                /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+                                settings: {
+                                    /** @description What a win in the contest's first covered round scores. */
+                                    pointsPerWin: number;
+                                    /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                                    roundMultiplier: number;
+                                    /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                                    upsetBonusPerSeed: number;
+                                };
+                            };
                         };
                         /** @description The bounds of the rules a contest from the template may set (#2107). */
                         rulesLimits: {
@@ -33239,64 +34790,6 @@ export interface components {
                         };
                         /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                         fixedEntryLimit: number | null;
-                        /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
-                        scoring: ({
-                            /** @enum {string} */
-                            scoringDefinition: "STROKES_TO_PAR_TOTAL";
-                            /** @description To-par total settings: what an unplayed round scores against par. */
-                            settings: {
-                                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
-                                unplayedRoundToPar: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "FINISH_POSITION_POINTS";
-                            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
-                            settings: {
-                                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
-                                places: {
-                                    /** @description The finishing place, 1 the winner. */
-                                    place: number;
-                                    /** @description What that place scores. */
-                                    points: number;
-                                }[];
-                                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
-                                didNotFinishPoints: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
-                            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
-                            settings: {
-                                /** @description What a win in the contest's first covered round scores. */
-                                pointsPerWin: number;
-                                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
-                                roundMultiplier: number;
-                                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
-                                upsetBonusPerSeed: number;
-                            };
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "COMPOSITE_TOTAL";
-                            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
-                            settings: Record<string, never>;
-                        }) | {
-                            /** @enum {string} */
-                            scoringDefinition: "CORRECT_PICK";
-                            /** @description A pick'em's settings; null for a survivor, which scores survival, not points. */
-                            settings: {
-                                /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
-                                pointsPerWin: number;
-                                /**
-                                 * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
-                                 * @enum {string}
-                                 */
-                                pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
-                            } | null;
-                        } | {
-                            /** @enum {string} */
-                            scoringDefinition: "SQUARES_PERIOD_WIN";
-                        };
                         /** @description The bounds of each scoring setting a contest from the template may set (#2018). */
                         scoringBounds: {
                             /** @description The range of what one finishing place scores. */
