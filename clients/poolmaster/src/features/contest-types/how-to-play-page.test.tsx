@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { instanceOf } from '@/test/narrow';
-import { LeagueRole } from '@poolmaster/shared/domain';
+import { LeagueRole } from '@poolmaster/contract';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import { bindApiMocks } from '@/test/msw-api';

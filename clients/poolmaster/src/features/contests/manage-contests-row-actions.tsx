@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ContestStatus } from '@poolmaster/contract';
 import { useState } from 'react';
 import type { ContestDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';

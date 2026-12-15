@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { sportHeaderImagePath } from '@poolmaster/shared/domain';
+import { sportHeaderImagePath } from '@poolmaster/contract';
 import { PanelCard } from '@/features/shared/ui';
 
 /**

@@ -1,4 +1,4 @@
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { buildContest } from './test/contest-admin-fixtures';
 import { shownCurrentContests } from './current-contests';

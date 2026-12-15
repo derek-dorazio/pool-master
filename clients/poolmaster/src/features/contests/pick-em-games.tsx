@@ -1,6 +1,6 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { Lock } from 'lucide-react';
-import { PickEmMode } from '@poolmaster/shared/domain';
+import { PickEmMode } from '@poolmaster/contract';
 import {
   Chip,
   formatDateTimeDisplay,

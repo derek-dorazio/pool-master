@@ -1,5 +1,5 @@
-import { ContestStatus, CupStatus, PlanFeature } from '@poolmaster/shared/domain';
-import { cupWords, displayString } from '@poolmaster/shared/display-strings';
+import { ContestStatus, CupStatus, PlanFeature } from '@poolmaster/contract';
+import { cupWords, displayString } from '@poolmaster/contract/display-strings';
 import { useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import type { CupDto } from '@/lib/api';

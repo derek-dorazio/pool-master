@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Outlet, useLocation, useParams } from 'react-router';
 import { ToolsArea } from '@/features/shared/ui';
 import {

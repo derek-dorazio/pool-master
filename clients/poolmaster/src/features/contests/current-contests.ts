@@ -1,4 +1,4 @@
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 
 /**

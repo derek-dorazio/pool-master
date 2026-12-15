@@ -1,4 +1,4 @@
-import type { LeagueIconKey } from '@poolmaster/shared/domain';
+import type { LeagueIconKey } from '@poolmaster/contract';
 import { getLeagueIconOption, leagueIconSpriteHref } from './league-icon-catalog';
 
 type LeagueIconProps = {

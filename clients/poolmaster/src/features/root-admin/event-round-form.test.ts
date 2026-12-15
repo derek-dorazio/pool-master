@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SportEventRoundDto } from '@/lib/api';
 import { roundScheduleRequestBody, roundScheduleValuesOf } from './event-round-form';
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind } from '@poolmaster/contract';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 const round: SportEventRoundDto = {

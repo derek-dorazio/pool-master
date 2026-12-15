@@ -1,11 +1,5 @@
-import {
-  type ContestScoring,
-  type ContestScoringRequest,
-  type ContestTierCounts,
-  type SportNoun,
-  formatContestRules,
-  formatEntriesPerTeamSentence,
-} from '@poolmaster/shared/domain';
+import type { ContestScoringDto, ContestScoringRequest } from '@/lib/api';
+import { type ContestTierCounts, type SportNoun, formatContestRules, formatEntriesPerTeamSentence } from '@poolmaster/contract';
 import type { ContestRulesDraft } from './contest-rules-form';
 import { scoringSettingsUiFor } from './contest-scoring-settings';
 
@@ -18,7 +12,7 @@ import { scoringSettingsUiFor } from './contest-scoring-settings';
  */
 export function membersWillSeeRules(
   configuration: ContestRulesDraft,
-  { scoring, draft }: { scoring: ContestScoringRequest | null; draft: ContestScoring },
+  { scoring, draft }: { scoring: ContestScoringRequest | null; draft: ContestScoringDto },
   { participant, salaryCap, tiers, byeCountsAsWin }: {
     participant: SportNoun;
     salaryCap: number | null;

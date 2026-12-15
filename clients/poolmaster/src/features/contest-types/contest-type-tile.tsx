@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto } from '@/lib/api';
-import { formatContestTypeName } from '@poolmaster/shared/domain';
+import { formatContestTypeName } from '@poolmaster/contract';
 import { CONTEST_TYPE_ICONS } from '@/features/contests/contest-type-icons';
 import { Eyebrow, Heading, HelpTip, LinkButton, Text, Tile } from '@/features/shared/ui';
 import type { ContestTypeTile } from './contest-catalog';

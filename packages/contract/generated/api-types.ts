@@ -8705,6 +8705,61 @@ export interface components {
                 max: number;
             };
         };
+        /** @description A contest's scoring definition with its settings: a participant-scored contest's, or a pick'em's. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings. */
+        ContestScoringRequest: {
+            /** @enum {string} */
+            scoringDefinition: "STROKES_TO_PAR_TOTAL";
+            /** @description To-par total settings: what an unplayed round scores against par. */
+            settings: {
+                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "FINISH_POSITION_POINTS";
+            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+            settings: {
+                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                places: {
+                    /** @description The finishing place, 1 the winner. */
+                    place: number;
+                    /** @description What that place scores. */
+                    points: number;
+                }[];
+                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                didNotFinishPoints: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+            settings: {
+                /** @description What a win in the contest's first covered round scores. */
+                pointsPerWin: number;
+                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                roundMultiplier: number;
+                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "COMPOSITE_TOTAL";
+            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+            settings: Record<string, never>;
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "CORRECT_PICK";
+            /** @description Pick'em settings: what a correct pick scores and what it names. */
+            settings: {
+                /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                pointsPerWin: number;
+                /**
+                 * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 * @enum {string}
+                 */
+                pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+            };
+        };
         /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
         FinishPositionPointsSettings: {
             /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
@@ -28510,6 +28565,16 @@ export interface components {
              * @description The team that holds it; null while it is empty.
              */
             participantId: string | null;
+            /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+            choices: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description The team's name. */
+                name: string;
+            }[];
         };
         /** @description A Season slot's bracket seats, set before or after its event exists. */
         SeasonSlotBracketSeatsDto: {
@@ -28578,6 +28643,16 @@ export interface components {
                  * @description The team that holds it; null while it is empty.
                  */
                 participantId: string | null;
+                /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+                choices: {
+                    /**
+                     * Format: uuid
+                     * @description The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /** @description The team's name. */
+                    name: string;
+                }[];
             }[];
             /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */
             playInLinks: {
@@ -28672,6 +28747,16 @@ export interface components {
                      * @description The team that holds it; null while it is empty.
                      */
                     participantId: string | null;
+                    /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description The team (ParticipantDto.id).
+                         */
+                        participantId: string;
+                        /** @description The team's name. */
+                        name: string;
+                    }[];
                 }[];
                 /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */
                 playInLinks: {

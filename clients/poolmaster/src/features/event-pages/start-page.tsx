@@ -1,7 +1,7 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { PlanCap } from '@poolmaster/shared/domain';
+import { PlanCap } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto, LeagueDto } from '@/lib/api';
 import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';

@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { TeamIconKey } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { TeamIconKey } from '@poolmaster/contract';
 import { TeamAvatar } from '@/features/teams/team-avatar';
 import { SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 

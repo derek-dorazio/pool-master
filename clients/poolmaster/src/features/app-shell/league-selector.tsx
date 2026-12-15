@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronDown } from "lucide-react";
 import type { LeagueDto } from '@/lib/api';
 import { getLogger } from "@/lib/logger";

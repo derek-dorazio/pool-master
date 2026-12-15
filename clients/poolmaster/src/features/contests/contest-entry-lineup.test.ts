@@ -1,4 +1,4 @@
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
@@ -45,7 +45,14 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
   });
 }
 
-const budget = LINEUP_RULES[ContestType.BUDGET_PICK];
+/** A roster type's lineup rules, failing the test when the type has none. */
+function rulesOf(contestType: ContestType) {
+  const rules = lineupRulesFor(contestType);
+  if (rules === null) throw new Error(`${contestType} has no lineup rules`);
+  return rules;
+}
+
+const budget = rulesOf(ContestType.BUDGET_PICK);
 
 describe('budget lineup rules on the entry page', () => {
   it('adds a golfer at once but keeps the server\'s spend and completeness until the room is read again', () => {
@@ -84,7 +91,7 @@ describe('budget lineup rules on the entry page', () => {
 });
 
 describe('random-draw lineup rules on the entry page', () => {
-  const draw = LINEUP_RULES[ContestType.RANDOM_DRAW];
+  const draw = rulesOf(ContestType.RANDOM_DRAW);
 
   it('leaves the room unchanged on a tap, since the draw deals every golfer and nobody picks', () => {
     const room = { ...budgetRoom(['a']), contestType: ContestType.RANDOM_DRAW, lineupSummary: undefined };

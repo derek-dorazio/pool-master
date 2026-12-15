@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { ErrorState, LinkButton, LoadingState, PendingPage } from '@/features/shared/ui';

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ContestType, Sport } from '@poolmaster/shared/domain';
+import type { ContestType, Sport } from '@poolmaster/contract';
 import { getEventPageAtSportAddressOptions, getEventPageOptions, listEventPagesOptions, type EventPageDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 

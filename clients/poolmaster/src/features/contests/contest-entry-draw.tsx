@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { formatParticipantCount, type SportNoun } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { formatParticipantCount, type SportNoun } from '@poolmaster/contract';
 import type { SelectionStateResponse } from '@/lib/api';
 import { Notice, formatDateTimeDisplay, Text, Tile, useDisplayPreferences } from '@/features/shared/ui';
 import { selectionParticipantLabel } from './contest-sport';

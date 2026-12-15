@@ -5128,6 +5128,47 @@ export const zContestScoringBoundsDto = z.object({
 });
 
 /**
+ * A contest's scoring definition with its settings: a participant-scored contest's, or a pick'em's. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.
+ */
+export const zContestScoringRequest = z.union([
+    z.object({
+        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+        settings: z.object({
+            unplayedRoundToPar: z.int().gte(0).lte(20)
+        })
+    }),
+    z.object({
+        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+        settings: z.object({
+            places: z.array(z.object({
+                place: z.int().gte(1).lte(50),
+                points: z.int().gte(0).lte(1000)
+            })).min(1).max(50),
+            didNotFinishPoints: z.int().gte(0).lte(1000)
+        })
+    }),
+    z.object({
+        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+        settings: z.object({
+            pointsPerWin: z.int().gte(1).lte(1000),
+            roundMultiplier: z.int().gte(1).lte(4),
+            upsetBonusPerSeed: z.int().gte(0).lte(100)
+        })
+    }),
+    z.object({
+        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+        settings: z.record(z.string(), z.never())
+    }),
+    z.object({
+        scoringDefinition: z.enum(['CORRECT_PICK']),
+        settings: z.object({
+            pointsPerWin: z.int().gte(1).lte(1000),
+            pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+        })
+    })
+]);
+
+/**
  * Finish-position points settings: what each place scores and the "did not finish" value.
  */
 export const zFinishPositionPointsSettings = z.object({
@@ -19102,7 +19143,11 @@ export const zSeasonSlotSeatDto = z.object({
     seed: z.int().gte(1).lte(9007199254740991).nullable(),
     matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
     startingSideNumber: z.int().gte(1).lte(2).nullable(),
-    participantId: z.uuid().nullable()
+    participantId: z.uuid().nullable(),
+    choices: z.array(z.object({
+        participantId: z.uuid(),
+        name: z.string()
+    }))
 });
 
 /**
@@ -19131,7 +19176,11 @@ export const zSeasonSlotBracketSeatsDto = z.object({
         seed: z.int().gte(1).lte(9007199254740991).nullable(),
         matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
         startingSideNumber: z.int().gte(1).lte(2).nullable(),
-        participantId: z.uuid().nullable()
+        participantId: z.uuid().nullable(),
+        choices: z.array(z.object({
+            participantId: z.uuid(),
+            name: z.string()
+        }))
     })),
     playInLinks: z.array(z.object({
         matchNumber: z.int().gte(1).lte(9007199254740991),
@@ -19167,7 +19216,11 @@ export const zSeasonSlotBracketSeatsResponse = z.object({
             seed: z.int().gte(1).lte(9007199254740991).nullable(),
             matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
             startingSideNumber: z.int().gte(1).lte(2).nullable(),
-            participantId: z.uuid().nullable()
+            participantId: z.uuid().nullable(),
+            choices: z.array(z.object({
+                participantId: z.uuid(),
+                name: z.string()
+            }))
         })),
         playInLinks: z.array(z.object({
             matchNumber: z.int().gte(1).lte(9007199254740991),

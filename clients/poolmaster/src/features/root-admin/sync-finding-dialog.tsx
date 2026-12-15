@@ -1,4 +1,4 @@
-import { cupWords, enumLabel, eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { cupWords, enumLabel, eventNameLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import {
   DateDisplay,
   DetailEditModal,

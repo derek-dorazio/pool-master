@@ -1,5 +1,5 @@
-import { formatContestTypeName, ContestType, type Sport, sportVocabulary } from '@poolmaster/shared/domain';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { formatContestTypeName, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { ChoiceCard, ChoiceCardText, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatChoicesFor, type CreatableContestType } from './create-contest-helpers';

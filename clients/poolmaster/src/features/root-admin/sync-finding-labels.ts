@@ -1,8 +1,5 @@
-import { eventNameLabel, enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import {
-  ProviderSyncFindingSeverity,
-  ProviderSyncFindingStatus,
-} from '@poolmaster/shared/domain';
+import { eventNameLabel, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncFindingSeverity, ProviderSyncFindingStatus } from '@poolmaster/contract';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';

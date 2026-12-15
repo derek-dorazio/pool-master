@@ -79,9 +79,12 @@ describe('check-baseline-ratchet (#1619)', () => {
     for (const { file, read: readBaseline } of BASELINES) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       const entries = readBaseline(text);
-      // A baseline whose last grandfathered entry is gone lists only its comment, and reads as empty.
+      // A baseline whose last grandfathered entry is gone lists only its comment (and, for the web's
+      // shared imports, its allowed name patterns, which read as `$allowed:` keys), and reads as
+      // holding no counted entry.
       if (file.endsWith('.json') && Object.keys(JSON.parse(text)).every((key) => key.startsWith('$'))) {
-        assert.equal(entries.size, 0, `${file} lists no entry but read some`);
+        const counted = [...entries.keys()].filter((key) => !key.startsWith('$allowed:'));
+        assert.equal(counted.length, 0, `${file} lists no entry but read some`);
         continue;
       }
       assert.ok(entries.size > 0, `${file} read as empty`);

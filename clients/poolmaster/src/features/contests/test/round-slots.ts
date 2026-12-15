@@ -1,4 +1,4 @@
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind } from '@poolmaster/contract';
 import type { SportEventRoundDto, SportEventRoundSlotDto } from '@/lib/api';
 
 /** A round's slot as the API sends it (#2006); one Season slot per kind and week. */

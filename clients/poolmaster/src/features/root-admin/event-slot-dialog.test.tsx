@@ -1,4 +1,4 @@
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -250,8 +250,9 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     groups: [{ id: 'west', name: 'West', conferenceId: 'conf-west' }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
-      { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: 'p-owls' },
-      { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null },
+      // The choices are the API's (#3295): Owls holds seat 1, so seat 2 offers only Hawks.
+      { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: 'p-owls', choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }] },
+      { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-hawks', name: 'Hawks' }] },
     ],
   });
 
@@ -262,7 +263,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     expect(await screen.findByTestId(`${testId}-seeds`)).toHaveTextContent('1 of 2 set');
   });
 
-  it('sets an empty seat to one of the teams its group allows, sending only the seat that changed', async () => {
+  it('offers an empty seat only the teams the API answers for it, leaving out a team another seat holds, and sends only the seat that changed', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: seats(true) } }));
     listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: seats(true) } }));
@@ -271,7 +272,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
     const seatsDialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     const seat = within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-2');
-    expect(within(seat).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'Hawks']);
+    expect(within(seat).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Hawks']);
     await userEvent.selectOptions(seat, 'p-hawks');
     await userEvent.click(within(seatsDialog).getByRole('button', { name: 'Save seeds' }));
 
@@ -287,7 +288,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
 
     await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
     const seatsDialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
-    await userEvent.selectOptions(within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-2'), 'p-owls');
+    await userEvent.selectOptions(within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1'), 'p-hawks');
     await userEvent.click(within(seatsDialog).getByRole('button', { name: 'Save seeds' }));
 
     expect(await screen.findByTestId('root-admin-season-slot-seats-dialog')).toHaveTextContent('That team already holds another seat.');
@@ -297,11 +298,11 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     expect(setSeatsMock).toHaveBeenCalledTimes(1);
   });
 
-  it('offers every Season team for a seat whose group the API did not list, and labels its seat by its seed alone', async () => {
+  it('offers a seat whose group the API did not list the teams the API answers for it, and labels its seat by its seed alone', async () => {
     const slot = seats(true);
     getSeatsMock.mockImplementation(() => ({ data: { slot: {
       ...slot,
-      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', groupSetPerSeason: false, seed: 1, matchNumber: 2, participantId: null }],
+      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', groupSetPerSeason: false, seed: 1, matchNumber: 2, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }] }],
     } } }));
     listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
     renderDialog(SEMIFINAL);

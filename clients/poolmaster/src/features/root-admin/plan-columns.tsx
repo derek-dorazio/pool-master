@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder, type PlanFeatureGroup, PlanFeatureGroupOrder } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder, type PlanFeatureGroup, PlanFeatureGroupOrder } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { formatPlanLimit } from '@/features/plans/plan-labels';
 import type { PlanCapGridRow, PlanFeatureGridRow } from './plan-rows';
 

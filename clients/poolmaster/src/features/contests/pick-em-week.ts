@@ -1,6 +1,6 @@
-import { PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, formatSpread } from '@poolmaster/contract';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
 
 /**

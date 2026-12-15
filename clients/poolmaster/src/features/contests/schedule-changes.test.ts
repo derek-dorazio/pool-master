@@ -1,4 +1,4 @@
-import { SportEventStatus } from '@poolmaster/shared/domain';
+import { SportEventStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { contestScheduleChipStatus, describeScheduleChanges } from './schedule-changes';
 

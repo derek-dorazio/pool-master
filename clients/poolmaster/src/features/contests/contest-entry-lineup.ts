@@ -1,9 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import {
-  type RosterContestType,
-  ContestType,
-  formatDollars,
-} from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ContestType, formatDollars } from '@poolmaster/contract';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 
@@ -145,8 +141,12 @@ const TIERED_LINEUP_RULES: LineupRules = {
   submitBlockedReason: () => null,
 };
 
-/** Each roster type's lineup rules. A prediction contest has no lineup: its entries pick games. */
-export const LINEUP_RULES: Record<RosterContestType, LineupRules> & Partial<Record<ContestType, LineupRules>> = {
+/**
+ * Each roster type's lineup rules: how a tap changes the lineup and what holds a submit. Only the
+ * roster entry room reads them (the entry page sends other types to their own screens), so a type
+ * with none here has no lineup.
+ */
+export const LINEUP_RULES: Partial<Record<ContestType, LineupRules>> = {
   [ContestType.TIERED]: TIERED_LINEUP_RULES,
   [ContestType.BUDGET_PICK]: {
     // The spend bar keeps the server's last summary until the pick's answer brings the next one

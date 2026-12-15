@@ -45,6 +45,5 @@
       "pattern": "^isApiErrorCode$",
       "reason": "Checks an error code the API sent against the contract's codes."
     }
-  ],
-  "buildEventPagePath": 1
+  ]
 }

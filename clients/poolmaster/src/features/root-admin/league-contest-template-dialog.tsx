@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { formatContestTypeName } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { formatContestTypeName } from '@poolmaster/contract';
 import { useForm } from 'react-hook-form';
 import { DetailEditModal, FormField, Select, showToast, type Fact } from '@/features/shared/ui';
 import { updateContestConfigTemplate, type ContestConfigTemplateDto } from '@/lib/api';

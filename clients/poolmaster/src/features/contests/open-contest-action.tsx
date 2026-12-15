@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useState, type ReactNode } from 'react';
 import { openContest } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';

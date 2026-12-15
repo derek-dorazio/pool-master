@@ -13,9 +13,8 @@
  * family (#695), read through the response's scoring definition.
  */
 
-import { type RoundName } from '@poolmaster/shared/domain';
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { ApiErrorCode, RoundName } from '@poolmaster/contract';
 import type { ContestEntryEventResultDto, ContestEntryStandingDto, ContestLeaderboardResponse } from '@/lib/api';
 import {
   formatCurrentRoundLabel,

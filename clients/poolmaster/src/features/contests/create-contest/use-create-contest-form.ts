@@ -3,14 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
-import {
-  ContestFormat,
-  ContestOpening,
-  PlanCap,
-  ContestType,
-  type Sport,
-  sportVocabulary,
-} from '@poolmaster/shared/domain';
+import { ContestFormat, ContestOpening, PlanCap, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
 import { listContestConfigTemplatesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type LeagueDto, type SportEventDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';

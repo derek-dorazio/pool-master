@@ -1,4 +1,5 @@
-import { GamePickBasis, ScoringDefinition, type ContestScoring } from '@poolmaster/shared/domain';
+import { GamePickBasis, ScoringDefinition } from '@poolmaster/contract';
+import type { ContestScoringDto } from '@/lib/api';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_SCORING_SETTINGS_VALUES, scoringSettingsUiFor } from './contest-scoring-settings';
 import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
@@ -7,7 +8,7 @@ import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest
 // the message it shows, and how a preset fills it.
 
 const knockoutSetup = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } } as const;
-const finishSetup: ContestScoring = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } };
+const finishSetup: ContestScoringDto = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } };
 const knockoutUi = scoringSettingsUiFor(knockoutSetup);
 const finishUi = scoringSettingsUiFor(finishSetup);
 const knockoutValues = { ...EMPTY_SCORING_SETTINGS_VALUES, pointsPerWin: '1', roundMultiplier: '2', upsetBonusPerSeed: '0' };

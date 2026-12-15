@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
@@ -8,7 +8,7 @@ import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { LoadingState } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { PRODUCT_NAME } from '@poolmaster/shared/domain';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 
 /**
  * Waits for auth state, sends a signed-out visitor to sign-in, and otherwise renders the

@@ -1,5 +1,5 @@
 import { withCoverage } from './covered-slots';
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind } from '@poolmaster/contract';
 import type {
   ContestDto,
   LeagueContextResponse,

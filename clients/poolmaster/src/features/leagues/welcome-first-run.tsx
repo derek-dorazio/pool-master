@@ -1,5 +1,5 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import {

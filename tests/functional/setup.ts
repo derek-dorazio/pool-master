@@ -5,6 +5,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { createClient, createConfig, type Client } from '@poolmaster/contract/sdk';
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
+import { automaticResettlesDueNow } from '../support/automatic-resettle';
 const FUNCTIONAL_TEST_EMAIL_DOMAIN = '@functional.test';
 
 const FunctionalServerStateSchema = z.object({
@@ -179,6 +180,29 @@ export async function runYearEnd(leagueId: string, championshipYear: number): Pr
     database.cup.findMany({ where: { leagueId, status: 'OPEN', sportLeagueSeason: { championshipYear } }, select: { id: true } }),
   ]);
   throw new Error(`League ${leagueId}'s ${String(championshipYear)} year end left the year open: contests ${JSON.stringify(contests)}, open cups ${String(openCups.length)}`);
+}
+
+/**
+ * Waits until an event's status refreshes have run: the slot and event status jobs that a move of a
+ * slot, or a result followed by its automatic lifecycle, queues for it. Waits on the jobs, never on
+ * the clock.
+ */
+export async function awaitEventStatusJobs(sportEventId: string): Promise<void> {
+  await awaitJobs(`Event ${sportEventId}'s status refreshes`, { type: { in: ['REFRESH_SLOT_STATUS', 'REFRESH_EVENT_STATUS'] }, sportEventId });
+}
+
+/**
+ * A correction's automatic Re-settle of an event's slots (#3060), made due now, run by the server's
+ * job runner as it would be half an hour on: waits for the slot jobs, then for the contest's own
+ * Re-settle job they queue, which writes its standings. Answers how many slot jobs it made due. Waits
+ * on the jobs, never on the clock, so a busy runner is not a timeout.
+ */
+export async function runAutomaticResettles(sportEventId: string, contestId: string): Promise<number> {
+  const since = new Date();
+  const madeDue = await automaticResettlesDueNow(getFunctionalPrisma(), { sportEventId });
+  await awaitJobs(`Event ${sportEventId}'s Re-settles`, { type: 'RESETTLE_SLOT_CONTESTS', sportEventId, runAt: { lte: new Date() } });
+  await awaitJobs(`Contest ${contestId}'s Re-settle`, { type: 'RESETTLE_CONTEST', payload: { path: ['contestId'], equals: contestId }, createdAt: { gte: since } });
+  return madeDue;
 }
 
 /**

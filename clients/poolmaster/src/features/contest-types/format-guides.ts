@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { ContestType } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { ContestType } from '@poolmaster/contract';
 
 /**
  * How one way to play goes, on the How to Play page: a line on its card, at most two lines on a

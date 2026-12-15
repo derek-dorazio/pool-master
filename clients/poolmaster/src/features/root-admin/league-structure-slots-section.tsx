@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { LeaguePhaseOrder, MatchFormatOrder, SlotKindOrder, SlotPairingOrder, type LeaguePhase, type MatchFormat, type SlotKind, type SlotPairing } from '@poolmaster/shared/domain';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { LeaguePhaseOrder, MatchFormatOrder, SlotKindOrder, SlotPairingOrder, type LeaguePhase, type MatchFormat, type SlotKind, type SlotPairing } from '@poolmaster/contract';
 import { useState } from 'react';
 import { DataGrid, SectionCard, Text } from '@/features/shared/ui';
 import { LeagueSlotDialog } from './league-slot-dialog';

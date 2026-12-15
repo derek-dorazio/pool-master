@@ -1,5 +1,5 @@
-import { enumLabel } from "@poolmaster/shared/display-strings";
-import { UserStatus } from "@poolmaster/shared/domain";
+import { enumLabel } from "@poolmaster/contract/display-strings";
+import { UserStatus } from "@poolmaster/contract";
 import { StatusBadge } from "@/features/shared/ui";
 
 /** An account's status as a badge (#2415): Active, Inactive, or Suspended in the danger tone. */

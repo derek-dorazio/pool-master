@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { ChampionshipYearStatusOrder, type ChampionshipYearStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { ChampionshipYearStatusOrder, type ChampionshipYearStatus } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import type { ChampionshipYearAdminDto } from '@/lib/api';
 import { CONTEST_STATUS_TONES } from '@/features/contests/contest-status';

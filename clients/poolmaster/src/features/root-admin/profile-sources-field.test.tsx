@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { FieldOrderBasis } from '@poolmaster/shared/domain';
+import { FieldOrderBasis } from '@poolmaster/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ProfileSourcesField } from './profile-sources-field';
 

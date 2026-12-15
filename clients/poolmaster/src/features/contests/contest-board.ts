@@ -3,7 +3,7 @@
  * bracket's, a pick'em's season board, a survivor's board or a squares grid, each its own. The one
  * switch the contest page and League Home's live tile both read (#2616).
  */
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 
 export type ContestBoard = 'lineup' | 'bracket' | 'pickEm' | 'survivor' | 'squares';
 

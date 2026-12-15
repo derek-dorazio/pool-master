@@ -2,12 +2,7 @@ import { profileErrors, profileIdentityOf } from './profile-identity';
 import { zEqualGroupsLayout, zPlatformTierProfileWriteRequest, zTierRange } from '@poolmaster/contract/sdk/schemas';
 import { toNestErrors } from '@hookform/resolvers';
 import type { FieldError, Resolver } from 'react-hook-form';
-import {
-  explicitOrderValues,
-  FieldOrderBasisOrder,
-  PlatformTierProfileLastTier,
-  TierProfileType,
-} from '@poolmaster/shared/domain';
+import { explicitOrderValues, FieldOrderBasisOrder, PlatformTierProfileLastTier, TierProfileType } from '@poolmaster/contract';
 import type { PlatformTierProfileWriteRequest } from '@/lib/api';
 import { numberFieldErrors } from '@/lib/number-field-errors';
 

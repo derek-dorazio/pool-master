@@ -1,5 +1,5 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import type { PlatformPointsProfileDto } from '@/lib/api';
 import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';

@@ -1,4 +1,4 @@
-import { SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { SquadMembershipStatus } from '@poolmaster/contract';
 import type { SquadDto } from '@/lib/api';
 
 export type TeamDirectoryRow = {

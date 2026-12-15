@@ -1,11 +1,5 @@
-import {
-  formatContestTypeName,
-  formatParticipantCount,
-  ContestType,
-  type Sport,
-  sportVocabulary,
-} from '@poolmaster/shared/domain';
-import { eventNameLabel, displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { formatContestTypeName, formatParticipantCount, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
+import { eventNameLabel, displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { Link } from 'react-router';
 import type { SportEventDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';

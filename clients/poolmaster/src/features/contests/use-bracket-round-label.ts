@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { roundLabels } from '@poolmaster/shared/display-strings';
-import type { RoundName } from '@poolmaster/shared/domain';
+import { roundLabels } from '@poolmaster/contract/display-strings';
+import type { RoundName } from '@poolmaster/contract';
 import type { QueryKey } from '@tanstack/react-query';
 import {
   getSportLeagueOptions,

@@ -1,4 +1,4 @@
-import { eventNameLabel, slotLabel, displayString } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import { FormField, formatDateDisplay, Select, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestCoveredSlot, ContestEvent } from './contest-events';
 

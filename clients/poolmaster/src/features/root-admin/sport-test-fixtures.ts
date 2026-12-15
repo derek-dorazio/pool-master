@@ -21,7 +21,7 @@ import type {
 } from '@/lib/api';
 import { listSportsQueryKey } from '@/lib/api';
 import { QueryClient } from '@tanstack/react-query';
-import { SlotKind, TierSetKind } from '@poolmaster/shared/domain';
+import { SlotKind, TierSetKind } from '@poolmaster/contract';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 /** The Standard pricing profile's id, which `sportLeagueFixture` names. */

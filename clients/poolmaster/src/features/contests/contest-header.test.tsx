@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { ContestEntryStatus, ContestStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';

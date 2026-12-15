@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { SportLeagueSyncHealth } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { SportLeagueSyncHealth } from '@poolmaster/contract';
 import { Chip, type ChipProps } from '@/features/shared/ui';
 
 const SYNC_HEALTH_TONES: Record<SportLeagueSyncHealth, ChipProps['tone']> = {

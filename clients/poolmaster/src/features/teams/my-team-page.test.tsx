@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ContestStatus, ContestType, PlanFeature, TeamIconKey } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, PlanFeature, TeamIconKey } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';

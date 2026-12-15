@@ -1,5 +1,5 @@
 import { Navigate, useParams } from 'react-router';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryListPage } from './contest-entry-list-page';

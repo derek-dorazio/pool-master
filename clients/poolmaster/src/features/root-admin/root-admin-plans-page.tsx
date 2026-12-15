@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { explicitOrderValues, LeaguePlanOrder, type PlanCap, type PlanFeature } from '@poolmaster/shared/domain';
+import { explicitOrderValues, LeaguePlanOrder, type PlanCap, type PlanFeature } from '@poolmaster/contract';
 import {
   DataGrid,
   DateDisplay,

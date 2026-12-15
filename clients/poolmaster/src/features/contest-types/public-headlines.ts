@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 /**
  * The headlines of the signed-out pages, kept together because they are one family (#1613,
  * #1699): the sign-in page opens with one and How to Play closes with the other.

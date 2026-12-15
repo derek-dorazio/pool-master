@@ -1,8 +1,8 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncFindingAction } from '@poolmaster/contract';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import {
   Button,

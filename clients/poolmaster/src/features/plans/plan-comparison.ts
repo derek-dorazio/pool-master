@@ -1,5 +1,5 @@
-import { PlanCap, type PlanFeatureGroup } from '@poolmaster/shared/domain';
-import { enumLabel, enumLine, displayString } from '@poolmaster/shared/display-strings';
+import { PlanCap, type PlanFeatureGroup } from '@poolmaster/contract';
+import { enumLabel, enumLine, displayString } from '@poolmaster/contract/display-strings';
 import type { PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
 import {
   everyPlanIncludes,
