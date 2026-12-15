@@ -120,6 +120,7 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerCode: ProviderCode.BALLDONTLIE,
     providerName: 'BALLDONTLIE',
     providerRowId: 'provider-bdl',
+    providerIsEnabled: true,
     providerId: 'balldontlie',
     ...overrides,
   };

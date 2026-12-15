@@ -22,8 +22,7 @@ export function fakeSportDataProvider(overrides: Partial<SportDataProvider> = {}
   return {
     providerId: 'mock-provider',
     providerCode: ProviderCode.BALLDONTLIE,
-    providerName: 'Mock Provider',
-    servesLeague: jest.fn().mockReturnValue(true),
+    hasReaderFor: jest.fn().mockReturnValue(true),
     getUpcomingEvents: jest.fn().mockResolvedValue([]),
     getEventDetails: jest.fn().mockResolvedValue(null),
     getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', externalEventId: 'evt-ext', rounds: [] } satisfies LiveScoreResult),

@@ -91,7 +91,7 @@ import type { ProviderSyncFindingService, SlotFindingKind } from './provider-syn
 export interface ProviderFindingsCheckOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
   dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
-  registry: Pick<ProviderRegistry, 'all'>;
+  registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** A provider league's (`providerLeagues.id`) quiet window: its Provider row's `quietAfterMinutes`. Zero says never. */
   quietAfterMs: (providerLeagueId: string) => number;
@@ -202,9 +202,8 @@ export class ProviderFindingsCheck {
 
   /** Every league synced here from the job's provider when it runs, each with its provider league's settings. */
   private async leaguesOf(payload: CheckProviderFindingsJobPayload): Promise<CheckedLeague[]> {
-    const running = new Set(this.options.registry.all().map((provider) => provider.providerCode));
-    if (!running.has(payload.providerCode)) return [];
-    // Synced from the job's provider alone: a league another provider syncs is not this job's.
+    if (!this.options.registry.builtCodes().has(payload.providerCode)) return [];
+    // Synced from the job's provider alone, while it is switched on: a league another provider syncs is not this job's.
     return syncedLeagueMappings(await this.options.sportLeagues.findEventSynced(), new Set([payload.providerCode]))
       .map((league) => ({
         ...league,

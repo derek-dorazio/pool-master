@@ -34,12 +34,13 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import { jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { reg } from '../../support/provider-places';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { asPrismaClient } from '../../support/prisma-double';
 import { buildSportEvent } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
@@ -109,7 +110,7 @@ function setup(options: {
     jobs: queue,
     logger: fakeLogger(),
   });
-  const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
+  const runner = new BackgroundJobRunner({ now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,
     handlers: jobHandlers({
@@ -280,7 +281,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   });
 
   it('syncs a game league\'s event by where it is in its provider\'s schedule, read when the job runs (#2182)', async () => {
-    const feedScope = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
+    const feedScope = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
     const { runEventSync, eventSyncJobs } = setup({ feedScope });
 
     await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.SCHEDULE });

@@ -1,6 +1,7 @@
 import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
+import type { ProviderLeagueWithProvider } from './provider-settings';
 
 /**
  * Each provider adapter's own id, by its Provider code (#1997): the key the provider registry and
@@ -60,7 +61,11 @@ export interface SportEventProviderMapping {
  * bowl) asks for none: such an event is read as its whole Season, where the provider can (10h.2d).
  */
 export interface ProviderEventScope {
-  providerLeagueCode: string;
+  /**
+   * The provider league the event's league syncs from, with its provider, as the scope's own read
+   * joined them (#3383): the rows every read of the event works for.
+   */
+  providerLeague: ProviderLeagueWithProvider;
   providerSeasonId: string | null;
   /**
    * The place of each of the event's Season slots a SEASON_PLACE or PROVIDER_CODE mapping names,

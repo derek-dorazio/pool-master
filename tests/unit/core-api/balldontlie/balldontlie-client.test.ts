@@ -3,10 +3,10 @@ import { expect } from '@jest/globals';
 import { JobErrorType } from '@poolmaster/shared/domain';
 import { ProviderRateLimitedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import {
-  BalldontlieClient,
+  BalldontlieCalls,
   BalldontlieContractError,
   BalldontlieRequestError,
-  type BalldontlieClientOptions,
+  type BalldontlieCallsOptions,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { ProviderPayloadRecorder } from '../../../../packages/core-api/src/modules/ingestion/adapters/provider-payload-recorder';
 import { pgaTournamentListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
@@ -43,7 +43,7 @@ function virtualClock() {
 
 function setup(
   replies: Array<Response | Error>,
-  { requestsPerMinute = 60, ...options }: Partial<BalldontlieClientOptions> & { requestsPerMinute?: number } = {},
+  { requestsPerMinute = 60, ...options }: Partial<BalldontlieCallsOptions> & { requestsPerMinute?: number } = {},
 ) {
   const clock = virtualClock();
   const sent: SentRequest[] = [];
@@ -57,16 +57,16 @@ function setup(
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   }) as typeof fetch;
   const payloads = new ProviderPayloadRecorder('balldontlie.request', () => new Date());
-  const client = new BalldontlieClient({
+  const calls = new BalldontlieCalls({
     providerId: BALLDONTLIE_PROVIDER_ID,
-    connection: () => ({ baseUrl: `${BASE_URL}/`, requestsPerMinute }),
     apiKey: 'test-key',
     payloads,
     now: () => new Date(clock.now()),
     sleep: clock.sleep,
     ...options,
   });
-  return { client, sent, clock, payloads, restore: () => { global.fetch = originalFetch; } };
+  const client = calls.clientFor({ baseUrl: `${BASE_URL}/`, requestsPerMinute });
+  return { calls, client, sent, clock, payloads, restore: () => { global.fetch = originalFetch; } };
 }
 
 const page = (ids: number[], nextCursor?: number | null) =>
@@ -111,14 +111,13 @@ describe('BalldontlieClient', () => {
     const harness = setup([Response.json({ data: [] }), Response.json({ data: [] }), Response.json({ data: [] })]);
     restore = harness.restore;
     const waits: number[] = [];
-    const client = new BalldontlieClient({
+    const client = new BalldontlieCalls({
       providerId: BALLDONTLIE_PROVIDER_ID,
-      connection: () => ({ baseUrl: BASE_URL, requestsPerMinute: 60 }),
       apiKey: 'k',
       payloads: harness.payloads,
       now: () => new Date(5_000),
       sleep: (ms) => { waits.push(ms); return Promise.resolve(); },
-    });
+    }).clientFor({ baseUrl: BASE_URL, requestsPerMinute: 60 });
 
     await Promise.all(['/a', '/b', '/c'].map((path) => client.get(path, {}, rowsSchema)));
 
@@ -135,35 +134,30 @@ describe('BalldontlieClient', () => {
     expect(harness.sent[1].at - harness.sent[0].at).toBe(12_000);
   });
 
-  it('refuses a rate limit that is not a whole number of at least one', () => {
-    const payloads = new ProviderPayloadRecorder('balldontlie.request', () => new Date());
-    const connection = (requestsPerMinute: number) => () => ({ baseUrl: BASE_URL, requestsPerMinute });
-    expect(() => new BalldontlieClient({ now: () => new Date(), providerId: BALLDONTLIE_PROVIDER_ID, connection: connection(0), apiKey: 'k', payloads }))
-      .toThrow('balldontlie requestsPerMinute must be a whole number of at least 1, not 0.');
-    expect(() => new BalldontlieClient({ now: () => new Date(), providerId: BALLDONTLIE_PROVIDER_ID, connection: connection(2.5), apiKey: 'k', payloads }))
-      .toThrow('not 2.5');
+  it('refuses a request for a connection whose rate limit is not a whole number of at least one, before anything is sent', async () => {
+    const harness = setup([]);
+    restore = harness.restore;
+
+    await expect(harness.calls.clientFor({ baseUrl: BASE_URL, requestsPerMinute: 0 }).get('/a', {}, rowsSchema))
+      .rejects.toThrow('balldontlie requestsPerMinute must be a whole number of at least 1, not 0.');
+    await expect(harness.calls.clientFor({ baseUrl: BASE_URL, requestsPerMinute: 2.5 }).get('/a', {}, rowsSchema)).rejects.toThrow('not 2.5');
+    expect(harness.sent).toEqual([]);
   });
 
-  it('reads the Provider row\'s base URL and rate for each request, so a Providers page edit reaches the next one', async () => {
-    const harness = setup([Response.json({ data: [] }), Response.json({ data: [] }), Response.json({ data: [] })]);
+  it('sends each read to the base URL of the connection it was handed and paces it by that connection\'s rate, on the task\'s one pace, so a Providers page edit reaches the next read', async () => {
+    const harness = setup([Response.json({ data: [] }), Response.json({ data: [] }), Response.json({ data: [] }), Response.json({ data: [] })]);
     restore = harness.restore;
-    let connection = { baseUrl: BASE_URL, requestsPerMinute: 60 };
-    const client = new BalldontlieClient({
-      providerId: BALLDONTLIE_PROVIDER_ID,
-      connection: () => connection,
-      apiKey: 'k',
-      payloads: harness.payloads,
-      now: () => new Date(harness.clock.now()),
-      sleep: harness.clock.sleep,
-    });
+    const before = harness.calls.clientFor({ baseUrl: BASE_URL, requestsPerMinute: 60 });
+    const after = harness.calls.clientFor({ baseUrl: 'https://other.example.test', requestsPerMinute: 6 });
 
-    await client.get('/a', {}, rowsSchema);
-    await client.get('/b', {}, rowsSchema);
-    connection = { baseUrl: 'https://other.example.test', requestsPerMinute: 6 };
-    await client.get('/c', {}, rowsSchema);
+    await before.get('/a', {}, rowsSchema);
+    await before.get('/b', {}, rowsSchema);
+    await after.get('/c', {}, rowsSchema);
+    await after.get('/d', {}, rowsSchema);
 
-    expect(harness.sent.map((request) => request.url)).toEqual([`${BASE_URL}/a`, `${BASE_URL}/b`, 'https://other.example.test/c']);
-    expect(harness.sent[1].at - harness.sent[0].at).toBe(1_000);
+    expect(harness.sent.map((request) => request.url)).toEqual([`${BASE_URL}/a`, `${BASE_URL}/b`, 'https://other.example.test/c', 'https://other.example.test/d']);
+    // The third's slot was reserved at the old pace; the gap after it is the new one.
+    expect(harness.sent.map((request) => request.at - harness.sent[0].at)).toEqual([0, 1_000, 2_000, 12_000]);
   });
 
   it('takes this task\'s even share of the plan\'s limit: at 60 a minute over two tasks, a request every 2 seconds', async () => {
@@ -374,13 +368,12 @@ describe('BalldontlieClient', () => {
       return Promise.resolve(Response.json({ data: [] }));
     }) as typeof fetch;
     restore = () => { global.fetch = originalFetch; };
-    const client = new BalldontlieClient({
+    const client = new BalldontlieCalls({
       now: () => new Date(),
       providerId: BALLDONTLIE_PROVIDER_ID,
-      connection: () => ({ baseUrl: BASE_URL, requestsPerMinute: 6_000 }),
       apiKey: 'k',
       payloads: new ProviderPayloadRecorder('balldontlie.request', () => new Date()),
-    });
+    }).clientFor({ baseUrl: BASE_URL, requestsPerMinute: 6_000 });
 
     await client.get('/a', {}, rowsSchema);
     await client.get('/b', {}, rowsSchema);

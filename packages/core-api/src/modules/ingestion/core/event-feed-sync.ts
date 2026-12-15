@@ -79,8 +79,9 @@ export interface EventSyncRequest {
   /** The event the sync is about (#2182): what it reads is written into this event and no other. */
   sportEventId: string;
   /**
-   * Where a game league's event is in its provider's schedule (#2182), read from the event's
-   * mappings when the job runs; null for an event its provider knows only by its own id.
+   * Where the event is in its provider's schedule (#2182), with the provider league and provider
+   * rows its reads work for (#3383), read from the event's mappings when the job runs; null for an
+   * event whose league that provider no longer syncs.
    */
   scope: ProviderEventScope | null;
   kinds: EventSyncKind[];
@@ -153,7 +154,7 @@ export class EventFeedSync {
     scope: ProviderEventScope | null = null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Polling live scores for event');
-    const provider = this.providerServing(providerId);
+    const provider = this.registry.forEvent(providerId, scope);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for live score polling');
       return createFailedJob('EVENT_LIVE_SCORES_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
@@ -209,7 +210,7 @@ export class EventFeedSync {
     scope: ProviderEventScope | null = null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Running participant sync for event');
-    const provider = this.providerServing(providerId);
+    const provider = this.registry.forEvent(providerId, scope);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for event participant sync');
       return createFailedJob('EVENT_PARTICIPANTS_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
@@ -316,14 +317,6 @@ export class EventFeedSync {
       durationMs: finished.completedAt.getTime() - startedAt.getTime(),
     }, 'Ingestion job completed');
     return finished;
-  }
-
-  /**
-   * The running provider with this id. The events it is asked about come from leagues whose
-   * selected mapping names it (#2073), so the sport plays no part in finding it.
-   */
-  private providerServing(providerId: string): SportDataProvider | null {
-    return this.registry.bySourceId(providerId);
   }
 }
 

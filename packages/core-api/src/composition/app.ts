@@ -268,11 +268,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // Every sweep and job runs its writes in one unit of work (#3005).
   const jobUnitOfWork = new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
 
-  // The providers come from their rows (#1997): read, and their adapters registered, when the app is ready.
+  // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
   const providerSettings = new ProviderSettingsStore(adapters.providerSettings, app.log);
   const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
-  const providers = providerLookupOf(providerSettings, registry);
+  const providers = providerLookupOf(adapters.providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
   const testDataAllowed = allowsTestData(readAppEnv(edges.env));
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
@@ -1132,7 +1132,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     providerRemap,
     activity,
     providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
-    providerDocuments: buildProviderDocumentService(adapters, { providers: providerSettings, jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
+    providerDocuments: buildProviderDocumentService(adapters, { jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
   app.register(adminOverridesModule, {

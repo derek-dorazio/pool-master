@@ -5,7 +5,7 @@
  * one write: the document and its jobs are stored together or not at all.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderDocumentRepository, ProviderDocumentScope, SportEventRepository } from '@poolmaster/shared/db';
+import type { ProviderDocumentRepository, ProviderDocumentScope, ProviderSettingsRepository, SportEventRepository } from '@poolmaster/shared/db';
 import {
   eventSyncKindsOf,
   isConnectedProvider,
@@ -15,13 +15,12 @@ import {
   type BackgroundJobRequest,
   type JobStart,
   type ProviderLeagueSettings,
-  type ProviderSettings,
+  type ProviderRow,
 } from '@poolmaster/shared/domain';
 import { z } from 'zod';
 import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderDocumentSchema, type ProviderDocument } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
-import type { ProviderSettingsStore } from './provider-settings-store';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../events/league-events-sync-job';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
@@ -76,8 +75,8 @@ export function requireCurrentShapeVersion(header: { kind: ProviderSyncKind; sha
 }
 
 export interface ProviderDocumentServiceDeps {
-  /** The Provider rows as last read, and read once more for a code they lack (`ProviderSettingsStore`). */
-  providers: Pick<ProviderSettingsStore, 'byCode' | 'lookingAgain'>;
+  /** The provider league a document names, read with its provider as the load runs (#3383). */
+  providers: Pick<ProviderSettingsRepository, 'findByCode' | 'findLeagueByCode'>;
   documents: Pick<ProviderDocumentRepository, 'store' | 'findNewest' | 'findSeasonTargets' | 'findEventTargets' | 'findGameTargets'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'queued'>;
@@ -116,11 +115,11 @@ export class ProviderDocumentService {
    * its kind in the leagues it is for.
    */
   async load(document: ProviderDocument, loadedByUserId: string): Promise<ProviderDocumentLoad> {
-    // A league another task added seconds ago is not among the rows held yet: they are read once more before it is called unknown.
-    const leagueOf = (rows: ProviderSettings | undefined) => rows?.leagues.find((each) => each.code === document.providerLeagueCode);
-    const league = await this.deps.providers.lookingAgain(() => leagueOf(this.deps.providers.byCode(document.providerCode)));
-    const provider = this.deps.providers.byCode(document.providerCode);
-    if (provider === undefined) throw new ProviderDocumentError(`There is no provider ${document.providerCode}.`, 'PROVIDER_NOT_FOUND');
+    // The league and its provider as they are now (#3383): one read, and a second only to say which of the two is missing.
+    const found = await this.deps.providers.findLeagueByCode(document.providerCode, document.providerLeagueCode);
+    const provider = found?.provider ?? await this.deps.providers.findByCode(document.providerCode);
+    const league = found?.league;
+    if (provider === null) throw new ProviderDocumentError(`There is no provider ${document.providerCode}.`, 'PROVIDER_NOT_FOUND');
     if (isTestDataProvider(provider) && !this.deps.allowsTestData) {
       this.deps.logger?.warn({ action: 'ingestion.providerDocument.testDataRefused', providerCode: provider.code, kind: document.kind }, 'Refused a test data document where test data is not allowed');
       throw new ProviderDocumentError('This environment allows no test data, so no test data document can be loaded here.', 'TEST_DATA_NOT_ALLOWED');
@@ -155,7 +154,7 @@ export class ProviderDocumentService {
   }
 
   /** The sync jobs of the document's kind, one for each Season or event it is for, and the leagues it is for. */
-  private async syncJobs(document: ProviderDocument, provider: ProviderSettings, league: ProviderLeagueSettings, start: JobStart): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[] }> {
+  private async syncJobs(document: ProviderDocument, provider: ProviderRow, league: ProviderLeagueSettings, start: JobStart): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[] }> {
     const options = { start, providerCode: provider.code };
     const of = `${provider.name} ${league.name}`;
     switch (document.kind) {

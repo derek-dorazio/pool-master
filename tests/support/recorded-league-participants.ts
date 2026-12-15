@@ -1,6 +1,7 @@
 import type { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import type { ProviderParticipant } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { balldontlieLeague } from './balldontlie-provider-rows';
 
 /**
  * A league's teams as its participants sync reads them (#2843, #2907): the real BALLDONTLIE
@@ -24,11 +25,9 @@ export async function participantsOfRecording(
   try {
     const adapter = new BalldontlieAdapter({
       now: () => new Date(),
-      connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
       apiKey: 'test-api-key',
-      leagues: [league],
     });
-    return await adapter.getLeagueParticipants(league.sport, { providerLeagueCode: league.code, providerSeasonId: RECORDED_SEASON_ID });
+    return await adapter.getLeagueParticipants(league.sport, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }), providerSeasonId: RECORDED_SEASON_ID });
   } finally {
     global.fetch = originalFetch;
   }

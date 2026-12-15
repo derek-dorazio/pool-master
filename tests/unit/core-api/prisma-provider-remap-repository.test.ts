@@ -4,23 +4,18 @@
  * and which confirmed slot games still need copying. The queries themselves, and their counts,
  * are the integration suite's (`provider-remap.integration.ts`); here the reads are a double.
  */
-import { ProviderCode, ProviderSyncFindingReason, Sport } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingReason, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import type { RemapProviderMapping } from '@poolmaster/shared/db';
 import { asPrismaClient } from '../../support/prisma-double';
-import { selectedMappingRow } from '../../support/selected-mapping';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedMappingOf, feedMappingRow } from '../../support/selected-mapping';
 
 function mapping(id: string, providerRowId: string): RemapProviderMapping {
+  const providerLeague = balldontlieLeague(id, { id: `${id}-league`, name: id.toUpperCase(), sport: Sport.FOOTBALL });
   return {
-    id,
-    providerLeagueId: `${id}-league`,
-    providerLeagueCode: id,
-    providerLeagueName: id.toUpperCase(),
-    providerCode: ProviderCode.BALLDONTLIE,
-    providerName: 'BALLDONTLIE',
-    providerId: 'balldontlie',
+    ...feedMappingOf({ provider: { ...providerLeague.provider, id: providerRowId }, league: providerLeague.league }, id),
     sportLeagueId: 'league-1',
-    providerRowId,
     sportLeague: { name: 'Football', sport: Sport.FOOTBALL, timeZone: 'America/New_York' },
   };
 }
@@ -223,13 +218,13 @@ describe('PrismaProviderRemapRepository mapping reads', () => {
     const row = {
       sportLeagueId: 'league-1',
       sportLeague: { name: 'Football', timeZone: 'America/New_York', sport: { sport: Sport.FOOTBALL } },
-      ...selectedMappingRow({ provider: { id: 'provider-b', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE' }, league: { id: 'to-league', code: 'ncaaf', name: 'NCAAF', statCorrectionHours: 120 } }, 'to'),
+      ...feedMappingRow(TO.providerLeague, 'to'),
     };
     const findFirst = jest.fn().mockResolvedValueOnce(row).mockResolvedValueOnce(null);
     const repository = new PrismaProviderRemapRepository(asPrismaClient({ sportLeagueProviderMapping: { findFirst } }));
 
     await expect(repository.findMappingOfProviderLeague('league-1', 'to-league')).resolves.toMatchObject({
-      id: 'to', providerLeagueCode: 'ncaaf', sportLeagueId: 'league-1', providerRowId: 'provider-b',
+      id: 'to', providerLeagueCode: 'to', sportLeagueId: 'league-1', providerRowId: 'provider-b', providerIsEnabled: true, providerLeague: TO.providerLeague,
       sportLeague: { name: 'Football', sport: Sport.FOOTBALL, timeZone: 'America/New_York' },
     });
     await expect(repository.findMapping('league-1', 'nope')).resolves.toBeNull();

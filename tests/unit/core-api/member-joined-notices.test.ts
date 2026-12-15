@@ -10,7 +10,7 @@ import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { emailServiceInto } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
@@ -62,7 +62,7 @@ describe('MemberJoinedNotices', () => {
      */
     const sweep = async (now: Date): Promise<void> => {
       await service.queueDue(now);
-      await new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
+      await new BackgroundJobRunner({ now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({ LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(service) }),

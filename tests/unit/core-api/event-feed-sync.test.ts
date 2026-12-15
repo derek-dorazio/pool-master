@@ -21,6 +21,7 @@ import type {
 import { EventGrouping, ProviderCode, SportEventParticipantStatus, ProviderEventIdKind, ProviderSeasonType } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { reg } from '../../support/provider-places';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -55,14 +56,9 @@ function emptyLiveScorePersistenceResult() {
   };
 }
 
-/**
- * A real `ProviderRegistry` running this provider (or none), with `all` spied on so a test can
- * count the scheduler's reads of it; the lookups are the registry's own.
- */
+/** A real `ProviderRegistry` with this provider's adapter built (or none); the lookups are the registry's own. */
 function createMockRegistry(provider: SportDataProvider | null): ProviderRegistry {
-  const registry = registryWith(provider);
-  jest.spyOn(registry, 'all');
-  return registry;
+  return registryWith(provider);
 }
 
 class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPayloadDiagnostics {
@@ -70,7 +66,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
   readonly providerName = 'Deferred Provider';
   readonly providerCode = ProviderCode.BALLDONTLIE;
 
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
   private readonly captureStorage = new AsyncLocalStorage<ProviderPayloadCapture[]>();
@@ -163,7 +159,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
 
 
 /** A game league's event's place in its provider's schedule (#2182). */
-const WEEK_SCOPE = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
+const WEEK_SCOPE = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
 
 describe('EventFeedSync', () => {
   let mockProvider: SportDataProvider;

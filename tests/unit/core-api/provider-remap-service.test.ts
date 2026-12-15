@@ -5,13 +5,26 @@
 import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, Sport, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedMappingOf } from '../../support/selected-mapping';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 
-const CURRENT: RemapProviderMapping = { id: 'mapping-old', sportLeagueId: 'nfl', providerRowId: 'provider-old', providerId: 'old-feed', providerCode: ProviderCode.BALLDONTLIE, providerName: 'Old Feed', providerLeagueId: 'pl-old', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', sportLeague: { name: 'NFL', sport: Sport.FOOTBALL, timeZone: 'America/New_York' } };
-const NEXT: RemapProviderMapping = { ...CURRENT, id: 'mapping-new', providerRowId: 'provider-new', providerId: 'new-feed', providerName: 'New Feed', providerLeagueId: 'pl-new', providerLeagueCode: 'NFL' };
+/** A mapping to a provider league of this code and id, under the Provider row and feed id named. */
+function remapMapping(id: string, league: { id: string; code: string }, provider: { id: string; sourceId: string; name: string }): RemapProviderMapping {
+  const providerLeague = balldontlieLeague(league.code, { id: league.id, name: 'NFL', sport: Sport.FOOTBALL });
+  return {
+    ...feedMappingOf({ provider: { ...providerLeague.provider, id: provider.id, name: provider.name }, league: providerLeague.league }, id),
+    providerId: provider.sourceId,
+    sportLeagueId: 'nfl',
+    sportLeague: { name: 'NFL', sport: Sport.FOOTBALL, timeZone: 'America/New_York' },
+  };
+}
+
+const CURRENT = remapMapping('mapping-old', { id: 'pl-old', code: 'nfl' }, { id: 'provider-old', sourceId: 'old-feed', name: 'Old Feed' });
+const NEXT = remapMapping('mapping-new', { id: 'pl-new', code: 'NFL' }, { id: 'provider-new', sourceId: 'new-feed', name: 'New Feed' });
 
 /** Another provider league of the current provider: its game, event and player ids are the same ones. */
-const SAME_PROVIDER: RemapProviderMapping = { ...CURRENT, id: 'mapping-same', providerLeagueId: 'pl-other', providerLeagueCode: 'nfl-alt' };
+const SAME_PROVIDER = remapMapping('mapping-same', { id: 'pl-other', code: 'nfl-alt' }, { id: 'provider-old', sourceId: 'old-feed', name: 'Old Feed' });
 
 const RUN_STARTED = new Date('2026-12-04T12:00:00Z');
 

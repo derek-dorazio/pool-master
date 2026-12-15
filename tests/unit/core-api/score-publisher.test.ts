@@ -235,7 +235,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
   });
 
   describe('a completed event within its correction window (#2640)', () => {
-    const PROVIDER_LEAGUE = { provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'pl-pga', code: 'PGA', name: 'PGA TOUR', statCorrectionHours: 72 } } as const;
+    const PROVIDER_LEAGUE = { provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true }, league: { id: 'pl-pga', code: 'PGA', name: 'PGA TOUR', statCorrectionHours: 72 } } as const;
     const NOW = new Date('2026-12-07T09:00:00.000Z');
     const completedEnded = (hoursAgo: number) => storedEvent({
       id: 'evt-1', status: 'COMPLETED', endDate: new Date(NOW.getTime() - hoursAgo * 3_600_000),

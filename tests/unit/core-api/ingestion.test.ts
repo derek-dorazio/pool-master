@@ -12,6 +12,7 @@ import type {
   SportDataProvider,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderCode } from '@poolmaster/shared/domain';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { thrownBy } from '../../support/narrow';
 
@@ -23,8 +24,7 @@ function createMockProvider(overrides: Partial<SportDataProvider> = {}): SportDa
   return {
     providerId: 'mock-provider',
     providerCode: ProviderCode.BALLDONTLIE,
-    providerName: 'Mock Provider',
-    servesLeague: jest.fn().mockReturnValue(true),
+    hasReaderFor: jest.fn().mockReturnValue(true),
     getUpcomingEvents: jest.fn().mockResolvedValue([]),
     getEventDetails: jest.fn().mockResolvedValue(null),
     getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', externalEventId: 'evt-ext', rounds: [] } satisfies LiveScoreResult),
@@ -67,8 +67,8 @@ function emptyLiveScorePersistenceResult() {
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
 
 /** A sport league whose selected mapping names the provider with this code. */
-function leagueSyncedFrom(name: string, providerCode: ProviderCode) {
-  return { name, selectedProviderMapping: { providerCode, providerName: `${providerCode} feed`, providerLeagueCode: name.toLowerCase() } };
+function leagueSyncedFrom(name: string, providerCode: ProviderCode, providerIsEnabled = true) {
+  return { name, selectedProviderMapping: { providerCode, providerName: `${providerCode} feed`, providerIsEnabled, providerLeagueCode: name.toLowerCase() } };
 }
 
 describe('ProviderRegistry', () => {
@@ -86,7 +86,7 @@ describe('ProviderRegistry', () => {
     expect(registry.bySourceId('balldontlie')).toBe(provider);
     expect(registry.byCode(OTHER_PROVIDER)).toBeNull();
     expect(registry.bySourceId('nonexistent')).toBeNull();
-    expect(registry.all()).toEqual([provider]);
+    expect(registry.builtCodes()).toEqual(new Set([ProviderCode.BALLDONTLIE]));
   });
 
   it('replaces a Provider\'s earlier adapter, which its old feed id no longer finds', () => {
@@ -97,7 +97,7 @@ describe('ProviderRegistry', () => {
 
     expect(registry.byCode(ProviderCode.BALLDONTLIE)).toBe(second);
     expect(registry.bySourceId('feed-v1')).toBeNull();
-    expect(registry.all()).toEqual([second]);
+    expect(registry.builtCodes()).toEqual(new Set([ProviderCode.BALLDONTLIE]));
   });
 
   it('resolves a sport league to the provider its selected mapping names, with that mapping', () => {
@@ -134,10 +134,43 @@ describe('ProviderRegistry', () => {
     expect(refusal).toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
   });
 
-  it('refuses a league whose selected provider is not running here (404 PROVIDER_NOT_FOUND)', () => {
+  it('refuses a league whose selected provider has no adapter built here (404 PROVIDER_NOT_FOUND)', () => {
     registry.register(createMockProvider());
 
     expect(thrownBy(() => registry.forLeague(leagueSyncedFrom('EPL', OTHER_PROVIDER)))).toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('refuses a league whose mapping read its provider as switched off, though the adapter is built (404 PROVIDER_NOT_FOUND)', () => {
+    registry.register(createMockProvider());
+
+    expect(thrownBy(() => registry.forLeague(leagueSyncedFrom('NBA', ProviderCode.BALLDONTLIE, false)))).toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('answers a provider as running only while the row the caller read is switched on and its adapter is built', () => {
+    const provider = createMockProvider();
+    registry.register(provider);
+
+    expect(registry.running({ code: ProviderCode.BALLDONTLIE, isEnabled: true })).toBe(provider);
+    expect(registry.running({ code: ProviderCode.BALLDONTLIE, isEnabled: false })).toBeNull();
+    expect(registry.running({ code: OTHER_PROVIDER, isEnabled: true })).toBeNull();
+  });
+
+  it('gives an event the adapter of its feed scope\'s provider while that row is switched on, and none once it is switched off', () => {
+    const provider = createMockProvider({ providerId: 'balldontlie' });
+    registry.register(provider);
+    const on = { providerLeague: balldontlieLeague('nba') };
+    const off = { providerLeague: { ...on.providerLeague, provider: { ...on.providerLeague.provider, isEnabled: false } } };
+
+    expect(registry.forEvent('balldontlie', on)).toBe(provider);
+    expect(registry.forEvent('balldontlie', off)).toBeNull();
+  });
+
+  it('gives an event with no feed scope the adapter built for the provider id its feed carries', () => {
+    const provider = createMockProvider({ providerId: 'balldontlie' });
+    registry.register(provider);
+
+    expect(registry.forEvent('balldontlie', null)).toBe(provider);
+    expect(registry.forEvent('unknown-feed', null)).toBeNull();
   });
 });
 
