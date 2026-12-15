@@ -200,9 +200,6 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       SEASON_SLOT_FOUND_UNPLAYED: [],
       SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [],
-      GAME_PLAYER_STATS_CHANGED: [
-        'score-changed-game-players',
-      ],
       GAME_PLAYER_SCORES_WRITTEN: [
         'rate-league-on-scores-written',
         'rebuild-leaderboards-for-scored-games',
@@ -391,55 +388,6 @@ describe('PARTICIPANT_PROVIDER_MAPPED handlers', () => {
 });
 
 describe('Status bubbling handlers (#2013)', () => {
-  it('a box score change queues one scoring job per event, naming that event\'s changed Games in a fixed order', async () => {
-    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
-    const changed = {
-      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
-      sportLeagueId: 'league-nfl',
-      events: [
-        { sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-a'], finalBoxScoreGameIds: [] },
-        { sportEventId: 'event-2', sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: [] },
-      ],
-    } as const;
-
-    expect(await score.jobs(changed, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
-      expect.objectContaining({
-        type: BackgroundJobType.SCORE_GAME_PLAYERS,
-        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-a', 'game-b'], finalBoxScoreGameIds: [] },
-      }),
-    ]);
-  });
-
-  it('a Game read for the first time since its final is scored and named to be marked final, even when its box score did not change', async () => {
-    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
-    const finalRead = {
-      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
-      sportLeagueId: 'league-nfl',
-      events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b'], finalBoxScoreGameIds: ['game-c', 'game-b'] }],
-    } as const;
-
-    expect(await score.jobs(finalRead, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
-      expect.objectContaining({
-        type: BackgroundJobType.SCORE_GAME_PLAYERS,
-        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-c'], finalBoxScoreGameIds: ['game-b', 'game-c'] },
-      }),
-    ]);
-  });
-
-  it('the same Games of an event asked to be scored twice share one dedupe key, so a box score read again before its scoring job runs queues none, while other Games or another final read get a key of their own', async () => {
-    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
-    const keyOf = async (sportEventRoundMatchGameIds: readonly string[], finalBoxScoreGameIds: readonly string[]) => {
-      const [job] = await score.jobs({ type: DomainEventType.GAME_PLAYER_STATS_CHANGED, sportLeagueId: 'league-nfl', events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds, finalBoxScoreGameIds }] }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-      return job.dedupeKey;
-    };
-
-    const first = await keyOf(['game-a', 'game-b'], ['game-a']);
-    expect(first).toMatch(/^SCORE_GAME_PLAYERS:event-1:[0-9a-f]{64}$/);
-    expect(await keyOf(['game-b', 'game-a'], ['game-a'])).toBe(first);
-    expect(await keyOf(['game-a'], ['game-a'])).not.toBe(first);
-    expect(await keyOf(['game-a', 'game-b'], [])).not.toBe(first);
-  });
-
   it('a slot that starts or finishes takes no contest live: contests go live at their locks, whatever the feed calls the slot (#3078)', () => {
     expect(DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED.flatMap((candidate) => candidate.queues)).not.toContain(BackgroundJobType.ACTIVATE_EVENT_CONTESTS);
   });
@@ -507,9 +455,19 @@ describe('Player rating handlers (#2028)', () => {
     expect(scoreUnscored.when?.(written([]))).toBe(false);
     expect(await scoreUnscored.jobs(written([{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g2', 'g1'] }, { sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] }]), context()))
       .toEqual([
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'], finalBoxScoreGameIds: [] } }),
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'], finalBoxScoreGameIds: [] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] } }),
       ]);
+  });
+
+  it('the same Games of an event asked to be scored twice share one dedupe key, so a second rating run before the scoring job runs queues none, while other Games get a key of their own', async () => {
+    const written = (sportEventRoundMatchGameIds: string[]) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds }], missingHistoryProviderCode: null, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
+    const keyOf = async (sportEventRoundMatchGameIds: string[]) => (await scoreUnscored.jobs(written(sportEventRoundMatchGameIds), context()))[0]?.dedupeKey;
+
+    const first = await keyOf(['game-a', 'game-b']);
+    expect(first).toMatch(/^SCORE_GAME_PLAYERS:event-1:[0-9a-f]{64}$/);
+    expect(await keyOf(['game-b', 'game-a'])).toBe(first);
+    expect(await keyOf(['game-a'])).not.toBe(first);
   });
 });
 
@@ -1007,7 +965,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_LOCKS_MOVED` | `recheck-event-reminders-for-moved-locks` | `RECHECK_EVENT_REMINDERS` |',
       '| `SEASON_SLOT_FOUND_UNPLAYED` | none | none |',
       '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | none | none |',
-      '| `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rate-league-on-scores-written` | `RATE_LEAGUE_PLAYERS` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rebuild-leaderboards-for-scored-games` | `REBUILD_LEADERBOARDS` |',
       '| `PLAYER_FIELD_ROWS_WRITTEN` | `rate-league-on-player-field-rows` | `RATE_LEAGUE_PLAYERS` |',
@@ -1026,7 +983,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_WINDOW_SET: [], SPORT_EVENTS_CREATED: [], CONTEST_LOCKS_MOVED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_WINDOW_SET: [], SPORT_EVENTS_CREATED: [], CONTEST_LOCKS_MOVED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

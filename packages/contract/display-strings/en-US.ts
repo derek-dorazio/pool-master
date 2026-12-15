@@ -1009,7 +1009,7 @@ export const enUS = {
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
       YEAR_IN_REVIEW_EMAILS: 'Year in review emails',
       VOID_UNPLAYED_GAME_PICKS: 'Picks on postponed or moved games voided',
-      SCORE_GAME_PLAYERS: 'Players scored from box scores',
+      SCORE_GAME_PLAYERS: 'Players scored again for ratings',
       SYNC_EVENT_BOX_SCORES: 'Box scores',
       RATE_LEAGUE_PLAYERS: 'Player ratings',
       BACKFILL_RATING_BOX_SCORES: 'Box scores for player ratings',
