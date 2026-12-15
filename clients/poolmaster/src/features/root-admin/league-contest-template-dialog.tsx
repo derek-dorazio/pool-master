@@ -6,6 +6,7 @@ import { updateContestConfigTemplate, type ContestConfigTemplateDto } from '@/li
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
+import { contestTemplateReads } from '@/features/contests/use-active-contest-templates-query';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import { templateCoversLabel } from './league-contest-template-covers';
 import { contestTemplateUpdateBody, contestTemplateValuesOf, type TemplateValues } from './league-contest-template-form';
@@ -27,7 +28,7 @@ export function LeagueContestTemplateDialog({ onClose, template }: { onClose: ()
       const response = await updateContestConfigTemplate({ path: { templateId: template.id }, body: contestTemplateUpdateBody(current, values) });
       return response.data.template;
     },
-    invalidates: [QueryKeys.contestConfigTemplates.all],
+    invalidates: [...contestTemplateReads(), QueryKeys.rootAdmin.manageSport.contestTemplates],
     onSuccess: () => {
       showToast({ title: `Saved ${template.name}`, tone: 'success' });
       dialog.saved();
