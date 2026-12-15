@@ -10,7 +10,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo } from '@poolmaster/shared/domain';
-import { createGames, createMatches, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
+import { createGames, createMatches, createSideResults, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -204,18 +204,16 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
   await tx.sportEventRoundMatchGameSideResult.deleteMany({
     where: { sportEventRoundMatchGameId: { in: rounds.map(({ match }) => match.gameId) }, sportEventRoundMatchSideId: { in: results.map((result) => result.sideId) } },
   });
-  await tx.sportEventRoundMatchGameSideResult.createMany({
-    data: results.map(({ match, side, sideId }) => ({
-      sportEventRoundMatchId: match.id,
-      sportEventRoundMatchGameId: match.gameId,
-      sportEventRoundMatchSideId: sideId,
-      homeAway: HomeAway.NONE,
-      score: side.score,
-      scoreToPar: side.scoreToPar,
-      periodsCompleted: side.periodsCompleted,
-      position: side.position,
-      startPosition: side.startPosition,
-      status: side.status,
-    })),
-  });
+  await createSideResults(tx, results.map(({ match, side, sideId }) => ({
+    sportEventRoundMatchId: match.id,
+    sportEventRoundMatchGameId: match.gameId,
+    sportEventRoundMatchSideId: sideId,
+    homeAway: HomeAway.NONE,
+    score: side.score,
+    scoreToPar: side.scoreToPar,
+    periodsCompleted: side.periodsCompleted,
+    position: side.position,
+    startPosition: side.startPosition,
+    status: side.status,
+  })));
 }
