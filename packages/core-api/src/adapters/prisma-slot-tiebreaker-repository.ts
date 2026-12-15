@@ -6,7 +6,7 @@
 
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import { gameKickoffOf, MatchStatus, SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository {
@@ -85,16 +85,28 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
     }));
   }
 
-  async saveTiebreakerGames(writes: readonly SlotTiebreakerWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
-    if (writes.length === 0) return;
-    await this.prisma.$transaction([
-      // poolmaster-allow-query-in-loop: one event's slots, each row its own value (waits on #2836)
-      ...writes.map(({ sportEventSlotId, tiebreakerGameId, chosen }) => this.prisma.sportEventSlot.update({
-        where: { id: sportEventSlotId },
-        data: { tiebreakerGameId, tiebreakerGameChosenAt: chosen?.at ?? null, tiebreakerGameChosenByUserId: chosen?.byUserId ?? null },
-      })),
-      ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
-    ]);
+  async saveTiebreakerGames<W extends SlotTiebreakerWrite>(
+    writes: readonly W[],
+    followUps: (written: readonly W[]) => Promise<readonly BackgroundJobRequest[]>,
+  ): Promise<W[]> {
+    if (writes.length === 0) return [];
+    return this.prisma.$transaction(async (tx) => {
+      const written: W[] = [];
+      for (const write of writes) {
+        // poolmaster-allow-query-in-loop: one event's slots, each row its own value and guard (waits on #2836)
+        const { count } = await tx.sportEventSlot.updateMany({
+          // A rule's write lands only while the slot holds what the rule read (#3401): a root
+          // admin's choice, or another run's write, made since is left as it is.
+          where: write.chosen === null
+            ? { id: write.sportEventSlotId, tiebreakerGameId: write.read.tiebreakerGameId, tiebreakerGameChosenAt: write.read.chosenAt }
+            : { id: write.sportEventSlotId },
+          data: { tiebreakerGameId: write.tiebreakerGameId, tiebreakerGameChosenAt: write.chosen?.at ?? null, tiebreakerGameChosenByUserId: write.chosen?.byUserId ?? null },
+        });
+        if (count === 1) written.push(write);
+      }
+      if (written.length > 0) await insertBackgroundJobs(tx, await followUps(written));
+      return written;
+    });
   }
 }
 

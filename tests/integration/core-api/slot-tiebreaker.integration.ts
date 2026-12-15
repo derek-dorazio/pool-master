@@ -212,6 +212,32 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(statements.filter((statement) => statement.sql.includes('contest_entr'))).toEqual([]);
   });
 
+  it('keeps a root admin\'s choice made after a refresh read the slot and before it wrote, so the rule\'s write is skipped and the admin\'s game and name stand', async () => {
+    const { event, gameOf, slot } = await week();
+    const admin = await rootAdmin();
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+    // The race, made to happen every time: the refresh reads the slot with no game chosen, then a
+    // root admin's choice commits, then the refresh writes what the rule chose.
+    const racing = new SlotTiebreakerService({
+      slots: {
+        findBySportEvents: async (sportEventIds) => {
+          const read = await slots.findBySportEvents(sportEventIds);
+          await service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id);
+          return read;
+        },
+        saveTiebreakerGames: (writes, followUps) => slots.saveTiebreakerGames(writes, followUps),
+      },
+      findings: integrationSyncFindings(),
+      domainEvents: testDomainEvents(),
+      now: () => SATURDAY,
+    });
+    const result = await racing.refresh([event.id]);
+
+    const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } });
+    expect(stored).toEqual({ tiebreakerGameId: gameOf(1), tiebreakerGameChosenByUserId: admin.id });
+    expect(result).toEqual({ changedCount: 0, replacedCount: 0 });
+  });
+
   it('leaves a root admin\'s choice alone on a schedule change while it has not started', async () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     const tiebreakers = service(new Date('2027-01-10T12:00:00.000Z'));
