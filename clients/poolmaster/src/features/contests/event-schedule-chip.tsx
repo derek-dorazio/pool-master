@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { MatchStatus, type SportEventStatus } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { MatchStatus, type SportEventStatus } from '@poolmaster/contract';
 import { Chip } from '@/features/shared/ui';
 
 /**

@@ -1,5 +1,5 @@
-import { displayString, sportWord } from '@poolmaster/shared/display-strings';
-import type { ContestType, Sport } from '@poolmaster/shared/domain';
+import { displayString, sportWord } from '@poolmaster/contract/display-strings';
+import type { ContestType, Sport } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
 import { cn } from '@/features/shared/ui';
 

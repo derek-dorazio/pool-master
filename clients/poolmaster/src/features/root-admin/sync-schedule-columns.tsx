@@ -1,5 +1,5 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { SYNC_SEASON_STATES, type SyncScheduleRow } from './sync-schedule-rows';
 
 const columnHelper = createColumnHelper<SyncScheduleRow>();

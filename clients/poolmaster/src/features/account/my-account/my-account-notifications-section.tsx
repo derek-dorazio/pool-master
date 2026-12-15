@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import type { OptionalEmailCategory } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import type { OptionalEmailCategory } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { updateUserEmailPreference } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';

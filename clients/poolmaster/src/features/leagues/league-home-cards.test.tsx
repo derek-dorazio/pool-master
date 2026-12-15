@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
 import { buildContestResult } from '@/features/championships/test/fixtures';

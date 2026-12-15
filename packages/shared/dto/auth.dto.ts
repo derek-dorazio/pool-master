@@ -8,7 +8,7 @@ import { UserDtoSchema } from './users.dto';
 
 // --- Requests ---
 
-export const RegisterRequestSchema = z.object({
+const RegisterRequestSchema = z.object({
   username: UsernameInputSchema
     .describe('Unique login identifier for the account. This may be email-shaped, but it remains distinct from the contact email field.'),
   email: EmailInputSchema.describe('Primary contact email address for the user account.'),
@@ -28,7 +28,7 @@ export const RegisterRequestSchema = z.object({
 }).describe('Create-account payload for a new username/email/password user.');
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
-export const LoginRequestSchema = z.object({
+const LoginRequestSchema = z.object({
   identifier: AccountIdentifierInputSchema
     .describe('Username or email used to sign in to an existing account: as long as the longest email or username an account can have.'),
   password: z.string().describe('Existing password for the account.'),
@@ -63,7 +63,7 @@ export const PASSWORD_RESET_LINK_MINUTES = 10;
  */
 export const EMAIL_CHANGE_UNDO_LINK_DAYS = 7;
 
-export const PasswordResetRequestSchema = z.object({
+const PasswordResetRequestSchema = z.object({
   identifier: AccountIdentifierInputSchema
     .toLowerCase()
     .describe('Email or username of the account to reset, matched the same way as sign in, with the same length limit.'),
@@ -80,7 +80,7 @@ export const PasswordResetRequestedResponseSchema = z.object({
 }).describe('The answer to a password reset request, the same whether or not an account matched.');
 export type PasswordResetRequestedResponse = z.infer<typeof PasswordResetRequestedResponseSchema>;
 
-export const PasswordResetConfirmRequestSchema = z.object({
+const PasswordResetConfirmRequestSchema = z.object({
   token: z
     .string()
     .min(1)

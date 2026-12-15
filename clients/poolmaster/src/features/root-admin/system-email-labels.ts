@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { EmailAudience, EmailTemplateKey, type LeaguePlan } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { EmailAudience, EmailTemplateKey, type LeaguePlan } from '@poolmaster/contract';
 
 export type SystemEmailLabel = {
   audience: EmailAudience;

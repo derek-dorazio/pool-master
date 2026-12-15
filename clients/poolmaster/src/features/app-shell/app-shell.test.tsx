@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PRODUCT_NAME } from '@poolmaster/shared/domain';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { AppShell } from './app-shell';
 

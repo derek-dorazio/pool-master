@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PRODUCT_NAME } from '@poolmaster/shared/domain';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { LeaguePaymentsSection, MyPaymentsSection } from './payment-history-sections';
 

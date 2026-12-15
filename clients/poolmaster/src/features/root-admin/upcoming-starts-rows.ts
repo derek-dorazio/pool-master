@@ -1,5 +1,5 @@
-import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { StartWatchState } from '@poolmaster/shared/domain';
+import { eventNameLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { StartWatchState } from '@poolmaster/contract';
 import type { DataGridRowTone, StatusBadgeProps } from '@/features/shared/ui';
 import type { UpcomingStartsResponse } from '@/lib/api';
 

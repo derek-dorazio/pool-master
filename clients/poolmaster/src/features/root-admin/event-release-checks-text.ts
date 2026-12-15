@@ -1,5 +1,5 @@
-import { enumLabel, tierLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, ReleaseCheckKey, SportEventReleaseAtKind } from '@poolmaster/shared/domain';
+import { enumLabel, tierLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, ReleaseCheckKey, SportEventReleaseAtKind } from '@poolmaster/contract';
 import { formatDateTimeDisplay, type DisplayPreferences } from '@/features/shared/ui';
 import type { ReleaseCheckDto, SportEventOverviewDto } from '@/lib/api';
 import { plural } from '@/lib/plural';

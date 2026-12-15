@@ -6,7 +6,12 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ScoringDefinition } from '@poolmaster/contract';
-import { ContestScoringSettingsSchema, CorrectPickSettingsSchema } from '../domain/contest-scoring';
+import {
+  ContestScoringSettingsSchema,
+  CorrectPickSettingsSchema,
+  FinishPositionPointsSettingsSchema,
+  KnockoutRoundPointsSettingsSchema,
+} from '../domain/contest-scoring';
 
 export const ContestScoringDtoSchema = z.union([
   ContestScoringSettingsSchema,
@@ -34,3 +39,8 @@ export type ContestScoringBoundsDto = z.infer<typeof ContestScoringBoundsDtoSche
 
 registerSchema('ContestScoringDto', ContestScoringDtoSchema);
 registerSchema('ContestScoringBoundsDto', ContestScoringBoundsDtoSchema);
+
+// The scoring settings a form edits, named so it reads their bounds from the generated schemas (#3162 D3).
+registerSchema('FinishPositionPointsSettings', FinishPositionPointsSettingsSchema);
+registerSchema('KnockoutRoundPointsSettings', KnockoutRoundPointsSettingsSchema);
+registerSchema('CorrectPickSettings', CorrectPickSettingsSchema);

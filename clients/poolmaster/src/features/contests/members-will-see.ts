@@ -1,11 +1,5 @@
-import {
-  type ContestScoring,
-  type ContestScoringRequest,
-  type ContestTierCounts,
-  type SportNoun,
-  formatContestRules,
-  formatEntriesPerTeamSentence,
-} from '@poolmaster/shared/domain';
+import { type ContestScoring, type ContestScoringRequest } from '@poolmaster/shared/domain';
+import { type ContestTierCounts, type SportNoun, formatContestRules, formatEntriesPerTeamSentence } from '@poolmaster/contract';
 import type { ContestRulesDraft } from './contest-rules-form';
 import { scoringSettingsUiFor } from './contest-scoring-settings';
 

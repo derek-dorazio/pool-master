@@ -1,9 +1,5 @@
-import {
-  type ParticipantScoringDefinitionId,
-  ScoringDefinition,
-  ScoringFamily,
-  type SportLeagueDefinition,
-} from '@poolmaster/shared/domain';
+import type { ParticipantScoringDefinitionId } from '@/lib/api';
+import { ScoringDefinition, ScoringFamily } from '@poolmaster/contract';
 import { compositeTotalUi } from './composite-total';
 import { finishPositionUi } from './finish-position';
 import { headToHeadUi } from './head-to-head';
@@ -36,7 +32,7 @@ const SCORING_DEFINITION_UI: Readonly<Partial<Record<ParticipantScoringDefinitio
 /** The leaderboard for a contest: its scoring definition's own where it has one, else its event's family's. */
 export function getLeaderboardUi(
   scoringDefinitionId: ParticipantScoringDefinitionId,
-  definition: Pick<SportLeagueDefinition, 'scoringFamily'>,
+  definition: { scoringFamily: ScoringFamily },
 ): ScoringFamilyUi {
   return SCORING_DEFINITION_UI[scoringDefinitionId] ?? SCORING_FAMILY_UI[definition.scoringFamily];
 }

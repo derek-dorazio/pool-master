@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { type Sport, sportVocabulary } from '@poolmaster/contract';
 import type { PageLinkTab } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
 import { isAtOrUnder } from '@/lib/route-paths';

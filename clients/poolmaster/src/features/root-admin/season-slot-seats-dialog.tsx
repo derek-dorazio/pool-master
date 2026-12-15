@@ -1,6 +1,6 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
+import { ProviderPlayoffSeeds } from '@poolmaster/contract';
 import { loadSeasonSlotProviderSeeds, setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
 import { Button, FormField, FormModal, Input, Select, Text } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';

@@ -1,7 +1,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
@@ -290,7 +291,7 @@ describe('BALLDONTLIE webhook receiver', () => {
 
     for (const answer of answers) {
       expect(answer.statusCode).toBe(403);
-      expect(expectMatchesSchema(ErrorEnvelopeSchema, answer.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
+      expect(expectMatchesSchema(zErrorEnvelope, answer.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
     }
     expect(await queuedSyncs()).toHaveLength(0);
   });
@@ -305,7 +306,7 @@ describe('BALLDONTLIE webhook receiver', () => {
 
     expect(signed.statusCode).toBe(200);
     expect(unsigned.statusCode).toBe(403);
-    expect(expectMatchesSchema(ErrorEnvelopeSchema, unsigned.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
+    expect(expectMatchesSchema(zErrorEnvelope, unsigned.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
   });
 
   it('refuses with 403, not 400, an unsigned body that is not a notification, so its shape stays hidden', async () => {
@@ -315,13 +316,13 @@ describe('BALLDONTLIE webhook receiver', () => {
     const response = await post({ headers, payload: unsigned.payload });
 
     expect(response.statusCode).toBe(403);
-    expect(expectMatchesSchema(ErrorEnvelopeSchema, response.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
+    expect(expectMatchesSchema(zErrorEnvelope, response.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
   });
 
   it('refuses with 400 a correctly signed body that is not a notification', async () => {
     const response = await post(signedBalldontlieDelivery({ event_type: 'nfl.game.ended', game: { id: 'not-a-game-id' } }));
 
     expect(response.statusCode).toBe(400);
-    expectMatchesSchema(ErrorEnvelopeSchema, response.json());
+    expectMatchesSchema(zErrorEnvelope, response.json());
   });
 });

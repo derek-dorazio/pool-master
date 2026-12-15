@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { CupDto } from '@/lib/api';
 import { Notice } from '@/features/shared/ui';
 import { cupLeaders, joinNames, recentlyCrownedCups } from './cup-view';

@@ -1,7 +1,7 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router';
-import { EventPageOfferState } from '@poolmaster/shared/domain';
+import { EventPageOfferState } from '@poolmaster/contract';
 import { Notice, LinkButton } from '@/features/shared/ui';
 import { eventPageCopy, eventPageOfferCopy } from './event-page-copy';
 import { buildStartDestination, parseStartRequest } from './start-path';

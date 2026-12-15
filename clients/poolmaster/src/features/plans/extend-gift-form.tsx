@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useState, type ReactNode } from 'react';
 import { Button, InlineError, Select } from '@/features/shared/ui';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from './preview-extend-months';

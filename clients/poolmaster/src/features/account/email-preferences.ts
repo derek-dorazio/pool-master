@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useQuery } from '@tanstack/react-query';
-import { OptionalEmailCategory } from '@poolmaster/shared/domain';
+import { OptionalEmailCategory } from '@poolmaster/contract';
 import { getUserEmailPreferencesOptions, getUserEmailPreferencesQueryKey } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { SELF_USER_ID } from './user-routing';

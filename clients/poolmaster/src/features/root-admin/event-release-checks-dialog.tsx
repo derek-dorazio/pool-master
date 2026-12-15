@@ -1,11 +1,13 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { AutoReleaseCheckOutcome, ReleaseCheckHold } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { AutoReleaseCheckOutcome, ReleaseCheckHold } from '@poolmaster/contract';
 import { Check, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { releaseEvent, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
 import {
   ConfirmDialog,
   formatDateTimeDisplay,
+  LoadingState,
   ReadOnlyDetailModal,
   SectionRow,
   SectionRows,
@@ -15,8 +17,10 @@ import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { offerableEventReads } from '@/features/contests/sport-events-query';
+import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
 import { eventWriteKeys } from './use-sport-event';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
+import { EVENT_RELEASE_WORDS, eventReleaseText } from './event-release-text';
 import { leagueEventOverviewReads } from './use-sport-league-page';
 
 const logger = getLogger().child({ feature: 'root-admin-event-release' });
@@ -26,7 +30,9 @@ const logger = getLogger().child({ feature: 'root-admin-event-release' });
  * release tries and what its last try found, then each ready check with ✓ or ✗ and its value.
  * Each check says which releases it holds (#2049): a check that holds only the automatic release,
  * or a warning that holds none, is noted. Release now asks first, and is off while a check that
- * holds every release still fails.
+ * holds every release still fails. Its confirm reads the event again when it opens and says what
+ * the release will do in the API's own words (#3300), and cannot be confirmed until that read is
+ * in or when it no longer offers the release.
  */
 export function EventReleaseChecksDialog({
   event,
@@ -39,14 +45,22 @@ export function EventReleaseChecksDialog({
 }) {
   const preferences = useDisplayPreferences();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const eventKey = sportEventQueryOptions(event.id).queryKey;
+  // The event read carries the release's consequence: it is read again each time the confirm opens.
+  // This observer only watches that read (it never fetches), so a failed re-read disables the
+  // confirm rather than leaving the last answer's consequence to enable it.
+  const eventRead = useQuery({ ...sportEventQueryOptions(event.id), enabled: false });
+  const isReading = eventRead.isFetching;
+  const readFailed = eventRead.isError;
+  const consequence = event.releaseConsequence;
   const checks = event.releaseChecks ?? [];
-  const blocked = event.releaseChecks === null || checks.some((check) => !check.passed && check.holds === ReleaseCheckHold.EVERY_RELEASE);
   const lastTry = event.lastAutoReleaseCheck;
 
   const releaseMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await releaseEvent({ path: { eventId: event.id } });
-      return response.data.event;
+      return response.data;
     },
     invalidates: [
       ...eventWriteKeys(event.id),
@@ -64,13 +78,20 @@ export function EventReleaseChecksDialog({
     },
   });
 
+  const openConfirm = () => {
+    releaseMutation.reset();
+    setConfirmOpen(true);
+    void queryClient.invalidateQueries({ queryKey: eventKey });
+  };
+
   return (
     <>
       <ReadOnlyDetailModal
         action={{
-          isDisabled: blocked,
-          label: 'Release now',
-          onClick: () => setConfirmOpen(true),
+          // The API offers the release only while it is allowed: its consequence is null otherwise.
+          isDisabled: consequence === null,
+          label: EVENT_RELEASE_WORDS.open,
+          onClick: openConfirm,
           testId: 'root-admin-sport-event-release',
         }}
         detailContent={(
@@ -105,20 +126,30 @@ export function EventReleaseChecksDialog({
         title="Release checks"
       />
       <ConfirmDialog
-        confirmLabel="Release for contests"
+        cancelLabel={EVENT_RELEASE_WORDS.dismiss}
+        confirmLabel={EVENT_RELEASE_WORDS.confirm}
         confirmTestId="root-admin-sport-event-release-confirm"
-        description={'Commissioners will be able to create contests on this event. Its tiers and prices lock for good; the field, ranks, odds and withdrawals stay editable. It can\'t be returned to a draft.'}
+        description={(
+          <span data-testid="root-admin-sport-event-release-consequence">
+            {isReading
+              ? <LoadingState size="plain" />
+              : readFailed
+                ? extractErrorMessage(eventRead.error, { fallback: EVENT_RELEASE_WORDS.readFailed })
+                : consequence === null ? EVENT_RELEASE_WORDS.cannot : eventReleaseText(consequence)}
+          </span>
+        )}
         error={releaseMutation.isError
           ? extractErrorMessage(releaseMutation.error, { fallback: 'The release was rejected.' })
           : undefined}
+        isConfirmDisabled={isReading || readFailed || consequence === null}
         isPending={releaseMutation.isPending}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => releaseMutation.mutate()}
         onOpenChange={(open) => !open && setConfirmOpen(false)}
         open={confirmOpen}
-        pendingLabel="Releasing..."
+        pendingLabel={EVENT_RELEASE_WORDS.pending}
         testId="root-admin-sport-event-release-modal"
-        title={'Release this event for contests?'}
+        title={EVENT_RELEASE_WORDS.title}
       />
     </>
   );

@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
 import {
-  ErrorEnvelopeSchema,
   ProviderManualSyncSubmissionResponseSchema,
   type ErrorEnvelope,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
@@ -100,7 +100,7 @@ describe('pool-master-rop.68.4.1 ingestion sync route authorization', () => {
     });
 
     expect(res.statusCode).toBe(403);
-    expect(ErrorEnvelopeSchema.safeParse(res.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
     expect(res.json<ErrorEnvelope>().error.code).toBe('ROOT_ADMIN_ACCESS_REQUIRED');
     expect(providerService.syncSportEvent).not.toHaveBeenCalled();
 

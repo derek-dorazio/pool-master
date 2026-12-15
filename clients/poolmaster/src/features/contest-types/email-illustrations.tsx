@@ -1,4 +1,4 @@
-import { ContestType, emailFormatImagePath } from '@poolmaster/shared/domain';
+import { ContestType, emailFormatImagePath } from '@poolmaster/contract';
 import { renderToStaticMarkup } from 'react-dom/server';
 import themeCss from '@/styles/globals.css?raw';
 import { FormatIllustration } from './illustrations';

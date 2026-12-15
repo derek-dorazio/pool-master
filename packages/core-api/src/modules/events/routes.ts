@@ -199,11 +199,12 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Release a draft sport event for contests',
       description: 'DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. '
         + 'Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). '
-        + 'An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only.',
+        + 'An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. '
+        + 'The answer is what the release did (#3300), as the event\'s root admin read offered it in releaseConsequence; the event as it stands after is read through getEvent. Root admin only.',
       operationId: 'releaseEvent',
       params: EVENT_PARAMS,
       response: {
-        200: schemaRef('SportEventResponse'),
+        200: schemaRef('ReleaseEventResponse'),
         ...errors(401, 403, 404),
         409: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_DRAFT: the event has already been released.' },
         422: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event\'s bracket is incomplete, or, inside its sport league\'s automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.' },

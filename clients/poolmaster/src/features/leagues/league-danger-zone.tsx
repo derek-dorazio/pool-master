@@ -1,4 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { formText } from '@/features/shared/ui/form-text';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -76,7 +77,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
     invalidates: customerLeagueReads(),
   });
 
-  const isDeleteConfirmed = deleteConfirmation.trim().toUpperCase() === league.leagueCode;
+  const isDeleteConfirmed = formText().parse(deleteConfirmation).toUpperCase() === league.leagueCode;
 
   function closeDeleteDialog() {
     if (deleteMutation.isPending) {

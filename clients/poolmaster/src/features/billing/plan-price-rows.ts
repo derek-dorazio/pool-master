@@ -1,6 +1,6 @@
-import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ExpansionPriceListSchema, ExpansionPriceSchema, PlanPriceSchema } from '@poolmaster/shared/dto';
+import { zExpansionPrice, zExpansionPriceList, zPlanPrice } from '@poolmaster/contract/sdk/schemas';
+import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
 import type { BillingConfig, ExpansionPrice, PlanConfig } from '@/lib/api';
 import { formatMoneyCents, formatNumber } from '@/features/shared/ui';
@@ -9,13 +9,13 @@ import { requestMaxItems, requestNumberRange } from '@/features/shared/ui/reques
 const toDollars = (cents: number) => cents / 100;
 
 /** The most expansion bands a plan's list holds, as BILLING_CONFIG's schema allows. */
-export const MAX_EXPANSION_BANDS = requestMaxItems(ExpansionPriceListSchema);
+export const MAX_EXPANSION_BANDS = requestMaxItems(zExpansionPriceList);
 
 /** A subscription price's and a band price's bounds, in cents, as BILLING_CONFIG's schema allows. */
-const SUBSCRIPTION_CENTS = requestNumberRange(PlanPriceSchema.shape.yearlyCents);
-const BAND_CENTS = requestNumberRange(ExpansionPriceSchema.shape.priceCents);
+const SUBSCRIPTION_CENTS = requestNumberRange(zPlanPrice.shape.yearlyCents);
+const BAND_CENTS = requestNumberRange(zExpansionPrice.shape.priceCents);
 /** A band's entries bounds, as BILLING_CONFIG's schema allows. */
-const BAND_ENTRIES = requestNumberRange(ExpansionPriceSchema.shape.entriesPerContest);
+const BAND_ENTRIES = requestNumberRange(zExpansionPrice.shape.entriesPerContest);
 
 /** One row of the Pricing page's Plan prices grid (#1886): a plan's subscription and its expansion bands. */
 export type PlanPriceRow = {

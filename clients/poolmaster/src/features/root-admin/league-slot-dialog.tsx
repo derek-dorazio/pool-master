@@ -1,4 +1,4 @@
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { DetailEditModal, type Fact } from '@/features/shared/ui';
 import { mappingText, periodsText, seriesText, type SlotDefinitionRow } from './league-structure-rows';
 

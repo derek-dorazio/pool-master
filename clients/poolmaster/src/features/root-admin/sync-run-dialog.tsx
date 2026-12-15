@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { ReadOnlyDetailModal } from '@/features/shared/ui';
 import { useProviderSyncRunQuery } from './use-provider-sync-run-query';
-import { PRODUCT_NAME, ProviderSyncRunStatus } from '@poolmaster/shared/domain';
+import { PRODUCT_NAME, ProviderSyncRunStatus } from '@poolmaster/contract';
 import {
   formatJsonPayload,
   getDetailsSection,

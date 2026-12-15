@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 /** What a loading spot says when it has nothing more specific to say. */
 export function loadingText(): string {
   return displayString('page.shared.stateLoading');

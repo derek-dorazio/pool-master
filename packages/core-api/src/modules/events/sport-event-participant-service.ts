@@ -30,7 +30,7 @@ import type {
   SportEventSlotTierRepository,
 } from '@poolmaster/shared/db';
 import {
-  eventPlaysMatches,
+  areEventSeedsLocked,
   isProviderSyncedEvent,
   ParticipantStatus,
   SportEventStatus,
@@ -226,7 +226,7 @@ export class SportEventParticipantService implements EventFieldReads {
         409,
       );
     }
-    const seedsLocked = eventPlaysMatches(event) && event.status !== SportEventStatus.DRAFT;
+    const seedsLocked = areEventSeedsLocked(event);
     if (seedsLocked) {
       if (reseeded.length > 0) {
         this.deps.logger?.warn({ sportEventId, status: event.status, reseeded: reseeded.length }, 'Refused a seed change on a released bracket');

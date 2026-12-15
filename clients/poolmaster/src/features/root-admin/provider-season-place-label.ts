@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import type { ProviderSeasonType } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import type { ProviderSeasonType } from '@poolmaster/contract';
 
 /**
  * A provider's season place in words (#2442): its season type, then the provider's own week or

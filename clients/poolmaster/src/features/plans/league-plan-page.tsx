@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router';
-import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';

@@ -50,7 +50,7 @@ const LeagueIconKeySchema = z.enum([
 
 // --- Requests ---
 
-export const CreateLeagueRequestSchema = z.object({
+const CreateLeagueRequestSchema = z.object({
   name: z.string().min(1).max(100).describe('Primary league name shown in selectors, invites, and league home.'),
   leagueCode: z
     .string()
@@ -68,7 +68,7 @@ export const DeleteLeagueRequestSchema = z.object({
 }).describe('Commissioner confirmation payload for permanently deleting an inactive league.');
 export type DeleteLeagueRequest = z.infer<typeof DeleteLeagueRequestSchema>;
 
-export const UpdateLeagueDetailsRequestSchema = z.object({
+const UpdateLeagueDetailsRequestSchema = z.object({
   name: z
     .string()
     .trim()
@@ -86,7 +86,7 @@ export const UpdateLeagueDetailsRequestSchema = z.object({
 }).describe('Commissioner request payload for editing league details while the league remains active. Name, description and icon are replaced together, so a save either applies all three or none.');
 export type UpdateLeagueDetailsRequest = z.infer<typeof UpdateLeagueDetailsRequestSchema>;
 
-export const UpdateLeagueCupSettingsRequestSchema = z.object({
+const UpdateLeagueCupSettingsRequestSchema = z.object({
   cupName: z
     .string()
     .trim()

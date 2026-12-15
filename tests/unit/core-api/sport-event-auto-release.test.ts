@@ -250,7 +250,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     store.roundRows = store.roundRows.filter((round) => round.sportEventId !== event.id);
 
     await expect(service.autoReleaseEvent(event.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('still refuses a manual release of a draft with an untiered golfer, as before', async () => {
@@ -269,14 +269,14 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
 
     await expect(service.releaseEvent(team.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('its provider does not score team stroke play') });
     await expect(service.autoReleaseEvent(team.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
-    await expect(service.releaseEvent(individual.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(individual.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('lets a root admin release a draft whose first slot already started: a late release serves the slots still to start (#2049)', async () => {
     const { store, service, sportLeague } = setup();
     const event = await readySyncedDraft(store, sportLeague.id, -1);
 
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('refuses a manual release while a reseeded slot lacks seeds inside the window, and allows it with only a warning before the window (#2049)', async () => {
@@ -289,7 +289,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('3 active participant(s) have no seed') });
     const earlyChecks = (await service.requireAdminSummaryWithReleaseChecks(early.id)).releaseChecks;
     expect(earlyChecks).toContainEqual({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: ReleaseCheckHold.NOTHING, value: 3 });
-    await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 });
 

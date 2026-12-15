@@ -14,7 +14,7 @@ import {
   showToast,
   type Fact,
 } from '@/features/shared/ui';
-import { displayString, profileWords } from '@poolmaster/shared/display-strings';
+import { displayString, profileWords } from '@poolmaster/contract/display-strings';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';

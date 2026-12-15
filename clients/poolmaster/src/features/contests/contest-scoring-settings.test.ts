@@ -1,4 +1,5 @@
-import { CONTEST_SCORING_BOUNDS, GamePickBasis, ScoringDefinition, type ContestScoring } from '@poolmaster/shared/domain';
+import { GamePickBasis, ScoringDefinition } from '@poolmaster/contract';
+import { type ContestScoring } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_SCORING_SETTINGS_VALUES, scoringSettingsUiFor } from './contest-scoring-settings';
 import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
@@ -55,10 +56,10 @@ describe('finish position points settings', () => {
     expect(finishUi.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, placePoints: '5, 3, 1', didNotFinishPoints: '0' }, finishSetup)).toEqual({ scoring, draft: scoring, error: null });
   });
 
-  it('refuses blank place points, a worse place scoring more, and blank points for not finishing', () => {
+  it('refuses blank place points and blank points for not finishing, and leaves points that rise for the API to refuse on save', () => {
     expect(finishUi.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, placePoints: '', didNotFinishPoints: '0' }, finishSetup).error)
       .toBe('Enter the points for each place as whole numbers, winner first, such as 5, 3, 1.');
-    expect(finishUi.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, placePoints: '1, 3', didNotFinishPoints: '0' }, finishSetup).error).not.toBeNull();
+    expect(finishUi.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, placePoints: '1, 3', didNotFinishPoints: '0' }, finishSetup).error).toBeNull();
     expect(finishUi.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, placePoints: '5, 3', didNotFinishPoints: '' }, finishSetup).error)
       .toBe('Points for not finishing must be a whole number in range.');
   });
@@ -111,10 +112,10 @@ describe('scoringSettingsUiFor', () => {
     expect(scoringSettingsUiFor(againstTheSpread).parse(values, againstTheSpread).scoring).toMatchObject({ settings: { pickBasis: GamePickBasis.AGAINST_THE_SPREAD } });
   });
 
-  it('refuses points for a correct pick outside the shared bounds, or blank', () => {
+  it('refuses points for a correct pick outside the request schema range of 1 to 1000, or blank', () => {
     const setup = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } } as const;
     const ui = scoringSettingsUiFor(setup);
-    for (const pointsPerWin of ['', '0', String(CONTEST_SCORING_BOUNDS.pointsPerWin.max + 1), '1.5']) {
+    for (const pointsPerWin of ['', '0', '1001', '1.5']) {
       expect(ui.parse({ ...EMPTY_SCORING_SETTINGS_VALUES, pointsPerWin }, setup)).toEqual({ scoring: null, draft: null, error: 'Points for a correct pick must be a whole number in range.' });
     }
   });

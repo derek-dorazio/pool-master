@@ -1,6 +1,6 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import { RoundStatus, RoundStatusOrder } from '@poolmaster/shared/domain';
+import { RoundStatus, RoundStatusOrder } from '@poolmaster/contract';
 import { StatusBadge, Text, type StatusBadgeProps } from '@/features/shared/ui';
 import type { SportEventRoundDto } from '@/lib/api';
 

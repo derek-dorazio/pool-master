@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { DetailEditModal, Text, type Fact } from '@/features/shared/ui';
 import type { PlatformPointsProfileDto } from '@/lib/api';
 import { previewRows } from '@/features/championships/cup-settings-view';

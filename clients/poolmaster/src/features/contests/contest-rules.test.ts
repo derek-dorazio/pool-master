@@ -1,17 +1,5 @@
-import {
-  describeSurvivorRules,
-  formatContestRules,
-  formatEntriesPerTeam,
-  formatEntriesPerTeamSentence,
-  formatContestTypeName,
-  GamePickBasis,
-  PickEmMode,
-  ScoringDefinition,
-  ContestType,
-  Sport,
-  sportVocabulary,
-  type ContestScoring,
-} from '@poolmaster/shared/domain';
+import { describeSurvivorRules, formatContestRules, formatEntriesPerTeam, formatEntriesPerTeamSentence, formatContestTypeName, GamePickBasis, PickEmMode, ScoringDefinition, ContestType, Sport, sportVocabulary } from '@poolmaster/contract';
+import { type ContestScoring } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import { EMPTY_CONTEST_RULES, parseContestRules, toContestRulesValues, type ContestRulesBounds } from './contest-rules-form';
@@ -19,7 +7,7 @@ import { SETUP_RULES_VALUES } from './test/contest-rules-values';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
 const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: [] };
-const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
+const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices(6, 5) };
 
 const GOLFER = sportVocabulary(Sport.GOLF).participant;
 const HORSE = sportVocabulary(Sport.HORSE_RACING).participant;

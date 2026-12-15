@@ -70,6 +70,17 @@ export function createErrorEnvelopeFromError(error: ErrorLike): ErrorEnvelope {
   );
 }
 
+/**
+ * A refused request's Zod issues as a 400's `details`: where each points and what it says, so a
+ * form shows a check the published schema cannot carry (a refine across fields) on its field.
+ */
+export function issueDetails(error: { issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }> }): Array<{ path: Array<string | number>; message: string }> {
+  return error.issues.map(({ path, message }) => ({
+    path: path.map((segment) => (typeof segment === 'number' ? segment : String(segment))),
+    message,
+  }));
+}
+
 export function sendError(
   reply: FastifyReply,
   statusCode: number,

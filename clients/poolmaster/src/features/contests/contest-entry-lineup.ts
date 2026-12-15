@@ -1,9 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import {
-  type RosterContestType,
-  ContestType,
-  formatDollars,
-} from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { type RosterContestType } from '@poolmaster/shared/domain';
+import { ContestType, formatDollars } from '@poolmaster/contract';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 

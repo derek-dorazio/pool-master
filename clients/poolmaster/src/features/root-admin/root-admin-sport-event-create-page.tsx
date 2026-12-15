@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { sportVocabulary } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { sportVocabulary } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Notice } from '@/features/shared/ui';

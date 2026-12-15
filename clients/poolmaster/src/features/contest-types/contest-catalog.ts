@@ -1,4 +1,4 @@
-import type { ContestType, Sport } from '@poolmaster/shared/domain';
+import type { ContestType, Sport } from '@poolmaster/contract';
 import type { ContestConfigTemplateDto, SportDto, SportLeagueDto, SportLeagueListResponse } from '@/lib/api';
 
 /**

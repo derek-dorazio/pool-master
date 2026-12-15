@@ -1,14 +1,5 @@
-import {
-  ContestStatus,
-  formatContestRules,
-  formatEntriesPerTeam,
-  formatContestTypeName,
-  ContestType,
-  formatParticipantCount,
-  type SportNoun,
-  sportVocabulary,
-} from '@poolmaster/shared/domain';
-import { eventNameLabel, slotLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestStatus, formatContestRules, formatEntriesPerTeam, formatContestTypeName, ContestType, formatParticipantCount, type SportNoun, sportVocabulary } from '@poolmaster/contract';
+import { eventNameLabel, slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';

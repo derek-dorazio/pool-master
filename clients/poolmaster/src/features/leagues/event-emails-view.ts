@@ -1,5 +1,5 @@
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
-import { EventEmailDelivery, PlanFeature, type Sport } from '@poolmaster/shared/domain';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { EventEmailDelivery, PlanFeature, type Sport } from '@poolmaster/contract';
 import type { LeagueDto, SportLeagueDto } from '@/lib/api';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 

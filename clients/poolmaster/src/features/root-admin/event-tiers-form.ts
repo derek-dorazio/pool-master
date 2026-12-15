@@ -1,4 +1,4 @@
-import { ValuationSource } from '@poolmaster/shared/domain';
+import { ValuationSource } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { ReplaceSportEventTiersRequest, SportEventTierDto } from '@/lib/api';
 import type { EventFieldEntry } from './event-field-patch';

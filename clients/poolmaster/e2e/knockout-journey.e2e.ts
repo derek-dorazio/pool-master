@@ -1,5 +1,4 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import type { MatchPlace } from '@poolmaster/shared/domain';
 import {
   adminSignIn,
   logOut,
@@ -17,6 +16,9 @@ import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
 import { AWAY_SIDE, HOME_SIDE, bracketLoadMatch, teamOn, type BracketReadMatch } from './helpers/match-sides';
 import { tierSetSlotUrl } from './helpers/tier-set-slot';
+
+/** A match's place in its bracket, as the API names it on a game. */
+type MatchPlace = { roundNumber: number; matchNumber: number };
 
 /**
  * #749 — the knockout journey, on the 2025 WNBA playoffs as they were played (their series
@@ -341,13 +343,13 @@ test('act 1: the root admin builds a knockout tournament from the 2025 WNBA play
     await page.goto(`/manage/sports/basketball/events/${eventId}`);
     await page.getByTestId('root-admin-event-release-chip').click();
     await page.getByTestId('root-admin-sport-event-release').click();
-    const released = await submitAndRead<{ event: { status: string } }>(
+    const released = await submitAndRead<{ consequence: { eventBecomes: string } }>(
       page,
       'root-admin-sport-event-release-confirm',
       'POST',
       `/api/v1/events/${eventId}/release`,
     );
-    expect(released.event.status).toBe('SCHEDULED');
+    expect(released.consequence.eventBecomes).toBe('SCHEDULED');
   });
 
   await test.step('root admin logs out', async () => {

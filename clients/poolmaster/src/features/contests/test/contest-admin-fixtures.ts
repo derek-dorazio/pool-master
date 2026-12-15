@@ -1,6 +1,6 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/contract';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -136,10 +136,11 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     autoLifecycleEnabled: true,
     tierCount: overrides.tierCount ?? 6,
     // The event's tiers hold 8 each: picks per tier up to 8 on as many tiers as it has.
-    tieredRosterChoices: tieredChoices(Array.from({ length: overrides.tierCount ?? 6 }, () => 8)),
+    tieredRosterChoices: tieredChoices(overrides.tierCount ?? 6),
     // A commissioner's read: only a root admin's carries the admin counts (#1198).
     adminCounts: null,
     releaseChecks: null,
+    releaseConsequence: null,
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T00:00:00.000Z',
@@ -228,7 +229,7 @@ export function buildManagedContest(
       {
         sportEventId: 'event-1',
         effectiveTiers: [buildTier(1, 8), buildTier(2, 12), buildTier(3, 14), buildTier(4, 16), buildTier(5, 18), buildTier(6, 21)],
-        tieredRosterChoices: tieredChoices([8, 12, 14, 16, 18, 21]),
+        tieredRosterChoices: tieredChoices(6),
       },
     ],
     name: 'Masters One-and-Done',

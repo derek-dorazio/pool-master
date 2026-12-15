@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ContestRulesFields } from './contest-rules-fields';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
@@ -8,7 +8,7 @@ import { SETUP_RULES_VALUES } from './test/contest-rules-values';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
 const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: [] };
-const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
+const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices(6, 5) };
 
 const TEAM = sportVocabulary(Sport.FOOTBALL).participant;
 

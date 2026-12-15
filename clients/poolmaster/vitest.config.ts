@@ -36,8 +36,17 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, './src'),
       },
       {
+        find: '@poolmaster/contract/sdk/schemas',
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/zod.gen.ts'),
+      },
+      {
         find: '@poolmaster/contract/sdk/query-options',
         replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts'),
+      },
+      {
+        // A regex: the spec is read with `?raw`, which a plain alias does not match.
+        find: /^@poolmaster\/contract\/sdk\/openapi\.json/,
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/openapi.json'),
       },
       {
         find: '@poolmaster/contract/sdk',

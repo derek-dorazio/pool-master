@@ -7,7 +7,6 @@ import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { LeaguePlan, LeaguePlanChangeReason, PlanFeature } from '@poolmaster/shared/domain';
 import {
-  ErrorEnvelopeSchema,
   ExtendRunningPlanRenewalsResponseSchema,
   LeagueContextResponseSchema,
   LeaguePlanListResponseSchema,
@@ -15,6 +14,7 @@ import {
   type ErrorEnvelope,
   type LeagueContextResponse,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-league-repository';
 import {
   buildCreateLeaguePayload,
@@ -114,7 +114,7 @@ describe('League plans', () => {
     });
 
     expect(res.statusCode).toBe(403);
-    expect(ErrorEnvelopeSchema.safeParse(res.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
     const stored = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
     expect(stored.plan).toBe('PREMIUM');
     expect(await getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).toBe(0);
@@ -148,7 +148,7 @@ describe('League plans', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(ErrorEnvelopeSchema.safeParse(res.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
   });
 
   it('refuses a plan change on an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
@@ -201,7 +201,7 @@ describe('League plans', () => {
     await waitUntilBlockedBy(prisma, otherPid).finally(() => other.release());
     const res = await change;
 
-    expect([res.statusCode, ErrorEnvelopeSchema.parse(res.json()).error.code]).toEqual([409, 'LEAGUE_PLAN_CHANGED']);
+    expect([res.statusCode, zErrorEnvelope.parse(res.json()).error.code]).toEqual([409, 'LEAGUE_PLAN_CHANGED']);
     expect((await prisma.league.findUniqueOrThrow({ where: { id: league.id } })).plan).toBe(LeaguePlan.FREE);
     const changes = await prisma.leaguePlanChange.findMany({ where: { leagueId: league.id } });
     expect(changes.map((logged) => [logged.fromPlan, logged.toPlan])).toEqual([['PREMIUM', 'FREE']]);

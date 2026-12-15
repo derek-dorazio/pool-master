@@ -1,4 +1,4 @@
-import { roundLabels } from '@poolmaster/shared/display-strings';
+import { roundLabels } from '@poolmaster/contract/display-strings';
 import type { GameSideResultDto, SportEventRoundMatchDto, SportEventParticipantDto } from '@/lib/api';
 import { billedSides, sideResultIn, gameOne, winningSide } from '@/lib/match-sides';
 import { describeEntry, sideEntry } from './bracket-copy';

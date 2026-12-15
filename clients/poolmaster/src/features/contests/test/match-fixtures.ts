@@ -1,4 +1,4 @@
-import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, SlotKind } from '@poolmaster/shared/domain';
+import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, SlotKind } from '@poolmaster/contract';
 import type { SportEventRoundMatchDto } from '@/lib/api';
 import { roundSlot } from './round-slots';
 

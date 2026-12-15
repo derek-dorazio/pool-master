@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto } from '@/lib/api';
 
 export type TeamMember = NonNullable<SquadDto['members']>[number];

@@ -20,6 +20,11 @@
     "./sdk/query-options": {
       "types": "./generated/hey-api/@tanstack/react-query.gen.ts",
       "default": "./generated/hey-api/@tanstack/react-query.gen.ts"
+    },
+    "./sdk/openapi.json": "./generated/openapi.json",
+    "./sdk/schemas": {
+      "types": "./generated/hey-api/zod.gen.ts",
+      "default": "./generated/hey-api/zod.gen.ts"
     }
   },
   "scripts": {
@@ -27,7 +32,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json"
   },
   "dependencies": {
-    "i18next": "^26.7.2"
+    "i18next": "^26.7.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "typescript": "~6.0.3"

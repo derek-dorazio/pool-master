@@ -1,5 +1,5 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { SportEventStatus } from '@poolmaster/shared/domain';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { SportEventStatus } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 
 /** What the schedule-change line reads of a contest's events. */

@@ -14,6 +14,7 @@ import {
   listSportLeagues,
   loadEventBracket,
   recordEventMatchResult,
+  getEvent,
   releaseEvent,
 } from '@poolmaster/contract/sdk';
 import {
@@ -166,7 +167,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     // --- Released, a game is cancelled one by one; a draft's games are edited freely -----------
     expectFunctionalError(await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-    expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
+    expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
     // Knockout round points need a team to go further; a week has nowhere to go.
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Week Commissioner', leagueName: `Week Pool ${RUN}` });

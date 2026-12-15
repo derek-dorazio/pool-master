@@ -1,4 +1,4 @@
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { CONTEST_LIFECYCLE_STAGES, contestLifecycleStage } from './contest-lifecycle';
 

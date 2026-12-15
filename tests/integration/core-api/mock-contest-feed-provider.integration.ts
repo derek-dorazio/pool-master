@@ -34,7 +34,9 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
-  integrationSettlementWiring, integrationAdapters } from '../helpers';
+  integrationSettlementWiring, integrationAdapters,
+  integrationEventDerivations,
+} from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
 
@@ -77,6 +79,7 @@ function emptyLiveScorePersistenceResult() {
   return {
     updatesReturned: 0,
     updatesPersisted: 0,
+    statusMoved: false,
     updatesSkipped: 0,
     writeDiagnostics: {
       summary: {
@@ -863,7 +866,7 @@ describe('mock contest feed provider event-first verification', () => {
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async (result, scope) =>
-        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
+        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() }),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { apiMockResult, bindApiMocks, type ApiMockResult } from '@/test/msw-api';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 import { coverageOfEvents } from './test/covered-slots';
-import { Sport } from '@poolmaster/shared/domain';
+import { Sport } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import {

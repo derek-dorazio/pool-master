@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Navigate, useParams } from 'react-router';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 import { buildLeagueContestEntryLinkPath } from '@/features/leagues/league-routing';
 import { LoadingState } from '@/features/shared/ui';
 import { BracketEntryPage } from './bracket-entry-page';

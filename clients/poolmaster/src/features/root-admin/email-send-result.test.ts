@@ -1,4 +1,4 @@
-import { EmailMessageStatus, EmailSkipReason } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSkipReason } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { emailSendResultText, emailSendResultToast } from './email-send-result';
 

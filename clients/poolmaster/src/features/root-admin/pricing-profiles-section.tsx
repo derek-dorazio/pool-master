@@ -1,7 +1,7 @@
-import { profileWords } from '@poolmaster/shared/display-strings';
+import { profileWords } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useState } from 'react';
-import { formatDollars } from '@poolmaster/shared/domain';
+import { formatDollars } from '@poolmaster/contract';
 import { deletePlatformPricingProfile, type PlatformPricingProfileDto } from '@/lib/api';
 import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';

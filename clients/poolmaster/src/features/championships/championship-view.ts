@@ -1,5 +1,5 @@
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestResultCount, CupStatus } from '@poolmaster/shared/domain';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { ContestResultCount, CupStatus } from '@poolmaster/contract';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
 import { formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
 import { joinNames } from './cup-view';

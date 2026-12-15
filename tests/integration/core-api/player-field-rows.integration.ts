@@ -8,7 +8,8 @@
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema, SportEventPlayerFieldListResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventPlayerFieldListResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { writePlayerFieldRows } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
@@ -342,7 +343,7 @@ describe('GET /api/v1/events/{eventId}/player-field', () => {
     const refused = await get(`/api/v1/events/${randomUUID()}/player-field`, member);
 
     expect(missing.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(missing.json()).error.code).toBe('EVENT_NOT_FOUND');
+    expect(zErrorEnvelope.parse(missing.json()).error.code).toBe('EVENT_NOT_FOUND');
     expect(refused.statusCode).toBe(403);
   });
 

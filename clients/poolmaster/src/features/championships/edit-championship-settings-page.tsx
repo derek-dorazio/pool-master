@@ -1,11 +1,12 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { PointsProfileKind, PlanFeature } from '@poolmaster/shared/domain';
+import { formText } from '@/features/shared/ui/form-text';
+import { zUpdateLeagueCupSettingsRequest } from '@poolmaster/contract/sdk/schemas';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { PointsProfileKind, PlanFeature } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
-import { UpdateLeagueCupSettingsRequestSchema } from '@poolmaster/shared/dto';
 import { updateLeagueCupSettings, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -31,12 +32,12 @@ import {
 /** The form's choice for the league's own custom points, beside the platform profiles' ids. */
 const CUSTOM_CHOICE = 'custom';
 
-const CUP_NAME_MAX = requestMaxLength(UpdateLeagueCupSettingsRequestSchema.shape.cupName);
+const CUP_NAME_MAX = requestMaxLength(zUpdateLeagueCupSettingsRequest.shape.cupName);
 
 /** The form's checks, with the custom points bounds the profiles read sent. */
 function championshipSettingsFormSchema(limits: CustomPointsLimits) {
   return z.object({
-    cupName: z.string().trim().min(1, 'Championship name is required').max(CUP_NAME_MAX, `Championship name must be ${String(CUP_NAME_MAX)} characters or fewer`),
+    cupName: formText().min(1, 'Championship name is required').max(CUP_NAME_MAX, `Championship name must be ${String(CUP_NAME_MAX)} characters or fewer`),
     pointsChoice: z.string().min(1),
     customPoints: z.string(),
     platformChampionshipProfileId: z.string().min(1),
@@ -134,7 +135,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
   const pointsChoice = form.watch('pointsChoice');
   const customPoints = form.watch('customPoints');
   const championshipChoice = form.watch('platformChampionshipProfileId');
-  const cupName = form.watch('cupName').trim();
+  const cupName = formText().parse(form.watch('cupName'));
   const hallOfLameVisible = form.watch('hallOfLameVisible');
   const chosenProfile = profileById(platformProfiles, pointsChoice);
   const typed = pointsChoice === CUSTOM_CHOICE ? parseCustomPoints(customPoints, profiles) : null;

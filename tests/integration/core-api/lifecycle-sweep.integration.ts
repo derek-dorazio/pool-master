@@ -40,7 +40,7 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail, integrationAdapters, integrationContestService, integrationDrawReceipts, integrationEmailOutboxDeps, integrationOfferings, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache } from '../helpers';
+import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail, integrationAdapters, integrationContestService, integrationDrawReceipts, integrationEmailOutboxDeps, integrationOfferings, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -179,7 +179,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     jobs: jobs.queue,
     appBaseUrl,
     logger,
-    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache).sportEvents,
+    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache, integrationEventDerivations(prisma)).sportEvents,
   });
   // Each clock-driven email on its own sweep and lock, as index.ts wires them.
   const dueSchedulers = [

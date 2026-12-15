@@ -11,7 +11,7 @@ import { standingOverrideOn } from '../../support/standing-overrides';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
-import { eventLocksRefreshJob, finalChampionRefreshJob, slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
+import { eventLocksRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 import { buildSportEventParticipant } from '../../factories';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
@@ -247,12 +247,13 @@ describe('writeGameScores', () => {
       [[{ id: 'm1', status: MatchStatus.POSTPONED }]],
       [[{ id: 'm1', status: MatchStatus.SCHEDULED }]],
     ]);
-    // Each status write carries the refresh of the event's slot statuses (#2013); the postponement
-    // also voids the picks on the game (#2016), and the reschedule voids nothing more.
-    expect(statusJobs).toEqual([[slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID), voidUnplayedGamePicksJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID)], [slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID)]]);
+    // Each status write carries the refresh of the event's locks; the postponement also voids the
+    // picks on the game (#2016), and the reschedule voids nothing more. Slot status is the
+    // publisher's derivation, after the batch (#3111).
+    expect(statusJobs).toEqual([[eventLocksRefreshJob(EVENT_ID), voidUnplayedGamePicksJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID)], [eventLocksRefreshJob(EVENT_ID)]]);
   });
 
-  it('carries no slot status refresh on a sync that moves no match status', async () => {
+  it('carries no follow-up job on a sync that moves no match status', async () => {
     const { deps, statusJobs } = writer(bracket());
 
     await writeGameScores(deps, EVENT, []);

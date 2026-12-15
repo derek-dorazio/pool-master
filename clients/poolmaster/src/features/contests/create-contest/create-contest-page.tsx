@@ -1,11 +1,9 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
+import { formText } from '@/features/shared/ui/form-text';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import type { CreateContestRequest } from '@poolmaster/shared/dto';
-import {
-  ContestType,
-  sportVocabulary,
-} from '@poolmaster/shared/domain';
+import type { CreateContestRequest } from '@/lib/api';
+import { ContestType, sportVocabulary } from '@poolmaster/contract';
 import { createContest } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -14,7 +12,7 @@ import { buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/fea
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { ErrorState, FormPage } from '@/features/shared/ui';
 import { parseContestRules } from '../contest-rules-form';
-import { scoringSettingsUiFor } from '../contest-scoring-settings';
+import { scoringRefusal, scoringSettingsUiFor } from '../contest-scoring-settings';
 import { MemberPreview } from '../member-preview';
 import { PickPreviewAction } from '../pick-preview-dialog';
 import type { CreateContestFormValues } from './create-contest-helpers';
@@ -105,7 +103,7 @@ export function CreateContestPage() {
       // A preset is an optional starting point; the configuration the form holds is always sent
       // and, with a preset, replaces the preset's (#245).
       const body: CreateContestRequest = {
-        name: submitted.contestName.trim(),
+        name: formText().parse(submitted.contestName),
         // The offering's event; the slots the contest covers are the offering's own (startingSlotId below).
         sportEventIds: [event.id],
         contestType: submitted.contestType,
@@ -169,9 +167,11 @@ export function CreateContestPage() {
   }
 
   const { errors } = form.formState;
+  // A refusal of the scoring settings is shown on them; any other, on the page.
+  const scoringRefused = createMutation.isError ? scoringRefusal(createMutation.error) : null;
   const errorMessage = errors.contestName?.message
     ?? errors.sportEventId?.message
-    ?? (createMutation.isError
+    ?? (createMutation.isError && scoringRefused === null
       ? extractErrorMessage(createMutation.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.createFailed'),
@@ -274,7 +274,7 @@ export function CreateContestPage() {
         salaryCap={draft.salaryCap}
         ScoringFields={draft.scoringSettingsUi.Fields}
         scoringBounds={draft.scoringBounds}
-        scoringError={draft.scoringError}
+        scoringError={draft.scoringError ?? scoringRefused}
         scoresPicks={draft.scoresPicks}
         sport={draft.sport}
         tierCount={draft.tierCount}

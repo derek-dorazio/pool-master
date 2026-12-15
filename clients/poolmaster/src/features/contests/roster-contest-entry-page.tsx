@@ -1,11 +1,12 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { selectionStateAsked, useSelectionStateQuery } from './use-selection-state';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getLogger } from '@/lib/logger';
 import { ErrorState, formatDateTimeDisplay, LoadingState, Notice, refetchFailed, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
@@ -166,8 +167,8 @@ export function RosterContestEntryPage() {
 
   const saveEntryDetailsMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const trimmedName = entryNameDraft.trim();
-      const normalizedTiebreaker = tiebreakerDraft.trim();
+      const trimmedName = formText().parse(entryNameDraft);
+      const normalizedTiebreaker = formText().parse(tiebreakerDraft);
       const body: { name?: string; tiebreakerValue?: number } = {};
 
       if (
@@ -422,8 +423,8 @@ export function RosterContestEntryPage() {
     completionStats.requiredSelections > 0
     && completionStats.totalSelections >= completionStats.requiredSelections;
   const selectedTiebreakerValue =
-    tiebreakerDraft.trim().length > 0
-      ? Number.parseInt(tiebreakerDraft.trim(), 10)
+    formText().parse(tiebreakerDraft).length > 0
+      ? Number.parseInt(formText().parse(tiebreakerDraft), 10)
       : null;
   const hasSelectedTiebreaker =
     tiebreaker !== null
@@ -488,8 +489,8 @@ export function RosterContestEntryPage() {
     ?? (saveEntryDetailsMutation.isError ? errorText(saveEntryDetailsMutation.error, displayString('page.contests.rosterSaveFailed')) : null);
   const isFinishing = saveEntryDetailsMutation.isPending || submitEntryMutation.isPending;
   const finishAction = isRandomDraw
-    ? editedEntryName !== null && entryNameDraft.trim() !== (selectionState.selectedEntryName ?? '') ? {
-      disabled: !entryNameDraft.trim() || isFinishing,
+    ? editedEntryName !== null && formText().parse(entryNameDraft) !== (selectionState.selectedEntryName ?? '') ? {
+      disabled: !formText().parse(entryNameDraft) || isFinishing,
       isBusy: isFinishing,
       label: displayString('page.contests.entrySave'),
       onClick: () => void saveEntryDetails(),
@@ -502,7 +503,7 @@ export function RosterContestEntryPage() {
       onClick: () => void submitEntry(),
       testId: 'contest-entry-submit',
     } : detailsEditable && isDraftChanged ? {
-      disabled: !entryNameDraft.trim() || isFinishing,
+      disabled: !formText().parse(entryNameDraft) || isFinishing,
       isBusy: isFinishing,
       label: displayString('page.contests.entrySave'),
       onClick: () => void saveEntryDetails(),

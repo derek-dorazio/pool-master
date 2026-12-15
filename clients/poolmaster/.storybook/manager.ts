@@ -1,6 +1,6 @@
 import { addons } from 'storybook/manager-api';
 import { create } from 'storybook/theming';
-import { PRODUCT_NAME } from '../../../packages/contract/brand';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 
 /** The gallery's own name in its sidebar and browser tab. */
 addons.setConfig({

@@ -1,8 +1,5 @@
-import {
-  PeriodUnit,
-  assertNever,
-} from '@poolmaster/shared/domain';
-import { displayString, type DisplayForm } from '@poolmaster/shared/display-strings';
+import { PeriodUnit, assertNever } from '@poolmaster/contract';
+import { displayString, type DisplayForm } from '@poolmaster/contract/display-strings';
 import type {
   SlotPeriodsDto,
   SportEventRoundMatchDto,

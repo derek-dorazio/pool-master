@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { BracketLeaderboardResponse, ContestDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { ErrorState, LoadingState, ReadOnlyDetailModal, formatPlace } from '@/features/shared/ui';

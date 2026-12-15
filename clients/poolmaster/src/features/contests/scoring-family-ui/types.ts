@@ -6,7 +6,7 @@
  * renders every family through one markup.
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
+import type { Sport } from '@poolmaster/contract';
 import type {
   ContestLeaderboardResponse,
   ScoredContestEntryPickDto,

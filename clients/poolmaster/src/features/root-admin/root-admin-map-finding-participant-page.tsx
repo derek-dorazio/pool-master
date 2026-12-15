@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingAction } from '@poolmaster/contract';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { ErrorState, FormField, FormPage, Input, loadingText, QueryState, Select } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';

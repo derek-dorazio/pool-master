@@ -1,4 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { formText } from '@/features/shared/ui/form-text';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquaresContestRules } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { getSquaresBoardQueryKey, updateContestConfiguration } from '@/lib/api';
@@ -77,7 +78,7 @@ export function SquaresBoxLimitDialog({
         ? extractErrorMessage(saveMutation.error, { fallback: displayString('page.contests.boxLimitFailed') })
         : null}
       description={displayString('page.contests.boxLimitDescription')}
-      isConfirmDisabled={value.trim() === ''}
+      isConfirmDisabled={formText().parse(value) === ''}
       isPending={saveMutation.isPending}
       onCancel={closeDialog}
       onConfirm={() => void saveMutation.mutateAsync(Number(value)).catch(() => undefined)}

@@ -1,4 +1,4 @@
-import type { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import type { LeaguePlan, PlanFeature } from '@poolmaster/contract';
 import type { LeagueDto, LeaguePlanListResponse } from '@/lib/api';
 
 /**

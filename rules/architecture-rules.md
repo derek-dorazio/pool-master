@@ -85,7 +85,7 @@ Required implications:
 ### Route Source of Truth
 
 - **The generated SDK is the route source of truth**, for frontend runtime code and for tests alike. Do not add manual path-building code when a generated operation exists.
-- `packages/shared/api-routes.ts` is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
+- `packages/contract/generated/api-routes.ts` (`API_ROUTES`, exported from `@poolmaster/contract/sdk`) is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
 - **Do not add entries to it without the repo owner's explicit approval.** An entry is for a caller that genuinely cannot use the SDK — today the client-log transport, which needs `fetch` with `keepalive` and a `sendBeacon` fallback, and integration suites building `inject()` URLs. Entries are added to the manifest in the generator, never to the generated file.
 - `clients/poolmaster/src/test/msw-api.ts` likewise derives its map from the committed spec; it is not a hand-maintained table either.
 
@@ -285,42 +285,65 @@ is the `background_jobs` table, the transactional outbox; moving it out of proce
 delivery, not the map (`docs/BACKGROUND-JOBS.md` *Scaling out*). The bus #261 deleted had
 publishers and no subscriber; this map exists because its handlers do.
 
-### Status bubbles up through the handler map
+### Derived facts are not follow-ups
 
-A status flows up Game → Match → Season slot → event (#2013), each step a guarded write whose
-domain event queues the next step's refresh job:
+A fact derived from a write, bounded by the write's subject and needing no call outside the
+process, is written in that write's own unit of work, never by a follow-up job (#3111). A reader
+then sees a result and everything it moves together or not at all, and no chain of refresh jobs
+can leave a slot finished under an event still in progress. For a sport event the one owner of
+these facts is `EventDerivations.afterWrite(sportEventId)` (`modules/events/event-derivations.ts`),
+which runs in order: slot statuses, the event's status (from the event and slots the first step
+read), and the Season competitions (each with its phase) that its moved slots are in or, for an
+event that plays a FINAL, whose FINAL it plays. Each step reads once and writes only what moved,
+by its owner's guarded write.
+
+- **The writer derives.** An admin result, a correction or a cancel derives in its own service
+  method, after its write. A feed batch derives once per event, in the score publisher, when its
+  writer reports `statusMoved` (any Game or Match status it wrote, a call-off or a final call
+  included); a batch that moved nothing derives nothing.
+- **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
+  `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
+  rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
+- **In transition.** A result moves no date, lock or tiebreaker game, so those facts still follow
+  schedule writes by their jobs until #3117, which has the schedule writers call the owner and
+  adds those steps in front of the statuses. The `REFRESH_SLOT_STATUS` job (a release) runs
+  `afterWrite` and `REFRESH_EVENT_STATUS` (a release, a catch-up) the event step; a sync that still
+  commits each write (#3005) derives in a unit of its own. #3119 drops the retired job types.
+
+### Status bubbles up in the writer's unit of work
+
+A status flows up Game → Match → Season slot → event (#2013), each step a guarded write by its
+owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
 
 - **Game → Match** is the result writer's own: a Match's status is written with its Games in
   one transaction (a head-to-head result, a series rolled up from its Games, a FIELD round or
   race), because a Match result is validated as it is written. Every such write raises
   `MATCH_STATUS_CHANGED`.
-- **Match → Season slot** is `REFRESH_SLOT_STATUS`, one waiting per event. Its handler
-  (`SlotStatusService.refreshSlots`) computes each slot from its Matches with
-  `seasonSlotStatusOf`: one completion rule per scoring family (every Match decided for matches
-  and races; the feed's final call for stroke play, whose last round is not known in advance).
-  COMPLETED and CANCELLED are final; nothing reopens them on its own. A slot that moves raises
-  `SEASON_SLOT_STATUS_CHANGED`.
-- **Season slot → event** is `REFRESH_EVENT_STATUS`, one waiting per event. Its handler moves
-  the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an
-  event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one
-  (`SPORT_EVENT_STATUS_CHANGED` from `DRAFT`) queues the refresh once.
-- **Season slot → Season competition → Season phase** is `REFRESH_SEASON_COMPETITION_STATUS`,
-  one waiting per competition, then `REFRESH_SEASON_PHASE_STATUS`, one waiting per phase (#2158).
-  `SeasonCompetitionStatusService` is the one writer of both: a competition takes
-  `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and a phase
-  `seasonPhaseStatusOf` over its competitions that have one. Both move either way, as their slots
-  do. A COMPLETED competition's champion is its FINAL slot's winner as the feed states it
-  (`seasonChampionOf`); a `MATCH_STATUS_CHANGED` refreshes the competitions whose FINAL the event
-  plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL naming no single
-  winner leaves it null (`CHAMPION_UNDETERMINED`). Each move raises
-  `SEASON_COMPETITION_STATUS_CHANGED` or `SEASON_PHASE_STATUS_CHANGED`; a phase completing queues
-  the championship year close.
+- **Match → Season slot** is `SlotStatusService.refreshSlots`, which computes each slot from its
+  Matches with `seasonSlotStatusOf`: one completion rule per scoring family (every Match decided
+  for matches and races; the feed's final call for stroke play, whose last round is not known in
+  advance). COMPLETED and CANCELLED are final; nothing reopens them on its own. A slot that moves
+  raises `SEASON_SLOT_STATUS_CHANGED`.
+- **Season slot → event** is `SlotStatusService.refreshEvent`, which moves the event to
+  `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an event's status,
+  which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one queues a
+  refresh once.
+- **Season slot → Season competition → Season phase** is
+  `SeasonCompetitionStatusService.refreshOfEvent` (#2158), the one writer of both: a competition
+  takes `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and
+  its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. Both
+  move either way, as their slots do. A COMPLETED competition's champion is its FINAL slot's
+  winner as the feed states it (`seasonChampionOf`); a derivation refreshes the competitions whose
+  FINAL the event plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL
+  naming no single winner leaves it null (`CHAMPION_UNDETERMINED`). A move raises
+  `SEASON_COMPETITION_STATUS_CHANGED`, which queues nothing; a championship year closes by the
+  hourly year check.
 - **`autoLifecycleEnabled` off holds the slots and the event.** The slot refresh and the event
   refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
   (`setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`, audited with
   `statusSetAt` and `statusSetByUserId`) moves a slot then, and the event follows that slot at
-  once, through the same lifecycle writer with the `ROOT_ADMIN` actor. Switching it back on raises
-  `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON`, which queues both refreshes to catch up. There is no
+  once, through the same lifecycle writer with the `ROOT_ADMIN` actor, and its competition with it. Switching it back on raises
+  `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON`, which queues a refresh to catch up. There is no
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
 - **Season slot → contests**: a contest's window closes at its first covered slot's lock
   (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest lock of the slots it covers on the event,
@@ -606,12 +629,18 @@ layer is forbidden to know.
   (`@poolmaster/contract/sdk`).
 - **The contract package.** `packages/contract` (`@poolmaster/contract`) is what the API and
   the web app both name, and nothing else (`architecture-principles.md` principle 4):
-  - It has exactly four entries: `.` (enums and their order lists, the API's error codes, the
+  - It has exactly six entries: `.` (enums and their order lists, the API's error codes, the
     brand, static image paths, and formatters that only word a code or a number the API sent),
-    `./display-strings`, `./sdk` (the generated SDK, its types and its fetch client) and
-    `./sdk/query-options` (the generated query options, apart so that a caller of the SDK
-    outside the browser never loads React's query library). It has no wildcard entry, so a
-    file inside it cannot be imported on its own.
+    `./display-strings`, `./sdk` (the generated SDK, its types, its fetch client and the
+    generated `API_ROUTES` table), `./sdk/query-options` (the generated query options, apart so
+    that a caller of the SDK outside the browser never loads React's query library),
+    `./sdk/schemas` (the generated zod definitions of the published components, and nothing
+    else, which a form reads its bounds from; they carry no refine, custom message or string
+    rewrite, so a cross-field rule is the API's refusal on submit and a form trims its text
+    through one `formText`) and `./sdk/openapi.json` (the generated spec, read only by the web
+    app's test set-up). It has no wildcard entry, so a file inside it cannot be imported on its
+    own. Everything under `./sdk` is generated; a new entry outside `.`, `./display-strings` and
+    `./sdk/*` needs an architecture review.
   - It holds nothing that decides, limits, filters, sorts or derives: no status group, no
     default, no bound, no rule over an enum. Such a fact lives with its owner in
     `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
@@ -621,10 +650,13 @@ layer is forbidden to know.
     an `en-150` fallback: it only words dates, the API (for a member's `displayLocale`) and a
     signed-out page (from the browser's locale) both need it, and it decides nothing a member's
     data could change, so it has one home here rather than a copy on each side.
-  - It imports only itself and `i18next`. `packages/shared` depends on it; it never imports
+  - It imports only itself, `i18next` and `zod` (for `./sdk/schemas`). `packages/shared` depends on it; it never imports
     `packages/shared` or `packages/core-api`.
-  - `packages/shared/domain` and `packages/shared/display-strings` re-export it, so the API's
-    imports stay as they were. The web app imports the contract itself, never those re-exports.
+  - `packages/shared/domain`, `packages/shared/display-strings` and `packages/shared/api-routes`
+    re-export it, so the API's imports stay as they were. The web app imports the contract
+    itself, never those re-exports. A config file or script imports it by its package name, never
+    by a relative path into `packages/`; `turbo` builds it before `dev`, and the web's own
+    aliases point the app and its tests at its source.
 - Do not create parallel handwritten clients when the shared generated client can be extended with thin app-specific configuration.
 
 ### The two rules that hold the layering together
@@ -939,7 +971,7 @@ those differences were decisions — they are what happens when "who is asking" 
   `GET /leagues/{id}/squads/{squadId}` would answer a request for
   `GET /leagues/{id}/squads/owner-invitations`. Handlers are sorted most-specific-first: a
   literal segment beats a parameter at the first position two paths differ.
-- **Neither route map is hand-written.** `packages/shared/api-routes.ts` is generated from
+- **Neither route map is hand-written.** `packages/contract/generated/api-routes.ts` is generated from
   the spec and the MSW map derives from the committed spec at test-setup time. Both were
   hand-maintained once and both had drifted — ten paths missing a trailing slash, four
   pointing at deleted routes, and `/account/*` entries outliving the routes themselves. The

@@ -1,8 +1,9 @@
 /**
- * The jobs that carry status up from Matches to Season slots to the event (#2013, #1953): their
- * payloads, the requests, and the handlers that collect them. Each recomputes its target as it
- * stands when the job runs, and writes only a status that moved. The dedupe key holds one job
- * waiting per event, so a burst of score writes queues one of each.
+ * The jobs that catch an event's statuses up with its Matches where no writer derived them (#2013,
+ * #1953): an event switched back to its automatic lifecycle, and one released from draft. Each job
+ * runs the event's derivations (`EventDerivations`, #3111), which every result writer now runs in
+ * its own unit of work; #3117 has these two writers derive in theirs too, and the jobs go. The
+ * dedupe key holds one job waiting per event.
  */
 
 import { z } from 'zod';
@@ -22,20 +23,6 @@ function refreshJob(
 ): BackgroundJobRequest {
   return jobs.request(type, { sportEventId }, { dedupeKey: `${type}:${sportEventId}` });
 }
-
-/** A Match that moved can move its slot: the event's slots are refreshed. */
-export const refreshSlotStatusHandler: DomainEventHandler<typeof DomainEventType.MATCH_STATUS_CHANGED> = {
-  key: 'refresh-slot-status',
-  queues: [BackgroundJobType.REFRESH_SLOT_STATUS],
-  jobs: (event, { queue }) => [refreshJob(queue, BackgroundJobType.REFRESH_SLOT_STATUS, event.sportEventId)],
-};
-
-/** A slot that moved can move its event: the event's status is refreshed. */
-export const refreshEventStatusHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOT_STATUS_CHANGED> = {
-  key: 'refresh-event-status',
-  queues: [BackgroundJobType.REFRESH_EVENT_STATUS],
-  jobs: (event, { queue }) => [refreshJob(queue, BackgroundJobType.REFRESH_EVENT_STATUS, event.sportEventId)],
-};
 
 /**
  * An event switched back to its automatic lifecycle catches up with its Matches: its slots, held

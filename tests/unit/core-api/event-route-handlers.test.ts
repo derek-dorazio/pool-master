@@ -9,7 +9,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, StartPrecision, RoundStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { ContestStatus, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -51,6 +51,8 @@ const RESETTLE_PREVIEW: SlotResettlePreview = {
   canResettle: true,
   consequence: { resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false },
 };
+/** What releasing the draft does: one slot to start, its tiers locking. */
+const RELEASE_CONSEQUENCE = { eventBecomes: SportEventStatus.SCHEDULED, slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
 const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
@@ -147,7 +149,7 @@ function fakes() {
       createEvent: fn(adminSummary),
       updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
-      releaseEvent: fn(adminSummary),
+      releaseEvent: fn({ sportEventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE }),
     },
     rounds: { listRoundViews: fn([round]), reschedule: fn([round]) },
     contests: { listContests: fn([contest]) },
@@ -317,11 +319,11 @@ describe('event writes', () => {
     ]);
   });
 
-  it('deletes an event with 204 and releases one with the event', async () => {
+  it('deletes an event with 204 and releases one answering the event\'s id and what the release did', async () => {
     const { handlers } = fakes();
 
     expect((await callHandler(handlers.deleteEvent, stubRequest({ params }))).statusCode).toBe(204);
-    expect((await callHandler(handlers.releaseEvent, stubRequest({ params }))).body).toMatchObject({ event: { id: EVENT_ID } });
+    expect((await callHandler(handlers.releaseEvent, stubRequest({ params }))).body).toEqual({ eventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE });
   });
 
 });

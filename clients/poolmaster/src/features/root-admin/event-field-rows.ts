@@ -1,5 +1,5 @@
-import { tierLabel } from '@poolmaster/shared/display-strings';
-import { FieldValueSetBy, ValuationSource } from '@poolmaster/shared/domain';
+import { tierLabel } from '@poolmaster/contract/display-strings';
+import { FieldValueSetBy, ValuationSource } from '@poolmaster/contract';
 import type { SportEventOverviewDto, SportEventParticipantDto, SportEventTierDto } from '@/lib/api';
 
 /** One row of the Event page's Field grid: the field row, with its tier, feed facts and set-by read flat. */

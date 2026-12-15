@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, hasErrorCode, isErrorEnvelope } from './errors';
 
 describe('isErrorEnvelope', () => {

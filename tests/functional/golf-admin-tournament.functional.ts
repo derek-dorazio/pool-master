@@ -341,7 +341,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(gone.response?.status).toBe(404);
     const released = await releaseEvent({ throwOnError: false, client: c, path: { eventId } });
     expect(released.response?.status).toBe(200);
-    expect(expectDefined(released.data).event.status).toBe('SCHEDULED');
+    expect((await getEvent({ client: c, path: { eventId } })).data.event.status).toBe('SCHEDULED');
     expectFunctionalError(
       await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } }),
       { status: 409, code: 'SPORT_EVENT_TIERS_LOCKED' },

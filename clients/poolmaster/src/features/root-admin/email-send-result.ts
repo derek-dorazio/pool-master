@@ -1,4 +1,4 @@
-import { EmailMessageStatus, EmailSkipReason, assertNever } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSkipReason, assertNever } from '@poolmaster/contract';
 import type { ToastMessage } from '@/features/shared/ui';
 import type { EmailTestResponse } from '@/lib/api';
 
