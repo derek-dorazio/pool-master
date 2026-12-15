@@ -1,10 +1,12 @@
 import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { enumLabel, tierLabel } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import {
+  setEventParticipantStatus,
   updateEventParticipants,
+  type FieldRowStatusConsequenceDto,
   type SportEventDto,
   type SportEventTierDto,
 } from '@/lib/api';
@@ -17,6 +19,7 @@ import {
   formatDateTimeDisplay,
   FormField,
   Input,
+  LoadingState,
   Select,
   useDisplayPreferences,
   type Fact,
@@ -25,6 +28,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { fieldOutLabel } from './event-field-columns';
+import { FIELD_ROW_STATUS_WORDS, fieldRowStatusText } from './field-row-status-text';
 import type { EventFieldPatch } from './event-field-patch';
 import type { EventFieldRow } from './event-field-rows';
 import {
@@ -36,7 +40,7 @@ import {
   type ParticipantValues,
 } from './event-participant-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { fieldWriteKeys } from './use-sport-event';
+import { fieldWriteKeys, useEventParticipantStatusMovesQuery } from './use-sport-event';
 
 const logger = getLogger().child({ feature: 'root-admin-event-participant' });
 
@@ -46,7 +50,8 @@ function shown(value: number | string | null): string {
 
 /**
  * A field participant on the Event page's Field grid (⤢, the Event page spec): its details, then
- * its tier and price, with Withdraw (or Return to field) and Edit. Edit corrects the tier and price
+ * its tier and price, with a button for each status the API says it may move to (#3300: the
+ * confirm reads what the move will do and says it first) and Edit. Edit corrects the tier and price
  * until release, and the rank and seed of an event no feed sets them on. Odds are shown but never
  * edited: they come only from the feed. A manual tier or
  * price stops that kind following automatic tiering or pricing for the event.
@@ -69,7 +74,11 @@ export function EventParticipantDialog({
 }) {
   const preferences = useDisplayPreferences();
   const { entry } = row;
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<MoveStatus | null>(null);
+  const statusMoves = useEventParticipantStatusMovesQuery(event.id, entry.id);
+  // Each move's consequence by the status it sets: the confirm shows the one chosen.
+  const consequenceOf = new Map((statusMoves.data ?? []).map((each) => [each.toStatus, each]));
+  const consequence = statusTarget === null ? undefined : consequenceOf.get(statusTarget);
   const editable: ParticipantEditable = { tierAndPrice: tierAndPriceEditable, orderValues: !isSynced };
   const current = participantValuesOf(entry, tiers);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
@@ -90,14 +99,20 @@ export function EventParticipantDialog({
     onError: (error) => logger.warn({ action: 'event.participant.save.failed', data: { sportEventParticipantId: entry.id }, err: error }, 'Participant correction was rejected'),
   });
 
-  const withdrawMutation = useInvalidatingMutation({
-    mutationFn: () => patchField((entry.status === SportEventParticipantStatus.ACTIVE)
-      ? { sportEventParticipantId: entry.id, status: SportEventParticipantStatus.WITHDRAWN }
-      : { sportEventParticipantId: entry.id, status: SportEventParticipantStatus.ACTIVE }),
+  const statusMutation = useInvalidatingMutation({
+    mutationFn: async (toStatus: MoveStatus) => {
+      await setEventParticipantStatus({ path: { eventId: event.id, sportEventParticipantId: entry.id }, body: { toStatus } });
+    },
     invalidates,
-    onSuccess: () => setWithdrawOpen(false),
-    onError: (error) => logger.warn({ action: 'event.participant.withdraw.failed', data: { sportEventParticipantId: entry.id }, err: error }, 'Withdrawal change was rejected'),
+    onSuccess: () => setStatusTarget(null),
+    onError: (error) => logger.warn({ action: 'event.participant.status.set.failed', data: { sportEventParticipantId: entry.id }, err: error }, 'Setting the participant\'s status was rejected'),
   });
+  const openStatus = (toStatus: MoveStatus) => {
+    statusMutation.reset();
+    setStatusTarget(toStatus);
+    // The confirm says what the move will do as of now, so it reads again each time it opens.
+    void statusMoves.refetch();
+  };
 
   const testId = 'root-admin-event-participant-dialog';
   const facts: Fact[] = [
@@ -133,14 +148,18 @@ export function EventParticipantDialog({
         facts={facts}
         factsTitle="Details"
         onEdit={canEdit ? modal.onEdit : undefined}
-        open={!withdrawOpen}
+        open={statusTarget === null}
         saveLabel="Save corrections"
         testId={testId}
         title={dialog.mode === 'view' ? row.name : `${row.name} · Edit`}
-        viewActions={(
-          <Button data-testid={`${testId}-withdraw`} onClick={() => setWithdrawOpen(true)} type="button" variant="secondary">
-            {(entry.status === SportEventParticipantStatus.ACTIVE) ? 'Withdraw' : 'Return to field'}
-          </Button>
+        viewActions={statusMoves.data === undefined ? undefined : (
+          <>
+            {statusMoves.data.map((move) => (
+              <Button data-testid={`${testId}-status-${move.toStatus}`} key={move.toStatus} onClick={() => openStatus(move.toStatus)} type="button" variant="secondary">
+                {FIELD_ROW_STATUS_WORDS[move.toStatus].open}
+              </Button>
+            ))}
+          </>
         )}
         viewContent={(
           <DialogSection testId={`${testId}-tier-and-price`} title="Tier and price">
@@ -175,20 +194,32 @@ export function EventParticipantDialog({
         </div>
       </DetailEditModal>
       <ConfirmDialog
-        confirmLabel={(entry.status === SportEventParticipantStatus.ACTIVE) ? 'Withdraw' : 'Return to field'}
-        confirmTestId={`${testId}-withdraw-confirm`}
-        description={(entry.status === SportEventParticipantStatus.ACTIVE)
-          ? 'It is marked withdrawn and leaves the field.'
-          : 'It rejoins the field.'}
-        error={withdrawMutation.isError ? extractErrorMessage(withdrawMutation.error, { fallback: 'The change was rejected.' }) : undefined}
-        isPending={withdrawMutation.isPending}
-        onCancel={() => setWithdrawOpen(false)}
-        onConfirm={() => withdrawMutation.mutate()}
-        onOpenChange={(open) => !open && setWithdrawOpen(false)}
-        open={withdrawOpen}
-        testId={`${testId}-withdraw-modal`}
-        title={(entry.status === SportEventParticipantStatus.ACTIVE) ? `Withdraw ${row.name}?` : `Return ${row.name} to the field?`}
+        confirmLabel={statusTarget ? FIELD_ROW_STATUS_WORDS[statusTarget].confirm : 'Confirm'}
+        confirmTestId={`${testId}-status-confirm`}
+        description={<span data-testid={`${testId}-status-consequence`}>{consequenceText(statusMoves, consequence)}</span>}
+        error={statusMutation.isError ? extractErrorMessage(statusMutation.error, { fallback: 'The change was rejected.' }) : undefined}
+        isConfirmDisabled={consequence === undefined || statusMoves.isFetching || statusMoves.isError}
+        isPending={statusMutation.isPending}
+        onCancel={() => setStatusTarget(null)}
+        onConfirm={() => statusTarget && statusMutation.mutate(statusTarget)}
+        onOpenChange={(open) => !open && setStatusTarget(null)}
+        open={statusTarget !== null}
+        testId={`${testId}-status-modal`}
+        title={statusTarget ? FIELD_ROW_STATUS_WORDS[statusTarget].title(row.name) : ''}
       />
     </>
   );
+}
+
+type MoveStatus = FieldRowStatusConsequenceDto['toStatus'];
+
+/** What the confirm says: the API's answer worded, or why there is none to confirm on. */
+function consequenceText(
+  moves: { isError: boolean; isFetching: boolean; error: unknown },
+  consequence: FieldRowStatusConsequenceDto | undefined,
+): ReactNode {
+  if (moves.isError) return extractErrorMessage(moves.error, { fallback: 'We could not read what this will do, so it cannot be confirmed.' });
+  if (moves.isFetching) return <LoadingState size="plain" />;
+  if (consequence !== undefined) return fieldRowStatusText(consequence);
+  return 'The participant can no longer take this status. Close and reload to see where it stands.';
 }

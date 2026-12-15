@@ -431,7 +431,7 @@ const MAX_INT32 = 2147483647;
 
 /** The field-row values a root admin's grid save patches. */
 const SportEventParticipantPatchShape = {
-  status: SportEventParticipantStatusDtoSchema.optional(),
+  status: z.never().optional().describe('Not set here: a field row\'s status moves one row at a time through setEventParticipantStatus, which answers what the move does (#3300). A save that sends it is refused with 400.'),
   ranking: z.number().int().min(1).max(MAX_INT32).nullable().optional(),
   seedNumber: z.number().int().min(1).max(MAX_INT32).nullable().optional(),
   oddsToWin: z.number().nullable().optional().describe('The odds to win, as the feed sends them. Kept on the grid save only for the test-data loader, which writes test odds in the feed\'s place (#2077).'),
@@ -446,6 +446,11 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; null clears.'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
+
+const SetFieldRowStatusRequestSchema = z.object({
+  toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantStatusMoves offers.'),
+}).describe('A root admin moves one field row\'s status by hand (#3300).');
+export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 
 export const SportEventParticipantResponseSchema = z.object({
   participant: SportEventParticipantDtoSchema,
@@ -495,4 +500,5 @@ registerSchema('SportEventParticipantListResponse', SportEventParticipantListRes
 registerSchema('AddSportEventParticipantsRequest', AddSportEventParticipantsRequestSchema);
 registerSchema('AddSportEventParticipantsResponse', AddSportEventParticipantsResponseSchema);
 registerSchema('UpdateSportEventParticipantsRequest', UpdateSportEventParticipantsRequestSchema);
+registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);
