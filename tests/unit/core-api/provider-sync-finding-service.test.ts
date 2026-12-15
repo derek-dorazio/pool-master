@@ -67,6 +67,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     participant: null,
     seasonSlot: null,
     cup: null,
+    adminOverride: null,
     waiveNote: null,
     firstSeenAt: NOW,
     lastSeenAt: NOW,
@@ -104,6 +105,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       return raises.map((raise, index) => ({ id: `raised-${String(index)}`, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId }));
     },
     countOpen: async () => 0,
+    hasOpenOfOverride: async () => false,
     findOpenLeagueValues: async () => new Set<string>(),
     resolveOpenBelowError: async () => 0,
     resolveOpenOfEvent: resolve('resolveOpenOfEvent'),
@@ -430,7 +432,7 @@ describe('ProviderSyncFindingService findings about a root admin\'s overrides (#
 
     await findings.resolveOfClosedOverrides(['override-1', 'override-2']);
 
-    expect(table.resolved).toEqual([{ resolveOpenOfOverrides: { kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds: ['override-1', 'override-2'] } }]);
+    expect(table.resolved).toEqual([{ resolveOpenOfOverrides: { kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds: ['override-1', 'override-2'], resolvedByUserId: null } }]);
   });
 });
 

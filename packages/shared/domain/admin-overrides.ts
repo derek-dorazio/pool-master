@@ -29,6 +29,14 @@ export type AdminOverrideSubject = {
   [Fact in AdminOverrideFact]: { fact: Fact; subjectId: string };
 }[AdminOverrideFact];
 
+/** The subject of an override, as the reads and the open take it. */
+export function adminOverrideSubjectOf(override: { fact: AdminOverrideFact; subjectId: string }): AdminOverrideSubject {
+  switch (override.fact) {
+    case AdminOverrideFact.GAME_KICKOFF: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.GAME_PERIOD_SCORES: return { fact: override.fact, subjectId: override.subjectId };
+  }
+}
+
 /** An override that stands (OPEN or KEPT_OVER_FEED), as its fact's writer and the admin entry read it. */
 export interface StandingAdminOverride {
   id: string;

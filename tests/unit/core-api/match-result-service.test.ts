@@ -500,7 +500,7 @@ describe('MatchResultService on a series, whose Games no squares contest is play
     const checked: unknown[][] = [];
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches, now: () => AS_OF,
-      settledSlots: { raiseIfSettled: (...args) => { checked.push(args); return Promise.resolve(); } },
+      settledSlots: { ...NO_SETTLED_SLOTS.settledSlots, raiseIfSettled: (...args) => { checked.push(args); return Promise.resolve(); } },
     });
     const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
 

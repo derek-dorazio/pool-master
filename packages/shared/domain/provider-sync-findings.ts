@@ -8,6 +8,7 @@ import type { BackgroundJobStarter } from './background-jobs';
 import type { ProviderPlace, ProviderSeasonPlace } from './slot-matching';
 import {
   ProviderSyncFindingAction,
+  type AdminOverrideFact,
   type CupName,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
@@ -103,6 +104,8 @@ export interface ProviderSyncFinding {
   seasonSlot: ProviderSyncFindingSeasonSlot | null;
   /** Our own cup it is about (#2036); null for kinds that name none. */
   cup: ProviderSyncFindingCup | null;
+  /** The root admin override it is about (#3281), and the fact that override is of; null for kinds that name none. */
+  adminOverride: { id: string; fact: AdminOverrideFact } | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;

@@ -85,6 +85,8 @@ export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES |
 
 /** The findings the provider findings check holds on a whole sport league it reads (#3303). */
 export type LeagueFindingKind = typeof ProviderSyncFindingKind.NEXT_SEASON_MISSING;
+/** The kinds about a root admin's override (#3281). */
+export type OverrideFindingKind = typeof ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE | typeof ProviderSyncFindingKind.ADMIN_FILL_REPLACED;
 
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
@@ -570,7 +572,22 @@ export class ProviderSyncFindingService {
    * override and stays until a root admin closes it. Answers how many resolved.
    */
   async resolveOfClosedOverrides(adminOverrideIds: readonly string[]): Promise<number> {
-    return this.deps.repository.resolveOpenOfOverrides({ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds }, this.now());
+    return this.deps.repository.resolveOpenOfOverrides({ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds, resolvedByUserId: null }, this.now());
+  }
+
+  /**
+   * A root admin's action on an override settled its finding of the kind (#3281): removing or
+   * keeping a correction closes its FEED_DISAGREES_WITH_OVERRIDE, acknowledging a replaced fill or
+   * putting its value back closes its ADMIN_FILL_REPLACED, each in the admin's name. Answers how
+   * many resolved: none when the override had no open finding of the kind.
+   */
+  async resolveOfOverrideByAdmin(kind: OverrideFindingKind, adminOverrideId: string, userId: string): Promise<number> {
+    return this.deps.repository.resolveOpenOfOverrides({ kind, adminOverrideIds: [adminOverrideId], resolvedByUserId: userId }, this.now());
+  }
+
+  /** Whether the override has an open finding of the kind (#3281): a replaced fill's actions are offered only while it has. */
+  async overrideHasOpenFinding(kind: OverrideFindingKind, adminOverrideId: string): Promise<boolean> {
+    return this.deps.repository.hasOpenOfOverride({ kind, adminOverrideId });
   }
 
   /**

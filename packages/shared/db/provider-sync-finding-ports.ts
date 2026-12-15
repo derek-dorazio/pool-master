@@ -112,8 +112,16 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfSeasonSlots(question: OpenOfKind & { seasonSlotIds: readonly string[]; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
   /** A cup's findings (#2036): those its crowning settles. */
   resolveOpenOfCup(question: OpenOfKind & { cupId: string }, resolvedAt: Date): Promise<number>;
-  /** Resolves the OPEN findings of the kind about these root admin overrides (#3281); answers how many. */
-  resolveOpenOfOverrides(question: OpenOfKind & { adminOverrideIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * Resolves the OPEN findings of the kind about these root admin overrides (#3281); answers how many.
+   *
+   * Cases:
+   * - by-sync: `resolvedByUserId` null: a sync's write closed the overrides
+   * - by-admin: the root admin whose action on the override closed its finding
+   */
+  resolveOpenOfOverrides(question: OpenOfKind & { adminOverrideIds: readonly string[]; resolvedByUserId: string | null }, resolvedAt: Date): Promise<number>;
+  /** Whether the override has an OPEN finding of the kind (#3281): what its own actions are offered by. */
+  hasOpenOfOverride(question: OpenOfKind & { adminOverrideId: string }): Promise<boolean>;
   /** The findings of any of these sport leagues (#2922): the leagues a championship year check no longer finds holding it. */
   resolveOpenOfLeagues(question: OpenOfKind & { sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**

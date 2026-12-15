@@ -1,0 +1,101 @@
+/**
+ * Root admin override DTOs (#3281): one override of a fact the feed also writes, what its fact
+ * holds now, and what each action it offers now would do. Root admin only.
+ */
+import { z } from 'zod';
+import {
+  AdminOverrideCloseReason,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  AdminOverrideStatus,
+  PeriodKind,
+  ProviderSyncFindingAction,
+  StartPrecision,
+} from '@poolmaster/shared/domain';
+import { DateTimeSchema } from './common.dto';
+import { registerSchema } from './schema-registry';
+
+const AdminOverridePeriodSchema = z.object({
+  kind: z.enum(PeriodKind).describe('REGULAR for a period of regulation, OVERTIME for one of overtime.'),
+  periodNumber: z.number().int().min(1).describe('The period\'s number within its kind.'),
+});
+
+const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
+  z.object({
+    fact: z.literal(AdminOverrideFact.GAME_KICKOFF),
+    kickoff: DateTimeSchema.describe('The Game\'s kickoff.'),
+    precision: z.enum(StartPrecision).describe('Whether the kickoff is a time of day or a day only.'),
+  }).describe('A Game\'s kickoff.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.GAME_PERIOD_SCORES),
+    periods: z.array(AdminOverridePeriodSchema.extend({ score: z.number().int().min(0).describe('The side\'s points in the period.') })).describe('The side\'s points in each period, in the order played.'),
+  }).describe('One side\'s whole set of period scores in a Game.'),
+]).describe('A value of the fact an override is about, in that fact\'s own shape.');
+export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
+
+const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
+    clearsValue: z.boolean().describe('True for a fill: its value is cleared, so the Game is as the feed left it. False for a correction: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
+    feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.'),
+    resettles: z.boolean().describe('Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.'),
+  }),
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.KEEP_OVERRIDE),
+    keptAgainst: AdminOverrideValueDtoSchema.describe('The feed\'s value the correction is kept over: the sync stays quiet until the feed sends another.'),
+  }),
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.PUT_VALUE_BACK),
+    valueBecomes: AdminOverrideValueDtoSchema.describe('The fill\'s value, written back as a correction.'),
+    replaces: AdminOverrideValueDtoSchema.nullable().describe('What the fact holds now, the feed\'s value; null for none.'),
+    resettles: z.boolean().describe('Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.'),
+  }),
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL),
+  }),
+]).describe('What one action on an override does, by the action\'s code: the answer a confirm shows before the action and the action sends after it.');
+export type AdminOverrideConsequenceDto = z.infer<typeof AdminOverrideConsequenceDtoSchema>;
+
+const AdminOverrideDtoSchema = z.object({
+  id: z.uuid(),
+  fact: z.enum(AdminOverrideFact).describe('Which fact it overrides.'),
+  kind: z.enum(AdminOverrideKind).describe('FILL where the feed had stated no full value when it was entered; CORRECTION where it had.'),
+  status: z.enum(AdminOverrideStatus).describe('OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed\'s value or a newer entry replaced it, or it was removed.'),
+  sportEventId: z.uuid().describe('The event its Game is in.'),
+  gameId: z.uuid().describe('The Game it is about, or whose side it is about.'),
+  sideNumber: z.number().int().nullable().describe('Which side of the Game a side\'s override is about; null for an override of the Game itself.'),
+  note: z.string().describe('Why the root admin entered it.'),
+  enteredAt: DateTimeSchema,
+  value: AdminOverrideValueDtoSchema.nullable().describe('What the fact holds now; null for none. While the override stands this is the admin\'s value.'),
+  heldFeedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said while the correction held it out; null until a sync holds one out.'),
+  heldFeedValueAt: DateTimeSchema.nullable().describe('When the feed first sent the value now held out; null with heldFeedValue.'),
+  periodsDifferingFromFeed: z.array(AdminOverridePeriodSchema).describe('For a side\'s period scores with a held feed value: the periods whose points differ between the value now and the feed\'s, or that only one of them has. Empty otherwise.'),
+  keptAgainstFeedValue: AdminOverrideValueDtoSchema.nullable().describe('The feed\'s value a root admin kept this over; null unless it was ever kept.'),
+  closeReason: z.enum(AdminOverrideCloseReason).nullable().describe('Why it closed; null while it stands.'),
+  closedValue: AdminOverrideValueDtoSchema.nullable().describe('What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree.'),
+  actions: z.array(AdminOverrideConsequenceDtoSchema).describe('Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with.'),
+}).describe('One root admin override of a fact the feed also writes.');
+
+const AdminOverrideResponseSchema = z.object({
+  adminOverride: AdminOverrideDtoSchema,
+}).describe('One root admin override.');
+export type AdminOverrideResponse = z.infer<typeof AdminOverrideResponseSchema>;
+
+const AdminOverrideNoteRequestSchema = z.object({
+  note: z.string().trim().min(1).max(500).describe('Why: kept with the override.'),
+}).describe('A root admin\'s reason for keeping a correction over the feed, or for putting a replaced value back.');
+export type AdminOverrideNoteRequest = z.infer<typeof AdminOverrideNoteRequestSchema>;
+
+const AdminOverrideActionResponseSchema = z.object({
+  adminOverrideId: z.uuid().describe('The override the action was taken on.'),
+  sportEventId: z.uuid().describe('Its event: what a screen reads again.'),
+  consequence: AdminOverrideConsequenceDtoSchema,
+}).describe('What an action on an override did.');
+export type AdminOverrideActionResponse = z.infer<typeof AdminOverrideActionResponseSchema>;
+
+registerSchema('AdminOverrideValueDto', AdminOverrideValueDtoSchema);
+registerSchema('AdminOverrideConsequenceDto', AdminOverrideConsequenceDtoSchema);
+registerSchema('AdminOverrideDto', AdminOverrideDtoSchema);
+registerSchema('AdminOverrideResponse', AdminOverrideResponseSchema);
+registerSchema('AdminOverrideNoteRequest', AdminOverrideNoteRequestSchema);
+registerSchema('AdminOverrideActionResponse', AdminOverrideActionResponseSchema);

@@ -15,7 +15,7 @@
  * Re-settle is due half an hour after the raise, by when the write has landed.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SlotStatusRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, SlotStatusRepository, SlotStatusState } from '@poolmaster/shared/db';
 import { ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
@@ -39,21 +39,31 @@ export class SettledSlotCorrections {
   constructor(private readonly deps: SettledSlotCorrectionsDeps) {}
 
   /**
+   * The slots a change to these results leaves settled contests behind in: each of `seasonSlotIds`
+   * that is COMPLETED, and the slot of each of `changedGames` that a COMPLETED squares contest was
+   * played on, whatever the slot's status. The one rule `raiseIfSettled` raises by, and what a
+   * root admin is told before a change by hand (#3281). Reads nothing when nothing is named.
+   */
+  async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[] = []): Promise<SlotStatusState[]> {
+    const changed = new Set(seasonSlotIds);
+    const gameIds = [...new Set(changedGames.map((game) => game.id))];
+    if (changed.size === 0 && gameIds.length === 0) return [];
+    const squaresSettled = gameIds.length === 0 ? [] : await this.deps.contests.findSquaresOnGames(gameIds, [ContestStatus.COMPLETED]);
+    const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
+    const squaresSlotIds = new Set(changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId));
+    if (changed.size === 0 && squaresSlotIds.size === 0) return [];
+    return (await this.deps.slots.findBySportEvent(sportEventId))
+      .filter((slot) => (changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED) || squaresSlotIds.has(slot.seasonSlotId));
+  }
+
+  /**
    * Raises RESULT_CHANGED_AFTER_SETTLEMENT for each of `seasonSlotIds` that is COMPLETED, given
    * results of the event about to change in those slots, and for the slot of each of
    * `changedGames` that a COMPLETED squares contest was played on, whatever the slot's status.
    * Reads nothing when nothing is named: the event's slots once, and the Games' contests once.
    */
   async raiseIfSettled(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[] = []): Promise<void> {
-    const changed = new Set(seasonSlotIds);
-    const gameIds = [...new Set(changedGames.map((game) => game.id))];
-    if (changed.size === 0 && gameIds.length === 0) return;
-    const squaresSettled = gameIds.length === 0 ? [] : await this.deps.contests.findSquaresOnGames(gameIds, [ContestStatus.COMPLETED]);
-    const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
-    const squaresSlotIds = new Set(changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId));
-    if (changed.size === 0 && squaresSlotIds.size === 0) return;
-    const settled = (await this.deps.slots.findBySportEvent(sportEventId))
-      .filter((slot) => (changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED) || squaresSlotIds.has(slot.seasonSlotId));
+    const settled = await this.settledOf(sportEventId, seasonSlotIds, changedGames);
     if (settled.length === 0) return;
     this.deps.logger?.warn(
       { action: 'results.changedAfterSettlement', sportEventId, seasonSlotIds: settled.map((slot) => slot.seasonSlotId) },

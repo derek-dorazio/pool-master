@@ -35,6 +35,7 @@ const FINDING_INCLUDE = {
   participant: { select: { id: true, name: true } },
   seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
   cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },
+  adminOverride: { select: { id: true, fact: true } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
 } as const satisfies Prisma.ProviderSyncFindingInclude;
 
@@ -185,13 +186,18 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
-  async resolveOpenOfOverrides(question: { kind: ProviderSyncFindingKind; adminOverrideIds: readonly string[] }, resolvedAt: Date): Promise<number> {
+  async resolveOpenOfOverrides(question: { kind: ProviderSyncFindingKind; adminOverrideIds: readonly string[]; resolvedByUserId: string | null }, resolvedAt: Date): Promise<number> {
     if (question.adminOverrideIds.length === 0) return 0;
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, { adminOverrideId: { in: [...question.adminOverrideIds] } }),
-      data: resolvedBySync(resolvedAt),
+      data: { ...resolvedBySync(resolvedAt), statusChangedByUserId: question.resolvedByUserId },
     });
     return count;
+  }
+
+  async hasOpenOfOverride(question: { kind: ProviderSyncFindingKind; adminOverrideId: string }): Promise<boolean> {
+    const row = await this.prisma.providerSyncFinding.findFirst({ where: openOfKind(question.kind, { adminOverrideId: question.adminOverrideId }), select: { id: true } });
+    return row !== null;
   }
 
   async resolveOpenOfLeagues(question: { kind: ProviderSyncFindingKind; sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number> {
@@ -603,6 +609,7 @@ function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): Prov
       nameKind: row.cup.cupDefinition.nameKind,
       properName: row.cup.cupDefinition.properName,
     },
+    adminOverride: row.adminOverride,
     waiveNote: row.waiveNote,
     firstSeenAt: row.firstSeenAt,
     lastSeenAt: row.lastSeenAt,

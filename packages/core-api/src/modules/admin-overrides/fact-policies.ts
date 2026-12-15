@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import { AdminOverrideFact, PeriodKind, PeriodKindOrder, StartPrecision, type AdminOverrideStoredValue, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -84,4 +84,22 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
 /** A side's periods in the one canonical order: by kind as played, then by number. */
 export function canonicalPeriods(periods: readonly SidePeriodScore[]): SidePeriodScore[] {
   return periods.map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })).sort((a, b) => PeriodKindOrder.orderIndex[a.kind] - PeriodKindOrder.orderIndex[b.kind] || a.periodNumber - b.periodNumber);
+}
+
+/** The periods whose points differ between two sets of a side's period scores, or that only one set has, in the canonical order. */
+export function periodsThatDiffer(a: readonly SidePeriodScore[], b: readonly SidePeriodScore[]): Pick<SidePeriodScore, 'kind' | 'periodNumber'>[] {
+  const scoreIn = (set: readonly SidePeriodScore[], period: Pick<SidePeriodScore, 'kind' | 'periodNumber'>) => set.find((each) => each.kind === period.kind && each.periodNumber === period.periodNumber)?.score ?? null;
+  const every = canonicalPeriods([...a, ...b.filter((period) => scoreIn(a, period) === null)]);
+  return every.filter((period) => scoreIn(a, period) !== scoreIn(b, period)).map(({ kind, periodNumber }) => ({ kind, periodNumber }));
+}
+
+/**
+ * What a root admin can do with a finding now: its kind's actions (`providerSyncFindingActions`),
+ * less putting a replaced fill's value back where the override's fact is one an admin may only
+ * fill in, since the feed now states it.
+ */
+export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'adminOverride'>): ProviderSyncFindingAction[] {
+  const actions = providerSyncFindingActions(finding);
+  if (finding.adminOverride === null || ADMIN_OVERRIDE_FACT_POLICIES[finding.adminOverride.fact].policy === AdminOverridePolicy.CORRECT) return actions;
+  return actions.filter((action) => action !== ProviderSyncFindingAction.PUT_VALUE_BACK);
 }

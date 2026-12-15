@@ -8,6 +8,7 @@ import type { MatchResultWrite, SportEventRoundMatchRepository } from '@poolmast
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
 import { refreshEventLockRows } from './lock-rows';
+import { NO_SETTLED_SLOTS } from './no-settled-slots';
 import { timedPrecisionOf } from './timed-starts';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 
@@ -143,7 +144,7 @@ export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultS
     sportEvents: new PrismaSportEventRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     domainEvents: { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE },
-    settledSlots: { raiseIfSettled: async () => undefined },
+    settledSlots: NO_SETTLED_SLOTS.settledSlots,
     ...(now === undefined ? {} : { now: () => now }),
   });
 }
