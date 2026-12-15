@@ -28,20 +28,19 @@ import {
   SportEventOverviewDtoSchema,
   SportLeagueEventOverviewDtoSchema,
   SportLeagueParticipantOverviewDtoSchema,
-  SportLeagueSyncDtoSchema,
+  SportLeagueSyncListResponseSchema,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import {
   mapSportEventOverviewToDto,
   mapSportLeagueEventOverviewToDto,
   mapSportLeagueParticipantOverviewToDto,
-  mapSportLeagueSyncToDto,
+  mapSportLeagueSyncsToResponse,
 } from '../../../packages/core-api/src/mappers';
 import {
   buildSportEventOverview,
   buildSportLeagueEvents,
   buildSportLeagueSyncs,
   SportLeaguePageService,
-  SyncRowsOf,
 } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
@@ -88,7 +87,7 @@ function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEven
   return { league: league(), event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
-const context = { webhookProviderIds: [] as string[], syncsRoster: false, readsBoxScores: false, rowsOf: SyncRowsOf.LEAGUE, now: NOW };
+const context = { webhookProviderIds: [] as string[], syncsRoster: false, readsBoxScores: false, rowsOf: 'LEAGUE' as const, now: NOW };
 
 describe('buildSportLeagueSyncs', () => {
   it('reports every sync kind in order, each with its latest run and its health from that run', () => {
@@ -146,7 +145,7 @@ describe('buildSportLeagueSyncs', () => {
 
   it('offers Sync now on the league\'s event list row alone for a provider the API calls, and on each of an event\'s rows (#3282)', () => {
     const ofLeague = buildSportLeagueSyncs(league(), [], { ...context, syncsRoster: true });
-    const ofEvent = buildSportLeagueSyncs(league(), [], { ...context, rowsOf: SyncRowsOf.EVENT });
+    const ofEvent = buildSportLeagueSyncs(league(), [], { ...context, rowsOf: 'EVENT' });
 
     expect(ofLeague.map((sync) => sync.action)).toEqual([SportLeagueSyncAction.SYNC_NOW, null, null, null]);
     expect(ofEvent.every((sync) => sync.action === SportLeagueSyncAction.SYNC_NOW)).toBe(true);
@@ -161,7 +160,7 @@ describe('buildSportLeagueSyncs', () => {
     expect(syncs.map((sync) => [sync.kind, sync.expectedGapMinutes])).toEqual([
       [ProviderSyncKind.EVENTS, null], [ProviderSyncKind.FIELD, null], [ProviderSyncKind.SCORES, 30], [ProviderSyncKind.ROSTER, null],
     ]);
-    expect(buildSportLeagueSyncs(loaded, [], { ...context, rowsOf: SyncRowsOf.EVENT }).every((sync) => sync.action === SportLeagueSyncAction.LOAD_DOCUMENT)).toBe(true);
+    expect(buildSportLeagueSyncs(loaded, [], { ...context, rowsOf: 'EVENT' }).every((sync) => sync.action === SportLeagueSyncAction.LOAD_DOCUMENT)).toBe(true);
   });
 
   it('offers nothing, and names no provider, on the rows of a league that is off or that no provider syncs (#3282)', () => {
@@ -172,10 +171,21 @@ describe('buildSportLeagueSyncs', () => {
     expect(unsynced.every((sync) => sync.action === null && sync.providerName === null && sync.expectedGapMinutes === null)).toBe(true);
   });
 
-  it('sends each sync in the shape the contract declares', () => {
-    for (const sync of buildSportLeagueSyncs(league(), [run(ProviderSyncKind.FIELD, { id: '9b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32' })], context)) {
-      expect(SportLeagueSyncDtoSchema.parse(mapSportLeagueSyncToDto(sync))).toBeTruthy();
-    }
+  it('sends the syncs and their provider in the shape the contract declares: the provider with its whole set of expected gaps and whether identity mappings are offered', () => {
+    const provider = { ...LOADED_PROVIDER, providerId: '5d0c2a8e-0f7b-4f43-8f0c-6a8d3c1f2b10', providerLeagueId: '0a4b7c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d' };
+    const syncs = buildSportLeagueSyncs(league({ syncProvider: provider }), [run(ProviderSyncKind.FIELD, { id: '9b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32' })], context);
+
+    const response = SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider, syncs }));
+
+    expect(response.provider).toEqual({
+      providerId: provider.providerId,
+      providerLeagueId: provider.providerLeagueId,
+      name: provider.name,
+      loadExpectations: provider.loadExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
+      offersIdentityMappings: true,
+    });
+    expect(response.syncs).toHaveLength(syncs.length);
+    expect(SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider: null, syncs })).provider).toBeNull();
   });
 });
 

@@ -1248,6 +1248,11 @@ export const enUS = {
     },
   },
   enumLine: {
+    SportLeagueSyncMode: {
+      SCHEDULE: 'Runs on the ingestion schedule',
+      WEBHOOK: 'Follows the webhook, with a poll while an event is live',
+      ON_LOAD: 'Runs when a document is loaded',
+    },
     AuthProvider: {
       email: 'Signs in with email',
       google: 'Signs in with Google',

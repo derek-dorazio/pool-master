@@ -166,7 +166,7 @@ export function mapSportLeagueSyncsToResponse({ provider, syncs }: SportLeagueSy
   };
 }
 
-export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {
+function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {
   return {
     kind: sync.kind,
     health: sync.health,

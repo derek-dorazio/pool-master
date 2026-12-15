@@ -9,6 +9,7 @@ import {
   LinkButton,
   ReadOnlyDetailModal,
   showToast,
+  Text,
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import type { SportLeagueSyncDto, SportLeagueSyncListResponse } from '@/lib/api';
@@ -79,7 +80,7 @@ function DocumentsSection({ sportLeagueId, sync }: { sportLeagueId: string; sync
   const download = useLastLoadedDocumentDownload({ sportLeagueId, kind: sync.kind });
   return (
     <DialogSection testId={testId} title="Documents">
-      <p className="text-sm text-muted-foreground">{LAST_LOADED_DOCUMENT_HELP}</p>
+      <Text as="p" variant="meta">{LAST_LOADED_DOCUMENT_HELP}</Text>
       <div className="flex flex-wrap gap-2">
         <Button data-testid={`${testId}-download`} disabled={download.isPending} onClick={() => download.mutate()} size="sm" variant="secondary">
           {LAST_LOADED_DOCUMENT_LABEL}
@@ -116,9 +117,9 @@ function IdentityMappingsSection({ sportLeagueId }: { sportLeagueId: string }) {
   });
   return (
     <DialogSection testId={testId} title="Mappings">
-      <p className="text-sm text-muted-foreground">
+      <Text as="p" variant="meta">
         This provider&apos;s documents name slots, positions, conferences, divisions and seed groups by our own keys. This adds the mapping each one is missing, so a new one is recognised in the next load.
-      </p>
+      </Text>
       <Button data-testid={`${testId}-write`} disabled={write.isPending} onClick={() => write.mutate()} size="sm" variant="secondary">
         Add the missing mappings
       </Button>

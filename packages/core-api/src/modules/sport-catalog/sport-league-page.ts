@@ -181,8 +181,8 @@ export function buildSportLeagueSyncs(
 }
 
 /** Whose Syncs rows are being built: the league's, or one event's. */
-export const SyncRowsOf = { LEAGUE: 'LEAGUE', EVENT: 'EVENT' } as const;
-export type SyncRowsOf = (typeof SyncRowsOf)[keyof typeof SyncRowsOf];
+const SyncRowsOf = { LEAGUE: 'LEAGUE', EVENT: 'EVENT' } as const;
+type SyncRowsOf = (typeof SyncRowsOf)[keyof typeof SyncRowsOf];
 
 /**
  * What runs a sync next: a load alone for a provider whose syncs start on load (#3282), the

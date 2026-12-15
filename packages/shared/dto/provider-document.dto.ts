@@ -387,7 +387,7 @@ export type ProviderDocumentLoadResponse = z.infer<typeof ProviderDocumentLoadRe
 
 registerSchema('ProviderDocumentLoadResponse', ProviderDocumentLoadResponseSchema);
 
-export const NewestProviderDocumentQuerySchema = z.object({
+const NewestProviderDocumentQuerySchema = z.object({
   sportLeagueId: z.uuid().describe('The sport league whose sync the document was loaded for.'),
   kind: z.enum(ProviderSyncKind).describe('The sync kind.'),
   sportEventId: z.uuid().optional().describe('The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).'),
