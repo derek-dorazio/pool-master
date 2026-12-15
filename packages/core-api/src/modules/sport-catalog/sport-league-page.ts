@@ -42,6 +42,7 @@ import {
   type SportLeagueSyncProvider,
   type SportLeagueSyncs,
 } from '@poolmaster/shared/domain';
+import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
 
 
@@ -165,13 +166,16 @@ export function buildSportLeagueSyncs(
       });
       const mode = syncModeOf(kind, provider, providerId !== null && context.webhookProviderIds.includes(providerId));
       const offReason = syncOffReasonOf({ isActive: league.isActive, providerId });
+      const action = offReason !== null || provider === null ? null : syncActionOf(kind, provider, context.rowsOf);
       return {
         kind,
         health,
         mode,
         offReason,
         providerName: provider?.name ?? null,
-        action: offReason !== null || provider === null ? null : syncActionOf(kind, provider, context.rowsOf),
+        action,
+        // A document that covers one event is read by that event, which only an event's row names.
+        offersLastLoadedDocument: action === SportLeagueSyncAction.LOAD_DOCUMENT && (context.rowsOf === SyncRowsOf.EVENT || !documentCoversOneEvent(kind)),
         expectedGapMinutes: provider?.loadExpectations.find((expectation) => expectation.syncKind === kind)?.expectedGapMinutes ?? null,
         lastRun: run === null
           ? null

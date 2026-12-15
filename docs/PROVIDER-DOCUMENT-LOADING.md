@@ -58,6 +58,13 @@ newest document loaded for that sync as a file: `GET /api/v1/ingestion/provider-
 current one for `EVENTS` and `ROSTER`). The usual routine is to download it, edit it and load it
 again.
 
+The download is shown only where the API says it can be fetched from that row
+(`offersLastLoadedDocument` on the Syncs row). A league's row offers it for `EVENTS` and `ROSTER`,
+whose documents cover a Season. A `FIELD`, `SCORES` or `BOX_SCORES` document covers one event, so
+its download is on that event's page: open the event, and its Syncs row's **Load a document**
+leads to the load screen with the download. The league's row for those kinds still opens the load
+screen, with no download.
+
 It is the document as it was loaded, not the data as it stands: **an admin's corrections and fills
 made since that load are not in it.** Loading it again unchanged changes nothing. Where nothing
 has been loaded for the sync yet, the download is refused (404 `PROVIDER_DOCUMENT_NOT_LOADED`):

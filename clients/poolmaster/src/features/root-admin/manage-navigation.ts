@@ -1,5 +1,6 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { type ProviderSyncKind, type Sport, sportVocabulary } from '@poolmaster/contract';
+import { type Sport, sportVocabulary } from '@poolmaster/contract';
+import type { SportLeagueSyncDto } from '@/lib/api';
 import type { PageLinkTab } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
 import { isAtOrUnder } from '@/lib/route-paths';
@@ -124,10 +125,13 @@ export const LOAD_DOCUMENT_EVENT_PARAM = 'sportEventId';
 
 /**
  * The load screen opened from one sync's row. What it names only chooses the last loaded document
- * the screen offers to download: the document loaded states its own league, kind and event.
+ * the screen offers to download: the document loaded states its own league, kind and event. A row
+ * the API says that document cannot be fetched from opens the screen naming no sync, so it offers
+ * no download.
  */
-export function buildLoadDocumentPath(from: { sportLeagueId: string; kind: ProviderSyncKind; sportEventId?: string }) {
-  const params = new URLSearchParams({ [LOAD_DOCUMENT_LEAGUE_PARAM]: from.sportLeagueId, [LOAD_DOCUMENT_KIND_PARAM]: from.kind });
+export function buildLoadDocumentPath(sync: Pick<SportLeagueSyncDto, 'kind' | 'offersLastLoadedDocument'>, from: { sportLeagueId: string; sportEventId?: string }) {
+  if (!sync.offersLastLoadedDocument) return LOAD_DOCUMENT_PATH;
+  const params = new URLSearchParams({ [LOAD_DOCUMENT_LEAGUE_PARAM]: from.sportLeagueId, [LOAD_DOCUMENT_KIND_PARAM]: sync.kind });
   if (from.sportEventId !== undefined) params.set(LOAD_DOCUMENT_EVENT_PARAM, from.sportEventId);
   return `${LOAD_DOCUMENT_PATH}?${params.toString()}`;
 }

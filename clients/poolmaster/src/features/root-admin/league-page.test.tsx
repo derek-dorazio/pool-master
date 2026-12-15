@@ -158,7 +158,7 @@ const SEASONS = [
 ];
 
 function sync(kind: SportLeagueSyncDto['kind']): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, lastRun: null };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null };
 }
 
 function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEventOverviewDto {
@@ -315,7 +315,7 @@ const NOT_SYNCED: SportLeagueSyncListResponse = {
 const LOADED: SportLeagueSyncListResponse = {
   provider: { providerId: 'provider-2', providerLeagueId: 'provider-league-2', name: 'Poolmaster', loadExpectations: [{ syncKind: 'EVENTS', expectedGapMinutes: 30 }, { syncKind: 'ROSTER', expectedGapMinutes: 1440 }], offersIdentityMappings: true },
   syncs: [
-    { ...sync('EVENTS'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT', expectedGapMinutes: 30 },
+    { ...sync('EVENTS'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT', expectedGapMinutes: 30, offersLastLoadedDocument: true },
     { ...sync('FIELD'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT' },
     { ...sync('SCORES'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT' },
   ],
@@ -427,10 +427,22 @@ describe('League page', () => {
     expect(row).toHaveTextContent('Runs when a document is loaded');
     expect(row).toHaveTextContent('Expected every 30 min while an event is in play');
     expect(screen.queryByTestId('root-admin-league-sync-now')).not.toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-league-load-document-SCORES')).toHaveAttribute(
+    expect(screen.getByTestId('root-admin-league-load-document-EVENTS')).toHaveAttribute(
       'href',
-      '/manage/providers/load-document?sportLeagueId=nba&kind=SCORES',
+      '/manage/providers/load-document?sportLeagueId=nba&kind=EVENTS',
     );
+  });
+
+  it('offers no download of the last loaded document on a row the API says it cannot be fetched from: the load link names no sync and the dialog shows only the load', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, LOADED);
+
+    expect(await screen.findByTestId('root-admin-league-load-document-FIELD')).toHaveAttribute('href', '/manage/providers/load-document');
+    await userEvent.click(screen.getByTestId('root-admin-league-sync-open-FIELD'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('root-admin-league-sync-dialog-documents-load')).toHaveAttribute('href', '/manage/providers/load-document');
+    expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-documents-download')).not.toBeInTheDocument();
   });
 
   it('opens a row of a provider that takes documents: saving its expected gap sends the provider league\'s whole set with that kind changed', async () => {

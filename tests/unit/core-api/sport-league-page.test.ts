@@ -163,6 +163,21 @@ describe('buildSportLeagueSyncs', () => {
     expect(buildSportLeagueSyncs(loaded, [], { ...context, rowsOf: 'EVENT' }).every((sync) => sync.action === SportLeagueSyncAction.LOAD_DOCUMENT)).toBe(true);
   });
 
+  it('offers the last loaded document on a league\'s rows only for the kinds whose documents cover a Season, and on every row of an event; never where the row offers no load (#3282)', () => {
+    const loaded = league({ syncProvider: LOADED_PROVIDER });
+    const all = { ...context, syncsRoster: true, readsBoxScores: true };
+
+    const ofLeague = buildSportLeagueSyncs(loaded, [], all);
+    const ofEvent = buildSportLeagueSyncs(loaded, [], { ...all, rowsOf: 'EVENT' });
+    const called = buildSportLeagueSyncs(league(), [], { ...all, rowsOf: 'EVENT' });
+
+    expect(ofLeague.map((sync) => [sync.kind, sync.offersLastLoadedDocument])).toEqual([
+      [ProviderSyncKind.EVENTS, true], [ProviderSyncKind.FIELD, false], [ProviderSyncKind.SCORES, false], [ProviderSyncKind.ROSTER, true], [ProviderSyncKind.BOX_SCORES, false],
+    ]);
+    expect(ofEvent.every((sync) => sync.offersLastLoadedDocument)).toBe(true);
+    expect(called.some((sync) => sync.offersLastLoadedDocument)).toBe(false);
+  });
+
   it('offers nothing, and names no provider, on the rows of a league that is off or that no provider syncs (#3282)', () => {
     const off = buildSportLeagueSyncs(league({ isActive: false, syncProvider: LOADED_PROVIDER }), [], context);
     const unsynced = buildSportLeagueSyncs(league({ syncProviderId: null, syncProvider: null }), [], context);

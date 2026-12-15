@@ -254,6 +254,7 @@ export const SportLeagueSyncDtoSchema = z.object({
   providerName: z.string().nullable().describe('The name of the provider it reads; null when no provider syncs the league (or the event).'),
   action: z.enum(SportLeagueSyncAction).nullable().describe('The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider\'s syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league\'s event list, and each of an event\'s rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.'),
   expectedGapMinutes: z.number().int().min(1).nullable().describe('How long its provider league may go between loads of this kind while one of the league\'s events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.'),
+  offersLastLoadedDocument: z.boolean().describe('Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document\'s scope needs. True on a league\'s row for a kind whose documents cover a Season, and on an event\'s rows; false on a league\'s row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.'),
   lastRun: z.object({
     id: z.uuid().describe('The run, on the run log.'),
     status: z.enum(ProviderSyncRunStatus),

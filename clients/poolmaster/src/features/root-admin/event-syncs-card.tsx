@@ -86,7 +86,7 @@ export function EventSyncsCard({
                   <LinkButton
                     data-testid={`root-admin-event-load-document-${kind}`}
                     size="sm"
-                    to={buildLoadDocumentPath({ sportLeagueId, kind, sportEventId: event.id })}
+                    to={buildLoadDocumentPath(sync, { sportLeagueId, sportEventId: event.id })}
                     variant="secondary"
                   >
                     {enumLabel('SportLeagueSyncAction', sync.action)}

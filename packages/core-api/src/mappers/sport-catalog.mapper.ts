@@ -175,6 +175,7 @@ function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {
     providerName: sync.providerName,
     action: sync.action,
     expectedGapMinutes: sync.expectedGapMinutes,
+    offersLastLoadedDocument: sync.offersLastLoadedDocument,
     lastRun: sync.lastRun === null
       ? null
       : {

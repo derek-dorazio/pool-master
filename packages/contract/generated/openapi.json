@@ -23485,6 +23485,10 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
+          "offersLastLoadedDocument": {
+            "type": "boolean",
+            "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+          },
           "lastRun": {
             "description": "Its latest run; null before any.",
             "type": [
@@ -23570,6 +23574,7 @@
           "providerName",
           "action",
           "expectedGapMinutes",
+          "offersLastLoadedDocument",
           "lastRun"
         ],
         "additionalProperties": false,
@@ -23720,6 +23725,10 @@
                   "minimum": 1,
                   "maximum": 9007199254740991
                 },
+                "offersLastLoadedDocument": {
+                  "type": "boolean",
+                  "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+                },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
                   "type": [
@@ -23805,6 +23814,7 @@
                 "providerName",
                 "action",
                 "expectedGapMinutes",
+                "offersLastLoadedDocument",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -24922,6 +24932,10 @@
                   "minimum": 1,
                   "maximum": 9007199254740991
                 },
+                "offersLastLoadedDocument": {
+                  "type": "boolean",
+                  "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+                },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
                   "type": [
@@ -25007,6 +25021,7 @@
                 "providerName",
                 "action",
                 "expectedGapMinutes",
+                "offersLastLoadedDocument",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -25494,6 +25509,10 @@
                       "minimum": 1,
                       "maximum": 9007199254740991
                     },
+                    "offersLastLoadedDocument": {
+                      "type": "boolean",
+                      "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+                    },
                     "lastRun": {
                       "description": "Its latest run; null before any.",
                       "type": [
@@ -25579,6 +25598,7 @@
                     "providerName",
                     "action",
                     "expectedGapMinutes",
+                    "offersLastLoadedDocument",
                     "lastRun"
                   ],
                   "additionalProperties": false,

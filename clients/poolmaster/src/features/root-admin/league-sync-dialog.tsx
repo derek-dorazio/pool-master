@@ -80,12 +80,14 @@ function DocumentsSection({ sportLeagueId, sync }: { sportLeagueId: string; sync
   const download = useLastLoadedDocumentDownload({ sportLeagueId, kind: sync.kind });
   return (
     <DialogSection testId={testId} title="Documents">
-      <Text as="p" variant="meta">{LAST_LOADED_DOCUMENT_HELP}</Text>
+      {sync.offersLastLoadedDocument ? <Text as="p" variant="meta">{LAST_LOADED_DOCUMENT_HELP}</Text> : null}
       <div className="flex flex-wrap gap-2">
-        <Button data-testid={`${testId}-download`} disabled={download.isPending} onClick={() => download.mutate()} size="sm" variant="secondary">
-          {LAST_LOADED_DOCUMENT_LABEL}
-        </Button>
-        <LinkButton data-testid={`${testId}-load`} size="sm" to={buildLoadDocumentPath({ sportLeagueId, kind: sync.kind })} variant="secondary">
+        {sync.offersLastLoadedDocument ? (
+          <Button data-testid={`${testId}-download`} disabled={download.isPending} onClick={() => download.mutate()} size="sm" variant="secondary">
+            {LAST_LOADED_DOCUMENT_LABEL}
+          </Button>
+        ) : null}
+        <LinkButton data-testid={`${testId}-load`} size="sm" to={buildLoadDocumentPath(sync, { sportLeagueId })} variant="secondary">
           {enumLabel('SportLeagueSyncAction', SportLeagueSyncAction.LOAD_DOCUMENT)}
         </LinkButton>
       </div>
@@ -154,7 +156,7 @@ export function LeagueSyncDialog({ onClose, provider, sportLeagueId, sync }: {
         { id: 'runs', label: 'Runs', value: syncModeText(sync) },
         { id: 'last-run', label: 'Last run', value: lastRunText(sync, preferences) },
         {
-          id: 'runs',
+          id: 'every-run',
           label: 'Every run',
           // The dialog opens on the league's Events tab: its Activity tab is the tab beside it.
           value: <LinkButton data-testid="root-admin-league-sync-dialog-activity" to="../activity" variant="link">The league&apos;s Activity</LinkButton>,

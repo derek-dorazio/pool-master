@@ -442,6 +442,8 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
       { kind: 'FIELD', mode: 'ON_LOAD', action: 'LOAD_DOCUMENT', expectedGapMinutes: null, named: true },
       { kind: 'SCORES', mode: 'ON_LOAD', action: 'LOAD_DOCUMENT', expectedGapMinutes: 15, named: true },
     ]);
+    // Only a Season kind's last document can be fetched from a league's row: an event kind's needs its event.
+    expect(syncs.map((sync) => [sync.kind, sync.offersLastLoadedDocument])).toEqual([['EVENTS', true], ['FIELD', false], ['SCORES', false]]);
   });
 
   it('refuse a document that is not in its kind\'s shape with 400 and where each problem is, as details the load screen lists', async () => {

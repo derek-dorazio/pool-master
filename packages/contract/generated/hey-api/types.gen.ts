@@ -10687,6 +10687,10 @@ export type SportLeagueSyncDto = {
      */
     expectedGapMinutes: number | null;
     /**
+     * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+     */
+    offersLastLoadedDocument: boolean;
+    /**
      * Its latest run; null before any.
      */
     lastRun: {
@@ -10788,6 +10792,10 @@ export type SportLeagueSyncListResponse = {
          * How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.
          */
         expectedGapMinutes: number | null;
+        /**
+         * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+         */
+        offersLastLoadedDocument: boolean;
         /**
          * Its latest run; null before any.
          */
@@ -11292,6 +11300,10 @@ export type SportEventOverviewDto = {
          */
         expectedGapMinutes: number | null;
         /**
+         * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+         */
+        offersLastLoadedDocument: boolean;
+        /**
          * Its latest run; null before any.
          */
         lastRun: {
@@ -11521,6 +11533,10 @@ export type SportEventOverviewResponse = {
              * How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.
              */
             expectedGapMinutes: number | null;
+            /**
+             * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+             */
+            offersLastLoadedDocument: boolean;
             /**
              * Its latest run; null before any.
              */
