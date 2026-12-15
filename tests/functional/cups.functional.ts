@@ -1,6 +1,6 @@
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import { acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listChampionshipYears, listContestConfigTemplates, listContestResults, listCups, listCupSeasons, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, submitContestEntry, updateLeagueCupSettings, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listChampionshipYears, listContestConfigTemplates, listContestResults, listCups, listCupSeasons, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, submitContestEntry, updateLeagueCupSettings, type Client } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
@@ -150,7 +150,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       });
       await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } });
       await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
-      expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+      await releaseEvent({ client: a, path: { eventId } });
+      expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
       return eventId;
     };
 

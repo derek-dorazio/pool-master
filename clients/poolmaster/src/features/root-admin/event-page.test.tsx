@@ -19,6 +19,7 @@ import { EventRoundsTab } from './event-rounds-tab';
 import { EventSlotsTab } from './event-slots-tab';
 import {
   passingReleaseChecks,
+  releaseConsequenceFixture,
   platformPricingProfilesFixture,
   sportEventFixture,
   sportEventOverviewFixture,
@@ -561,6 +562,8 @@ describe('Event page Release checks dialog', () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
       event: draft({
         releaseChecks: passingReleaseChecks({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 3 }),
+        // The API offers no release while a check that holds every release fails.
+        releaseConsequence: null,
         lastAutoReleaseCheck: { checkedAt: '2026-05-01T10:00:00.000Z', outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] },
       }),
       overview: eventOverview({ releaseMode: 'AUTO', releaseAt: '2026-04-30T12:00:00.000Z', releaseAtKind: 'PLANNED' }),
@@ -575,12 +578,12 @@ describe('Event page Release checks dialog', () => {
     expect(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).toContainElement(
       within(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).getByLabelText('Passed'),
     );
-    // A check the manual release needs fails, so Release now waits for it.
+    // A check the manual release needs fails, so the API offers no release and Release now waits for it.
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
   });
 
   it('lets an admin release a draft only the automatic release still waits on, after confirming', async () => {
-    releaseEventMock.mockResolvedValue({ data: { event: tournament({ status: 'SCHEDULED' }) } });
+    releaseEventMock.mockResolvedValue({ data: { eventId: 'tour-1', consequence: releaseConsequenceFixture() } });
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
       event: draft({ releaseChecks: passingReleaseChecks({ key: 'CONTEST_SETUPS_ON', passed: false, holds: 'AUTOMATIC_RELEASE', value: 0 }) }),
     });
@@ -590,13 +593,20 @@ describe('Event page Release checks dialog', () => {
     expect(dialog).toHaveTextContent('Manual');
     expect(dialog).toHaveTextContent('Never');
     await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-release'));
-    await userEvent.click(within(await screen.findByTestId('root-admin-sport-event-release-modal')).getByTestId('root-admin-sport-event-release-confirm'));
+    const modal = await screen.findByTestId('root-admin-sport-event-release-modal');
+    // The confirm says what the API answers the release will do, once the event is read again.
+    await waitFor(() => expect(within(modal).getByTestId('root-admin-sport-event-release-consequence')).toHaveTextContent(
+      'Commissioners can make contests on its 1 slot still to start. Its tiers and prices lock for good. The event becomes Scheduled. It cannot be returned to a draft.',
+    ));
+    expect(within(modal).getByRole('button', { name: 'Keep as a draft' })).toBeInTheDocument();
+    await waitFor(() => expect(within(modal).getByTestId('root-admin-sport-event-release-confirm')).toBeEnabled());
+    await userEvent.click(within(modal).getByTestId('root-admin-sport-event-release-confirm'));
 
     await waitFor(() => expect(releaseEventMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'tour-1' } })));
   });
 
   it('lets an admin release a draft whose only failing check is a seeds warning, and notes the warning', async () => {
-    releaseEventMock.mockResolvedValue({ data: { event: tournament({ status: 'SCHEDULED' }) } });
+    releaseEventMock.mockResolvedValue({ data: { eventId: 'tour-1', consequence: releaseConsequenceFixture() } });
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
       event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'NOTHING', value: 2 }) }),
     });
@@ -609,8 +619,8 @@ describe('Event page Release checks dialog', () => {
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeEnabled();
   });
 
-  it('keeps Release now off when the read carries no checks to judge it by', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft({ releaseChecks: null }) });
+  it('keeps Release now off when the read offers no release', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft({ releaseChecks: null, releaseConsequence: null }) });
 
     const dialog = await openReleaseChecks();
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
@@ -628,7 +638,7 @@ describe('Event page Release checks dialog', () => {
 
   it('keeps Release now off while the seeds check holds every release inside the window', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
-      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'EVERY_RELEASE', value: 1 }) }),
+      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'EVERY_RELEASE', value: 1 }), releaseConsequence: null }),
     });
 
     const dialog = await openReleaseChecks();
