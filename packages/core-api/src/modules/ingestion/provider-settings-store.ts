@@ -95,6 +95,16 @@ export class ProviderSettingsStore {
   }
 
   /**
+   * Resolves once this task holds the Provider row with this id, or has read the rows once more
+   * looking for it (#3282): the background job runner awaits it before a job that names a
+   * provider, so a job for a provider another task made seconds ago finds it running here. A row
+   * held, switched on or off, reads nothing.
+   */
+  async holdingProvider(providerId: string): Promise<void> {
+    await this.lookingAgain(() => this.providers.find((provider) => provider.id === providerId));
+  }
+
+  /**
    * Starts reading the rows again after a synchronous lookup missed a provider league (#3282,
    * `catalogProviderLeague`), without being waited for: a league another task added seconds ago is
    * held once the read settles. Misses while one such read runs start no second one, and a failed

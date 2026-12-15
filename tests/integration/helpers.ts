@@ -81,7 +81,7 @@ import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus, type ProviderSettings } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createEntryReceipts, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
-import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
@@ -393,7 +393,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     runWith(handlers, abandonedRuns = buildProviderSyncRunLedger(adapters, { now: () => new Date() })) {
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
-      const runner = new BackgroundJobRunner({ now: () => new Date(),
+      const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
         jobs: adapters.backgroundJobs,
         handlers: jobHandlers(handlers),
@@ -697,7 +697,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   emailSender = parts.emailSender;
   // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
   const expected: Partial<BackgroundJobHandlers> = Object.fromEntries(TEST_APP_JOB_TYPES.map((type) => [type, parts.jobHandlers[type]]));
-  const runner = new BackgroundJobRunner({
+  const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld,
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,
