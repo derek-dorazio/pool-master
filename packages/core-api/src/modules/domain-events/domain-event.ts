@@ -121,13 +121,8 @@ export const DomainEventType = {
    */
   SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: 'SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON',
   /**
-   * The box score writer rewrote some Games' player stat rows (#2027): what the feed sent differs
-   * from what was kept. Said by `GamePlayerStatWriter`.
-   */
-  GAME_PLAYER_STATS_CHANGED: 'GAME_PLAYER_STATS_CHANGED',
-  /**
-   * The composite score writer wrote some Games' player scores (#2028): a box score changed, or a
-   * rating run asked for Games scored under the league's composite. Said by `GamePlayerScoreService`.
+   * The composite score writer wrote some Games' player scores (#2028): a box score write scored the
+   * Games it changed in its unit of work (#3118), or a rating run asked for Games scored under the league's composite. Said by `GamePlayerScoreService`.
    */
   GAME_PLAYER_SCORES_WRITTEN: 'GAME_PLAYER_SCORES_WRITTEN',
   /**
@@ -384,18 +379,6 @@ export interface SeasonSlotFoundUnplayed {
   seasonCompetitionId: string;
 }
 
-/** Games whose player stat rows were rewritten (#2027), by the event each is played in. */
-export interface GamePlayerStatsChanged {
-  type: typeof DomainEventType.GAME_PLAYER_STATS_CHANGED;
-  sportLeagueId: string;
-  /**
-   * Each event with the Games of it whose rows changed, and those of its Games read for the first
-   * time since they were final (#2670), changed or not: their players are scored and the Games
-   * marked as having their final box score.
-   */
-  events: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[]; finalBoxScoreGameIds: readonly string[] }[];
-}
-
 /** Games whose player scores were written (#2028). */
 export interface GamePlayerScoresWritten {
   type: typeof DomainEventType.GAME_PLAYER_SCORES_WRITTEN;
@@ -479,7 +462,7 @@ export interface LeagueChampionshipYearClosed {
   championshipYear: number;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | SportEventsCreated | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | SportEventsCreated | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

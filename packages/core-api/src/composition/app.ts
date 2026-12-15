@@ -402,6 +402,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     competitions: seasonCompetitionStatuses,
     unitOfWork: jobUnitOfWork,
   });
+  // The one writer of players' composite Game scores (#2027): a box score write calls it in its
+  // unit of work (#3118), and a rating run's SCORE_GAME_PLAYERS job calls it.
+  const gamePlayerScores = new GamePlayerScoreService({ now: now,
+    scores: adapters.gamePlayerScores,
+    stats: adapters.gamePlayerStats,
+    domainEvents,
+  });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = buildSlotResettleService(adapters, {
     now,
@@ -470,7 +477,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork });
   const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -817,7 +824,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
     findings: syncFindings,
-    domainEvents,
+    scores: gamePlayerScores,
+    unitOfWork: jobUnitOfWork,
   });
   // An event's box scores for the Games a contest picking players covers (#2026), queued by the sync tick.
   const eventBoxScoreSync = new EventBoxScoreSync({
@@ -887,11 +895,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
-  const gamePlayerScores = new GamePlayerScoreService({ now: now,
-    scores: adapters.gamePlayerScores,
-    stats: adapters.gamePlayerStats,
-    domainEvents,
-  });
   // A league's player tier sets, built as each slot falls due (#2030).
   const playerTierSets = createPlayerTierSetService(adapters, { jobs: backgroundJobs, findings: syncFindings }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.

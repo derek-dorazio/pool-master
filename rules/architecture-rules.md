@@ -312,6 +312,11 @@ holding an event as its write left it passes it in, and no step reads it again.
   release derives in its own service method, after its write. A feed batch derives once per batch,
   in the score publisher or the schedule sync, for the events whose writes reported a change; a
   batch that changed nothing derives nothing.
+- **A Game's player points follow its box score in the same unit.** The box score writer
+  (`GamePlayerStatWriter`) scores the Games whose stat rows it changed, and those of a final read,
+  through `GamePlayerScoreService.scoreGames`, the one writer of player points, in its own unit of
+  work (#3118). The `SCORE_GAME_PLAYERS` job stays only for a rating run's Games scored under an
+  older composite, which is league-wide.
 - **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
   `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
   rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.

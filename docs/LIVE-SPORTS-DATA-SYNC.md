@@ -821,7 +821,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   settles only once every final Game of its covered slots has had a box score read begun after
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
-  writer names such a Game in `GAME_PLAYER_STATS_CHANGED` even when its rows did not change). Until
+  writer scores such a Game in its unit of work even when its rows did not change, #3118). Until
   then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
   for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
   or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the
@@ -859,7 +859,7 @@ provider never answers for is asked once per backfill. It runs only in a league 
 player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
 same Provider row is queued and due, it runs again one interval later without calling the
 provider, and the try does not count. The backfill rates nothing itself (#2918): the stat rows a
-run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and
+run writes go through the stat writer, which scores the Games in the same unit of work (#3118), and
 that scoring rates the league through the handler map, so the league is rated after every run that
 writes rows rather than once at the end. Such a rating still finds the Games not read yet missing
 and asks for a backfill again. The next run waiting under the league's dedupe key absorbs it. Only

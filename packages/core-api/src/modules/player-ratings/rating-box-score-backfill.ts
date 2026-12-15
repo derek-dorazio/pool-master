@@ -2,8 +2,8 @@
  * The box score backfill of player rating windows (#2029): the
  * BACKFILL_RATING_BOX_SCORES job. A rating run that finds window Games with no stat rows queues it;
  * each run reads one event's missing Games through `GameBoxScoreSync`, and queues the next run one
- * BOX_SCORES interval later while Games remain. It rates nothing itself: the stat rows a read
- * writes raise GAME_PLAYER_STATS_CHANGED, whose scoring rates the league through the handler map
+ * BOX_SCORES interval later while Games remain. It rates nothing itself: the stat writer scores the
+ * rows a read writes in the same unit of work (#3118), and that scoring rates the league through the handler map
  * (#2918), so the league is rated after every run that writes rows, not once at the end, and a
  * read that writes none rates nothing.
  *
