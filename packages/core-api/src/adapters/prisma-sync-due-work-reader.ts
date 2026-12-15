@@ -5,13 +5,13 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
+import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
 import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
-import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
+import { seasonSlotInProgressWhere, seasonSlotNotStartedWhere } from './prisma-season-slot-started';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** An event of one of the leagues that their provider syncs (#2338). */
@@ -287,6 +287,17 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     return rows.flatMap((row) => (row.startsAt === null || row.eventSlot === null
       ? []
       : [{ sportLeagueId: row.sportLeagueId, startsAt: row.startsAt, sportEventId: row.eventSlot.sportEventId }]));
+  }
+
+  async findLeaguesWithSlotInProgress(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LeagueSlotInProgressView[]> {
+    if (input.leagues.length === 0) return [];
+    const groups = await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
+      by: ['sportLeagueId'],
+      where: { sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) }, isTestData: false, ...seasonSlotInProgressWhere(input.now) },
+      _min: { startsAt: true },
+      orderBy: { sportLeagueId: 'asc' },
+    });
+    return groups.flatMap((group) => (group._min.startsAt === null ? [] : [{ sportLeagueId: group.sportLeagueId, inProgressSince: group._min.startsAt }]));
   }
 
   async findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]> {
