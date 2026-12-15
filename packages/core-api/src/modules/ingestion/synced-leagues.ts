@@ -4,29 +4,32 @@
  * both start from this one list.
  */
 
-import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import type { ProviderCode, SportLeague } from '@poolmaster/shared/domain';
+import type { EventSyncedLeague, ProviderLeaguePace, SyncedLeagueRef } from '@poolmaster/shared/db';
+import type { ProviderCode } from '@poolmaster/shared/domain';
 
 /** A synced league, with the provider its selected mapping names. */
 export interface SyncedLeagueMapping extends SyncedLeagueRef {
   providerCode: ProviderCode;
   /** The feed's id for its provider, as the league's mapping carries it. */
   providerId: string;
-  /** The provider's league (`providerLeagues.id`), whose Provider row settings pace the league. */
+  /** The provider's league (`providerLeagues.id`). */
   providerLeagueId: string;
+  /** Its provider league's own settings, read with the league (#3384). */
+  pace: ProviderLeaguePace;
 }
 
 /** Each active league synced from a provider running here, in the order given. */
-export function syncedLeagueMappings(leagues: readonly SportLeague[], runningProviderCodes: ReadonlySet<ProviderCode>): SyncedLeagueMapping[] {
+export function syncedLeagueMappings(leagues: readonly EventSyncedLeague[], runningProviderCodes: ReadonlySet<ProviderCode>): SyncedLeagueMapping[] {
   return leagues.flatMap((league) => {
     const mapping = league.selectedProviderMapping;
-    if (!league.isActive || mapping === null || !runningProviderCodes.has(mapping.providerCode)) return [];
+    if (!league.isActive || !runningProviderCodes.has(mapping.providerCode)) return [];
     return [{
       sportLeagueId: league.id,
       sportLeagueProviderMappingId: mapping.id,
       providerCode: mapping.providerCode,
       providerId: mapping.providerId,
       providerLeagueId: mapping.providerLeagueId,
+      pace: league.providerLeaguePace,
     }];
   });
 }

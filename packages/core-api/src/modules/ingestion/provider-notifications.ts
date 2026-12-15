@@ -151,7 +151,7 @@ export class ProviderNotificationService {
    */
   private async raiseUnknownGame(notification: Extract<ProviderNotification, { subject: 'GAME' }>): Promise<void> {
     try {
-      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping?.providerId === notification.providerId
+      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping.providerId === notification.providerId
         && league.selectedProviderMapping.providerLeagueCode === notification.providerLeagueCode);
       await this.deps.findings.raiseOfSource(notification.providerId, leagues.map((league) => ({
         kind: ProviderSyncFindingKind.GAME_UNKNOWN,

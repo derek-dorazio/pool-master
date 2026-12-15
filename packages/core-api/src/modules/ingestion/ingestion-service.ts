@@ -226,11 +226,9 @@ export class IngestionService {
     const syncedLeagueCounts = new Map<string, number>();
     const leagueProviders = new Map<string, string>();
     for (const league of syncedLeagues) {
-      const providerId = league.selectedProviderMapping?.providerId;
-      if (providerId !== undefined) {
-        syncedLeagueCounts.set(providerId, (syncedLeagueCounts.get(providerId) ?? 0) + 1);
-        leagueProviders.set(league.id, providerId);
-      }
+      const { providerId } = league.selectedProviderMapping;
+      syncedLeagueCounts.set(providerId, (syncedLeagueCounts.get(providerId) ?? 0) + 1);
+      leagueProviders.set(league.id, providerId);
     }
     const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
     const rowsById = new Map(rows.map((row) => [providerSourceIdOf(row.code), row]));

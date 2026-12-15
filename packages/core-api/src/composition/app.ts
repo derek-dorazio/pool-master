@@ -92,8 +92,8 @@ import { ProviderNotificationService } from '../modules/ingestion/provider-notif
 import { GamePlayerScoreService } from '../modules/player-scores/game-player-score-service';
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
-import { ProviderSyncKind, ProviderSyncStart } from '@poolmaster/shared/domain';
-import { notifiedProviderCadenceOf, providerLeagueLoadExpectations, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from '../modules/ingestion/notified-provider-cadence';
+import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { notifiedProviderCadenceOf } from '../modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from '../modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
@@ -205,7 +205,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Clock } from '../core/clock';
 import type { JobLock } from '../core/job-lock';
 import type { CdnInvalidator } from '../core/cdn-invalidator';
-import type { JobStart, ProviderCode } from '@poolmaster/shared/domain';
+import type { JobStart } from '@poolmaster/shared/domain';
 import type { TaskRolePlan } from '../core/task-role';
 import type { EventFieldCache } from '../modules/events/event-field-cache';
 import type { EmailEventsModuleOptions } from '../modules/email/email-events-routes';
@@ -821,9 +821,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     boxScores: gameBoxScoreSync,
     runLedger: providerSyncRunLedger,
   });
-  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats` (#2026). */
-  const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
-  const providerSyncsOnSchedule = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.syncStart === ProviderSyncStart.SCHEDULED;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
     now: now,
@@ -835,11 +832,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     registry,
     schedule: ingestionConfigService,
     notifiedProviderCadence: () => notifiedProviderCadenceOf(providerSettings, providerWebhooks),
-    quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
-    leagueSendsNotifications: providerLeagueSendsNotifications(providerSettings),
-    statCorrectionHours: providerLeagueStatCorrectionHours(providerSettings),
-    providerHasPlayerStats,
-    providerSyncsOnSchedule,
     jobLock,
     sweeps: lockedSweeps,
     logger: app.log,
@@ -851,11 +843,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     dueWork: adapters.syncDueWork,
     registry,
     schedule: ingestionConfigService,
-    quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
-    typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
-    loadExpectations: providerLeagueLoadExpectations(providerSettings),
     documents: adapters.providerDocuments,
-    providerHasPlayerStats,
     findings: syncFindings,
     logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });

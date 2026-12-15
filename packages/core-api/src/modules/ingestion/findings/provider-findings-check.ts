@@ -76,8 +76,6 @@ import {
   slotStartDueAt,
   START_GRACE_MS,
   startWatchHorizonEnd,
-  type ProviderCode,
-  type ProviderLoadExpectation,
   type ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
@@ -93,24 +91,18 @@ export interface ProviderFindingsCheckOptions {
   dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   registry: Pick<ProviderRegistry, 'all'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
-  /** A provider league's (`providerLeagues.id`) quiet window: its Provider row's `quietAfterMinutes`. Zero says never. */
-  quietAfterMs: (providerLeagueId: string) => number;
-  /** A provider league's typical game length in minutes; undefined for a league no Provider row has, whose Games are never judged overdue. */
-  typicalGameMinutes: (providerLeagueId: string) => number | undefined;
-  /** A provider league's expected gaps between loads (`ProviderLeagueSettings.loadExpectations`); none for a league no Provider row has. */
-  loadExpectations: (providerLeagueId: string) => readonly ProviderLoadExpectation[];
   documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;
-  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`. */
-  providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
   findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
 
-/** A league the check reads, with its provider league's settings read once per run. */
+/** A league the check reads, with its provider league's settings read with it each run (#3384). */
 interface CheckedLeague extends SyncedLeagueMapping {
+  /** Its provider league's quiet window (`quietAfterMinutes`). */
   quietAfterMs: number;
-  typicalGameMinutes: number | undefined;
+  /** How long one of its Games usually takes from its scheduled start (`typicalGameMinutes`). */
+  typicalGameMinutes: number;
 }
 
 /** The two findings the overdue check raises on a Game. */
@@ -208,14 +200,14 @@ export class ProviderFindingsCheck {
     return syncedLeagueMappings(await this.options.sportLeagues.findEventSynced(), new Set([payload.providerCode]))
       .map((league) => ({
         ...league,
-        quietAfterMs: this.options.quietAfterMs(league.providerLeagueId),
-        typicalGameMinutes: this.options.typicalGameMinutes(league.providerLeagueId),
+        quietAfterMs: league.pace.quietAfterMinutes * 60_000,
+        typicalGameMinutes: league.pace.typicalGameMinutes,
       }));
   }
 
   /** A league offering a contest that picks players must be on a plan with player stats (#2026). */
   private async raisePlansWithoutStats(providerId: string, leagues: readonly CheckedLeague[]): Promise<CheckCounts> {
-    const withoutStats = leagues.filter((league) => !this.options.providerHasPlayerStats(league.providerCode));
+    const withoutStats = leagues.filter((league) => !league.pace.provider.hasPlayerStats);
     if (withoutStats.length === 0) return { opened: 0, resolved: 0 };
     const offering = await this.options.dueWork.findPlayerPickLeagueIds({ leagues: withoutStats });
     const opened = await this.raise(providerId, withoutStats.filter((league) => offering.has(league.sportLeagueId)).map((league) => ({
@@ -384,7 +376,7 @@ export class ProviderFindingsCheck {
    */
   private async checkOverdueLoads(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const expecting = leagues.flatMap((league) => {
-      const expectations = this.options.loadExpectations(league.providerLeagueId);
+      const expectations = league.pace.loadExpectations;
       return expectations.length === 0 ? [] : [{ league, expectations }];
     });
     const held: { sportLeagueId: string; syncKind: ProviderSyncKind }[] = [];
@@ -443,13 +435,13 @@ function isQuietEvent(event: LiveEventView, league: CheckedLeague | undefined, n
 
 /**
  * Whether a Game holds a Game finding at `now`, and since when its wait runs: overdue from its
- * expected end, judged by its league's typical length (none, never overdue); postponed with no new
+ * expected end, judged by its league's typical length; postponed with no new
  * date from its scheduled start.
  */
-function gameFindingOf(game: OverdueGameView, typicalGameMinutes: number | undefined, now: Date): { kind: OverdueFindingKind; since: Date; waitMs: number } | null {
+function gameFindingOf(game: OverdueGameView, typicalGameMinutes: number, now: Date): { kind: OverdueFindingKind; since: Date; waitMs: number } | null {
   const postponedSince = gamePostponedWaitStart(game, now);
   if (postponedSince !== null) return { kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, since: postponedSince, waitMs: POSTPONED_NO_DATE_AFTER_MS };
-  const expectedEnd = typicalGameMinutes === undefined ? null : gameOverdueExpectedEnd(game, typicalGameMinutes, now);
+  const expectedEnd = gameOverdueExpectedEnd(game, typicalGameMinutes, now);
   return expectedEnd === null ? null : { kind: ProviderSyncFindingKind.GAME_OVERDUE, since: expectedEnd, waitMs: OVERDUE_AFTER_MS };
 }
 

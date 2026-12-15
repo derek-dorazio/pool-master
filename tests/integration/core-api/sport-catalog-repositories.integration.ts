@@ -249,6 +249,40 @@ describe('Sport and SportLeague repositories', () => {
     expect(rows.filter((row) => row.name.startsWith(tag)).map((row) => row.name)).toEqual([`${tag} Synced`]);
   });
 
+  it('reads each event-synced league with its own provider league\'s pace and its provider\'s, for a provider league written after the app started (#3384)', async () => {
+    const sport = await golfSport();
+    const prisma = getPrisma();
+    const code = `pace-${randomUUID().slice(0, 8)}`;
+    // Written to the database directly, as another task's createProviderLeague would.
+    const providerLeague = await prisma.providerLeague.create({
+      data: {
+        provider: { connect: { code: ProviderCode.BALLDONTLIE } }, code, name: `Pace ${code}`, sport: { connect: { sport: Sport.GOLF } },
+        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 41, typicalGameMinutes: 243, statCorrectionHours: 17,
+        syncExpectations: { create: [{ syncKind: 'SCORES', expectedGapMinutes: 15 }, { syncKind: 'FIELD', expectedGapMinutes: 60 }] },
+      },
+    });
+    try {
+      const league = await insertTestSportLeague(prisma, { sport: sport.sport, name: `Paced Tour ${code}`, championshipYear: 2026 });
+      await syncLeagueTo(prisma, league.id, code);
+      const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { syncStart: true, hasPlayerStats: true } });
+
+      const rows = await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findEventSynced();
+
+      expect(rows.find((row) => row.id === league.id)?.providerLeaguePace).toEqual({
+        webhookEventSet: 'NONE',
+        quietAfterMinutes: 41,
+        typicalGameMinutes: 243,
+        statCorrectionHours: 17,
+        loadExpectations: [{ syncKind: 'FIELD', expectedGapMinutes: 60 }, { syncKind: 'SCORES', expectedGapMinutes: 15 }],
+        provider,
+      });
+    } finally {
+      await cleanupTestData();
+      await prisma.providerLeagueSyncExpectation.deleteMany({ where: { providerLeagueId: providerLeague.id } });
+      await prisma.providerLeague.delete({ where: { id: providerLeague.id } });
+    }
+  });
+
   it('maps a league to the provider league it is set to sync from and selects it, then keeps the mapping when sync is turned off (#1997)', async () => {
     const sport = await golfSport();
     const prisma = getPrisma();
