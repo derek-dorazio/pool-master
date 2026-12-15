@@ -1,8 +1,8 @@
 import { ConfirmDialog, useMutationActionWorkflow } from '@/features/shared/ui';
 import { retryActivityJob, type ActivityJobDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { jobTitle } from './activity-labels';
+import { activityReads } from './use-activity';
 
 /**
  * Runs a failed job again after a yes (#2432), opened from its job dialog in that dialog's place.
@@ -14,7 +14,7 @@ export function ActivityRetryDialog({ job, onClose }: { job: ActivityJobDto; onC
     action: async () => {
       await retryActivityJob({ path: { jobId: job.id } });
     },
-    invalidateQueries: [QueryKeys.rootAdmin.activity],
+    invalidateQueries: activityReads(),
     onClose,
     successToast: { title: 'Queued the job to run again', tone: 'success' },
   });

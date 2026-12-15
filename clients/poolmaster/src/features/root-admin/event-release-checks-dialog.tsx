@@ -14,10 +14,10 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { offerableEventReads } from '@/features/contests/sport-events-query';
 import { eventWriteKeys } from './use-sport-event';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
+import { leagueEventOverviewReads } from './use-sport-league-page';
 
 const logger = getLogger().child({ feature: 'root-admin-event-release' });
 
@@ -50,7 +50,7 @@ export function EventReleaseChecksDialog({
     },
     invalidates: [
       ...eventWriteKeys(event.id),
-      QueryKeys.rootAdmin.manageSport.events,
+      ...leagueEventOverviewReads(),
       // A released event can now take contests: every sport's list of such events.
       ...offerableEventReads(),
     ],

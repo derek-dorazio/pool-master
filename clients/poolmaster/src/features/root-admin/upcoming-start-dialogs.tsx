@@ -17,14 +17,13 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { seasonSlotRowsOf } from './league-structure-rows';
 import { SeasonSlotDialog } from './season-slot-dialog';
 import { SeasonSlotGamesDialog } from './season-slot-games-dialog';
 import { upcomingStartName, type UpcomingStartGame, type UpcomingStartRow, type UpcomingStartSlot } from './upcoming-starts-rows';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useChangeSyncFindingStatus } from './use-sync-findings';
-import { useEnterGameKickoff } from './use-upcoming-starts';
+import { upcomingStartReads, useEnterGameKickoff } from './use-upcoming-starts';
 
 /** A dialog shown while its line asks for it: any request to shut it closes it. */
 function closeOnShut(onClose: () => void) {
@@ -125,7 +124,7 @@ export function UpcomingSlotDialog({ kind, onClose, slot }: { kind: 'window' | '
   const seasons = useSportLeagueSeasonsQuery(sportLeagueId);
   const league = useSportLeagueQuery(sportLeagueId);
   const close = () => {
-    void queryClient.invalidateQueries({ queryKey: QueryKeys.rootAdmin.upcomingStarts });
+    for (const queryKey of upcomingStartReads()) void queryClient.invalidateQueries({ queryKey });
     onClose();
   };
   return (

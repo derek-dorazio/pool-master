@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { QueryKeys } from '@/lib/query-keys';
+import { listPlatformPricingProfilesQueryKey, listPlatformTierProfilesQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
 import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
 import { bindApiMocks } from '@/test/msw-api';
 import { sportLeagueFixture } from './sport-test-fixtures';
@@ -30,10 +30,10 @@ describe('useUpdateSportLeague', () => {
     });
 
     expect(invalidated.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(expect.arrayContaining([
-      QueryKeys.rootAdmin.manageSport.leagues,
       ...sportLeagueListReads(),
-      QueryKeys.rootAdmin.platformTierProfiles,
-      QueryKeys.rootAdmin.platformPricingProfiles,
+      listSportLeagueOverviewsQueryKey(),
+      listPlatformTierProfilesQueryKey(),
+      listPlatformPricingProfilesQueryKey(),
     ]));
   });
 });

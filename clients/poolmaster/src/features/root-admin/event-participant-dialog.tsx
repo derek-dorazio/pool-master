@@ -24,7 +24,6 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { fieldOutLabel } from './event-field-columns';
 import type { EventFieldPatch } from './event-field-patch';
 import type { EventFieldRow } from './event-field-rows';
@@ -75,7 +74,7 @@ export function EventParticipantDialog({
   const current = participantValuesOf(entry, tiers);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
-  const invalidates = [...fieldWriteKeys(event.id), QueryKeys.rootAdmin.manageSport.eventOverview(event.id)];
+  const invalidates = fieldWriteKeys(event.id);
 
   const patchField = async (patch: EventFieldPatch) => {
     await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch] } });

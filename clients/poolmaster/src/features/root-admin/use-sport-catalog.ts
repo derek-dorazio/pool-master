@@ -1,8 +1,19 @@
 import { sportLeagueNounOf, type Sport, type SportNoun } from '@poolmaster/shared/domain';
-import { useQuery } from '@tanstack/react-query';
-import { getParticipant, listSportLeagueParticipants, listSportLeagues, listSports } from '@/lib/api';
-import type { ParticipantDto, SportDto, SportLeagueDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
+import {
+  getParticipantOptions,
+  getParticipantQueryKey,
+  listSportLeagueParticipantsOptions,
+  listSportLeagueParticipantsQueryKey,
+  listSportLeaguesOptions,
+  listSportsOptions,
+  type GetParticipantResponse,
+  type ListSportLeagueParticipantsResponse,
+  type ListSportLeaguesResponse,
+  type ListSportsResponse,
+} from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+import { leagueParticipantOverviewReads } from './use-sport-league-page';
 
 /**
  * #236 — the Manage sport screens' reads of the shared sport catalog, in one place: a sport's
@@ -11,16 +22,21 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 
 /**
+ * Every participant read: each league's roster and Participants grid, and each participant. What
+ * a participant's create, edit or mapping makes stale.
+ */
+export function participantReads(): QueryKey[] {
+  return [readsOf(listSportLeagueParticipantsQueryKey), ...leagueParticipantOverviewReads(), readsOf(getParticipantQueryKey)];
+}
+
+/**
  * Every sport the platform runs, in its display order, with the URL segment each one's Manage
  * pages are addressed by (#2042).
  */
 export function useSportsQuery() {
   return useQuery({
-    queryKey: QueryKeys.sports.list,
-    queryFn: async (): Promise<SportDto[]> => {
-      const response = await listSports();
-      return response.data.sports;
-    },
+    ...listSportsOptions(),
+    select: (answer: ListSportsResponse) => answer.sports,
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -29,12 +45,10 @@ export function useSportsQuery() {
 /** A sport's leagues; waits while no sport is given. */
 export function useSportLeaguesOfSportQuery(sport: Sport | undefined) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.sportLeagues(sport),
-    queryFn: async (): Promise<SportLeagueDto[]> => {
-      const response = await listSportLeagues({ query: { sport } });
-      return response.data.sportLeagues;
-    },
+    ...listSportLeaguesOptions({ query: { sport } }),
+    // The read can be asked with no sport (every league), so it waits by `enabled` until one is given.
     enabled: sport !== undefined,
+    select: (answer: ListSportLeaguesResponse) => answer.sportLeagues,
     retry: false,
   });
 }
@@ -58,12 +72,8 @@ export function useSportLeagueNoun(sport: Sport, sportLeagueId: string | undefin
  */
 export function useLeagueRosterQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueRoster(sportLeagueId),
-    queryFn: async (): Promise<ParticipantDto[]> => {
-      const response = await listSportLeagueParticipants({ path: { sportLeagueId } });
-      return response.data.participants;
-    },
-    enabled: sportLeagueId !== '',
+    ...readWhenKnown(listSportLeagueParticipantsOptions, sportLeagueId === '' ? null : { path: { sportLeagueId } }),
+    select: (answer: ListSportLeagueParticipantsResponse) => answer.participants,
     retry: false,
   });
 }
@@ -71,12 +81,8 @@ export function useLeagueRosterQuery(sportLeagueId: string) {
 /** One participant, for its page and its edit page. */
 export function useParticipantQuery(participantId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.participant(participantId),
-    queryFn: async (): Promise<ParticipantDto> => {
-      const response = await getParticipant({ path: { id: participantId } });
-      return response.data.participant;
-    },
-    enabled: participantId !== '',
+    ...readWhenKnown(getParticipantOptions, participantId === '' ? null : { path: { id: participantId } }),
+    select: (answer: GetParticipantResponse) => answer.participant,
     retry: false,
   });
 }

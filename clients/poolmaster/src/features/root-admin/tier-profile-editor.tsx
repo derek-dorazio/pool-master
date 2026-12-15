@@ -10,12 +10,12 @@ import {
 import { createPlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, FormField, Input, Select, useMutationActionWorkflow } from '@/features/shared/ui';
 import { hasErrorCode } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { clearsSaveError } from './clears-save-error';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
 import { LAST_TIER_MAX_BLANK, NEW_RANGE, NEW_TIER_PROFILE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
 import { enumLabel } from '@poolmaster/shared/display-strings';
+import { tierProfileReads } from './use-profiles';
 
 /** A blank number box is no value (null), not zero. */
 const nullableNumber = (value: unknown) => (value === '' || value === null || value === undefined ? null : Number(value));
@@ -40,7 +40,7 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
       const response = await createPlatformTierProfile({ body });
       return response.data.platformTierProfile;
     },
-    invalidateQueries: [QueryKeys.rootAdmin.platformTierProfiles],
+    invalidateQueries: tierProfileReads(),
     onSuccess: onSaved,
     successToast: { title: 'Tier profile saved', tone: 'success' },
   });

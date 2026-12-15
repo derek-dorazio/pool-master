@@ -5,7 +5,6 @@ import { updateUserProfile, type CustomerUserDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { ConfirmDialog, DateDisplay, DetailEditModal, FormField, Input, Select, showToast } from '@/features/shared/ui';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { useCustomerUserActions } from './customer-user-actions';
 import {
   customerUserChange,
@@ -16,6 +15,7 @@ import {
 } from './customer-user-edit';
 import { customerUserName, customerUserRole } from './customer-user-facts';
 import { UserStatusBadge } from './user-status-badge';
+import { customerUserReads } from './use-customers-query';
 
 const TEST_ID = 'root-admin-customer-user-dialog';
 
@@ -54,7 +54,7 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
       showToast({ title: `Saved ${name}`, tone: 'success' });
       setMode('view');
     },
-    invalidates: [QueryKeys.rootAdmin.users],
+    invalidates: customerUserReads(),
   });
 
   const cancelEdit = () => {
