@@ -23,6 +23,8 @@ export interface SportLeagueProviderMapping {
   providerLeagueName: string;
   providerCode: ProviderCode;
   providerName: string;
+  /** The provider's row (`Provider.id`), which findings and mapping rows name; never sent to the web. */
+  providerRowId: string;
   /**
    * The provider's adapter id, as its feed's events and participants name it, read through
    * `providerSourceIdOf`.
