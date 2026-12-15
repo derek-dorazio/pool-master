@@ -42,7 +42,7 @@ function createLedgerStore() {
       }
       rows.set(id, {
         ...current,
-        status: update.status,
+        status: update.move.to,
         startedAt: update.startedAt ?? current.startedAt,
         completedAt: update.completedAt ?? current.completedAt,
         outcomeCode: update.outcomeCode,
@@ -52,6 +52,7 @@ function createLedgerStore() {
         errorCount: update.errorCount,
       });
       if (update.details) details.set(id, update.details);
+      return true;
     }),
     findById: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), findByBackgroundJobIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn(),
   };

@@ -5,8 +5,10 @@
 import type { BackgroundJob as BackgroundJobRow, Prisma, PrismaClient, User } from '@prisma/client';
 import type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from '@poolmaster/shared/db';
 import {
+  BACKGROUND_JOB_INITIAL_STATUS,
   BackgroundJobStatus,
-  RETRYABLE_JOB_STATUSES,
+  REQUEUE_FAILED_JOB,
+  type BackgroundJobStatusMove,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
   type BackgroundJobOutcome,
@@ -16,6 +18,14 @@ import {
   type JobErrorType,
 } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
+import type { WithoutStatus } from './without-status';
+
+/** A runner's claim: a queued job, or a running one whose lease ran out. */
+const CLAIM: BackgroundJobStatusMove<typeof BackgroundJobStatus.RUNNING> = { from: [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.RUNNING };
+/** A try's ends, each from the RUNNING try that claimed it. */
+const SUCCEED: BackgroundJobStatusMove<typeof BackgroundJobStatus.SUCCEEDED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.SUCCEEDED };
+const FAIL: BackgroundJobStatusMove<typeof BackgroundJobStatus.FAILED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.FAILED };
+const REQUEUE_TRY: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.QUEUED };
 
 /** The starter's columns a job is read with: what screens name a person by. */
 const STARTED_BY_SELECT = { id: true, firstName: true, lastName: true, username: true, email: true } as const;
@@ -135,8 +145,8 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   /**
-   * Unguarded: the rows were picked by their status FOR UPDATE SKIP LOCKED in this same
-   * transaction, so no other task can move them before this write.
+   * Claims the due rows: picked FOR UPDATE SKIP LOCKED in this same transaction, so no other task
+   * moves them before the claim's guarded write.
    */
   async claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]> {
     const { now, limit, leaseUntil } = claim;
@@ -169,9 +179,9 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       const ids = due.map((row) => row.id);
       // One write answering the claimed rows.
       const rows = await tx.backgroundJob.updateManyAndReturn({
-        where: { id: { in: ids } },
+        where: { id: { in: ids }, status: { in: [...CLAIM.from] } },
         data: {
-          status: BackgroundJobStatus.RUNNING,
+          status: CLAIM.to,
           attempts: { increment: 1 },
           startedAt: now,
           leaseUntil,
@@ -185,8 +195,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async markSucceeded(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome): Promise<boolean> {
-    return this.markClaimed(claim, {
-      status: BackgroundJobStatus.SUCCEEDED,
+    return this.markClaimed(claim, SUCCEED, {
       completedAt,
       leaseUntil: null,
       // A success leaves no error from an earlier failed try, retried by the runner or by a root admin (#2432).
@@ -198,12 +207,11 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async renewLease(claim: BackgroundJobClaim, leaseUntil: Date): Promise<boolean> {
-    return this.markClaimed(claim, { leaseUntil });
+    return this.markClaimed(claim, null, { leaseUntil });
   }
 
   async markRetry(claim: BackgroundJobClaim, retry: { runAt: Date; error: string; errorType: JobErrorType }): Promise<boolean> {
-    return this.markClaimed(claim, {
-      status: BackgroundJobStatus.QUEUED,
+    return this.markClaimed(claim, REQUEUE_TRY, {
       runAt: retry.runAt,
       leaseUntil: null,
       lastError: truncateError(retry.error),
@@ -212,8 +220,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async markDeferred(claim: BackgroundJobClaim, deferred: { runAt: Date; error: string; errorType: JobErrorType }): Promise<boolean> {
-    return this.markClaimed(claim, {
-      status: BackgroundJobStatus.QUEUED,
+    return this.markClaimed(claim, REQUEUE_TRY, {
       runAt: deferred.runAt,
       leaseUntil: null,
       attempts: { decrement: 1 },
@@ -223,8 +230,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async markWaiting(claim: BackgroundJobClaim, waiting: { runAt: Date }): Promise<boolean> {
-    return this.markClaimed(claim, {
-      status: BackgroundJobStatus.QUEUED,
+    return this.markClaimed(claim, REQUEUE_TRY, {
       runAt: waiting.runAt,
       leaseUntil: null,
       attempts: { decrement: 1 },
@@ -241,8 +247,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date }): Promise<boolean> {
-    return this.markClaimed(claim, {
-      status: BackgroundJobStatus.FAILED,
+    return this.markClaimed(claim, FAIL, {
       completedAt: failed.completedAt,
       leaseUntil: null,
       lastError: truncateError(failed.error),
@@ -252,19 +257,27 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
 
   async requeueFailed(jobId: string, now: Date): Promise<BackgroundJobRequeue> {
     const { count } = await this.prisma.backgroundJob.updateMany({
-      where: { id: jobId, status: { in: [...RETRYABLE_JOB_STATUSES] } },
-      data: { status: BackgroundJobStatus.QUEUED, runAt: now, attempts: 0, leaseUntil: null, completedAt: null },
+      where: { id: jobId, status: { in: [...REQUEUE_FAILED_JOB.from] } },
+      data: { status: REQUEUE_FAILED_JOB.to, runAt: now, attempts: 0, leaseUntil: null, completedAt: null },
     });
     const row = await this.prisma.backgroundJob.findUnique({ where: { id: jobId }, include: { startedBy: { select: STARTED_BY_SELECT } } });
     if (row === null) return { outcome: 'NOT_FOUND' };
     return count === 1 ? { outcome: 'REQUEUED', job: toBackgroundJob(row, row.startedBy) } : { outcome: 'NOT_FAILED' };
   }
 
-  /** Writes `data` only while the job is still RUNNING on the claim's attempt. */
-  private async markClaimed(claim: BackgroundJobClaim, data: Prisma.BackgroundJobUpdateManyMutationInput): Promise<boolean> {
+  /**
+   * The one writer of a claimed job (#3160): `move` (a declared move from RUNNING, or none to only
+   * renew the lease) and the columns that go with it, only while the job is still RUNNING on the
+   * claim's attempt.
+   */
+  private async markClaimed(
+    claim: BackgroundJobClaim,
+    move: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED | typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.FAILED> | null,
+    riders: WithoutStatus<Prisma.BackgroundJobUpdateManyMutationInput>,
+  ): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.updateMany({
       where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts },
-      data,
+      data: { ...riders, ...(move === null ? {} : { status: move.to }) },
     });
     return count === 1;
   }
@@ -315,6 +328,7 @@ export function backgroundJobsInsert(db: PrismaClient | Prisma.TransactionClient
 function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreateManyInput {
   return {
     type: request.type,
+    status: BACKGROUND_JOB_INITIAL_STATUS,
     payload: toJsonValue(request.payload),
     ...(request.runAt && { runAt: request.runAt }),
     dedupeKey: request.dedupeKey ?? null,
