@@ -1,3 +1,4 @@
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { SeasonSlotOfSeason, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -30,7 +31,7 @@ function slotStore(slots: SlotStatusState[]) {
   const unplayed = new Map<string, UnplayedSlotCandidate>();
   const cancelled: Array<{ seasonSlotId: string; jobs: BackgroundJobRequest[] }> = [];
   const repo: SlotStatusRepository = {
-    findBySportEvent: async () => slots.map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
+    findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
     findUnplayedCandidate: async (seasonSlotId) => unplayed.get(seasonSlotId) ?? null,
     cancelUnplayed: async (seasonSlotId, jobs) => {
       if (!unplayed.has(seasonSlotId) || movedElsewhere.has(seasonSlotId)) return false;
@@ -51,13 +52,13 @@ function slotStore(slots: SlotStatusState[]) {
   return { repo, written, movedElsewhere, unplayed, cancelled };
 }
 
-const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
+const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ sportEventId: EVENT_ID, seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
 
 function eventOf(overrides: Partial<SportEvent> = {}) {
   return { id: EVENT_ID, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...overrides } as SportEvent;
 }
 
-function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(), now: () => Date = () => new Date()) {
+function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(), now: () => Date = () => new Date(), otherEvents: readonly SportEvent[] = []) {
   const store = slotStore(slots);
   const transitions: Array<{ fromStatus?: SportEventStatus; toStatus: SportEventStatus }> = [];
   let current = event;
@@ -69,8 +70,12 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     }),
   };
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
-  const locks = { refreshEventLocks: jest.fn(async (_sportEventId: string) => ({ changedCount: 1 })) };
-  const competitions = { refreshOfEvent: jest.fn(async (_event: Pick<SportEvent, 'id' | 'slotDefinitions'>, _movedCompetitionIds: readonly string[]) => ({ changedCount: 0 })) };
+  const locks = { refreshEventLocks: jest.fn(async (_sportEventIds: readonly string[]) => ({ changedCount: 1 })) };
+  const competitions = {
+    refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => ({ changedCount: 0 })),
+    refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => ({ changedCount: 0 })),
+  };
+  const tiebreakers = { refresh: jest.fn(async (_sportEventIds: readonly string[]) => ({ changedCount: 0, replacedCount: 0 })) };
   const contests = {
     countCoveringSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => GOES_LIVE),
     countFinishingWithSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => FINISH),
@@ -79,14 +84,16 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     now,
     slots: store.repo,
     contests,
-    sportEvents: { findById: async () => current },
+    sportEvents: { findById: async () => current, findByIds: async (ids) => [...(current === null ? [] : [current]), ...otherEvents].filter((each) => ids.includes(each.id)) },
     eventLifecycle,
     domainEvents: testDomainEvents(),
     findings,
     locks,
+    tiebreakers,
     competitions,
+    unitOfWork: passThroughUnitOfWork,
   });
-  return { slotStatuses, store, transitions, eventLifecycle, findings, locks, contests, competitions };
+  return { slotStatuses, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions };
 }
 
 describe('SlotStatusService.refreshSlots', () => {
@@ -96,7 +103,7 @@ describe('SlotStatusService.refreshSlots', () => {
       slot('slot-waiting', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED]),
     ]);
 
-    await expect(slotStatuses.refreshSlots(EVENT_ID)).resolves.toMatchObject({ changedCount: 1, movedCompetitionIds: ['competition-1'] });
+    await expect(slotStatuses.refreshSlots([EVENT_ID])).resolves.toMatchObject({ changedCount: 1, movedCompetitionIds: ['competition-1'] });
 
     expect(store.written).toEqual([{
       seasonSlotId: 'slot-started',
@@ -106,12 +113,23 @@ describe('SlotStatusService.refreshSlots', () => {
     }]);
   });
 
+  it('reads no event the caller holds as its write left it, moving that event\'s slots by the held event; an event it does not hold is read', async () => {
+    const held = eventOf();
+    const other = eventOf({ id: 'event-other' });
+    const { slotStatuses, store } = service([slot('slot-started', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS])], null, () => new Date(), [other]);
+
+    const refreshed = await slotStatuses.refreshSlots([EVENT_ID, other.id], [held]);
+
+    expect(refreshed.events.map((event) => event.id)).toEqual([EVENT_ID, other.id]);
+    expect(store.written.map((write) => write.seasonSlotId)).toEqual(['slot-started']);
+  });
+
   it('completes a slot by its event\'s scoring family: a golf slot whose rounds are all complete waits for the feed\'s final call', async () => {
     const golf = service([slot('slot-golf', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.COMPLETED, MatchStatus.COMPLETED])], eventOf({ scoringFamily: ScoringFamily.STROKE_PLAY }));
-    await expect(golf.slotStatuses.refreshSlots(EVENT_ID)).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
+    await expect(golf.slotStatuses.refreshSlots([EVENT_ID])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
 
     const called = service([slot('slot-golf', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.COMPLETED, MatchStatus.COMPLETED], true)], eventOf({ scoringFamily: ScoringFamily.STROKE_PLAY }));
-    await called.slotStatuses.refreshSlots(EVENT_ID);
+    await called.slotStatuses.refreshSlots([EVENT_ID]);
     expect(called.store.written.map((write) => write.to)).toEqual([SeasonSlotStatus.COMPLETED]);
   });
 
@@ -124,7 +142,7 @@ describe('SlotStatusService.refreshSlots', () => {
       eventOf({ sportLeagueId: 'league-1' }),
     );
 
-    await expect(slotStatuses.refreshSlots(EVENT_ID)).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
+    await expect(slotStatuses.refreshSlots([EVENT_ID])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
     expect(store.written).toEqual([]);
     expect(findings.raise).toHaveBeenCalledTimes(1);
     expect(findings.raise).toHaveBeenCalledWith(['slot-done', 'slot-also-done'].map((seasonSlotId) => ({
@@ -141,18 +159,18 @@ describe('SlotStatusService.refreshSlots', () => {
 
   it('raises no late-change finding for a completed slot whose Matches still complete it, or for a golf slot the feed still calls final', async () => {
     const teams = service([slot('slot-done', SeasonSlotStatus.COMPLETED, [MatchStatus.COMPLETED, MatchStatus.CANCELLED])]);
-    await teams.slotStatuses.refreshSlots(EVENT_ID);
+    await teams.slotStatuses.refreshSlots([EVENT_ID]);
     expect(teams.findings.raise).not.toHaveBeenCalled();
 
     const golf = service([slot('slot-golf', SeasonSlotStatus.COMPLETED, [MatchStatus.COMPLETED], true)], eventOf({ scoringFamily: ScoringFamily.STROKE_PLAY }));
-    await golf.slotStatuses.refreshSlots(EVENT_ID);
+    await golf.slotStatuses.refreshSlots([EVENT_ID]);
     expect(golf.findings.raise).not.toHaveBeenCalled();
   });
 
   it('raises the late-change finding when the feed takes back a golf tournament\'s final call after its slot completed', async () => {
     const { slotStatuses, findings } = service([slot('slot-golf', SeasonSlotStatus.COMPLETED, [MatchStatus.COMPLETED], false)], eventOf({ scoringFamily: ScoringFamily.STROKE_PLAY }));
 
-    await slotStatuses.refreshSlots(EVENT_ID);
+    await slotStatuses.refreshSlots([EVENT_ID]);
 
     expect(findings.raise).toHaveBeenCalledTimes(1);
   });
@@ -160,18 +178,41 @@ describe('SlotStatusService.refreshSlots', () => {
   it('holds every slot of an event whose automatic lifecycle is off, however its Matches moved: a root admin moves them by hand', async () => {
     const { slotStatuses, store } = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.COMPLETED])], eventOf({ autoLifecycleEnabled: false }));
 
-    await expect(slotStatuses.refreshSlots(EVENT_ID)).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
+    await expect(slotStatuses.refreshSlots([EVENT_ID])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
     expect(store.written).toEqual([]);
   });
 
   it('counts no move a concurrent refresh already made, and refreshes nothing for an event that is gone', async () => {
     const raced = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS])]);
     raced.store.movedElsewhere.add('slot-1');
-    await expect(raced.slotStatuses.refreshSlots(EVENT_ID)).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
+    await expect(raced.slotStatuses.refreshSlots([EVENT_ID])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
 
     const gone = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS])], null);
-    await expect(gone.slotStatuses.refreshSlots(EVENT_ID)).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
+    await expect(gone.slotStatuses.refreshSlots([EVENT_ID])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
     expect(gone.store.written).toEqual([]);
+  });
+});
+
+describe('SlotStatusService.refreshSlots over several events', () => {
+  it('reads the slots of every event with its lifecycle on in one read, moves each event\'s own slots by its own scoring family, then each event by its own slots, leaving an event whose lifecycle is off unread', async () => {
+    const other = eventOf({ id: 'event-2' });
+    const held = eventOf({ id: 'event-held', autoLifecycleEnabled: false });
+    const { slotStatuses, store, transitions } = service([
+      slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS]),
+      { ...slot('slot-2', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED]), sportEventId: 'event-2' },
+      { ...slot('slot-held', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS]), sportEventId: 'event-held' },
+    ], eventOf(), () => new Date(), [other, held]);
+    const reads = jest.spyOn(store.repo, 'findBySportEvents');
+
+    const refreshed = await slotStatuses.refreshSlots([EVENT_ID, 'event-2', 'event-held']);
+
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads).toHaveBeenCalledWith([EVENT_ID, 'event-2']);
+    expect(refreshed).toMatchObject({ changedCount: 1, movedCompetitionIds: ['competition-1'] });
+    expect(refreshed.events.map((each) => each.id)).toEqual([EVENT_ID, 'event-2', 'event-held']);
+    expect(store.written.map((write) => write.seasonSlotId)).toEqual(['slot-1']);
+    await expect(refreshed.followEvents()).resolves.toEqual({ changedCount: 1 });
+    expect(transitions).toEqual([{ fromStatus: SportEventStatus.SCHEDULED, toStatus: SportEventStatus.IN_PROGRESS }]);
   });
 });
 
@@ -235,7 +276,7 @@ describe('SlotStatusService.setSlotStatus', () => {
     }]);
     expect(store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_STATUS);
     expect(transitions).toEqual([{ fromStatus: SportEventStatus.IN_PROGRESS, toStatus: SportEventStatus.COMPLETED }]);
-    expect(competitions.refreshOfEvent).toHaveBeenCalledWith(expect.objectContaining({ id: EVENT_ID }), ['competition-1']);
+    expect(competitions.refreshOfEvents).toHaveBeenCalledWith([expect.objectContaining({ id: EVENT_ID })], ['competition-1']);
   });
 
   it('cancels one slot of two and leaves the event scheduled with the other still to play, and cancels the event once both are', async () => {
@@ -257,14 +298,15 @@ describe('SlotStatusService.setSlotStatus', () => {
     expect(draft.transitions).toEqual([]);
   });
 
-  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED])('starts a scheduled test slot at the moment a root admin sets it %s: its starts move to then in the status write, with the lock refresh job, and its locks are worked out again in the same request (which re-times go-live)', async (toStatus) => {
+  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED])('starts a scheduled test slot at the moment a root admin sets it %s: its starts move to then in the status write, and its locks (which re-time go-live) and tiebreaker games are worked out again in the same unit of work', async (toStatus) => {
     const test = service([{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, []), isTestData: true }], undefined, () => SET_AT);
 
     await set(test.slotStatuses, 'slot-1', toStatus);
 
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
-    expect(test.store.written[0].jobs.map((job) => job.type)).toEqual(expect.arrayContaining([BackgroundJobType.REFRESH_EVENT_LOCKS]));
-    expect(test.locks.refreshEventLocks).toHaveBeenCalledWith(EVENT_ID);
+    expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
+    expect(test.locks.refreshEventLocks).toHaveBeenCalledWith([EVENT_ID]);
+    expect(test.tiebreakers.refresh).toHaveBeenCalledWith([EVENT_ID]);
   });
 
   it('never moves a real slot\'s starts or locks when a root admin starts it, nor a test slot\'s when it is cancelled or completed after it started: the feed\'s starts lock a real slot', async () => {
@@ -384,13 +426,14 @@ describe('SlotStatusService.statusMoves: what each move of a slot by hand will d
 });
 
 describe('SlotStatusService.cancelUnplayedWeek', () => {
-  it('cancels a slot no event plays and no contest covers, with its Season competition\'s refresh in the same write', async () => {
-    const { slotStatuses, store } = service([]);
+  it('cancels a slot no event plays and no contest covers, and moves its Season competition\'s status in the same unit of work, with no refresh job', async () => {
+    const { slotStatuses, store, competitions } = service([]);
     store.unplayed.set('week-26', { seasonSlotId: 'week-26', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' });
 
     await expect(slotStatuses.cancelUnplayedWeek('week-26')).resolves.toBe(true);
 
-    expect(store.cancelled.map((each) => [each.seasonSlotId, each.jobs.map((job) => job.type)])).toEqual([['week-26', [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]]]);
+    expect(store.cancelled.map((each) => [each.seasonSlotId, each.jobs.map((job) => job.type)])).toEqual([['week-26', []]]);
+    expect(competitions.refreshCompetition).toHaveBeenCalledWith('competition-1');
   });
 
   it('cancels nothing for a slot an event plays, a contest covers or that is no longer scheduled, nor when it moved while this ran', async () => {

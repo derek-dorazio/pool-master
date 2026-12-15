@@ -97,11 +97,45 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
     }
 
     // One read of the Season's slots with their mappings and template coverage, the events and
-    // their slots in one insert each, and the slot links and dates in one transaction. Each slot
-    // whose games moved is one update with its own dates: every slot on a Season's first sync, then
-    // only those the provider reschedules.
+    // their slots in one insert each, and the slot links and dates in one transaction; then one
+    // derivation of every event created (#3117), each step reading once for all of them. Each slot
+    // whose games moved is one update with its own dates, and one with its own lock, as a lock is
+    // written once per distinct value (#2834): every slot on a Season's first sync, then only those
+    // the provider reschedules. Nothing else grows with the slate.
     const slotUpdates = (count: ReadonlyArray<readonly [string, number]>) => count.find(([statement]) => statement === 'UPDATE sport_league_season_competition_slots')?.[1];
-    expect([slotUpdates(counts[0]), slotUpdates(counts[1])]).toEqual([2, 6]);
+    expect([slotUpdates(counts[0]), slotUpdates(counts[1])]).toEqual([4, 12]);
+    const others = (count: ReadonlyArray<readonly [string, number]>) => count.filter(([statement]) => statement !== 'UPDATE sport_league_season_competition_slots');
+    expect(others(counts[1])).toEqual(others(counts[0]));
+  });
+
+  it('re-dates any number of imported events in the same number of queries: the moved slots, then one derivation of all of them (#3117)', async () => {
+    const tour = await golfTour();
+    const counts = [];
+    for (const [year, size] of [[2089, 2], [2090, 6]] as const) {
+      const { sportEvents } = integrationSportEventServices();
+      const sportLeagueSeasonId = await fixtureSeasonId(getPrisma(), tour.id, year);
+      const slate = providerSlate(size, year);
+      await slotsFor(tour, sportLeagueSeasonId, slate);
+      const season = { sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId };
+      await sportEvents.importProviderSeason({ ...season, providerEvents: slate });
+      // The provider moves every tournament a day later.
+      const later = (at: Date) => new Date(at.getTime() + DAY);
+      const moved = slate.map((event) => ({
+        ...event,
+        startDate: later(event.startDate),
+        endDate: later(event.endDate),
+        providerSlots: event.providerSlots.map((play) => ({ ...play, startsAt: later(play.startsAt), endsAt: later(play.endsAt) })),
+      }));
+      const { result: { created, skipped }, statements } = await recordStatements(() => sportEvents.importProviderSeason({ ...season, providerEvents: moved }));
+      expect([created.length, skipped.length]).toEqual([0, size]);
+      counts.push(statementCounts(statements));
+    }
+
+    // Each moved slot is one update with its new dates and one with its new lock, as a lock is
+    // written once per distinct value (#2834); the derivation of the re-dated events reads once
+    // for all of them, so nothing else grows with the slate.
+    const slotUpdates = (count: ReadonlyArray<readonly [string, number]>) => count.find(([statement]) => statement === 'UPDATE sport_league_season_competition_slots')?.[1];
+    expect([slotUpdates(counts[0]), slotUpdates(counts[1])]).toEqual([4, 12]);
     const others = (count: ReadonlyArray<readonly [string, number]>) => count.filter(([statement]) => statement !== 'UPDATE sport_league_season_competition_slots');
     expect(others(counts[1])).toEqual(others(counts[0]));
   });
@@ -195,14 +229,19 @@ describe('Creating one event (#1253)', () => {
     // whether a tiered or budget template lists each (#2044). The read counts the event's Round rows
     // by event id (#2008). The summary reads the contest types its league's templates offer once (#2020).
     // Its tier slots' read takes their event's status, one read of sport_events more (#2248).
-    // Its lock-time job is written with it (#3078).
+    // Then the event's derivation, in the same unit of work (#3117): its locks (the league's lock
+    // profile, the event's slots and Games, one update of its slot's lock, whose move writes its
+    // follow-up job), and its statuses' reads; and, its slot's lock having moved, one read of its
+    // slots so the answer carries the lock as a read gives it.
     expect(statementCounts(statements)).toEqual([
       ['INSERT background_jobs', 1], ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
-      ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_tier_profile_ranges', 1], ['SELECT platform_tier_profile_sources', 1],
-      ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 2], ['SELECT providers', 2],
-      ['SELECT sport_event_provider_mappings', 1], ['SELECT sport_event_rounds', 1], ['SELECT sport_event_slots', 4], ['SELECT sport_events', 2], ['SELECT sport_league_competition_slots', 4],
-      ['SELECT sport_league_competitions', 1], ['SELECT sport_league_phases', 1], ['SELECT sport_league_provider_mappings', 2], ['SELECT sport_league_season_competition_slots', 4],
-      ['SELECT sport_league_seasons', 1], ['SELECT sport_leagues', 2], ['SELECT sports', 2],
+      ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_lock_profiles', 1], ['SELECT platform_tier_profile_ranges', 1],
+      ['SELECT platform_tier_profile_sources', 1], ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 3], ['SELECT providers', 3],
+      ['SELECT sport_event_provider_mappings', 2], ['SELECT sport_event_round_match_games', 1], ['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 3],
+      ['SELECT sport_event_slots', 7], ['SELECT sport_events', 4], ['SELECT sport_league_competition_slots', 6],
+      ['SELECT sport_league_competitions', 2], ['SELECT sport_league_phases', 2], ['SELECT sport_league_provider_mappings', 3], ['SELECT sport_league_season_competition_slots', 8],
+      ['SELECT sport_league_seasons', 2], ['SELECT sport_leagues', 4], ['SELECT sports', 3],
+      ['UPDATE sport_league_season_competition_slots', 1],
     ]);
     expect(created).toEqual(await sportEvents.requireAdminSummary(created.event.id));
     expect(await getPrisma().sportEventRound.count({ where: { sportEventId: created.event.id } })).toBe(4);

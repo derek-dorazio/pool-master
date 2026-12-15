@@ -19,7 +19,7 @@ import { DomainEventType } from '../domain-events/domain-event';
 export interface LockTimeServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
   /** What follows locks moving (`CONTEST_LOCKS_MOVED`): contests' go-live and reminders are worked out again. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collectAll'>;
   logger?: Pick<FastifyBaseLogger, 'info'>;
   /** The clock a lock is judged passed by (one clock, #3082). */
   now: Clock;
@@ -29,20 +29,25 @@ export class LockTimeService {
   constructor(private readonly deps: LockTimeServiceDeps) {}
 
   /**
-   * The REFRESH_EVENT_LOCKS job: one read, then one write of every lock that moved, with
-   * `CONTEST_LOCKS_MOVED`'s follow-ups when any did.
+   * Works out the events' locks (#3117: one read and one write however many events, as an events
+   * sync derives every event it made): one write of every lock that moved, with each moved event's
+   * `CONTEST_LOCKS_MOVED` follow-ups. A single event is a set of one.
    */
-  async refreshEventLocks(sportEventId: string): Promise<BackgroundJobOutcome> {
-    const event = await this.deps.seasons.findEventLocks(sportEventId);
-    if (event === null) return { changedCount: 0 };
-    const writes = locksToWrite(event, this.deps.now());
-    const changedCount = writes.slots.length + writes.games.length;
-    if (changedCount === 0) return { changedCount };
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId });
-    await this.deps.seasons.writeLocks({ ...writes, jobs: followUps.jobs });
+  async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
+    const events = await this.deps.seasons.findEventLocks(sportEventIds);
+    const now = this.deps.now();
+    const moved = events.map((event) => ({ sportEventId: event.sportEventId, writes: locksToWrite(event, now) }))
+      .filter(({ writes }) => writes.slots.length + writes.games.length > 0);
+    if (moved.length === 0) return { changedCount: 0 };
+    const followUps = await this.deps.domainEvents.collectAll(moved.map(({ sportEventId }) => ({ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId })));
+    const slots = moved.flatMap(({ writes }) => writes.slots);
+    const games = moved.flatMap(({ writes }) => writes.games);
+    await this.deps.seasons.writeLocks({ slots, games, now, jobs: followUps.jobs });
     followUps.queued();
-    this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
-    return { changedCount };
+    for (const { sportEventId, writes } of moved) {
+      this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
+    }
+    return { changedCount: slots.length + games.length };
   }
 }
 

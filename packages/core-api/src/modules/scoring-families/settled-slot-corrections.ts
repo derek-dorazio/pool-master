@@ -21,7 +21,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 
 export interface SettledSlotCorrectionsDeps {
   /** The event's Season slots and their status: one read per call. */
-  slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
+  slots: Pick<SlotStatusRepository, 'findBySportEvents'>;
   /** The COMPLETED squares contests on the changed Games: one read per call that names Games. */
   contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   /** Where a change in a COMPLETED slot is raised for a root admin. */
@@ -52,7 +52,7 @@ export class SettledSlotCorrections {
     const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
     const squaresSlotIds = new Set(changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId));
     if (changed.size === 0 && squaresSlotIds.size === 0) return [];
-    return (await this.deps.slots.findBySportEvent(sportEventId))
+    return (await this.deps.slots.findBySportEvents([sportEventId]))
       .filter((slot) => (changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED) || squaresSlotIds.has(slot.seasonSlotId));
   }
 

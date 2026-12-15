@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { expect, jest } from '@jest/globals';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
@@ -52,7 +53,7 @@ function setup() {
     NO_SETTLE_JOBS,
     () => new Date(),
   );
-  const service = new SportEventService({ domainEvents: testDomainEvents(),
+  const service = new SportEventService({ domainEvents: testDomainEvents(), derivations: recordingDerivations(),
     sportEvents,
     sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },

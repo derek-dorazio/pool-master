@@ -1,5 +1,5 @@
 /**
- * Prisma adapter for Season slot status (#2013): each slot of an event with its Matches' statuses,
+ * Prisma adapter for Season slot status (#2013): each slot of a set of events with its Matches' statuses,
  * in one read however many slots and Matches it has, and the guarded write that moves a
  * slot's status, keeping the root admin who set it by hand (#2013).
  */
@@ -15,12 +15,14 @@ import type { RepositoryClient, RepositoryTransactionClient } from '../core/repo
 export class PrismaSlotStatusRepository implements SlotStatusRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async findBySportEvent(sportEventId: string): Promise<SlotStatusState[]> {
+  async findBySportEvents(sportEventIds: readonly string[]): Promise<SlotStatusState[]> {
+    if (sportEventIds.length === 0) return [];
     // One read with each slot's rounds' Match statuses (#2371): the settled check before every result write reads it.
     const slots = await this.prisma.sportEventSlot.findMany({
-      where: { sportEventId },
+      where: { sportEventId: { in: [...sportEventIds] } },
       select: {
         id: true,
+        sportEventId: true,
         sportLeagueSeasonCompetitionSlotId: true,
         sportLeagueSeasonId: true,
         feedFinalAt: true,
@@ -30,6 +32,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
       orderBy: { id: 'asc' },
     });
     return slots.map((slot) => ({
+      sportEventId: slot.sportEventId,
       seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
       sportLeagueSeasonId: slot.sportLeagueSeasonId,
       seasonCompetitionId: slot.seasonSlot.sportLeagueSeasonCompetitionId,

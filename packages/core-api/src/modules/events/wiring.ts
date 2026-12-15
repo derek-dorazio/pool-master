@@ -371,8 +371,8 @@ export function createSportEventServices(
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
   /** The app's one event field cache, built in index.ts (#1163). */
   fieldCache: EventFieldCache,
-  /** The event's derived facts, written in the unit of work of each result write (#3111). */
-  derivations: Pick<EventDerivations, 'afterWrite'>,
+  /** The event's derived facts, written in the unit of work of each write that moves them (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>,
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282): a test slot is made only where it does. */
   allowsTestData: boolean,
 ): SportEventServices {
@@ -396,6 +396,7 @@ export function createSportEventServices(
   const sportEventService = new SportEventService({
     now: systemClock,
     sportEvents: events,
+    derivations,
     sportLeagues,
     sports,
     templates: ports.contestConfigTemplates,
@@ -421,6 +422,7 @@ export function createSportEventServices(
     field: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
+      derivations,
       matches: ports.sportEventRoundMatches,
       games: ports.sportEventRoundMatchGames,
       field: ports.sportEventParticipants,
@@ -452,6 +454,7 @@ export function createSportEventServices(
       sportEvents: events,
       matches: ports.sportEventRoundMatches,
       bracket,
+      derivations,
       games: ports.sportEventRoundMatchGames,
       overrides: ports.adminOverrides,
       entries: overrideEntries,

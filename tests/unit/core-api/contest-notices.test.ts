@@ -142,8 +142,8 @@ describe('ContestNotices', () => {
       sportEvents: world.sportEventRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
-      slots: { findBySportEvent: async () => [...tiebreakerGames].map(([seasonSlotId, tiebreakerGameId]) => ({
-        sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [],
+      slots: { findBySportEvents: async ([sportEventId = '']) => [...tiebreakerGames].map(([seasonSlotId, tiebreakerGameId]) => ({
+        sportEventId, sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [],
       })) },
       notices: notices(),
       logger,

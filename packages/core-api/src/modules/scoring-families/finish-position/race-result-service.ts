@@ -21,7 +21,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { EventDerivations } from '../../events/event-derivations';
+import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
 import type {
   ParticipantRepository,
   FieldGameRepository,
@@ -66,8 +66,8 @@ import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, type SyncWriteDiagno
 export interface RaceSessionPersistenceResult {
   updatesReturned: number;
   updatesPersisted: number;
-  /** Whether the write moved the race's Game (#3111): the publisher derives the event when it did. */
-  statusMoved: boolean;
+  /** The event's change when the write moved the race's Game (#3111): the publisher derives it. */
+  changed: readonly EventChange[];
   updatesSkipped: number;
   writeDiagnostics: SyncWriteDiagnostics;
   /** The feed's runner ids no participant is mapped to: skipped, and raised as findings by the publisher. */
@@ -310,7 +310,7 @@ export class RaceResultService {
     });
     rebuild.queued();
     statusChanged.queued();
-    await this.deps.derivations.afterWrite(sportEventId);
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.MATCH_STATUS_MOVED]);
     this.deps.logger?.info({
       sportEventId,
       rows: sides.length,
@@ -336,7 +336,7 @@ export class RaceResultService {
     const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessionTypes);
     const updatesReturned = sessions.reduce((total, session) => total + session.runners.length, 0);
     if (played.length === 0) {
-      return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [], statusMoved: false };
+      return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [], changed: [] };
     }
     const externalIds = [...new Set(played.flatMap(({ session }) => session.runners.map((runner) => runner.participantExternalId)))];
     const [eventRounds, mappings, field, stored] = await Promise.all([
@@ -430,7 +430,7 @@ export class RaceResultService {
       updatesSkipped: skipped,
       writeDiagnostics: summarizeSyncWriteRows(rows),
       unmappedExternalIds: [...unmapped],
-      statusMoved: games.length > 0,
+      changed: games.length > 0 ? [{ sportEventId, wrote: [EventWrite.MATCH_STATUS_MOVED] }] : [],
     };
   }
 
