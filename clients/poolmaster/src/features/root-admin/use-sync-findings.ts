@@ -133,11 +133,16 @@ export interface ResettleSubject {
   seasonSlotId: string;
 }
 
-/** The contests a Re-settle of the finding's slot would reach (18.B), read when its confirm opens. */
-export function useSlotResettlePlanQuery(subject: ResettleSubject, enabled: boolean) {
+/**
+ * What a Re-settle of the finding's slot will do (18.B, #3300), read when its confirm opens and
+ * again each time one does: the counts are the API's, as of the read.
+ */
+export function useSlotResettlePreviewQuery(subject: ResettleSubject, enabled: boolean) {
   return useQuery({
     ...previewEventSlotResettleOptions({ path: subject }),
     enabled,
+    staleTime: 0,
+    gcTime: 0,
     retry: false,
   });
 }
@@ -146,7 +151,7 @@ export function useSlotResettlePlanQuery(subject: ResettleSubject, enabled: bool
  * Re-settles the finding's slot (18.B): queues its job. The finding resolves once every contest is
  * settled again, in the background, so the findings and Activity are read again now and later.
  */
-export function useResettleSyncFindingSlot(subject: ResettleSubject, options: { onSuccess?: (plan: SlotResettleResponse) => void } = {}) {
+export function useResettleSyncFindingSlot(subject: ResettleSubject, options: { onSuccess?: (queued: SlotResettleResponse) => void } = {}) {
   return useInvalidatingMutation({
     mutationFn: async (): Promise<SlotResettleResponse> => {
       const response = await resettleEventSlot({ path: subject });
@@ -155,7 +160,7 @@ export function useResettleSyncFindingSlot(subject: ResettleSubject, options: { 
     invalidates: [
       ...findingChangeReads(),
       ...activityReads(),
-      // Every finding on the slot shares its plan, whichever event the read named.
+      // Every finding on the slot shares its preview, whichever event the read named.
       readsOf(previewEventSlotResettleQueryKey, { path: { seasonSlotId: subject.seasonSlotId } }),
     ],
     onSuccess: options.onSuccess,
