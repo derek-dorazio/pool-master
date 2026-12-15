@@ -472,6 +472,27 @@ export class MatchResultService {
     return this.deps.matches.findBySportEvent(sportEventId);
   }
 
+  /**
+   * Writes one side's whole set of period scores of a Game, an empty set clearing it (#3281): a
+   * root admin's removed fill, or a value put back, each the side's periods as a whole. The same
+   * write and follow-ups as one period's entry (`recordPeriodScore`), and the same step before a
+   * decided Game's periods change (a settled squares contest's box may move, #2019). The scores
+   * are the caller's, already a set this Game held. 404 BRACKET_MATCH_NOT_FOUND for no such Game.
+   */
+  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[]): Promise<void> {
+    const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
+    if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (match.status === MatchStatus.COMPLETED) {
+      await this.deps.settledSlots.raiseIfSettled(sportEventId, [], [{ id: gameId, seasonSlotId: match.slot.seasonSlotId }]);
+    }
+    const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
+      ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
+      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+    await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }] }, jobs.jobs);
+    jobs.queued();
+    this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
+  }
+
   /** A released event's game, of a sport with periods, and a period of it before the last. */
   private async requirePeriod(
     sportEventId: string,

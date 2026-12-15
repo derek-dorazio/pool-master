@@ -253,7 +253,7 @@ export interface SportEventRoundMatchGameSync {
   mapped: readonly { sportEventRoundMatchGameId: string; externalId: string }[];
   moved: readonly { id: string; movedToGameId: string }[];
   /** A series' later Games whose kickoff the feed set or moved (#2773): each with its new one. */
-  rescheduled: readonly { id: string; scheduledDate: Date; scheduledDatePrecision: StartPrecision }[];
+  rescheduled: readonly ({ id: string } & ({ scheduledDate: Date; scheduledDatePrecision: StartPrecision } | { scheduledDate: null; scheduledDatePrecision: null }))[];
   scores: readonly SportEventRoundMatchGameScoreWrite[];
   /**
    * Games whose periods of play the sync replaces (#2476), its shoot-out kept: each with every

@@ -10,28 +10,21 @@
  * the feed's, and a test event's kickoffs are set in its bracket, so both are refused.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, matchPlaceOf, StartPrecision, type FactSource, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
-import { combineJobsForWrite } from '../background-jobs/background-job-queue';
-import { DomainEventType, type DomainEvents } from '../domain-events';
-import type { SportEventBracketService } from './sport-event-bracket-service';
+import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { SportEventError } from './errors';
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
 
-export interface RootAdminKickoffEntryDeps {
+export interface RootAdminKickoffEntryDeps extends GameKickoffWriterDeps {
   sportEvents: Pick<SportEventRepository, 'isTestEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
-  /** Game 1's kickoff is its Match's: the bracket's one match edit writes it. */
-  bracket: Pick<SportEventBracketService, 'updateMatch'>;
-  /** A later Game's kickoff is its own: the Game write the feed uses. */
-  games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record'>;
-  domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -61,23 +54,7 @@ export class RootAdminKickoffEntry {
     if (decision.refused !== null) throw new SportEventError(`Game ${gameId} already kicks off then.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
 
     const at = this.deps.now();
-    if (game.gameNumber === 1) {
-      await this.deps.bracket.updateMatch(sportEventId, matchPlaceOf(match), { scheduledDate: entered.at, scheduledDatePrecision: entered.precision });
-    } else {
-      const gamesChanged = combineJobsForWrite(await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId }));
-      await this.deps.games.applySync({
-        sportEventId,
-        providerCode: null,
-        created: [],
-        mapped: [],
-        moved: [],
-        rescheduled: [{ id: gameId, scheduledDate: entered.at, scheduledDatePrecision: entered.precision }],
-        scores: [],
-        periods: [],
-        enterableFacts: { source, at, overrideEffects: [] },
-      }, gamesChanged.jobs);
-      gamesChanged.queued();
-    }
+    await writeAdminGameKickoff(this.deps, { sportEventId, match, game }, entered, source, at);
     const override = await this.deps.entries.record(subject, decision, source, at);
     this.deps.logger?.info({ sportEventId, gameId, adminOverrideId: override.id, kind: override.kind }, 'A root admin entered a synced Game\'s kickoff; the sync keeps it until the feed sends a timed one');
     return this.deps.matches.findBySportEvent(sportEventId);

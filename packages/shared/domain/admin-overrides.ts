@@ -52,6 +52,19 @@ export interface StandingAdminOverride {
 }
 
 /**
+ * One override, standing or closed, as a root admin's action on it reads it (#3281): where its
+ * value lives, what the feed last said against it, and what it held when it closed.
+ */
+export interface AdminOverrideRecord extends Omit<StandingAdminOverride, 'status'> {
+  status: AdminOverrideStatus;
+  /** The event the Game is in: what its sync is queued for and its bracket is read by. */
+  sportEventId: string;
+  closeReason: AdminOverrideCloseReason | null;
+  /** What it held when it closed and the fact's column stopped holding it; null while it stands, and when the feed came to agree. */
+  closedValue: AdminOverrideStoredValue | null;
+}
+
+/**
  * What one automatic write does to the standing override of the value it reached, written by the
  * override's owner in the write's own transaction. A write that leaves the override as it is
  * (the feed sent nothing, or less than a full value) has no effect to record.

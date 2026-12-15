@@ -16,6 +16,7 @@ import {
   STANDING_ADMIN_OVERRIDE_STATUSES,
   statusMoveTo,
   type AdminOverrideFact,
+  type AdminOverrideRecord,
   type AdminOverrideStatusMove,
   type AdminOverrideStoredValue,
   type AdminOverrideSubject,
@@ -41,6 +42,16 @@ const STANDING_SELECT = {
 } as const satisfies Prisma.AdminOverrideSelect;
 
 type StandingRow = Prisma.AdminOverrideGetPayload<{ select: typeof STANDING_SELECT }>;
+
+const RECORD_SELECT = {
+  ...STANDING_SELECT,
+  closeReason: true,
+  closedValue: true,
+  game: { select: { sportEventId: true } },
+  sideResult: { select: { sportEventRoundMatchGameId: true, side: { select: { sideNumber: true } }, game: { select: { sportEventId: true } } } },
+} as const satisfies Prisma.AdminOverrideSelect;
+
+type RecordRow = Prisma.AdminOverrideGetPayload<{ select: typeof RECORD_SELECT }>;
 
 const STANDING = { status: { in: [...STANDING_ADMIN_OVERRIDE_STATUSES] } } as const satisfies Prisma.AdminOverrideWhereInput;
 
@@ -80,6 +91,11 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       select: STANDING_SELECT,
     });
     return row === null ? null : toStanding(row);
+  }
+
+  async find(overrideId: string): Promise<AdminOverrideRecord | null> {
+    const row = await this.prisma.adminOverride.findUnique({ where: { id: overrideId }, select: RECORD_SELECT });
+    return row === null ? null : toRecord(row);
   }
 
   async open(entry: AdminOverrideEntry): Promise<StandingAdminOverride> {
@@ -149,6 +165,16 @@ function storedOrNull(value: AdminOverrideStoredValue | null): Prisma.InputJsonV
 
 function toStanding(row: StandingRow): StandingAdminOverride {
   if (row.status === AdminOverrideStatus.CLOSED) throw new Error(`Override ${row.id} is closed, and was read as standing.`);
+  return { ...subjectFieldsOf(row), status: row.status };
+}
+
+function toRecord(row: RecordRow): AdminOverrideRecord {
+  const sportEventId = row.game?.sportEventId ?? row.sideResult?.game.sportEventId;
+  if (sportEventId === undefined) throw new Error(`Override ${row.id} names no subject.`);
+  return { ...subjectFieldsOf(row), status: row.status, sportEventId, closeReason: row.closeReason, closedValue: row.closedValue };
+}
+
+function subjectFieldsOf(row: StandingRow): Omit<StandingAdminOverride, 'status'> {
   const subjectId = row.sportEventRoundMatchGameId ?? row.sportEventRoundMatchGameSideResultId;
   const gameId = row.sportEventRoundMatchGameId ?? row.sideResult?.sportEventRoundMatchGameId;
   if (subjectId === null || gameId === undefined) throw new Error(`Override ${row.id} names no subject.`);
@@ -156,7 +182,6 @@ function toStanding(row: StandingRow): StandingAdminOverride {
     id: row.id,
     fact: row.fact,
     kind: row.kind,
-    status: row.status,
     subjectId,
     gameId,
     sideNumber: row.sideResult?.side.sideNumber ?? null,
