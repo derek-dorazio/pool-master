@@ -588,26 +588,26 @@ describe('bracket', () => {
 
     for (const [handler, request] of [
       [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
-      [handlers.recordEventMatchPeriodScore, stubRequest({ params: periodParams, body: periodBody({ homeScore: 7, awayScore: 3 }), authUser: admin })],
+      [handlers.recordEventMatchPeriodScore, stubRequest({ params: periodParams, body: periodBody({ homeScore: 7, awayScore: 3, note: 'The scoreboard showed it.' }), authUser: admin })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
     ] as const) {
       expect((await callHandler(handler, request)).body).toEqual({ matches: [] });
     }
-    // The request's sides reach the period entry as they are, in the root admin's name: on a synced
-    // event it is the one-off remediation that holds the Game's periods from the feed (#2476).
-    expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), admin.userId);
+    // The request's sides reach the period entry as they are, with the root admin and the note: on
+    // a synced event the entry is an override of each side's periods it changes (#3281).
+    expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), { userId: admin.userId, note: 'The scoreboard showed it.' });
     expect(services.matchResults.enterResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }));
     expect(services.matchResults.cancelMatch).toHaveBeenCalledWith(EVENT_ID, place);
   });
 
-  it('enters a synced Game\'s kickoff in the root admin\'s name, as the instant sent, and answers the bracket', async () => {
+  it('enters a synced Game\'s kickoff as the root admin\'s own entry with its note, as the instant sent, and answers the bracket', async () => {
     const { handlers, services } = fakes();
     const kickoff = '2027-01-12T01:30:00.000Z';
 
-    const response = await callHandler(handlers.enterGameKickoff, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { kickoff }, authUser: admin }));
+    const response = await callHandler(handlers.enterGameKickoff, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { kickoff, note: 'The league published it.' }, authUser: admin }));
 
     expect(response.body).toEqual({ matches: [] });
-    expect(services.kickoffEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', new Date(kickoff), admin.userId);
+    expect(services.kickoffEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', new Date(kickoff), { kind: 'ADMIN', userId: admin.userId, note: 'The league published it.' });
   });
 
   it('proposes and sets a round\'s matchups', async () => {

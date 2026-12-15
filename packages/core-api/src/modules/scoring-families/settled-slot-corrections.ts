@@ -44,7 +44,7 @@ export class SettledSlotCorrections {
    * played on, whatever the slot's status. The one rule `raiseIfSettled` raises by, and what a
    * root admin is told before a change by hand (#3281). Reads nothing when nothing is named.
    */
-  async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[] = []): Promise<SlotStatusState[]> {
+  async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[]): Promise<SlotStatusState[]> {
     const changed = new Set(seasonSlotIds);
     const gameIds = [...new Set(changedGames.map((game) => game.id))];
     if (changed.size === 0 && gameIds.length === 0) return [];

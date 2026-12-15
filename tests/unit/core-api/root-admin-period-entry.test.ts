@@ -130,4 +130,21 @@ describe('RootAdminPeriodEntry', () => {
     await expect(periodEntry.record(EVENT_ID, PLACE, 1, SIDES, ADMIN)).rejects.toBeInstanceOf(SportEventError);
     expect(recordPeriodScore).not.toHaveBeenCalled();
   });
+
+  it('opens no override when the place holds no Game whose periods the entry could be read from, answering the bracket the write returned', async () => {
+    const { periodEntry, written, opened, findSideResultIds } = entry();
+
+    await expect(periodEntry.record(EVENT_ID, { roundNumber: 9, matchNumber: 9 }, 1, SIDES, ADMIN)).resolves.toBe(written);
+
+    expect(findSideResultIds).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+  });
+
+  it('refuses a side with no result row to hang its entry on with 409 ADMIN_OVERRIDE_NO_SUBJECT', async () => {
+    const { periodEntry, findSideResultIds, opened } = entry();
+    findSideResultIds.mockResolvedValueOnce([{ sideNumber: 2, id: 'side-result-2' }]);
+
+    await expect(periodEntry.record(EVENT_ID, PLACE, 1, SIDES, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NO_SUBJECT', statusCode: 409 });
+    expect(opened).toEqual([]);
+  });
 });

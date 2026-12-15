@@ -434,6 +434,57 @@ describe('ProviderSyncFindingService findings about a root admin\'s overrides (#
 
     expect(table.resolved).toEqual([{ resolveOpenOfOverrides: { kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds: ['override-1', 'override-2'], resolvedByUserId: null } }]);
   });
+
+  it('resolves one override\'s open finding of the kind in the root admin\'s name when the admin rules on it', async () => {
+    const { findings, table } = service();
+
+    await findings.resolveOfOverrideByAdmin(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-1');
+
+    expect(table.resolved).toEqual([{ resolveOpenOfOverrides: { kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideIds: ['override-1'], resolvedByUserId: 'admin-1' } }]);
+  });
+
+  it('answers whether an override has an open finding of the kind, as its repository says for that override and kind', async () => {
+    const { findings, table } = service();
+    const hasOpenOfOverride = jest.spyOn(table.repository, 'hasOpenOfOverride').mockResolvedValue(true);
+
+    await expect(findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1')).resolves.toBe(true);
+
+    expect(hasOpenOfOverride).toHaveBeenCalledWith({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: 'override-1' });
+  });
+});
+
+describe('ProviderSyncFindingService findings a sync raises and resolves by its feed\'s source id', () => {
+  const SOURCE = providerSourceIdOf(PROVIDER.code);
+  const raise = { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerValue: 'g1', providerValueName: null };
+
+  it('raises each against the source\'s Provider row, and raises none for a source with no Provider row or for nothing to raise', async () => {
+    const { findings, table } = service();
+
+    await findings.raiseOfSource(SOURCE, [raise]);
+    await findings.raiseOfSource('mock-contest-feed', [raise]);
+    await findings.raiseOfSource(SOURCE, []);
+
+    expect(table.raised).toEqual([[{ ...raise, providerId: PROVIDER.id }]]);
+  });
+
+  it('resolves the Provider\'s open Game findings and league findings no longer held, and the subjects a finding moved from, asking nothing for a source with no Provider row', async () => {
+    const { findings, table } = service();
+    const subjects = [{ sportEventId: 'event-1', providerValue: 'g1', participantId: null }];
+
+    await findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, SOURCE, ['g1']);
+    await findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, SOURCE, [LEAGUE.id]);
+    await findings.resolveMovedSubjectsOfSource(SOURCE, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects });
+    await findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, 'mock-contest-feed', ['g1']);
+    await findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, 'mock-contest-feed', [LEAGUE.id]);
+    await findings.resolveMovedSubjectsOfSource('mock-contest-feed', { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects });
+    await findings.resolveMovedSubjectsOfSource(SOURCE, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects: [] });
+
+    expect(table.resolved).toEqual([
+      { resolveOpenOfProviderExceptValues: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId: PROVIDER.id, exceptProviderValues: ['g1'] } },
+      { resolveOpenOfProviders: { kind: ProviderSyncFindingKind.NEXT_SEASON_MISSING, providers: [{ providerId: PROVIDER.id, exceptSportLeagueIds: [LEAGUE.id] }] } },
+      { resolveOpenMovedSubjects: { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, providerId: PROVIDER.id, subjects } },
+    ]);
+  });
 });
 
 describe('ProviderSyncFindingService resolving what a sync found fixed (#2476)', () => {
