@@ -1,4 +1,4 @@
-import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import type { FieldRowStatusConsequenceDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 

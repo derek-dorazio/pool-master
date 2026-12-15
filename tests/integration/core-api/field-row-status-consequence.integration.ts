@@ -30,10 +30,11 @@ async function fieldRowOf(season: Season): Promise<string> {
   return (await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: season.event.id }, select: { id: true } })).id;
 }
 
-/** A stored board for the contest, as the rebuild writes one. */
-async function boardFor(contestId: string) {
-  const now = new Date();
-  await getPrisma().contestLeaderboardSnapshot.create({ data: { contestId, computedFrom: now, contestUpdatedAt: now, board: {} } });
+/** The contest's board stored the way the app stores it: a read of its leaderboard by a member. */
+async function boardFor(season: Season) {
+  const res = await get(`/api/v1/contests/${season.contest.id}/pick-em-leaderboard`, season.commissioner);
+  expect(res.statusCode).toBe(200);
+  expect(await getPrisma().contestLeaderboardSnapshot.count({ where: { contestId: season.contest.id } })).toBeGreaterThan(0);
 }
 
 async function offered(admin: TestUserResult, eventId: string, rowId: string): Promise<FieldRowStatusConsequenceDto[]> {
@@ -55,7 +56,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Moves Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
-    await boardFor(season.contest.id);
+    await boardFor(season);
 
     const fromActive = await offered(admin, season.event.id, rowId);
     expect(fromActive.map((each) => each.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
@@ -110,7 +111,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Scaling Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
-    await boardFor(season.contest.id);
+    await boardFor(season);
 
     await expectFixedQueries({
       route: 'GET /api/v1/events/{eventId}/participants/{sportEventParticipantId}/status-moves',
