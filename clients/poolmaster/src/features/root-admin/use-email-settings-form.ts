@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zEmailConfig, zEmailRecipientPattern } from '@poolmaster/contract/sdk/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -9,12 +10,12 @@ export type EmailSettingsGroup = Extract<SettingsGroup, { key: 'EMAIL_CONFIG' }>
 
 /** One allowed recipient per line; blank lines are ignored. */
 function recipientLines(text: string): string[] {
-  return text.split('\n').map((line) => line.trim()).filter(Boolean);
+  return text.split('\n').map((line) => formText().parse(line)).filter(Boolean);
 }
 
 /** Comma-separated hours; blanks are ignored. */
 function reminderHourItems(text: string): string[] {
-  return text.split(',').map((item) => item.trim()).filter(Boolean);
+  return text.split(',').map((item) => formText().parse(item)).filter(Boolean);
 }
 
 const ReminderHoursSchema = zEmailConfig.shape.entryReminderHours;

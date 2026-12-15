@@ -1,8 +1,9 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zPasswordResetRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { z } from "zod";
 import { requestPasswordReset } from "@/lib/api";
 import { extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
@@ -13,7 +14,7 @@ import { FormField, FormPage, Input, LinkButton, StatusPage } from "@/features/s
 const IDENTIFIER_MAX = requestMaxLength(zPasswordResetRequest.shape.identifier);
 
 const forgotPasswordFormSchema = zPasswordResetRequest.extend({
-  identifier: z.string().trim().min(1, { error: () => displayString('page.auth.forgotIdentifierRequired') }).max(IDENTIFIER_MAX),
+  identifier: formText().min(1, { error: () => displayString('page.auth.forgotIdentifierRequired') }).max(IDENTIFIER_MAX),
 });
 
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;

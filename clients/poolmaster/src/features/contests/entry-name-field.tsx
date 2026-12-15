@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateContestEntryRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { Button, FormField, Input, Notice } from '@/features/shared/ui';
@@ -49,9 +50,9 @@ export function EntryNameField({
         <div className="flex flex-wrap gap-3">
           <Button
             data-testid={save.saveTestId}
-            disabled={!value.trim() || isSaving}
+            disabled={!formText().parse(value) || isSaving}
             isLoading={isSaving}
-            onClick={() => save.onSave(value.trim())}
+            onClick={() => save.onSave(formText().parse(value))}
           >
             {isSaving ? displayString('page.contests.nameSaving') : displayString('page.contests.nameSave')}
           </Button>

@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -6,9 +7,7 @@ import { DetailEditModal, FormField, Input } from '@/features/shared/ui';
 import { useIngestionScheduleSave } from './use-ingestion-schedule-save';
 
 const leadFormSchema = z.object({
-  days: z
-    .string()
-    .trim()
+  days: formText()
     .refine((value) => /^\d+$/.test(value), 'Enter a whole number of days, 0 or more'),
 });
 type LeadFormValues = z.infer<typeof leadFormSchema>;

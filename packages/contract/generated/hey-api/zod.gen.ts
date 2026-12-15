@@ -345,7 +345,7 @@ export const zEmailTemplateKey = z.enum([
  */
 export const zEmailConfig = z.object({
     enabled: z.boolean(),
-    allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+    allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
     sendRatePerSecond: z.int().gte(1).lte(100),
     entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
     standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -543,7 +543,7 @@ export const zExpansionPriceList = z.array(z.object({
 /**
  * An email address, or @domain for every address at that domain.
  */
-export const zEmailRecipientPattern = z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+export const zEmailRecipientPattern = z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/);
 
 /**
  * What a plan costs a year and a month, in US cents. Nothing charges it while payments are off.
@@ -15829,7 +15829,7 @@ export const zSettingsGroup = z.union([
         }).nullable(),
         value: z.object({
             enabled: z.boolean(),
-            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
             sendRatePerSecond: z.int().gte(1).lte(100),
             entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
             standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -15863,7 +15863,7 @@ export const zSettingsGroup = z.union([
         }),
         defaults: z.object({
             enabled: z.boolean(),
-            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
             sendRatePerSecond: z.int().gte(1).lte(100),
             entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
             standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -16424,7 +16424,7 @@ export const zSettingsGroupList = z.object({
             }).nullable(),
             value: z.object({
                 enabled: z.boolean(),
-                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
                 sendRatePerSecond: z.int().gte(1).lte(100),
                 entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
                 standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -16458,7 +16458,7 @@ export const zSettingsGroupList = z.object({
             }),
             defaults: z.object({
                 enabled: z.boolean(),
-                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
                 sendRatePerSecond: z.int().gte(1).lte(100),
                 entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
                 standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -16937,7 +16937,7 @@ export const zSettingsGroupUpdateRequest = z.union([
         key: z.enum(['EMAIL_CONFIG']),
         value: z.object({
             enabled: z.boolean(),
-            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
             sendRatePerSecond: z.int().gte(1).lte(100),
             entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
             standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -17309,7 +17309,7 @@ export const zSettingsChange = z.union([
         }).nullable(),
         previousValue: z.object({
             enabled: z.boolean(),
-            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
             sendRatePerSecond: z.int().gte(1).lte(100),
             entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
             standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -17343,7 +17343,7 @@ export const zSettingsChange = z.union([
         }).nullable(),
         newValue: z.object({
             enabled: z.boolean(),
-            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+            allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
             sendRatePerSecond: z.int().gte(1).lte(100),
             entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
             standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -17896,7 +17896,7 @@ export const zSettingsChangeList = z.object({
             }).nullable(),
             previousValue: z.object({
                 enabled: z.boolean(),
-                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
                 sendRatePerSecond: z.int().gte(1).lte(100),
                 entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
                 standingsBufferMinutes: z.int().gte(0).lte(240),
@@ -17930,7 +17930,7 @@ export const zSettingsChangeList = z.object({
             }).nullable(),
             newValue: z.object({
                 enabled: z.boolean(),
-                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/)).max(100),
+                allowedRecipients: z.array(z.string().max(254).regex(/^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)).max(100),
                 sendRatePerSecond: z.int().gte(1).lte(100),
                 entryReminderHours: z.array(z.int().gte(1).lte(168)).min(1).max(5),
                 standingsBufferMinutes: z.int().gte(0).lte(240),

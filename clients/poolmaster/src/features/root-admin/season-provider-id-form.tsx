@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -11,7 +12,7 @@ import { useSyncableProviderLeaguesQuery } from './use-syncable-provider-leagues
 
 const providerIdSchema = z.object({
   providerLeagueId: z.string().min(1, 'A provider league is required'),
-  providerSeasonId: z.string().trim().min(1, 'The provider\'s id is required'),
+  providerSeasonId: formText().min(1, 'The provider\'s id is required'),
 });
 
 type ProviderIdValues = z.infer<typeof providerIdSchema>;

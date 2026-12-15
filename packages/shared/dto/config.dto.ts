@@ -150,9 +150,13 @@ export const EmailTemplateKeySchema = z.enum(EmailTemplateKey).describe('A syste
 
 const templateSwitch = z.boolean().describe('Whether this email is sent.');
 
-/** A whole address, or `@domain` for every address at that domain. Compared case-insensitively. */
+/**
+ * A whole address, or `@domain` for every address at that domain. Compared case-insensitively:
+ * stored lower-cased. The pattern takes either case, so the published schema (which cannot say
+ * the value is lower-cased first) accepts what the API accepts (#3162 D3).
+ */
 export const EmailRecipientPatternSchema = z.string().trim().toLowerCase().max(254).regex(
-  /^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/,
+  /^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/,
   'Enter an email address or @domain.',
 ).describe('An email address, or @domain for every address at that domain.');
 

@@ -1018,7 +1018,7 @@
             "items": {
               "type": "string",
               "maxLength": 254,
-              "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+              "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
               "description": "An email address, or @domain for every address at that domain.",
               "x-transform": [
                 "trim",
@@ -1641,7 +1641,7 @@
       "EmailRecipientPattern": {
         "type": "string",
         "maxLength": 254,
-        "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+        "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
         "description": "An email address, or @domain for every address at that domain.",
         "x-transform": [
           "trim",
@@ -59479,7 +59479,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -59674,7 +59674,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -61999,7 +61999,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",
@@ -62194,7 +62194,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",
@@ -64094,7 +64094,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -65720,7 +65720,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -65914,7 +65914,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 254,
-                      "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                      "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                       "description": "An email address, or @domain for every address at that domain.",
                       "x-transform": [
                         "trim",
@@ -68184,7 +68184,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",
@@ -68378,7 +68378,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 254,
-                            "pattern": "^([^\\s@]+)?@[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+                            "pattern": "^([^\\s@]+)?@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
                             "description": "An email address, or @domain for every address at that domain.",
                             "x-transform": [
                               "trim",

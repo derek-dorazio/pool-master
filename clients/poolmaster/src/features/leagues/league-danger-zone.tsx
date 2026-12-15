@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -76,7 +77,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
     invalidates: [QueryKeys.rootAdmin.manageLeagues],
   });
 
-  const isDeleteConfirmed = deleteConfirmation.trim().toUpperCase() === league.leagueCode;
+  const isDeleteConfirmed = formText().parse(deleteConfirmation).toUpperCase() === league.leagueCode;
 
   function closeDeleteDialog() {
     if (deleteMutation.isPending) {

@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateLeagueCupSettingsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { PointsProfileKind, PlanFeature } from '@poolmaster/shared/domain';
@@ -36,7 +37,7 @@ const CUP_NAME_MAX = requestMaxLength(zUpdateLeagueCupSettingsRequest.shape.cupN
 /** The form's checks, with the custom points bounds the profiles read sent. */
 function championshipSettingsFormSchema(limits: CustomPointsLimits) {
   return z.object({
-    cupName: z.string().trim().min(1, 'Championship name is required').max(CUP_NAME_MAX, `Championship name must be ${String(CUP_NAME_MAX)} characters or fewer`),
+    cupName: formText().min(1, 'Championship name is required').max(CUP_NAME_MAX, `Championship name must be ${String(CUP_NAME_MAX)} characters or fewer`),
     pointsChoice: z.string().min(1),
     customPoints: z.string(),
     platformChampionshipProfileId: z.string().min(1),
@@ -134,7 +135,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
   const pointsChoice = form.watch('pointsChoice');
   const customPoints = form.watch('customPoints');
   const championshipChoice = form.watch('platformChampionshipProfileId');
-  const cupName = form.watch('cupName').trim();
+  const cupName = formText().parse(form.watch('cupName'));
   const hallOfLameVisible = form.watch('hallOfLameVisible');
   const chosenProfile = profileById(platformProfiles, pointsChoice);
   const typed = pointsChoice === CUSTOM_CHOICE ? parseCustomPoints(customPoints, profiles) : null;

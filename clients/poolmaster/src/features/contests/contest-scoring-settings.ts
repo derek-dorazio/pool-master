@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import {
@@ -95,7 +96,7 @@ function parsePointsList(text: string): number[] | null {
 
 /** A number typed in an input, or NaN for a blank, which the shared schema refuses. */
 function parseNumber(text: string): number {
-  const trimmed = text.trim();
+  const trimmed = formText().parse(text);
   return trimmed === '' ? Number.NaN : Number(trimmed);
 }
 

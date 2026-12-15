@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { enumLabel } from '@poolmaster/shared/display-strings';
@@ -89,7 +90,7 @@ export function WaiveStartFindingDialog({ row, onClose }: { row: UpcomingStartRo
     <ConfirmDialog
       confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.WAIVE)}
       error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not waive the finding.' }) : null}
-      isConfirmDisabled={note.trim() === ''}
+      isConfirmDisabled={formText().parse(note) === ''}
       isPending={mutation.isPending}
       onCancel={onClose}
       onConfirm={() => mutation.mutate({ action: ProviderSyncFindingAction.WAIVE, waiveNote: note })}

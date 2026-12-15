@@ -25,9 +25,13 @@ import {
 } from '@/features/shared/ui';
 import { SELF_USER_ID } from '../user-routing';
 import { matchMyDevice } from './my-account-helpers';
+import { formText } from '@/features/shared/ui/form-text';
 import { useSectionDialog } from './use-section-dialog';
 
-type PreferencesFormValues = z.infer<typeof zUserPreferencesUpdateRequest>;
+const PreferencesFormSchema = zUserPreferencesUpdateRequest.extend({
+  locale: formText(zUserPreferencesUpdateRequest.shape.locale.unwrap().unwrap()).nullable(),
+});
+type PreferencesFormValues = z.infer<typeof PreferencesFormSchema>;
 
 function valuesOf(user: UserDto): PreferencesFormValues {
   return {
@@ -44,7 +48,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
   const queryClient = useQueryClient();
   const displayPreferences = useDisplayPreferences();
   const form = useForm<PreferencesFormValues>({
-    resolver: zodResolver(zUserPreferencesUpdateRequest),
+    resolver: zodResolver(PreferencesFormSchema),
     mode: 'onSubmit',
     defaultValues: valuesOf(user),
   });
@@ -54,8 +58,8 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
       const response = await updateUserPreferences({
         path: { userId: SELF_USER_ID },
         body: {
-          timezone: values.timezone?.trim() || undefined,
-          locale: values.locale?.trim() || undefined,
+          timezone: values.timezone ?? undefined,
+          locale: values.locale ?? undefined,
           timeFormat: values.timeFormat ?? undefined,
           // Sent only when the member changed it: saving other preferences must not turn
           // "no choice yet" into Match my device, since the mobile app treats the two apart.
@@ -155,7 +159,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
                 <Input
                   data-testid="my-account-locale"
                   disabled={isPending}
-                  {...bind(field, (value) => (value.trim() ? value : null))}
+                  {...bind(field, (value) => (value === '' ? null : value))}
                   placeholder={displayString('page.account.preferencesEnUs')}
                   value={field.value ?? ''}
                 />

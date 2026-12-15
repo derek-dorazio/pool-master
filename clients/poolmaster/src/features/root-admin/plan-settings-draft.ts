@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zPlanConfig } from '@poolmaster/contract/sdk/schemas';
 import { z } from 'zod';
 import {
@@ -47,7 +48,7 @@ function parseLimit(cell: PlanCapCellDraft): number | null {
   if (cell.unlimited) {
     return null;
   }
-  const typed = cell.limit.trim();
+  const typed = formText().parse(cell.limit);
   return /^\d+$/.test(typed) ? Number(typed) : Number.NaN;
 }
 

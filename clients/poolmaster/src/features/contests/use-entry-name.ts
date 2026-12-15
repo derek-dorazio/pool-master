@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useState } from 'react';
 import { updateContestEntry } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -20,7 +21,7 @@ export function useEntryName({ contestId, entryId, savedName }: { contestId: str
     invalidates: [...entryWriteKeys(contestId), QueryKeys.contestEntries.detail(contestId, entryId)],
   });
   const value = draft ?? savedName;
-  const trimmed = value.trim();
+  const trimmed = formText().parse(value);
   return {
     /** The name typed differs from the saved one, so the card's button saves it. */
     isChanged: draft !== null && trimmed !== savedName,

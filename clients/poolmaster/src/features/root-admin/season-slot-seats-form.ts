@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import type { SeasonSlotBracketSeatsDto, SeasonSlotSeatDto, SeasonSlotSeatGroupDto } from '@/lib/api';
 
 /** The seats form: each seat's id to the team chosen for it, blank for empty. */
@@ -26,7 +27,7 @@ export function groupNameValuesOf(seats: SeasonSlotBracketSeatsDto): GroupNameVa
 /** The names a Save sends: only those that changed, trimmed, blank as cleared. */
 export function groupNameChanges(values: GroupNameValues, current: GroupNameValues): { seedGroupId: string; name: string | null }[] {
   return Object.entries(values).flatMap(([seedGroupId, name]) => (
-    name.trim() === (current[seedGroupId] ?? '') ? [] : [{ seedGroupId, name: name.trim() === '' ? null : name.trim() }]
+    formText().parse(name) === (current[seedGroupId] ?? '') ? [] : [{ seedGroupId, name: formText().parse(name) === '' ? null : formText().parse(name) }]
   ));
 }
 

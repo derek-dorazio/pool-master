@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateLeagueDetailsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -26,8 +27,8 @@ const LEAGUE_NAME_MAX = requestMaxLength(zUpdateLeagueDetailsRequest.shape.name)
 const LEAGUE_DESCRIPTION_MAX = requestMaxLength(zUpdateLeagueDetailsRequest.shape.description.unwrap());
 
 const editLeagueFormSchema = z.object({
-  name: z.string().trim().min(1, displayString('page.leagues.nameRequired')).max(LEAGUE_NAME_MAX, displayString('page.leagues.nameTooLong', { max: LEAGUE_NAME_MAX })),
-  description: z.string().trim().max(LEAGUE_DESCRIPTION_MAX, displayString('page.leagues.descriptionTooLong', { max: LEAGUE_DESCRIPTION_MAX })),
+  name: formText().min(1, displayString('page.leagues.nameRequired')).max(LEAGUE_NAME_MAX, displayString('page.leagues.nameTooLong', { max: LEAGUE_NAME_MAX })),
+  description: formText().max(LEAGUE_DESCRIPTION_MAX, displayString('page.leagues.descriptionTooLong', { max: LEAGUE_DESCRIPTION_MAX })),
   iconKey: z.enum(LeagueIconKey),
 });
 

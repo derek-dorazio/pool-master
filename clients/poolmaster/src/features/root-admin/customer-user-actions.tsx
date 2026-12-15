@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useState, type ReactNode } from 'react';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { PasswordResetLinkOutcome, UserStatus } from '@poolmaster/shared/domain';
@@ -21,7 +22,7 @@ function adminError(error: Error | null, fallback: string): string {
 
 /** The typed email unlocks Delete compared without case or surrounding spaces. */
 export function deleteConfirmationMatches(typed: string, email: string): boolean {
-  return typed.trim().toLowerCase() === email.toLowerCase();
+  return formText().parse(typed).toLowerCase() === email.toLowerCase();
 }
 
 /** What setting each status does to the account, as the confirm dialog says it (#2415). */

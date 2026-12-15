@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -102,7 +103,7 @@ export function CreateContestPage() {
       // A preset is an optional starting point; the configuration the form holds is always sent
       // and, with a preset, replaces the preset's (#245).
       const body: CreateContestRequest = {
-        name: submitted.contestName.trim(),
+        name: formText().parse(submitted.contestName),
         // The offering's event; the slots the contest covers are the offering's own (startingSlotId below).
         sportEventIds: [event.id],
         contestType: submitted.contestType,

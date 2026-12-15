@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateParticipantRequest } from '@poolmaster/contract/sdk/schemas';
 import { ParticipantAddedBy } from '@poolmaster/shared/domain';
 import { z } from 'zod';
@@ -10,10 +11,10 @@ const NATIONALITY_MAX = requestMaxLength(zUpdateParticipantRequest.shape.nationa
 
 /** What the participant dialog's form accepts. Its bounds are the participant write's own. */
 export const participantSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(NAME_MAX),
-  shortName: z.string().trim().max(SHORT_NAME_MAX),
-  nationality: z.string().trim().max(NATIONALITY_MAX, `Use a country code of up to ${String(NATIONALITY_MAX)} letters`),
-  ranking: z.string().trim().refine((value) => value === '' || /^\d+$/.test(value), 'Enter a whole number, or leave it empty for unranked'),
+  name: formText().min(1, 'Name is required').max(NAME_MAX),
+  shortName: formText().max(SHORT_NAME_MAX),
+  nationality: formText().max(NATIONALITY_MAX, `Use a country code of up to ${String(NATIONALITY_MAX)} letters`),
+  ranking: formText().refine((value) => value === '' || /^\d+$/.test(value), 'Enter a whole number, or leave it empty for unranked'),
 });
 
 export type ParticipantValues = z.infer<typeof participantSchema>;
