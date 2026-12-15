@@ -360,7 +360,7 @@ export function buildBracketLeaderboard(overrides: Partial<BracketLeaderboardRes
 
 /** A straight-up pick'em contest's leaderboard with no weeks and no entries. */
 export function buildPickEmLeaderboard(overrides: Partial<PickEmLeaderboardResponse> = {}): PickEmLeaderboardResponse {
-  return { contestId: 'contest-1', currentWeekId: null, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], ...overrides };
+  return { contestId: 'contest-1', currentWeekId: null, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], currentWeekGames: [], ...overrides };
 }
 
 /** A survivor contest's leaderboard with no weeks and no entries. */
@@ -482,6 +482,8 @@ export function buildContestManagementDetailDto(overrides: Partial<ContestManage
     leagueId: 'league-1',
     sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [], tieredRosterChoices: [] }],
     picksByTier: true,
+    tierCount: 0,
+    rosterSize: null,
     name: 'Masters Pool 2026',
     status: ContestStatus.DRAFT,
     configuration: { id: `config-${id}`, contestId: id, maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },

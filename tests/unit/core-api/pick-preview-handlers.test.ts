@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { HomeAway, MatchStatus, PickEmMode, ContestType } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
 import { PredictionService, type GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -20,7 +20,7 @@ const HOME = '00000000-0000-4000-8000-000000000003';
 const AWAY = '00000000-0000-4000-8000-000000000004';
 const KICKOFF = new Date('2099-09-10T20:00:00.000Z');
 
-const team = (id: string) => ({ sportEventParticipantId: id, participantId: id, name: `Team ${id.slice(-1)}`, seedNumber: null });
+const team = (id: string) => ({ sportEventParticipantId: id, participantId: id, name: `Team ${id.slice(-1)}`, shortName: null, seedNumber: null });
 
 const LINEUP: LineupPreview = {
   sportEventId: EVENT,
@@ -55,9 +55,10 @@ function gamesPreview(withPick: boolean): GamesPreview {
     games: [{
       match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),
       kickoff: KICKOFF,
+      kickoffScheduled: true,
       sides: [
-        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), predictedTeam: team(AWAY), predictedFedSeat: null, spread: null, pollRank: null },
-        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), predictedTeam: team(HOME), predictedFedSeat: null, spread: null, pollRank: null },
+        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: team(AWAY), predictedFedSeat: null, spread: null, pollRank: null },
+        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: team(HOME), predictedFedSeat: null, spread: null, pollRank: null },
       ],
       locked: false,
       inSlate: true,

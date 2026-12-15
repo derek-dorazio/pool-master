@@ -3,7 +3,7 @@
  */
 
 import { Prisma, type PrismaClient } from '@prisma/client';
-import type { ParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
+import type { FedParticipantMapping, ParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type ProviderCode } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
@@ -93,6 +93,25 @@ export class PrismaParticipantProviderMappingRepository implements ParticipantPr
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return null;
       throw error;
     }
+  }
+
+  async findFedMappings(sportLeague: { id: string; participantType: ParticipantType }, externalIdsByCode: ReadonlyMap<ProviderCode, readonly string[]>): Promise<FedParticipantMapping[]> {
+    if (externalIdsByCode.size === 0) return [];
+    const rows = await this.prisma.participantProviderMapping.findMany({
+      where: {
+        sportLeagueId: sportLeague.id,
+        participantType: sportLeague.participantType,
+        OR: [...externalIdsByCode].map(([code, externalIds]) => ({ provider: { code }, externalId: { in: [...externalIds] } })),
+      },
+      select: {
+        id: true,
+        participantId: true,
+        externalId: true,
+        provider: { select: { code: true } },
+        participant: { select: { name: true, firstName: true, lastName: true, nationality: true, abbreviation: true, status: true } },
+      },
+    });
+    return rows.map(({ provider, ...row }) => ({ ...row, providerCode: provider.code }));
   }
 }
 

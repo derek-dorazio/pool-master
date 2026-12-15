@@ -88,6 +88,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   39: 'e5805ad1929eb8a5c6a7df1de7c2a969a576578e5e69380c940bc6ce0fae44bd',
   // #3162: the survivor board carries the contest's rules (its lives and team reuse).
   40: '41af6fba19e40aa2b29c8e42273ff73cc73d20d37ce8b6a4f2b74c6755a6bf8c',
+  // #3140: the pick'em board sends its current week's games (currentWeekGames), with teams and results.
+  41: 'bd656d1395afaf65270de2aa8871b4bd36f916eba41adf24ba3a514aca44c972',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

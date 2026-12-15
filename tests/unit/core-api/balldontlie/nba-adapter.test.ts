@@ -1,8 +1,8 @@
-import { isRoundlessPostseason, ProviderEventIdKind, ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { isRoundlessPostseason, ParticipantType, ProviderEventIdKind, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderSeasonScheduleReader } from '../../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { registryWith } from '../../../support/fake-sport-data-provider';
-import { asPrismaClient } from '../../../support/prisma-double';
+import { toSelectedProviderMapping } from '../../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontlie-nba-routes';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
@@ -277,17 +277,16 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
     restore = harness.restore;
     setTestProviderCatalog({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league', code: 'nba', name: 'NBA', statCorrectionHours: 120 } });
     const league = {
-      id: 'league', name: 'NBA Playoffs', sport: { sport: Sport.BASKETBALL },
-      selectedProviderMapping: { id: 'mapping', providerLeagueId: 'provider-league' },
+      name: 'NBA Playoffs', sport: Sport.BASKETBALL, participantType: ParticipantType.TEAM,
+      selectedProviderMapping: toSelectedProviderMapping({ id: 'mapping', providerLeagueId: 'provider-league' }),
     };
-    // The league's slot mappings name the play-in and the postseason, so those are what is read (#2442).
-    const prisma = {
-      sportLeague: { findUnique: jest.fn().mockResolvedValue(league) },
-      sportLeagueCompetitionSlotProviderMapping: { findMany: jest.fn().mockResolvedValue(mappedSeasonTypes('nba').map((providerSeasonType) => ({ matchType: 'SEASON_PLACE', providerSeasonType }))) },
-      // No slot of the league is placed by a date window (#2155).
-      sportLeagueSeasonCompetitionSlot: { aggregate: jest.fn().mockResolvedValue({ _min: { windowStartsAt: null }, _max: { windowEndsAt: null } }) },
+    // The league's slot mappings name the play-in and the postseason, so those are what is read (#2442);
+    // no slot of the league is placed by a date window (#2155).
+    const sportLeagues = {
+      findFeedSource: jest.fn(async () => league),
+      findSeasonSlateScope: jest.fn(async () => ({ seasonTypes: mappedSeasonTypes('nba'), dateWindow: null })),
     };
-    const service = new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(harness.adapter));
+    const service = new ProviderSeasonScheduleReader(sportLeagues, registryWith(harness.adapter));
 
     const events = await service.listSeasonEvents('league', '2023');
 

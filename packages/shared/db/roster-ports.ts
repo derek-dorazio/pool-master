@@ -74,4 +74,15 @@ export interface SportLeagueRosterRepository {
   }): Promise<RosterIds>;
   /** Writes one roster's changes in one transaction. A row whose team is not a TEAM participant is refused. */
   applyRoster(write: RosterWrite): Promise<void>;
+  /**
+   * The Season's rostered players of these teams (#2025, #2337), each with the team they are on, in
+   * one read: who an event's player rows are for. A player no team of these rosters is left out.
+   */
+  findPlayersOfTeams(input: { sportLeagueId: string; sportLeagueSeasonId: string; teamIds: readonly string[] }): Promise<RosteredPlayer[]>;
+}
+
+/** A rostered player and the team they are on (`SportLeagueRosterRepository.findPlayersOfTeams`). */
+export interface RosteredPlayer {
+  playerParticipantId: string;
+  teamId: string;
 }

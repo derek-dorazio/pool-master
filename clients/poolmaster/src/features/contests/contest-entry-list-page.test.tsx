@@ -7,7 +7,7 @@ import { LineupValue } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
-import { NFL_TEAMS, pickEmEventFieldFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, week2EventGamesFixture, weekPick } from './test/pick-em-fixtures';
+import { NFL_TEAMS, pickEmEventFieldFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { squaresBoardFixture } from './test/squares-fixtures';
 
 const {
@@ -587,23 +587,24 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.queryByTestId('contest-board-toggle-all')).not.toBeInTheDocument();
   });
 
-  it('opens the viewer\'s pick\'em entry to every game of the week, each with its kickoff and the entry\'s pick, with ✎ to its pick screen', async () => {
+  it('opens the viewer\'s pick\'em entry to every game of the week in its picks read\'s order, each with its kickoff and the entry\'s pick, with ✎ to its pick screen', async () => {
     primeMocks({ contestType: 'PICK_EM', entries: [MINE] });
-    listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
-    getEventBracketMock.mockResolvedValue({ data: { matches: week2EventGamesFixture() } });
-    getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({
-      games: week1Games({
-        1: { sportEventRoundMatchId: 'week2-game-3', pick: weekPick(NFL_TEAMS.packers) },
-        2: { sportEventRoundMatchId: 'week2-game-1', pick: weekPick(NFL_TEAMS.chiefs) },
-        3: { sportEventRoundMatchId: 'week2-game-2' },
-      }),
-    }) });
+    // The picks read lists the week's games in kickoff order (#3140): Sunday's two, then Monday's.
+    const [monday, sunday, sundayLate] = week1Games({
+      1: { sportEventRoundMatchId: 'week2-game-3', pick: weekPick(NFL_TEAMS.packers) },
+      2: { sportEventRoundMatchId: 'week2-game-1', pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { sportEventRoundMatchId: 'week2-game-2' },
+    });
+    getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: [sunday, sundayLate, monday] }) });
 
     renderContestBoard();
 
     const picks = await screen.findByTestId('contest-entry-picks-entry-1');
     await waitFor(() => expect(within(picks).getAllByTestId(/^contest-entry-pick-value-entry-1-/).map((cell) => cell.textContent)).toEqual(['KC', '—', 'GB']));
     expect(within(picks).getByTestId('contest-entry-pick-entry-1-week2-game-1')).toHaveTextContent('BUF at KC');
+    // The games, their teams and results come with the picks: no event read of its own.
+    expect(getEventBracketMock).not.toHaveBeenCalled();
+    expect(listEventParticipantsMock).not.toHaveBeenCalled();
     expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } }));
     expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();
 
@@ -613,8 +614,6 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('leaves a pick\'em entry\'s status line at "Submitted", naming no team, even with its week\'s picks already loaded', async () => {
     primeMocks({ contestType: 'PICK_EM', entries: [MINE] });
-    listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
-    getEventBracketMock.mockResolvedValue({ data: { matches: week2EventGamesFixture() } });
     getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({
       games: week1Games({ 2: { sportEventRoundMatchId: 'week2-game-1', pick: weekPick(NFL_TEAMS.chiefs) } }),
     }) });
