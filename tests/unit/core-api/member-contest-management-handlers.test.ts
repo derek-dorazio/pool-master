@@ -166,7 +166,7 @@ describe('contest management handlers', () => {
 
     expect(reply).toMatchObject({
       statusCode: 400,
-      body: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['scoring', 'settings', 'places'] }] } },
+      body: { error: { code: 'FST_ERR_VALIDATION', message: 'The contest rules break a rule of the request; details name each field.', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
     });
     expect(fake.updateContestConfiguration).not.toHaveBeenCalled();
   });
