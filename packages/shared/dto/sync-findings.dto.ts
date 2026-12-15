@@ -75,7 +75,11 @@ export type ProviderSyncFindingListResponse = z.infer<typeof ProviderSyncFinding
 
 export const ProviderSyncFindingCountsResponseSchema = z.object({
   needsAction: z.number().int().min(0).describe('How many findings need a root admin\'s action now, across every sport league: those listProviderSyncFindings marks needsAction.'),
-}).describe('The Findings menu\'s count (#3308).');
+  sportLeagues: z.array(z.object({
+    sportLeagueId: z.uuid(),
+    count: z.number().int().min(1).describe('Its findings that need an action: the same number as its SportLeagueOverviewDto.issueCount.'),
+  })).describe('Each sport league with at least one, by id; one with none is left out. Their counts add up to needsAction (#3303).'),
+}).describe('The Findings menu\'s count (#3308), and each sport league\'s share of it (#3303), from one read.');
 export type ProviderSyncFindingCountsResponse = z.infer<typeof ProviderSyncFindingCountsResponseSchema>;
 
 export const ProviderSyncFindingResponseSchema = z.object({

@@ -22,6 +22,7 @@ import {
   ParticipantListResponseSchema,
   ParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
+  ProviderSyncFindingCountsResponseSchema,
   ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
@@ -604,6 +605,8 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         // Every seeded league shows what was seeded for it, so a read that skipped one would show here.
         for (const row of rows) {
           expect(row.issues.map((issue) => [issue.type, issue.count])).toEqual([['FINDINGS', 1], ['SYNC', 1], ['RELEASE', 1]]);
+          // Its Issues number counts the overdue game and the failed sync, findings needing action, but not the held draft (#3303).
+          expect(row.issueCount).toBe(2);
           expect(row.season).not.toBeNull();
         }
         return rows.length;
@@ -779,6 +782,19 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
       seed: seedSyncFindings,
       call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
       rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.length,
+    });
+  });
+
+  it('GET the count of findings needing action: the same statements for 2 leagues, each with an overdue game and a failed sync, as for 20 (#3308, #3303)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/ingestion/sync-findings/counts',
+      seed: seedSportLeagueOverviews,
+      call: ({ rootAdmin }) => get('/api/v1/ingestion/sync-findings/counts', rootAdmin),
+      rowsShown: (response) => {
+        const body = okBody(response, ProviderSyncFindingCountsResponseSchema);
+        expect(body.needsAction).toBe(body.sportLeagues.reduce((sum, league) => sum + league.count, 0));
+        return body.sportLeagues.length;
+      },
     });
   });
 

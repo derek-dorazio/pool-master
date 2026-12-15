@@ -70,6 +70,11 @@ export interface SportLeagueOverview {
   syncHealth: SportLeagueSyncHealth;
   /** Only the types with something to do, in their fixed order. */
   issues: SportLeagueIssue[];
+  /**
+   * Its OPEN findings that need an action (#3303), from the one read the Findings menu's count
+   * also reads (ProviderSyncFindingService.countNeedingAction, GET /ingestion/sync-findings/counts): the Sports page's Issues number. 0 when none.
+   */
+  issueCount: number;
   season: SeasonSpan | null;
   nextEventStartsAt: Date | null;
   eventCount: number;

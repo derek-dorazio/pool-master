@@ -112,6 +112,7 @@ export function mapSportLeagueOverviewToDto(overview: SportLeagueOverview): Spor
     isActive: overview.isActive,
     syncHealth: overview.syncHealth,
     issues: overview.issues.map(mapSportLeagueIssueToDto),
+    issueCount: overview.issueCount,
     season: overview.season === null ? null : { start: overview.season.start.toISOString(), end: overview.season.end.toISOString() },
     nextEventStartsAt: overview.nextEventStartsAt?.toISOString() ?? null,
     eventCount: overview.eventCount,
