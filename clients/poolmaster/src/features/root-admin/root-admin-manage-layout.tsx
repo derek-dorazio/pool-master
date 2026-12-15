@@ -8,6 +8,7 @@ import {
   type SportAddress,
 } from "./manage-navigation";
 import { useSportsQuery } from "./use-sport-catalog";
+import { useSyncFindingCountsQuery } from "./use-sync-findings";
 import {
   ManageBreadcrumbContext,
   type ManageBreadcrumbContextValue,
@@ -29,8 +30,8 @@ function buildBreadcrumbs(pathname: string, overrides: BreadcrumbOverrides, spor
   if (underSport && ownsTrail && relevantSegments.length > 3 && relevantSegments[3] !== "new") {
     return [];
   }
-  // Customers' own tabs name the view, so its pages show no trail.
-  if (relevantSegments[0] === "customers") {
+  // Customers' and Findings' own tabs name the view, so their tab pages show no trail.
+  if (relevantSegments[0] === "customers" || (relevantSegments[0] === "findings" && relevantSegments[1] === "starting-soon")) {
     return [];
   }
   return relevantSegments
@@ -57,6 +58,8 @@ export function RootAdminManageLayout() {
   const location = useLocation();
   const [overrides, setOverrides] = useState<BreadcrumbOverrides>({});
   const sportsQuery = useSportsQuery();
+  // The Findings menu item's count (#3308): the API's, shown once read; the menu draws without it until then.
+  const findingCountsQuery = useSyncFindingCountsQuery();
 
   const contextValue = useMemo<ManageBreadcrumbContextValue>(
     () => ({
@@ -88,7 +91,7 @@ export function RootAdminManageLayout() {
       <ToolsArea
         back={{ label: "Exit Manage", testId: "root-admin-manage-exit", to: "/" }}
         eyebrow="Root admin"
-        tabs={buildManageTabs(location.pathname)}
+        tabs={buildManageTabs(location.pathname, findingCountsQuery.data ?? null)}
         tabsLabel="Manage"
         testId="root-admin-manage-layout"
         title="Manage"

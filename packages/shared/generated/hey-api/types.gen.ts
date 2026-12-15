@@ -32840,6 +32840,10 @@ export type ProviderSyncFindingDto = {
         displayName: string;
     } | null;
     /**
+     * Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.
+     */
+    needsAction: boolean;
+    /**
      * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
     actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
@@ -32915,7 +32919,7 @@ export type LinkProviderSyncFindingSlotRequest = {
 };
 
 /**
- * Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.
+ * Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.
  */
 export type ProviderSyncFindingListResponse = {
     findings: Array<{
@@ -33084,6 +33088,10 @@ export type ProviderSyncFindingListResponse = {
              */
             displayName: string;
         } | null;
+        /**
+         * Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.
+         */
+        needsAction: boolean;
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
@@ -33265,10 +33273,24 @@ export type ProviderSyncFindingResponse = {
             displayName: string;
         } | null;
         /**
+         * Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.
+         */
+        needsAction: boolean;
+        /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
         actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     };
+};
+
+/**
+ * The Findings menu's count (#3308).
+ */
+export type ProviderSyncFindingCountsResponse = {
+    /**
+     * How many findings need a root admin's action now, across every sport league: those listProviderSyncFindings marks needsAction.
+     */
+    needsAction: number;
 };
 
 /**
@@ -33572,6 +33594,10 @@ export type SeasonSlotGamesDto = {
             displayName: string;
         } | null;
         /**
+         * Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.
+         */
+        needsAction: boolean;
+        /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
         actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
@@ -33806,6 +33832,10 @@ export type SeasonSlotGamesResponse = {
                  */
                 displayName: string;
             } | null;
+            /**
+             * Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.
+             */
+            needsAction: boolean;
             /**
              * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
              */
@@ -42800,6 +42830,16 @@ export type ActivityJobParams = {
 };
 
 /**
+ * How far ahead Starting soon reads.
+ */
+export type UpcomingStartsQuery = {
+    /**
+     * How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch's own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS.
+     */
+    horizon?: 'NEXT_2_DAYS' | 'NEXT_7_DAYS';
+};
+
+/**
  * Every synced slot and Game starting soon or holding an open start finding.
  */
 export type UpcomingStartsResponse = {
@@ -42808,7 +42848,11 @@ export type UpcomingStartsResponse = {
      */
     asOf: string;
     /**
-     * The posted starts listed: from 12 hours before asOf to 48 hours after it. A row holding an open start finding is listed whatever its start.
+     * The horizon read: the one asked for, or NEXT_2_DAYS.
+     */
+    horizon: 'NEXT_2_DAYS' | 'NEXT_7_DAYS';
+    /**
+     * The posted starts listed: from 12 hours before asOf to the end of the horizon (48 hours after it, or 7 days for NEXT_7_DAYS). A row holding an open start finding is listed whatever its start.
      */
     window: {
         /**
@@ -52997,12 +53041,45 @@ export type ListProviderSyncFindingsError = ListProviderSyncFindingsErrors[keyof
 
 export type ListProviderSyncFindingsResponses = {
     /**
-     * Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.
+     * Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.
      */
     200: ProviderSyncFindingListResponse;
 };
 
 export type ListProviderSyncFindingsResponse = ListProviderSyncFindingsResponses[keyof ListProviderSyncFindingsResponses];
+
+export type CountProviderSyncFindingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestion/sync-findings/counts';
+};
+
+export type CountProviderSyncFindingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type CountProviderSyncFindingsError = CountProviderSyncFindingsErrors[keyof CountProviderSyncFindingsErrors];
+
+export type CountProviderSyncFindingsResponses = {
+    /**
+     * The Findings menu's count (#3308).
+     */
+    200: ProviderSyncFindingCountsResponse;
+};
+
+export type CountProviderSyncFindingsResponse = CountProviderSyncFindingsResponses[keyof CountProviderSyncFindingsResponses];
 
 export type GetProviderSyncFindingData = {
     body?: never;
@@ -53299,11 +53376,20 @@ export type LinkProviderSyncFindingSlotResponse = LinkProviderSyncFindingSlotRes
 export type ListUpcomingStartsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch's own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS.
+         */
+        horizon?: 'NEXT_2_DAYS' | 'NEXT_7_DAYS';
+    };
     url: '/api/v1/ingestion/upcoming-starts/';
 };
 
 export type ListUpcomingStartsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
