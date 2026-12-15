@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import themeCss from '@/styles/globals.css?raw';
 import { ContestStatusBadge } from './contest-status-badge';

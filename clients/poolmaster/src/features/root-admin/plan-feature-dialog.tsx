@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { explicitOrderValues, LeaguePlan, LeaguePlanOrder } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { explicitOrderValues, LeaguePlan, LeaguePlanOrder } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { FormField, Select } from '@/features/shared/ui';
 import { PlanRowDialog, type PlanSettingsGroup } from './plan-row-dialog';
 import { withPlanFeature, type PlanFeatureGridRow } from './plan-rows';

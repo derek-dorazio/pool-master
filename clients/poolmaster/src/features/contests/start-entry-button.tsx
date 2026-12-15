@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useNavigate } from 'react-router';
 import { enterContest } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { PlanCap, PlanFeatureGroup } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { PlanCap, PlanFeatureGroup } from '@poolmaster/contract';
 import { formatNumber } from '@/features/shared/ui';
 
 /** The "In every plan" row the lowest plan's card also names among its highlights. */

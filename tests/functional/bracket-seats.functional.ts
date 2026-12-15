@@ -47,7 +47,11 @@ afterAll(async () => {
   }
   if (created.sportLeagueIds.size) {
     await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } }, data: { seasonTeamId: null } });
-    // A group seeding one conference holds its conference: it goes before the league's conferences do.
+    // A group seeding one conference holds its conference: it goes before the league's conferences do,
+    // and its seats, Season and definition, go before it.
+    const conferenceGroupIds = (await db.sportLeagueCompetitionSeedGroup.findMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] }, conferenceId: { not: null } }, select: { id: true } })).map((group) => group.id);
+    await db.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } } });
+    await db.sportLeagueCompetitionSlotBracketSeat.deleteMany({ where: { seedGroupId: { in: conferenceGroupIds } } });
     await db.sportLeagueCompetitionSeedGroup.deleteMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] }, conferenceId: { not: null } } });
   }
   if (created.participantIds.size) await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
@@ -405,5 +409,66 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
     ])).data).slot;
     const heldBy = new Map(corrected.seats.map((seat) => [seat.id, [seat.seedGroupId, seat.participantId]]));
     expect([eastWinner, firstThird, westWinner, secondThird].map((id) => heldBy.get(id))).toEqual([[east.id, crows], [east.id, owls], [west.id, teamIds[3]], [west.id, hawks]]);
+  });
+});
+
+describe('SDK Functional: the teams each Season seat offers (#3295)', () => {
+  it('offers each conference seat only its conference\'s Season teams, drops a team from every other seat once it is placed, and keeps it on the seat that holds it', async () => {
+    const db = getFunctionalPrisma();
+    const admin = await buildRegisteredUser({ displayName: 'Choices Admin' });
+    await promoteToRootAdmin(admin);
+    const a = admin.client;
+    await db.sport.upsert({ where: { sport: Sport.BASKETBALL }, create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) }, update: {} });
+    const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.BASKETBALL, name: `Choices League ${RUN}` });
+    created.sportLeagueIds.add(sportLeagueId);
+    const [semifinalId] = await roundSlotDefinitionIds(sportLeagueId, ROUND_SLOTS);
+    const { sportLeagueCompetitionId } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: semifinalId }, select: { sportLeagueCompetitionId: true } });
+    // Two conferences, each a seed group whose seats take only its own teams, as the AFC and NFC seed the NFL's.
+    const conference = async (code: string, order: number) => {
+      const row = await db.sportLeagueConference.create({ data: { sportLeagueId, code, name: code, description: `The ${code} conference.`, displayOrder: order } });
+      const group = await db.sportLeagueCompetitionSeedGroup.create({
+        data: { sportLeagueId, sportLeagueCompetitionId, code, name: code, description: `Group ${code}.`, orderIndex: order, namedPerSeason: false, conferenceId: row.id },
+      });
+      return { conferenceId: row.id, groupId: group.id };
+    };
+    const [east, west] = [await conference('EAST', 1), await conference('WEST', 2)];
+    await db.sportLeagueCompetitionSlotBracketSeat.createMany({
+      data: [[east.groupId, 1, 1, 1], [east.groupId, 2, 1, 2], [west.groupId, 1, 2, 1], [west.groupId, 2, 2, 2]].map(([seedGroupId, seed, matchNumber, startingSideNumber]) => ({
+        sportLeagueCompetitionId, sportLeagueCompetitionSlotId: semifinalId, seedGroupId: seedGroupId as string, seed: seed as number, matchNumber: matchNumber as number, startingSideNumber: startingSideNumber as number,
+      })),
+    });
+    const teamIds: string[] = [];
+    for (const team of TEAMS) {
+      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} choices ${RUN}` } })).data).participant.id;
+      created.participantIds.add(id);
+      teamIds.push(id);
+    }
+    const event = await createTestEvent({
+      client: a,
+      body: { sportLeagueId, championshipYear: 2099, name: `Choices ${RUN}`, startDate: '2099-04-18T17:00:00.000Z', roundSlots: ROUND_SLOTS, autoLifecycleEnabled: false },
+    });
+    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
+    created.sportEventIds.add(eventId);
+    const [semifinal] = expectDefined(event.data).event.slots;
+    const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
+    // Owls and Hawks play in the east, Crows and Doves in the west.
+    const [owls, hawks, crows, doves] = teamIds;
+    const conferenceOf = new Map([[owls, east.conferenceId], [hawks, east.conferenceId], [crows, west.conferenceId], [doves, west.conferenceId]]);
+    await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season') }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: expectDefined(conferenceOf.get(participantId)), divisionId: null })) } });
+    const choicesBySeed = (slot: { seats: { seedGroupId: string | null; seed: number | null; choices: { participantId: string }[] }[] }) => slot.seats.map((seat) => [
+      seat.seedGroupId === east.groupId ? 'EAST' : 'WEST', seat.seed, seat.choices.map((team) => team.participantId).sort(),
+    ]);
+    const sorted = (...ids: string[]) => [...ids].sort();
+
+    const read = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot;
+    expect(choicesBySeed(read)).toEqual([['EAST', 1, sorted(owls, hawks)], ['EAST', 2, sorted(owls, hawks)], ['WEST', 1, sorted(crows, doves)], ['WEST', 2, sorted(crows, doves)]]);
+
+    const eastOne = expectDefined(read.seats.find((seat) => seat.seedGroupId === east.groupId && seat.seed === 1)).id;
+    const saved = await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: eastOne, participantId: owls }] } });
+    const afterPlacing = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, saved.data).slot;
+    expect(choicesBySeed(afterPlacing)).toEqual([['EAST', 1, sorted(owls, hawks)], ['EAST', 2, [hawks]], ['WEST', 1, sorted(crows, doves)], ['WEST', 2, sorted(crows, doves)]]);
+    // The read answers the same choices as the write.
+    const reread = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot;
+    expect(choicesBySeed(reread)).toEqual(choicesBySeed(afterPlacing));
   });
 });

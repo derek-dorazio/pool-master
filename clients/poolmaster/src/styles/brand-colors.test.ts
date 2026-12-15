@@ -1,4 +1,4 @@
-import { BRAND_COLORS, colorWithAlpha } from '@poolmaster/shared/domain';
+import { BRAND_COLORS, colorWithAlpha } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import faviconSvg from '../../public/favicon.svg?raw';
 import indexHtml from '../../index.html?raw';

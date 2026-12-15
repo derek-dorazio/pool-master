@@ -1,4 +1,4 @@
-import type { TeamIconKey } from '@poolmaster/shared/domain';
+import type { TeamIconKey } from '@poolmaster/contract';
 import { getTeamIconOption, teamIconSpriteHref } from './team-icon-catalog';
 
 type TeamIconProps = {

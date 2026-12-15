@@ -1,11 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper, type Row } from '@tanstack/react-table';
-import {
-  SportLeagueSyncHealthOrder,
-  type SportLeagueSyncHealth,
-  type ExplicitEnumOrder,
-  type Sport,
-} from '@poolmaster/shared/domain';
+import { SportLeagueSyncHealthOrder, type SportLeagueSyncHealth, type ExplicitEnumOrder, type Sport } from '@poolmaster/contract';
 import { Settings } from 'lucide-react';
 import { Button, Text, type DateRangeValue } from '@/features/shared/ui';
 import type { SportLeagueOverviewDto } from '@/lib/api';

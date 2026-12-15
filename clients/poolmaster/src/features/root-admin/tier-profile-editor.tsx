@@ -1,12 +1,6 @@
 import { TierRowButtons } from './tier-row-buttons';
 import { useController, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import {
-  explicitOrderValues,
-  PlatformTierProfileLastTier,
-  PlatformTierProfileLastTierOrder,
-  TierProfileType,
-  TierProfileTypeOrder,
-} from '@poolmaster/shared/domain';
+import { explicitOrderValues, PlatformTierProfileLastTier, PlatformTierProfileLastTierOrder, TierProfileType, TierProfileTypeOrder } from '@poolmaster/contract';
 import { createPlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, FormField, Input, Select, useMutationActionWorkflow } from '@/features/shared/ui';
 import { hasErrorCode } from '@/lib/errors';
@@ -14,7 +8,7 @@ import { clearsSaveError } from './clears-save-error';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
 import { LAST_TIER_MAX_BLANK, NEW_RANGE, NEW_TIER_PROFILE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { tierProfileReads } from './use-profiles';
 
 /** A blank number box is no value (null), not zero. */

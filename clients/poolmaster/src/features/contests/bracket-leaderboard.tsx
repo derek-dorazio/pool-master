@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ContestType, PickOutcome } from '@poolmaster/shared/domain';
+import { ContestType, PickOutcome } from '@poolmaster/contract';
 import { useState } from 'react';
 import type { ContestDto } from '@/lib/api';
 import { Button, TeamLine } from '@/features/shared/ui';

@@ -1,15 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import {
-  FieldValueSetBy,
-  GolfRoundScoreChange,
-  MatchEnding,
-  ProviderSyncKind,
-  RaceResultChange,
-  RaceResultRowError,
-  ReleaseCheckKey,
-  SportEventReleaseMode,
-  TemplateCoverageMode,
-} from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { FieldValueSetBy, GolfRoundScoreChange, MatchEnding, ProviderSyncKind, RaceResultChange, RaceResultRowError, ReleaseCheckKey, SportEventReleaseMode, TemplateCoverageMode } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { syncFailedText } from './sport-league-overview-text';
 

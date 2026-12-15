@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { OptionalEmailCategory } from '@poolmaster/shared/domain';
+import { OptionalEmailCategory } from '@poolmaster/contract';
 import { mockApi } from '@/test/msw-api';
 import { buildEmailPreferences, primeMyAccount, renderMyAccount } from '@/test/my-account-harness';
 

@@ -1,5 +1,6 @@
-import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import type { ClientLogBatch, ClientLogEntry } from '@poolmaster/shared/dto';
+// From the SDK entry itself, not `@/lib/api`: that module imports the logger, which builds this sink.
+import { API_ROUTES } from '@poolmaster/contract/sdk';
+import type { ClientLogBatch, ClientLogEntry } from '@/lib/api';
 import type { LogLevel, LogMeta, LogPayload, LogSink } from './types';
 
 const DEFAULT_BATCH_SIZE = 20;

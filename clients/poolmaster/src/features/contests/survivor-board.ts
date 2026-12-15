@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { HomeAway, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { HomeAway, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
 import type { SurvivorLeaderboardResponse } from '@/lib/api';
 
 /**

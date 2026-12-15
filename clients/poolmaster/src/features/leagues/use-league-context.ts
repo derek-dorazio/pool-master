@@ -1,4 +1,4 @@
-import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/contract';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import {

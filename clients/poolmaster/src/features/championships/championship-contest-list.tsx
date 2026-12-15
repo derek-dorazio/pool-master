@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestResultSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { SectionEmpty, SectionRows, StatusBadge, formatCupPoints, formatPlace, useDisplayPreferences } from '@/features/shared/ui';

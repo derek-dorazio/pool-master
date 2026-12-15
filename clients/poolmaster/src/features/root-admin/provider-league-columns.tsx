@@ -1,6 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import type { ExplicitEnumOrder, Sport } from '@poolmaster/shared/domain';
+import type { ExplicitEnumOrder, Sport } from '@poolmaster/contract';
 import type { ProviderLeagueDto } from '@/lib/api';
 
 /** One provider league with its provider's name, as the Provider leagues grid shows it. */

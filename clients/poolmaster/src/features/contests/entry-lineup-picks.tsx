@@ -1,5 +1,5 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { formatDollars, type LineupValue, type SportNoun } from '@poolmaster/shared/domain';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { formatDollars, type LineupValue, type SportNoun } from '@poolmaster/contract';
 import type { ContestEntryParticipantDetailDto } from '@/lib/api';
 import { Text } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';

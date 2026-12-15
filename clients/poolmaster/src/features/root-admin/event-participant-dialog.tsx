@@ -1,5 +1,5 @@
-import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import { enumLabel, tierLabel } from '@poolmaster/shared/display-strings';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
+import { enumLabel, tierLabel } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';

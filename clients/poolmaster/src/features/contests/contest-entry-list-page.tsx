@@ -1,12 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import {
-  ContestEntryStatus,
-  ContestFormat,
-  ContestStatus,
-  ContestType,
-  formatDollars,
-  formatContestTypeName,
-} from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ContestEntryStatus, ContestFormat, ContestStatus, ContestType, formatDollars, formatContestTypeName } from '@poolmaster/contract';
 import { Pencil } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';

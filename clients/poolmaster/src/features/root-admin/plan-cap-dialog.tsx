@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { explicitOrderValues, LeaguePlanOrder, type LeaguePlan } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { explicitOrderValues, LeaguePlanOrder, type LeaguePlan } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { Checkbox, FormField, Input, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { formatPlanLimit, unlimitedLabel } from '@/features/plans/plan-labels';
 import { PlanRowDialog, type PlanSettingsGroup } from './plan-row-dialog';

@@ -1,5 +1,5 @@
-import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
-import { AutoReleaseCheckOutcome, SportEventReleaseAtKind } from '@poolmaster/shared/domain';
+import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
+import { AutoReleaseCheckOutcome, SportEventReleaseAtKind } from '@poolmaster/contract';
 import {
   DetailsPeek,
   formatDateTimeDisplay,

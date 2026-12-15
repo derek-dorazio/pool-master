@@ -1,4 +1,4 @@
-import type { ContestType } from '@poolmaster/shared/domain';
+import type { ContestType } from '@poolmaster/contract';
 
 /** How to Play, every contest type explained. */
 export const HOW_TO_PLAY_PATH = '/how-to-play';

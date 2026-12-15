@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { EventReleaseConsequenceDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 

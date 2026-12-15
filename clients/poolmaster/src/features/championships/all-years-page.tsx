@@ -1,6 +1,6 @@
-import { PlanFeature } from '@poolmaster/shared/domain';
+import { PlanFeature } from '@poolmaster/contract';
 import { useEffect, useMemo } from 'react';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import {

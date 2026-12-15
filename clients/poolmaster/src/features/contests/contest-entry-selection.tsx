@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from "react";
-import { formatParticipantStatusLabel, type Sport, type SportNoun } from "@poolmaster/shared/domain";
+import { formatParticipantStatusLabel, type Sport, type SportNoun } from "@poolmaster/contract";
 import { selectionParticipantLabel, unavailableParticipantLabel } from "./contest-sport";
 import { ParticipantLine } from "./participant-line";
 import type { EntryTiebreakerUi } from "./scoring-family-ui/types";

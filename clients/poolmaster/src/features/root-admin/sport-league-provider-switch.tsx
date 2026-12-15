@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { ProviderSyncFindingSeverity, SportLeagueIssueType } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ProviderSyncFindingSeverity, SportLeagueIssueType } from '@poolmaster/contract';
 import { LinkButton, Notice } from '@/features/shared/ui';
 import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';

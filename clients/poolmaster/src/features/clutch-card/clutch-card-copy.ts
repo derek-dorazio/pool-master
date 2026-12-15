@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 /**
  * The Clutch Card page's words (#2507), as approved for its concept (hype copy, not mechanics).
  * Display strings only: every number, list, date and formula on the page comes from the API.

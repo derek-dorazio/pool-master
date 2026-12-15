@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import type { ContestStatus } from '@poolmaster/shared/domain';
+import type { ContestStatus } from '@poolmaster/contract';
 import { getContestOptions, getContestQueryKey, type ContestDto } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { contestRefetchInterval, refreshOnContestStatusChange } from './contest-status';

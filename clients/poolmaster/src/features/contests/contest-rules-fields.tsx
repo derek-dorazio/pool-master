@@ -1,16 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactElement } from 'react';
-import {
-  PickEmMode,
-  ContestType,
-  type SportNoun,
-  describeBracketRules,
-  formatDollars,
-  describePickEmMode,
-  describeRankedTopN,
-  describeSurvivorRules,
-  formatPickEmModeName,
-} from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, type SportNoun, describeBracketRules, formatDollars, describePickEmMode, describeRankedTopN, describeSurvivorRules, formatPickEmModeName } from '@poolmaster/contract';
 import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
 import { Checkbox, FormField, Input, SegmentedControl, Text } from '@/features/shared/ui';
 import {

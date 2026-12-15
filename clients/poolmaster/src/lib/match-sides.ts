@@ -1,4 +1,4 @@
-import { HomeAway, MatchSideOutcome } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome } from '@poolmaster/contract';
 import type { GamePicksResponse, GameSideResultDto, SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundMatchSideDto } from './api';
 
 /**

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { EventPageOfferState } from '@poolmaster/shared/domain';
+import { EventPageOfferState } from '@poolmaster/contract';
 import { eventPageCopy, SLOT_DATE_TO_BE_SET } from '@/features/event-pages/event-page-copy';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
 import { Chip, formatDateDisplay, SectionCard, Text, useDisplayPreferences } from '@/features/shared/ui';

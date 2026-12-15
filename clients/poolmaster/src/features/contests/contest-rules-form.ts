@@ -1,11 +1,6 @@
 import { zBudgetContestRules, zClutchCardContestRules, zMaxEntriesPerSquad, zPickEmContestRules, zRandomDrawContestRules, zSquaresContestRules, zSurvivorContestRules, zTieredContestRules } from '@poolmaster/contract/sdk/schemas';
-import { displayString } from '@poolmaster/shared/display-strings';
-import {
-  ContestType,
-  PickEmMode,
-  formatParticipantCount,
-  type SportNoun,
-} from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ContestType, PickEmMode, formatParticipantCount, type SportNoun } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { ContestConfigTemplateDto, ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
 import { requestNumberRange } from '@/features/shared/ui/request-bounds';

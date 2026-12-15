@@ -1,4 +1,4 @@
-import { ContestOpening, type ContestType } from '@poolmaster/shared/domain';
+import { ContestOpening, type ContestType } from '@poolmaster/contract';
 import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
 
 /** The API's word on whether a contest of this contest type can start on the event now (#1929). */

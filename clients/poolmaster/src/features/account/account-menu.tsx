@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronDown, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import {

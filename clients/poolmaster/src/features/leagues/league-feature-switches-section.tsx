@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { LeagueFeatureSwitch, PlanFeature } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { LeagueFeatureSwitch, PlanFeature } from '@poolmaster/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateLeagueFeatureSwitches, type LeagueDto, type UpdateLeagueFeatureSwitchesRequest } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

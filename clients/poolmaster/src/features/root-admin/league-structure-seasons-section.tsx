@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { LeaguePhaseOrder, SeasonSlotStatusOrder, SlotKindOrder, SlotWindowStatusOrder, type LeaguePhase, type SeasonSlotStatus, type SlotKind, type SlotWindowStatus } from '@poolmaster/shared/domain';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { LeaguePhaseOrder, SeasonSlotStatusOrder, SlotKindOrder, SlotWindowStatusOrder, type LeaguePhase, type SeasonSlotStatus, type SlotKind, type SlotWindowStatus } from '@poolmaster/contract';
 import { useState } from 'react';
 import { Button, DataGrid, DetailEditModal, FactList, SectionCard, StatusBadge, Text, type Fact } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto } from '@/lib/api';

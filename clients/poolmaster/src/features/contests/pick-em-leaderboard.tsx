@@ -1,7 +1,7 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { PickOutcome, SportEventStatus, formatPickEmRulesName } from '@poolmaster/shared/domain';
+import { PickOutcome, SportEventStatus, formatPickEmRulesName } from '@poolmaster/contract';
 import type { ContestDto, PickEmLeaderboardResponse } from '@/lib/api';
 import { DetailsPeek, PeekCard, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatPoints } from './bracket-layout';

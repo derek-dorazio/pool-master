@@ -1,4 +1,4 @@
-import { enumLabel, profileWords, type ProfileWords } from '@poolmaster/shared/display-strings';
+import { enumLabel, profileWords, type ProfileWords } from '@poolmaster/contract/display-strings';
 import type { EventPageDto, EventPageOfferDto, EventPageOfferScoringProfileDto } from '@/lib/api';
 import type { StartRequest } from '@/features/event-pages/start-path';
 

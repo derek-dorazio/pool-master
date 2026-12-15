@@ -21,8 +21,9 @@ inferred*).
 1. **Read the empty seats.** `GET /api/v1/events/season-slots/:seasonSlotId/bracket-seats` for
    each of the Season's postseason slots. The seats belong to the Season, so they can be read and
    set before the postseason's event exists; a league whose feed sends no seeds needs them set
-   before its first round can be placed. A seat with `participantId: null` needs a team; `teams` lists
-   every team of the Season, a bye seat's team included.
+   before its first round can be placed. A seat with `participantId: null` needs a team; each seat's `choices` lists the
+   teams the API says it can take now (its seed group's teams that hold no other seat, and its own
+   team); `teams` lists every team of the Season, a bye seat's team included.
    A slot with no seats answers an empty list: its sides are earlier winners.
    `providerSeeds: SENT` means the league's provider sends seeds: `POST` the same path plus
    `/provider-seeds` (the dialog's **Load seeds from provider**) to fill every seat it seeds in one
@@ -37,7 +38,8 @@ inferred*).
    by a loose string match, and ask before writing when a line could be two teams or none. Show
    the seat-by-seat list (group, seed, team) before the write.
 3. **Write the seats.** `PUT` the same path with `{ seats: [{ seatId, participantId }] }`,
-   one entry per seat to set, each team one of the Season's `teams` (of the seat's conference, for a conference group). The write is all or none;
+   one entry per seat to set, each team one of that seat's `choices` (on a seat whose group the
+   Season sets, sent with a group that holds the team). The write is all or none;
    a team in two seats, a team outside the seat's conference or a team that is not one of the
    Season's is refused with its code. Once the event playing the slot is released its seats are
    locked (409). In the web app the same write is the league's Seasons section (the slot's Seeds

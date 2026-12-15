@@ -1,5 +1,5 @@
-import { EmailMessageStatus, EmailSkipReason, InvitationState } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { EmailMessageStatus, EmailSkipReason, InvitationState } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { LeagueInvitationDto, SendLeagueInvitationsResponse } from '@/lib/api';
 import { buildInvitePath } from '@/features/leagues/league-routing';
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LeaguePlan } from '@poolmaster/shared/domain';
+import { LeaguePlan } from '@poolmaster/contract';
 import type { CustomerLeagueDto } from '@/lib/api';
 import { PREVIEW_EXTEND_MONTHS } from '@/features/plans/preview-extend-months';
 

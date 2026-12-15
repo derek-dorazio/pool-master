@@ -1,4 +1,4 @@
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { ProviderSyncKind } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
 import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
@@ -7,7 +7,7 @@ import { eventRoundColumns, type EventRoundRow } from './event-round-columns';
 import { EventRoundDialog } from './event-round-dialog';
 import { EventMatchesCard } from './event-matches-card';
 import { EventSyncsCard } from './event-syncs-card';
-import { roundLabels } from '@poolmaster/shared/display-strings';
+import { roundLabels } from '@poolmaster/contract/display-strings';
 import { useSportEventRoundsQuery } from './use-sport-event';
 
 /**

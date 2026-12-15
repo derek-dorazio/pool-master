@@ -1,4 +1,4 @@
-import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { SportEventDto, SportEventOverviewDto, SportEventTierDto } from '@/lib/api';
 import { DataGrid, SectionCard } from '@/features/shared/ui';

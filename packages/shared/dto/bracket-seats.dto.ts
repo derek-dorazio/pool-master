@@ -30,6 +30,7 @@ const SeasonSlotSeatDtoSchema = z.object({
   matchNumber: z.number().int().min(1).nullable().describe('The slot\'s match it starts in; null for a seat that waits out a reseeded round (the NFL\'s 1 seeds).'),
   startingSideNumber: z.number().int().min(1).max(2).nullable().describe('The side of that match it starts on (the side sense, never home or away); null with `matchNumber`.'),
   participantId: z.uuid().nullable().describe('The team that holds it; null while it is empty.'),
+  choices: z.array(SeasonSlotSeatTeamDtoSchema).describe('The teams it can take now, by the Season teams\' order (#3295): its group\'s teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition\'s other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed.'),
 }).describe('One seat of a Season slot.');
 
 const PlayInLinkDtoSchema = z.object({

@@ -32,7 +32,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
-import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
+import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { BracketMatchInput } from './sport-event-bracket-service';
@@ -85,7 +85,11 @@ export interface SeasonSlotSeats {
    * A PLAY_IN seat with no seed line (10h.2f.2) has a null group and seed; a seat whose group the
    * Season sets (`groupSetPerSeason`, 10h.3a) has a seed and its group once set.
    */
-  seats: { id: string; seedGroupId: string | null; groupSetPerSeason: boolean; seed: number | null; matchNumber: number | null; startingSideNumber: number | null; participantId: string | null }[];
+  seats: {
+    id: string; seedGroupId: string | null; groupSetPerSeason: boolean; seed: number | null; matchNumber: number | null; startingSideNumber: number | null; participantId: string | null;
+    /** The teams it can take now (#3295): its group's teams that hold no other seat, and its own; none for a seat a play-in link fills. */
+    choices: { participantId: string; name: string }[];
+  }[];
   /** Where the slot's play-in matches send their winners and losers this Season (10h.2f.2); empty for any other slot. */
   playInLinks: PlayInLink[];
 }
@@ -457,6 +461,7 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   const groupIds = new Set(seats.flatMap((seat) => (seat.seedGroupId === null ? [] : [seat.seedGroupId])));
   // A seat whose group the Season sets (10h.3a) can take any of the competition's groups.
   const anyGroup = seats.some((seat) => data.seasonGroupSeatIds.has(seat.seatId));
+  const choicesOf = seatChoicesOf(data);
   return {
     seasonSlotId: data.seasonSlotId,
     editable: data.event === null || data.event.isDraft,
@@ -464,7 +469,9 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
     groups: anyGroup ? data.seedGroups : data.seedGroups.filter((group) => groupIds.has(group.id)),
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
     providerSeeds: data.providerSeeds,
-    seats: seats.map((seat) => ({ id: seat.seatId, seedGroupId: seat.seedGroupId, groupSetPerSeason: data.seasonGroupSeatIds.has(seat.seatId), seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.participantId })),
+    seats: seats.map((seat) => ({ id: seat.seatId, seedGroupId: seat.seedGroupId, groupSetPerSeason: data.seasonGroupSeatIds.has(seat.seatId), seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.participantId,
+      choices: (choicesOf.get(seat.seatId) ?? []).map((team) => ({ participantId: team.participantId, name: team.name })),
+    })),
     playInLinks: data.playInLinks.filter((link) => link.slotId === data.seasonSlotId),
   };
 }

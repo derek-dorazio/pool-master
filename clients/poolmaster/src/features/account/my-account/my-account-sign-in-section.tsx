@@ -1,5 +1,5 @@
 import { zUserPasswordChangeRequest } from '@poolmaster/contract/sdk/schemas';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { type z } from 'zod';

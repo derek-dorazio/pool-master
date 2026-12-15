@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { DetailsPeek, PeekCard } from '@/features/shared/ui';
 import type { ActivityJobDto } from '@/lib/api';
 

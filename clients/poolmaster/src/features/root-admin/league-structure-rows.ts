@@ -1,5 +1,5 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { SeriesFormat, type LeaguePhase } from '@poolmaster/shared/domain';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { SeriesFormat, type LeaguePhase } from '@poolmaster/contract';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';
 import type {
   SlotProviderMappingDto,

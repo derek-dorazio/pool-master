@@ -1,5 +1,5 @@
-import { type CupTrophy, TrophyKind } from '@poolmaster/shared/domain';
-import { displayString, enumLabel, type DisplayStringKey } from '@poolmaster/shared/display-strings';
+import { type CupTrophy, TrophyKind } from '@poolmaster/contract';
+import { displayString, enumLabel, type DisplayStringKey } from '@poolmaster/contract/display-strings';
 import type { ChampionshipStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadTrophyDto, SquadYearDto } from '@/lib/api';
 import { historyYearTitle } from './championship-view';
 import { formatCupPoints, formatCupPointsCount, formatPlace } from '@/features/shared/ui';

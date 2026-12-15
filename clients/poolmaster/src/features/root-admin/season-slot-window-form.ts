@@ -1,4 +1,4 @@
-import { SlotWindowStatus } from '@poolmaster/shared/domain';
+import { SlotWindowStatus } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { SetSeasonSlotWindowRequest, SportLeagueSeasonSlotDto } from '@/lib/api';
 import { dateTimeLocalValueToIso, toDateTimeLocalValue } from '@/features/shared/ui';

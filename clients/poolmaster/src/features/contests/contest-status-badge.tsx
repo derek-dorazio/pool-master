@@ -1,5 +1,5 @@
-import type { ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import type { ContestStatus } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { StatusBadge, type StatusBadgeProps } from '@/features/shared/ui';
 import { CONTEST_STATUS_TONES } from './contest-status';
 

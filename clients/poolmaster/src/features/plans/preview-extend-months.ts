@@ -1,5 +1,5 @@
 import { zExtendPlanRenewalRequest } from '@poolmaster/contract/sdk/schemas';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { requestWholeNumbers } from '@/features/shared/ui/request-bounds';
 
 /**

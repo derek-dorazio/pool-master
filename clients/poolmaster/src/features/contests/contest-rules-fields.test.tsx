@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ContestRulesFields } from './contest-rules-fields';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';

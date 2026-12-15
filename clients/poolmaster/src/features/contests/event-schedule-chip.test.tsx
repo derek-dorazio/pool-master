@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MatchStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { MatchStatus, SportEventStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { EventScheduleChip } from './event-schedule-chip';
 

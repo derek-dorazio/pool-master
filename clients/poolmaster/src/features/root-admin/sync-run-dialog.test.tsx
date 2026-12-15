@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { bindApiMocks } from '@/test/msw-api';
 import type { ProviderSyncRun } from './root-admin-sync-utils';
 import { SyncRunDialog } from './sync-run-dialog';

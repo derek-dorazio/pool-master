@@ -1,8 +1,8 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { EmailTemplateStatus, type EmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailTemplateStatus, type EmailTemplateKey } from '@poolmaster/contract';
 import { Button, Checkbox, DetailEditModal, Notice, showToast, Text, type Fact } from '@/features/shared/ui';
 import type { EmailConfig, SystemEmailDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

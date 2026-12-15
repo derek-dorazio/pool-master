@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
-import { ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { ContestStatus } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CONTEST_POLL_INTERVAL_MS,

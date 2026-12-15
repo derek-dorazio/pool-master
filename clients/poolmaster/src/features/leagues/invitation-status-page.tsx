@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
 import { LinkButton, StatusPage } from '@/features/shared/ui';
 import type { UnusableInvitation } from './unusable-invitation';

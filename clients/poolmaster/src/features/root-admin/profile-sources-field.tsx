@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { explicitOrderValues, FieldOrderBasisOrder, type FieldOrderBasis } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { explicitOrderValues, FieldOrderBasisOrder, type FieldOrderBasis } from '@poolmaster/contract';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { Button, FormField, Select, Text } from '@/features/shared/ui';
 
