@@ -6,7 +6,8 @@ import {
   type ErrorContext,
 } from '@poolmaster/shared/display-strings';
 import { z } from 'zod';
-import { ErrorEnvelopeSchema, isApiErrorCode, type ApiErrorCode, type ErrorEnvelope } from '@poolmaster/shared/dto';
+import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
+import { ErrorEnvelopeSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
 
 /**
  * Shared user-facing error-message extraction for SDK / mutation responses. The words for an API

@@ -5,7 +5,7 @@
  * games, and a pick'em on each slot is picked, played and settled. See `season.season.ts` for what
  * the suite proves and `README.md` for how a run is built.
  */
-import { getSeasonSlotGames, setSeasonSlotGames } from '@poolmaster/shared/generated/hey-api';
+import { getSeasonSlotGames, setSeasonSlotGames } from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';

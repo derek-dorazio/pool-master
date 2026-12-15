@@ -6,8 +6,7 @@
  * Points are carried in tenths of a point: two squads tied for 2nd on the STANDARD table each
  * earn (80 + 65) / 2 = 72.5, stored as 725, summed exactly and shown to one decimal.
  */
-import { CupTrophy, PointsProfileKind } from './enums';
-import { assertNever } from './assert-never';
+import { assertNever, CupTrophy, PointsProfileKind } from '@poolmaster/contract';
 import { scoreRankOf } from './contest-scoring';
 
 /** Tenths in a point. */

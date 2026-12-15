@@ -1,7 +1,6 @@
 import { deleteTestSportLeagues, testSlotId } from '../support/test-slots';
 import { randomUUID } from 'node:crypto';
-import { createParticipant, deleteTestSlot, updateParticipant } from '@poolmaster/shared/generated/hey-api';
-import type { UpdateParticipantResponses } from '@poolmaster/shared/generated/hey-api';
+import { createParticipant, deleteTestSlot, updateParticipant, type UpdateParticipantResponses } from '@poolmaster/contract/sdk';
 import { syncLeagueTo } from '../support/league-sync';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { Sport } from '@poolmaster/shared/domain';

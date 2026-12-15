@@ -1,4 +1,4 @@
-import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from './enums';
+import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
 

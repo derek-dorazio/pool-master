@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import { z } from 'zod';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
-import { createClient, createConfig } from '@poolmaster/shared/generated/hey-api/client';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { createClient, createConfig, type Client } from '@poolmaster/contract/sdk';
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
 const FUNCTIONAL_TEST_EMAIL_DOMAIN = '@functional.test';
 

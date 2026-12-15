@@ -21,7 +21,7 @@ import {
   recordEventMatchPeriodScore,
   recordEventMatchResult,
   listEventSquaresGames,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, isAtPlace, matchPlaceOf, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import { SquaresBoardResponseSchema, SquaresGameChoicesResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';

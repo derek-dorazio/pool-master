@@ -9,6 +9,10 @@ module.exports = {
     '^.+\\.ts$': ['ts-jest', { tsconfig: 'tests/tsconfig.json' }],
   },
   moduleNameMapper: {
+    '^@poolmaster/contract/sdk/query-options$': '<rootDir>/packages/contract/generated/hey-api/@tanstack/react-query.gen.ts',
+    '^@poolmaster/contract/sdk$': '<rootDir>/packages/contract/sdk.ts',
+    '^@poolmaster/contract/display-strings$': '<rootDir>/packages/contract/display-strings/index.ts',
+    '^@poolmaster/contract$': '<rootDir>/packages/contract/index.ts',
     '^@poolmaster/shared/(.*)$': '<rootDir>/packages/shared/$1',
     '^@poolmaster/mock-contest-feed-provider/generated/hey-api/types$':
       '<rootDir>/packages/mock-contest-feed-provider/generated/hey-api/types.gen.ts',
@@ -21,11 +25,13 @@ module.exports = {
   collectCoverageFrom: [
     'packages/core-api/src/**/*.ts',
     'packages/shared/**/*.ts',
+    'packages/contract/**/*.ts',
     '!**/*.d.ts',
     '!**/node_modules/**',
     '!packages/shared/dist/**',
-    '!packages/shared/generated/**',
-    '!packages/shared/openapi-ts.config.ts',
+    '!packages/contract/dist/**',
+    '!packages/contract/generated/**',
+    '!packages/contract/openapi-ts.config.ts',
     '!packages/shared/package.json',
     '!packages/shared/tsconfig.json',
   ],

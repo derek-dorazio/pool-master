@@ -14,7 +14,7 @@ import type { PlatformRuntimeConfigRepository } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfig } from '@poolmaster/shared/domain';
 import type { SettingsEnvironment, SettingsGroup } from './settings-group';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 export const SETTINGS_REFRESH_INTERVAL_MS = 30_000;
 

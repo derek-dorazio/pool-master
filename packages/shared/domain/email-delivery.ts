@@ -1,4 +1,4 @@
-import { EmailMessageStatus } from './enums';
+import { EmailMessageStatus, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
 
 /** What an SES delivery event can make of a sent email (#844 slice 4). */
 export type DeliveryOutcomeStatus =
@@ -20,3 +20,8 @@ export const DELIVERY_OUTCOME_FROM = {
   [EmailMessageStatus.FAILED]: [EmailMessageStatus.SENT],
 } as const satisfies Record<DeliveryOutcomeStatus, readonly EmailMessageStatus[]>;
 
+
+/** Whether a member can turn this email category off. */
+export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {
+  return Object.values<EmailCategory>(OptionalEmailCategory).includes(category);
+}

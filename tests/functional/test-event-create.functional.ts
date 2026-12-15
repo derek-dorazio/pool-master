@@ -1,7 +1,6 @@
-import { createEvent, createTestSlot, deleteEvent, getEvent, listEventRounds } from '@poolmaster/shared/generated/hey-api';
+import { createEvent, createTestSlot, deleteEvent, getEvent, listEventRounds, type Client } from '@poolmaster/contract/sdk';
 import { Sport } from '@poolmaster/shared/domain';
 import { enUS } from '@poolmaster/shared/display-strings';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { addRunSportLeague, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';

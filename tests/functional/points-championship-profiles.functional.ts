@@ -1,4 +1,4 @@
-import { listPlatformChampionshipProfiles, listPlatformPointsProfiles } from '@poolmaster/shared/generated/hey-api';
+import { listPlatformChampionshipProfiles, listPlatformPointsProfiles } from '@poolmaster/contract/sdk';
 import { PlatformChampionshipProfileListResponseSchema, PlatformPointsProfileListResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError } from './setup';

@@ -9,7 +9,7 @@
  */
 import type { FastifyRequest } from 'fastify';
 import { AccessRole, ScopeKind, type AccessScope } from '../../plugins/route-access';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { sendError } from '../../core/error-handler';
 import { UserOperationError } from './user-errors';
 

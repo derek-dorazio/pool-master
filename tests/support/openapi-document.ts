@@ -90,7 +90,7 @@ export type OpenApiDocument = z.infer<typeof OpenApiDocumentSchema>;
 
 /** The generated document's text, for a test that compares it as written. */
 export function readOpenApiText(): string {
-  return readFileSync(join(__dirname, '../../packages/shared/generated/openapi.json'), 'utf8');
+  return readFileSync(join(__dirname, '../../packages/contract/generated/openapi.json'), 'utf8');
 }
 
 /** The generated OpenAPI document, parsed. */

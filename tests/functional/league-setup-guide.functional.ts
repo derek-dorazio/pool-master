@@ -8,7 +8,7 @@ import {
   sendLeagueInvitations,
   updateLeagueEventEmailSettings,
   updateLeagueFeatureSwitches,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { LeagueResponseSchema, LeagueSetupGuideResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';

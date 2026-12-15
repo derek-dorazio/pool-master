@@ -5,7 +5,7 @@
  * each round's games from the last round's winners. The better seed hosts and wins every game. See
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
-import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/shared/generated/hey-api';
+import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
 import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
 import { SeasonRun } from './run';

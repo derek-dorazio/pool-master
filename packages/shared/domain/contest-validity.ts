@@ -1,5 +1,4 @@
-import { ContestFormat, MatchFormat, ParticipantType, ContestType } from './enums';
-import { ScoringFamily } from './sports/scoring-family';
+import { ContestFormat, MatchFormat, ParticipantType, ContestType, ScoringFamily } from '@poolmaster/contract';
 
 /**
  * The match formats and participant types each scoring family plays (#2083): strokes and finishing

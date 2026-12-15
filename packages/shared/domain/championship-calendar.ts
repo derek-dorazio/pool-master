@@ -3,7 +3,7 @@
  * in now and what still holds each open year open. Read from its contests, its closed years and
  * the sport leagues' Seasons, never from the clock, so every screen names the same year.
  */
-import { ContestStatus, type LeaguePhase } from './enums';
+import { ContestStatus, type LeaguePhase } from '@poolmaster/contract';
 import { compareSeasonSlots, type SportLeagueSeasonSlot } from './sport-league-seasons';
 import { compareSlotPlaces } from './sport-league-structure';
 

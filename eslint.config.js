@@ -235,7 +235,7 @@ export default tseslint.config(
         project: [
           'clients/poolmaster/tsconfig.node.json',
           'clients/poolmaster/tsconfig.e2e.json',
-          'packages/shared/tsconfig.node.json',
+          'packages/contract/tsconfig.node.json',
           'packages/mock-contest-feed-provider/tsconfig.node.json',
           'packages/core-api/tsconfig.node.json',
         ],
@@ -294,7 +294,7 @@ export default tseslint.config(
   {
     // #149 — `ZodTypeAny` is `ZodType<any, any, any>`. The `any`s sit inside a named import,
     // so no-explicit-any cannot see them; this is the only rule that does.
-    files: ['packages/shared/**/*.ts'],
+    files: ['packages/shared/**/*.ts', 'packages/contract/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -565,7 +565,7 @@ export default tseslint.config(
     //   bulk-service.ts        a parsed CSV row, before validation
     //   participants/handler.ts an unvalidated HTTP request body
     //   user-account-summary   a display label ("Root admin"), not an enum value
-    files: ['packages/core-api/src/**/*.ts', 'packages/shared/domain/**/*.ts',
+    files: ['packages/core-api/src/**/*.ts', 'packages/shared/domain/**/*.ts', 'packages/contract/*.ts',
             'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/core-api/src/modules/leagues/bulk-service.ts',
@@ -607,13 +607,14 @@ export default tseslint.config(
     // rules/architecture-rules.md §4 *Sport extension*). Those folders are where the
     // difference belongs, so they are exempt; tests compare sports freely in fakes and
     // assertions.
-    files: ['packages/*/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/core-api/scripts/**/*.ts',
+    files: ['packages/*/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'packages/core-api/scripts/**/*.ts',
             'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/domain/sports/**',
       'packages/core-api/src/modules/scoring-families/**',
-      'packages/shared/generated/**',
+      'packages/contract/generated/**',
       'packages/shared/dist/**',
+      'packages/contract/dist/**',
       // A stand-in for an external provider: its sports are the provider's own strings.
       'packages/mock-contest-feed-provider/**',
       '**/*.test.{ts,tsx}',
@@ -627,13 +628,14 @@ export default tseslint.config(
     // Season (rules/domain-model-conventions-rules.md §17). The frozen sport registry, the
     // scoring families and the display strings are exempt; tests build dates and per-sport
     // fixtures freely.
-    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
+    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shared/domain/sports/**',
       'packages/core-api/src/modules/scoring-families/**',
-      'packages/shared/display-strings/**',
-      'packages/shared/generated/**',
+      'packages/contract/display-strings/**',
+      'packages/contract/generated/**',
       'packages/shared/dist/**',
+      'packages/contract/dist/**',
       'clients/poolmaster/src/test/**',
       '**/*.test.{ts,tsx}',
       '**/*.spec.{ts,tsx}',
@@ -645,10 +647,11 @@ export default tseslint.config(
   {
     // #2115: no domain item picked by array position when the model gives it a meaning
     // (rules/domain-model-conventions-rules.md §17). Tests and stories index freely.
-    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
+    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
-      'packages/shared/generated/**',
+      'packages/contract/generated/**',
       'packages/shared/dist/**',
+      'packages/contract/dist/**',
       'clients/poolmaster/src/test/**',
       '**/*.test.{ts,tsx}',
       '**/*.spec.{ts,tsx}',
@@ -660,10 +663,11 @@ export default tseslint.config(
   {
     // #2113: no raw SQL unless a reviewed marker says what Prisma cannot express
     // (rules/service-rules.md §5). The Unsafe forms are never allowed. Tests and scripts may query freely.
-    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
+    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
-      'packages/shared/generated/**',
+      'packages/contract/generated/**',
       'packages/shared/dist/**',
+      'packages/contract/dist/**',
       '**/test/**',
       '**/__tests__/**',
       '**/*.test.{ts,tsx}',
@@ -676,10 +680,11 @@ export default tseslint.config(
   {
     // #2114: no domain row looked up by its name (rules/domain-model-conventions-rules.md §17).
     // Tests build rows by name freely.
-    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
+    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
-      'packages/shared/generated/**',
+      'packages/contract/generated/**',
       'packages/shared/dist/**',
+      'packages/contract/dist/**',
       '**/test/**',
       '**/__tests__/**',
       '**/*.test.{ts,tsx}',
@@ -707,12 +712,13 @@ export default tseslint.config(
   {
     // What a league plan allows comes from the plan entitlements service (#944), the one place
     // that compares plans; tests compare plans freely in fakes and assertions.
-    files: ['packages/*/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/core-api/scripts/**/*.ts',
+    files: ['packages/*/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'packages/core-api/scripts/**/*.ts',
             'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/core-api/src/modules/plans/**',
-      'packages/shared/generated/**',
+      'packages/contract/generated/**',
       'packages/shared/dist/**',
+      'packages/contract/dist/**',
       '**/*.test.{ts,tsx}',
       '**/*.spec.{ts,tsx}',
     ],

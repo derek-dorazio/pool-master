@@ -1,30 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  acceptInvitation,
-  addEventParticipants,
-  clearSquaresBox,
-  createContest,
-  createParticipant,
-  createSquadOwnerInvitation,
-  drawSquaresNumbers,
-  enterContest,
-  generateInviteLink,
-  getContestEntry,
-  getSelectionState,
-  listContestConfigTemplates,
-  listEventParticipants,
-  listSportLeagues,
-  openContest,
-  removeEventParticipant,
-  runContestDraw,
-  saveGamePicks,
-  selectContestPick,
-  submitContestEntry,
-  updateContestEntry,
-  updateEventParticipants,
-} from '@poolmaster/shared/generated/hey-api';
-import type { CreateContestData } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { acceptInvitation, addEventParticipants, clearSquaresBox, createContest, createParticipant, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getSelectionState, listContestConfigTemplates, listEventParticipants, listSportLeagues, openContest, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEventParticipants, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,

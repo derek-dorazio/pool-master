@@ -1,4 +1,4 @@
-import { EmailSubjectKind } from './enums';
+import { EmailSubjectKind } from '@poolmaster/contract';
 
 /**
  * What one system email is about (#2418), typed by its kind: with the template and the recipient

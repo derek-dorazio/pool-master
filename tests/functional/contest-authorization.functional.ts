@@ -25,7 +25,7 @@ import {
   listMyContestEntries,
   leaveLeague,
   updateContestEntry,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestType } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture } from './builders';
 import type { RegisteredUserContext } from './builders';

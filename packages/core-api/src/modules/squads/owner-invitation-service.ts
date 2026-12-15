@@ -26,11 +26,8 @@ import {
   SquadMembershipStatus,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
 } from '@poolmaster/shared/domain';
-import type {
-  TeamOwnerInvitationDto,
-  TeamOwnerInvitationPreviewResponse,
-  ApiErrorCode,
-} from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { TeamOwnerInvitationDto, TeamOwnerInvitationPreviewResponse } from '@poolmaster/shared/dto';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,

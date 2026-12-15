@@ -4,7 +4,7 @@
  * event's or Season's slots, as the mode allows (resolved when a contest copies its slots, #2014).
  * Every rule here reads slot facts (competition, phase kind, slot kind, match format), never a name.
  */
-import { MatchFormat, ContestType, SeasonSlotStatus, SlotKind, TemplateCoverageMode } from './enums';
+import { MatchFormat, ContestType, SeasonSlotStatus, SlotKind, TemplateCoverageMode } from '@poolmaster/contract';
 import type { ContestTemplateSlot } from './contest-management-types';
 import type { Contest } from './types';
 import { knockoutRoundPoints, type KnockoutRoundPointsSettings } from './contest-scoring';

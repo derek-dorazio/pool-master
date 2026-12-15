@@ -80,12 +80,12 @@ Required implications:
 - `npm run api:check` is the CI freshness gate. It regenerates OpenAPI and
   the `hey-api` client into a temporary location and fails when committed
   generated artifacts are stale.
-- Files under `packages/shared/generated/openapi.json` and `packages/shared/generated/hey-api/` are generated artifacts. Do not hand-edit them.
+- Files under `packages/contract/generated/openapi.json` and `packages/contract/generated/hey-api/` are generated artifacts. Do not hand-edit them.
 
 ### Route Source of Truth
 
 - **The generated SDK is the route source of truth**, for frontend runtime code and for tests alike. Do not add manual path-building code when a generated operation exists.
-- `packages/shared/api-routes.ts` is **generated** from `packages/shared/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
+- `packages/shared/api-routes.ts` is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
 - **Do not add entries to it without the repo owner's explicit approval.** An entry is for a caller that genuinely cannot use the SDK — today the client-log transport, which needs `fetch` with `keepalive` and a `sendBeacon` fallback, and integration suites building `inject()` URLs. Entries are added to the manifest in the generator, never to the generated file.
 - `clients/poolmaster/src/test/msw-api.ts` likewise derives its map from the committed spec; it is not a hand-maintained table either.
 
@@ -216,10 +216,11 @@ All backend services are TypeScript services with explicit module boundaries.
   module the other module's service. Work that follows a change goes through the domain event
   handler map — see *Follow-up work is a domain event handler* below.
 - League isolation must remain explicit in request context and persistence boundaries.
-- **Dependency direction is one-way: `packages/shared` must never import from
-  `packages/core-api`.** Shared is the contract layer that both the service and the clients
-  depend on; an import in the other direction makes the contract depend on one of its
-  consumers, and the package stops being shareable. Circular dependencies between any two
+- **Dependency direction is one-way: `packages/contract` imports no other package of this
+  repository, and `packages/shared` must never import from `packages/core-api`.** The contract
+  is what the service and the web app both depend on, and shared is what the service's modules
+  share; an import in the other direction makes one depend on its own consumer, and the
+  package stops being shareable. Circular dependencies between any two
   packages are a defect, not a style preference — they break incremental builds and make
   module initialisation order load-bearing. `import-x/no-cycle` is the mechanical check for
   the circular half; the direction rule needs a reader.
@@ -600,8 +601,26 @@ layer is forbidden to know.
 ### Structural Rules
 
 - Tests remain outside production `src/` folders unless there is a deliberate package-local test convention already in use.
-- Generated API artifacts live under `packages/shared/generated/`.
-- The PoolMaster web app consumes the shared generated API package.
+- Generated API artifacts live under `packages/contract/generated/`.
+- The PoolMaster web app consumes the generated SDK through the contract package
+  (`@poolmaster/contract/sdk`).
+- **The contract package.** `packages/contract` (`@poolmaster/contract`) is what the API and
+  the web app both name, and nothing else (`architecture-principles.md` principle 4):
+  - It has exactly four entries: `.` (enums and their order lists, the API's error codes, the
+    brand, static image paths, and formatters that only word a code or a number the API sent),
+    `./display-strings`, `./sdk` (the generated SDK, its types and its fetch client) and
+    `./sdk/query-options` (the generated query options, apart so that a caller of the SDK
+    outside the browser never loads React's query library). It has no wildcard entry, so a
+    file inside it cannot be imported on its own.
+  - It holds nothing that decides, limits, filters, sorts or derives: no status group, no
+    default, no bound, no rule over an enum. Such a fact lives with its owner in
+    `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
+    here takes resolved values, typed by what it words (`ContestRulesWords`), and has no
+    default, fallback or derivation.
+  - It imports only itself and `i18next`. `packages/shared` depends on it; it never imports
+    `packages/shared` or `packages/core-api`.
+  - `packages/shared/domain` and `packages/shared/display-strings` re-export it, so the API's
+    imports stay as they were. The web app imports the contract itself, never those re-exports.
 - Do not create parallel handwritten clients when the shared generated client can be extended with thin app-specific configuration.
 
 ### The two rules that hold the layering together

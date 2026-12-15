@@ -3,8 +3,9 @@
  * before computing it.
  */
 
-export * from './enums';
-export * from './enum-order';
+// The contract's vocabulary (enums, order lists, word-only formatters, brand), re-exported so the
+// API's imports of it from here stay as they are. The web app imports the contract itself.
+export * from '@poolmaster/contract';
 export * from './user-status';
 export * from './membership-status';
 export * from './invitation-status';
@@ -23,7 +24,6 @@ export * from './member-picks';
 export * from './clutch-card';
 export * from './player-rating';
 export * from './contest-rules';
-export * from './contest-rules-text';
 export * from './sport-event-status';
 export * from './status-moves';
 export * from './contest-status';
@@ -36,7 +36,6 @@ export * from './sport-event-contests';
 export * from './email-delivery';
 export * from './email-subject';
 export * from './background-jobs';
-export * from './email-images';
 export * from './providers';
 export * from './provider-settings';
 export * from './provider-sync-findings';
@@ -68,7 +67,6 @@ export * from './url-segment';
 export * from './time-zones';
 export * from './calendar-weeks';
 export * from './lock-time';
-export * from './brand';
 export * from './game-overdue';
 export * from './start-watch';
 export * from './release-checks';
@@ -81,7 +79,6 @@ export * from './sport-league-seasons';
 export * from './slot-matching';
 export * from './ranked-slate';
 export * from './provider-sessions';
-export { assertNever, type AssertTrue } from './assert-never';
 export {
   compareScores,
   ContestScoringRequestSchema,
@@ -106,7 +103,6 @@ export {
   winningScoreToPar,
   tiebreakerGuessIssue,
   tiebreakerKindIsRead,
-  formatTiebreakerGuess,
   compareTieOrders,
   scoreRankOf,
 } from './contest-scoring';

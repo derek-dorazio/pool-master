@@ -6,18 +6,7 @@
  * matches); a slot's dates come from its Games once the sync matches them.
  */
 import { compareSlotDefinitions } from './sport-league-structure';
-import { compareByEnumOrder } from './enum-order';
-import {
-  LeaguePhaseOrder,
-  SlotKind,
-  type LeaguePhase,
-  SlotWindowStatus,
-  SyncSeasonState,
-  type SeasonCompetitionStatus,
-  type SeasonSlotStatus,
-  type SeriesFormat,
-  type SlotPairing,
-} from './enums';
+import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type LeaguePhase, type SeasonCompetitionStatus, type SeasonSlotStatus, type SeriesFormat, type SlotPairing } from '@poolmaster/contract';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
 export interface SportLeagueSeasonProviderMapping {

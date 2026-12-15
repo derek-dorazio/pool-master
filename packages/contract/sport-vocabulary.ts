@@ -1,6 +1,11 @@
-import { sportWord, type SportWordSource } from '../../display-strings/display-strings';
-import type { SportNounRole } from '../../display-strings/sport-word-roles';
-import type { SportNoun } from './sport-definition';
+import { sportWord, type SportWordSource } from './display-strings/display-strings';
+import type { SportNounRole } from './display-strings/sport-word-roles';
+
+/** A noun in its singular and plural, as the audience says it, read from the display strings. */
+export interface SportNoun {
+  one: string;
+  many: string;
+}
 
 /**
  * What a sport's audience calls things (#1960), read from the display strings in the reader's

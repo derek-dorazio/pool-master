@@ -4,7 +4,7 @@
  * reference data offers, and fails on any offered type that is neither here nor in `PENDING`. A
  * row's change to what it plays changes this list in the same PR.
  */
-import type { ContestConfigTemplateListResponse } from '@poolmaster/shared/generated/hey-api';
+import type { ContestConfigTemplateListResponse } from '@poolmaster/contract/sdk';
 
 export interface CoveredSetup {
   league: string;

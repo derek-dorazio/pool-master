@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { ProviderSyncFindingCountsResponse, ProviderSyncFindingListResponse, UpcomingStartsResponse } from '@poolmaster/shared/generated/hey-api';
+import type { ProviderSyncFindingCountsResponse, ProviderSyncFindingListResponse, UpcomingStartsResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials } from './helpers/admin-session';
 

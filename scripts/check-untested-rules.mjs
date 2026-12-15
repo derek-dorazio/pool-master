@@ -2,8 +2,8 @@
  * Every rule the API refuses with, and every sync finding, is asserted by an API test
  * (rules/testing-rules.md §10 *What Must Be Tested*, *Every refusal and finding is asserted*).
  *
- * A typed refusal (`ApiErrorCode`, `packages/shared/dto/api-error-codes.ts`) and a sync finding
- * (`ProviderSyncFindingKind`, `packages/shared/domain/enums.ts`) are business rules with a name.
+ * A typed refusal (`ApiErrorCode`, `packages/contract/api-error-codes.ts`) and a sync finding
+ * (`ProviderSyncFindingKind`, `packages/contract/enums.ts`) are business rules with a name.
  * The 12-07 test-gap scan found 150 refusal codes and 9 finding kinds no API test asserted, and
  * the defects behind them. This check repeats its search on every PR: a code counts as asserted
  * when an integration or functional test (`tests/integration`, `tests/functional`) names it, as a
@@ -21,8 +21,8 @@ import ts from 'typescript';
 
 import { walkFiles } from './rule-check-utils.mjs';
 
-const ERROR_CODES_FILE = 'packages/shared/dto/api-error-codes.ts';
-const ENUMS_FILE = 'packages/shared/domain/enums.ts';
+const ERROR_CODES_FILE = 'packages/contract/api-error-codes.ts';
+const ENUMS_FILE = 'packages/contract/enums.ts';
 const TEST_ROOTS = ['tests/integration', 'tests/functional'];
 
 /** A test file's code with its comments left out, so a code named only in a comment does not count as asserted. */

@@ -1,4 +1,4 @@
-import { Sport } from '../enums';
+import { Sport } from '@poolmaster/contract';
 import { americanFootballSportDefinition } from './american-football';
 import { autoRacingSportDefinition } from './auto-racing';
 import { baseballSportDefinition } from './baseball';

@@ -6,8 +6,8 @@
 
 import { createHash } from 'node:crypto';
 import { ContestFormat, getSportDefinition, ContestType, type Sport } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/shared/generated/hey-api';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/contract/sdk';
 import { AppEnvironment } from '../../src/core/config';
 
 type SelectionGroup = NonNullable<SelectionStateResponse['selectionGroups']>[number];

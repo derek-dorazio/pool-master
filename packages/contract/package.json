@@ -1,0 +1,35 @@
+{
+  "name": "@poolmaster/contract",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "types": "index.ts",
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "default": "./dist/index.js"
+    },
+    "./display-strings": {
+      "types": "./display-strings/index.ts",
+      "default": "./dist/display-strings/index.js"
+    },
+    "./sdk": {
+      "types": "./sdk.ts",
+      "default": "./dist/sdk.js"
+    },
+    "./sdk/query-options": {
+      "types": "./generated/hey-api/@tanstack/react-query.gen.ts",
+      "default": "./generated/hey-api/@tanstack/react-query.gen.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "i18next": "^26.7.2"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

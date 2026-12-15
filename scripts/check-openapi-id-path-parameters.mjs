@@ -5,7 +5,7 @@
  * left untyped let any string reach Prisma, which threw "Error creating UUID": the route answered
  * 500 instead of 400. The API's route hook (`packages/core-api/src/plugins/id-path-parameters.ts`)
  * types each one `format: uuid`; this check holds the generated API
- * (`packages/shared/generated/openapi.json`) to the same rule, so a route that escapes the hook (a
+ * (`packages/contract/generated/openapi.json`) to the same rule, so a route that escapes the hook (a
  * params schema given by reference, a parameter declared with a shape of its own) is a finding.
  *
  * THE RULE. Each such path parameter carries `format: uuid`, or is listed below with the exact
@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { isIdPathParameter, ME_OR_USER_ID_PATTERN } from '../packages/core-api/src/plugins/id-path-parameters.ts';
 import { parseRuleCheckArgs, reportFindings } from './rule-check-utils.mjs';
 
-export const OPENAPI_FILE = 'packages/shared/generated/openapi.json';
+export const OPENAPI_FILE = 'packages/contract/generated/openapi.json';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
 /** Id path parameters that take something besides a UUID, each with the pattern it carries. */

@@ -23,7 +23,7 @@ import {
   readAccessCookie,
   readCsrfCookie,
 } from '../core/session-cookies';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { JobTrigger } from '@poolmaster/shared/domain';
 import { actsAs } from './request-job-start';
 import {

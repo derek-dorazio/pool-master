@@ -1,4 +1,4 @@
-import { MatchStatus, PredictionVoidReason } from './enums';
+import { MatchStatus, PredictionVoidReason } from '@poolmaster/contract';
 import type { SportEventRoundMatch } from './sport-catalog-types';
 import type { PredictionVoid } from './types';
 import { statusMoveTo, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';

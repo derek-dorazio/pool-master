@@ -3,21 +3,9 @@
  * severity, its status and what an admin can do about it. A finding always names its sport
  * league; its event, Provider and the provider's own value are there when its kind has them.
  */
-import type { EventNameFields } from './event-name';
+import { ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotProviderMatchType, type CupName, type EventNameFields, type ProviderSyncFindingReason, type ProviderSyncKind, type SlotKind, type Sport } from '@poolmaster/contract';
 import type { BackgroundJobStarter } from './background-jobs';
 import type { ProviderPlace, ProviderSeasonPlace } from './slot-matching';
-import {
-  ProviderSyncFindingAction,
-  type CupName,
-  ProviderSyncFindingKind,
-  ProviderSyncFindingStatus,
-  SlotProviderMatchType,
-  type ProviderSyncFindingReason,
-  ProviderSyncFindingSeverity,
-  type ProviderSyncKind,
-  type SlotKind,
-  type Sport,
-} from './enums';
 
 /**
  * A place as a finding's subject names it (#2442): a season place in its typed columns, a vendor

@@ -3,7 +3,7 @@
  * A contest counts in a cup when its template counts in cups, its contest type is one the cup's
  * definition lists, and the definition's coverage holds every slot it covers.
  */
-import { CupCoverage, type ContestType } from './enums';
+import { CupCoverage, type ContestType } from '@poolmaster/contract';
 import type { CupDefinition } from './types';
 
 /** What a contest is, as the cup counting rule reads it. */

@@ -2,7 +2,7 @@
  * Multi-event contests (#713): the rules for reading a contest's events and an entry's status in
  * each covered slot (#2016), pure so the server and the web read them one way.
  */
-import { ContestEntryStatus, ContestType } from './enums';
+import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 import type { Contest, ContestCoveredSlot, ContestEntry } from './types';
 import type { ContestRoundCoverage } from './template-coverage';
 

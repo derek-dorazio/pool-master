@@ -7,7 +7,7 @@
  * declares `openapi: 3.1.0`. 3.1 *removed* the `nullable` keyword, so
  * `@hey-api/openapi-ts` trusts that version string, runs its 3.1 schema parser,
  * and silently drops every `| null` union from
- * `packages/shared/generated/hey-api/types.gen.ts`. Translating the nullability
+ * `packages/contract/generated/hey-api/types.gen.ts`. Translating the nullability
  * encoding to match the declared version fixes generation without a downgrade or
  * a package bump. See plans/131-hey-api-nullable-generation-fix.md.
  *

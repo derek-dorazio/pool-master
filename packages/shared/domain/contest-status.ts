@@ -1,4 +1,4 @@
-import { ContestStatus } from './enums';
+import { ContestStatus } from '@poolmaster/contract';
 import { fromsInto, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 
 /**
@@ -27,3 +27,16 @@ export const CONTEST_GOES_LIVE_FROM = fromsInto(CONTEST_STATUS_MOVES, ContestSta
 
 /** The statuses settlement completes a contest from. */
 export const CONTEST_SETTLES_FROM = fromsInto(CONTEST_STATUS_MOVES, ContestStatus.COMPLETED);
+
+/**
+ * The statuses of a contest the league has running: Open or Live. It counts for a league's
+ * `activeContestCount`, takes picks, is told of event changes and keeps its events synced. DRAFT
+ * is not one (#117): a draft is the commissioner's private setup, not a contest the league has.
+ */
+export const ACTIVE_LEAGUE_CONTEST_STATUSES: readonly ContestStatus[] = [
+  ContestStatus.OPEN,
+  ContestStatus.ACTIVE,
+];
+
+/** The statuses of a contest not yet final: Set up, Open or Live. */
+export const UNFINISHED_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.DRAFT, ...ACTIVE_LEAGUE_CONTEST_STATUSES];

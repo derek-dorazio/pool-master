@@ -36,12 +36,20 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, './src'),
       },
       {
-        find: '@poolmaster/shared/generated/hey-api',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/generated/hey-api'),
+        find: '@poolmaster/contract/sdk/query-options',
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts'),
       },
       {
-        find: '@poolmaster/shared/generated',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/generated/api-types.ts'),
+        find: '@poolmaster/contract/sdk',
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/sdk.ts'),
+      },
+      {
+        find: '@poolmaster/contract/display-strings',
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/display-strings/index.ts'),
+      },
+      {
+        find: '@poolmaster/contract',
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/index.ts'),
       },
       {
         find: '@poolmaster/shared/dto',

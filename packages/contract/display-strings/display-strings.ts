@@ -8,8 +8,8 @@
  * module, or a key a module lacks, falls back to `en-US`.
  */
 import { createInstance, type i18n } from 'i18next';
-import type { CupName, Sport } from '../domain/enums';
-import type { ApiErrorCode } from '../dto/api-error-codes';
+import type { CupName, Sport } from '../enums';
+import type { ApiErrorCode } from '../api-error-codes';
 import type {
   DisplayEntry,
   DisplayStringsModule,

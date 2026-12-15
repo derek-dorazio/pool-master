@@ -13,7 +13,7 @@ The PoolMaster web app is a React 19 + TypeScript application using:
 - React Hook Form
 - TailwindCSS
 - shadcn/ui
-- shared generated `hey-api` SDK from `packages/shared/generated/hey-api`
+- the generated `hey-api` SDK, from the contract package (`@poolmaster/contract/sdk`)
 
 ---
 
@@ -178,9 +178,10 @@ Do not hide broken requests with local fallbacks.
 Every read has one generated options function and one generated key function, named for
 its API operation (`getSquadYearOptions`, `getSquadYearQueryKey`). The SDK generator's
 TanStack Query plugin writes them beside the SDK into
-`packages/shared/generated/hey-api/@tanstack/`, `npm run api:refresh` rewrites them and
+`packages/contract/generated/hey-api/@tanstack/`, `npm run api:refresh` rewrites them and
 `npm run api:check` fails when they are out of date. The web's typecheck is what compiles
-that folder: the shared package's build leaves it out, and the API never imports it.
+that folder: the contract package's build leaves it out, it has its own entry
+(`@poolmaster/contract/sdk/query-options`), and the API never imports it.
 
 - **A hook adds policy only.** It spreads the generated options and adds `enabled`,
   `staleTime`, retry and refetch settings, and a `select` that only picks the answer's data
@@ -552,7 +553,7 @@ accumulate.
   styles for color, border, shadow, and typography properties.
 - The brand's colours have one home per medium, kept in step by a test:
   `clients/poolmaster/src/styles/globals.css` for the app, and `BRAND_COLORS` in
-  `packages/shared/domain/brand.ts` for everything outside it (system email, link preview
+  `packages/contract/brand.ts` for everything outside it (system email, link preview
   images, the browser's tab colour). Those read `BRAND_COLORS`, never a hex of their own, and
   a palette change edits both files (`src/styles/brand-colors.test.ts` fails until it does).
 - Dark mode is on when the root element carries `data-color-scheme="dark"`; there is no
@@ -649,7 +650,7 @@ accumulate.
 
 The shared generated client is part of the architecture, not an optional helper.
 
-- Import generated SDK functions/types through the app-local API module (`@/lib/api`) unless there is a strong reason to import directly from `@poolmaster/shared/generated/hey-api`.
+- Import generated SDK functions/types through the app-local API module (`@/lib/api`) unless there is a strong reason to import directly from `@poolmaster/contract/sdk`.
 - Never edit generated files directly.
 - After backend contract changes, expect generated method names/types to change and update callers accordingly.
 - Remove legacy workarounds as the generated contract improves.

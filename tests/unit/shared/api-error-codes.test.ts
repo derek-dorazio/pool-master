@@ -7,10 +7,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@jest/globals';
-import { API_ERROR_CODES, isApiErrorCode } from '../../../packages/shared/dto/api-error-codes';
+import { API_ERROR_CODES, isApiErrorCode } from '@poolmaster/contract';
 
 const repoRoot = path.resolve(__dirname, '../../..');
-const LIST_FILE = path.join(repoRoot, 'packages/shared/dto/api-error-codes.ts');
+const LIST_FILE = path.join(repoRoot, 'packages/contract/api-error-codes.ts');
 const SOURCE_ROOTS = ['packages/core-api/src', 'packages/shared/dto', 'packages/shared/domain'];
 
 function sourceFiles(dir: string): string[] {

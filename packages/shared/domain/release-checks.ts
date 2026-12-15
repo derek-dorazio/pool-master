@@ -4,7 +4,8 @@
  * sweep and the event read alike; each check carries the value it was judged on, so a held
  * release can say what held it and the log can show it later.
  */
-import { type CompetitionFormat, hasSeasonSlotStarted, ReleaseCheckHold, ReleaseCheckKey, type SeasonSlotStartTiming, SeasonSlotStatus, SlotPairing, type SportEventStatus } from './enums';
+import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus, SlotPairing, type SportEventStatus } from '@poolmaster/contract';
+import { hasSeasonSlotStarted, type SeasonSlotStartTiming } from './sport-event-status';
 
 /**
  * The checks only the automatic release waits for (#1823). A root admin's "Release for contests"

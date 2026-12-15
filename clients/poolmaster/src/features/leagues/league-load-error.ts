@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/shared/dto';
+import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
 import { ApiError, hasErrorCode } from '@/lib/errors';
 
 const LEAGUE_ACCESS_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([

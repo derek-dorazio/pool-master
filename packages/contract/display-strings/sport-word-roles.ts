@@ -6,7 +6,7 @@
  */
 
 /** Roles that name a thing, so they have a singular and a plural (`_one` / `_other`). */
-export const SPORT_NOUN_ROLES = ['participant', 'player', 'event', 'sportLeague', 'round', 'match', 'game'] as const;
+const SPORT_NOUN_ROLES = ['participant', 'player', 'event', 'sportLeague', 'round', 'match', 'game'] as const;
 
 /** Roles every sport has a word for: its own, or the generic `word.<role>`. */
 export const GENERIC_SPORT_WORD_ROLES = [
@@ -23,7 +23,7 @@ export const GENERIC_SPORT_WORD_ROLES = [
  * Win / Place / Show, soccer's shoot-out ("pens"). A screen leaves the thing out where the sport
  * has none.
  */
-export const OPTIONAL_SPORT_WORD_ROLES = ['rider', 'topPlaces', 'shootout'] as const;
+const OPTIONAL_SPORT_WORD_ROLES = ['rider', 'topPlaces', 'shootout'] as const;
 
 /**
  * Roles every sport has its own words for, with no generic word: its one line on the How to Play
