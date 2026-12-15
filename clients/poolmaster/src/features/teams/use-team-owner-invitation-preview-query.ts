@@ -1,11 +1,12 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
-import { fetchTeamOwnerInvitationPreview, getTeamOwnerInvitationPreviewQueryKey } from './team-owner-invitation-preview';
+import { useQuery } from '@tanstack/react-query';
+import { getTeamOwnerInvitationPreviewOptions } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 
 /** A co-owner invitation's preview by its code: the one read the join page and sign-in share. No code reads nothing. */
 export function useTeamOwnerInvitationPreviewQuery(inviteCode: string | null | undefined) {
   return useQuery({
-    queryKey: getTeamOwnerInvitationPreviewQueryKey(inviteCode ?? ''),
-    queryFn: inviteCode ? () => fetchTeamOwnerInvitationPreview(inviteCode) : skipToken,
+    ...readWhenKnown(getTeamOwnerInvitationPreviewOptions, inviteCode ? { path: { inviteCode } } : null),
+    select: (answer) => answer.invitation,
     retry: false,
   });
 }

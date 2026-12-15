@@ -199,7 +199,7 @@ describe('MatchResultService.recordResult', () => {
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -230,7 +230,7 @@ describe('MatchResultService.recordResult', () => {
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -1271,7 +1271,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
         },
         settledOf: (...args) => {
           asked.push(args);
-          return Promise.resolve(settled ? [{ seasonSlotId: 'season-slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }] : []);
+          return Promise.resolve(settled ? [{ seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }] : []);
         },
       },
     });

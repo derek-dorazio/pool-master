@@ -4,7 +4,7 @@
  * ACTIVATE_EVENT_CONTESTS job its lock time queued; a settle that finds that job lost raises a finding.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, MatchStatus, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, MatchStatus, SeasonSlotStatus, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
@@ -14,7 +14,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
 import { gameLocksAt } from '../event-locks';
@@ -58,7 +58,7 @@ async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
 
 /** The app's Match result writer, its follow-up jobs written to the job table with the write. */
 function matchResults() {
-  return createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings());
+  return createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), () => new Date());
 }
 
 async function contestStatus(contestId: string) {
@@ -124,6 +124,26 @@ describe('a saved result or quarter score takes no contest live; its lock does (
     expect(settled).toHaveLength(1);
     // Told it went live before its settlement was even queued.
     expect(expectDefined(started[0]).createdAt.getTime()).toBeLessThanOrEqual(expectDefined(settled[0]).createdAt.getTime());
+  });
+
+  it('leaves an OPEN squares contest out of its slot\'s settle job: the slot completed by hand, with the contest\'s go-live job lost, settles without waiting for it and raises no CONTEST_NOT_LIVE_AT_SETTLE, since the contest settles on its Game (#3300)', async () => {
+    const { event, contest } = await seedSquaresPastKickoff();
+    const prisma = getPrisma();
+    const admin = await createTestUser({ displayName: 'Squares Slot Admin', isRootAdmin: true });
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+
+    await integrationSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus: SeasonSlotStatus.COMPLETED, actorUserId: admin.user.id });
+    // The go-live job is lost: the slot's settle job runs with none waiting.
+    await prisma.backgroundJob.deleteMany({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS } });
+    await drainBackgroundJobs();
+
+    // The slot's settle job ran to its end: none waits a minute for a go-live, and none was queued for it.
+    await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } })).resolves.toBe(0);
+    await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS } })).resolves.toBe(0);
+    await expect(prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE } })).resolves.toBe(0);
+    // And it settled nothing of the squares contest, which waits for its Game.
+    await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.SETTLE_CONTEST, payload: { path: ['contestId'], equals: contest.id } } })).resolves.toBe(0);
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
   });
 
   it('settles an OPEN squares contest on a Game cancelled before its kickoff Final with no winners, raising no finding and queuing no go-live job (#2927)', async () => {

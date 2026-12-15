@@ -285,6 +285,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting a contest from the template may set (#2018).'),
+  byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.'),
 }).describe('Seeded commissioner-facing contest configuration template.');
 export type ContestConfigTemplateDto = z.infer<typeof ContestConfigTemplateDtoSchema>;
@@ -367,6 +368,8 @@ export const ContestManagementDetailDtoSchema = z.object({
   leagueId: z.string().describe('League that owns the contest.'),
   sportEvents: z.array(ContestManagementSportEventDtoSchema).min(1).describe('The events the contest covers, in sequence order (#713), each with its inherited tiers.'),
   picksByTier: z.boolean().describe('Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type.'),
+  tierCount: z.number().int().min(0).describe('How many tiers the set the contest picks from has (#3162): every event of a contest that picks by tier has the same number. 0 while it has none, and for a contest that does not pick by tier.'),
+  rosterSize: z.number().int().min(1).nullable().describe('The roster an entry fills (#3162): tierCount times the picks per tier, for a contest that picks by tier. Null while its set has no tiers, and for any other contest type.'),
   name: z.string().describe('Contest display name.'),
   status: z.enum([
     ContestStatus.DRAFT,
@@ -379,6 +382,7 @@ export const ContestManagementDetailDtoSchema = z.object({
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
+  byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
   openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.EVENT_NOT_RELEASED, ContestOpeningReason.FIELD_NOT_LOADED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED]).nullable().describe('Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot\'s player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.'),
   canEditRules: z.boolean().describe('Whether the contest\'s rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest\'s box limit alone is `canChangeBoxLimit`.'),

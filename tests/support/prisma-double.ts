@@ -11,11 +11,11 @@ import type { PrismaClient } from '@prisma/client';
  *
  * Keep the factory's object literal uncast, so the test reads its delegates as the
  * `jest.Mock`s they are rather than as `any`, and cross into `PrismaClient` here, once, at
- * the constructor:
+ * the adapters:
  *
  *     const prisma = createPrismaMock();
  *     prisma.league.findUnique.mockResolvedValue(row);   // a jest.Mock, not `any`
- *     const service = new LeagueService({ ...deps, prisma: asPrismaClient(prisma) });
+ *     const ports = buildAdapters(asPrismaClient(prisma), { leagueMembershipCache });
  *
  * What this does NOT check: a bare `jest.fn()` delegate is still `jest.Mock<any, any>`, so
  * `mockResolvedValue(row)` says nothing about `row`. The parameter type rejects a double

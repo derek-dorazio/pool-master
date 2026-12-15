@@ -253,7 +253,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     scope,
     {
       now: () => new Date(),
-      prisma: getAppPrisma(), ports: integrationAdapters(),
+      ports: integrationAdapters(),
       providerId: PROVIDER,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
@@ -267,6 +267,7 @@ async function refreshStatus(sportEventId: string) {
   const slots = new SlotStatusService({
     now: () => new Date(),
     slots: new PrismaSlotStatusRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma()),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     eventLifecycle: integrationEventLifecycle(),
     domainEvents: testDomainEvents(),

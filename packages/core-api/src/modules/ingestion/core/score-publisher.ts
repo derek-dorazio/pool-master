@@ -17,15 +17,14 @@
  * are the outcome, and callers read those.
  */
 
-import { PrismaCompetitionFieldSource, type PrismaClient } from '@prisma/client';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { CompetitionFieldSource, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
-import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, type SyncProviderRow } from '../../../adapters/prisma-sync-provider';
+import { JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
 import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
@@ -47,9 +46,7 @@ export class LiveScoreValidationError extends Error {
 }
 
 export interface LiveScorePublisherDeps {
-  /** The publisher's own read of the event, on the client until #3004's B4c moves it behind a port. */
-  prisma: PrismaClient;
-  /** What the event's scoring family writes through (#3004). */
+  /** What the event's scoring family writes through (#3004); the publisher reads its event through `sportEvents`. */
   ports: LiveScoreWritePorts;
   providerId: string;
   /** What follows the changes a family's writer makes (#1946): the app's one map. */
@@ -135,14 +132,7 @@ export async function publishLiveScoreUpdate(
   // 2/3. The event the sync is about (#2182), never one re-found by the provider's id for it: one
   // provider event can reach several competitions' events (#2154). With its league and sport,
   // through its Season, then the per-category persistence path.
-  const sportEvent = await deps.prisma.sportEvent.findUnique({
-    where: { id: scope.sportEventId },
-    select: {
-      id: true, status: true, endDate: true,
-      slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { fieldSource: true } } } } } } } },
-      sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT } } } },
-    },
-  });
+  const sportEvent = await deps.ports.sportEvents.findLiveScoreTarget(scope.sportEventId);
   if (!sportEvent) {
     deps.logger?.warn(
       {
@@ -183,13 +173,11 @@ export async function publishLiveScoreUpdate(
   // The event's scoring family writes the batch into its own result rows (#606), and only a
   // batch of the one category it accepts: a family entered by an admin accepts none.
   const writer = deps.scoringFamilyForEvent({
-    sport: sportEvent.sportLeagueSeason.sportLeague.sport.sport,
-    scoringFamily: sportEvent.sportLeagueSeason.sportLeague.scoringFamily,
+    sport: sportEvent.sport,
+    scoringFamily: sportEvent.scoringFamily,
   }).liveScores;
   const acceptedCategory = writer?.category ?? null;
-  // An event never crosses competitions (#2154), so its slots' competitions agree.
-  const seatsFed = sportEvent.slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS);
-  const target: LiveScoreTargetEvent = { id: sportEvent.id, fieldSource: seatsFed ? CompetitionFieldSource.SEATS : CompetitionFieldSource.FEED };
+  const target: LiveScoreTargetEvent = { id: sportEvent.id, fieldSource: sportEvent.fieldSource };
   const write = writer === null ? null : writeFor(writer, deps, target, validated);
   if (write === null) {
     deps.logger?.warn(
@@ -198,7 +186,7 @@ export async function publishLiveScoreUpdate(
         data: {
           providerId: deps.providerId,
           sportEventId: sportEvent.id,
-          sport: sportEvent.sportLeagueSeason.sportLeague.sport.sport,
+          sport: sportEvent.sport,
           category: validated.category,
           acceptedCategory,
         },
@@ -218,14 +206,14 @@ export async function publishLiveScoreUpdate(
     // so the sync run is not failed or retried for a side record. The next sync raises it again.
     try {
       await deps.findings.raiseUnmappedParticipants({
-        sportLeagueId: sportEvent.sportLeagueSeason.sportLeague.id,
+        sportLeagueId: sportEvent.sportLeagueId,
         providerSourceId: deps.providerId,
         participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
       });
       await deps.findings.raiseOfSource(deps.providerId, (written.gameFindings ?? []).map((finding) => ({
         ...finding,
         severity: ProviderSyncFindingSeverity.WARNING,
-        sportLeagueId: sportEvent.sportLeagueSeason.sportLeague.id,
+        sportLeagueId: sportEvent.sportLeagueId,
         sportEventId: sportEvent.id,
         providerValueName: null,
       })));
@@ -233,13 +221,13 @@ export async function publishLiveScoreUpdate(
       for (const kind of new Set(resolved.map((finding) => finding.kind))) {
         await deps.findings.resolveOfEventValuesOfSource(deps.providerId, {
           kind,
-          sportLeagueId: sportEvent.sportLeagueSeason.sportLeague.id,
+          sportLeagueId: sportEvent.sportLeagueId,
           sportEventId: sportEvent.id,
           providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
         });
       }
       await deps.findings.raiseOverrideFlags(deps.providerId, {
-        sportLeagueId: sportEvent.sportLeagueSeason.sportLeague.id,
+        sportLeagueId: sportEvent.sportLeagueId,
         sportEventId: sportEvent.id,
         flags: written.overrideFlags ?? [],
       });
@@ -276,8 +264,7 @@ function writeFor(
  * The parts of an event `eventTakesScores` reads: its status, and for a completed one its end and
  * its provider's correction window. A completed event with no stored end has no window.
  */
-function scoresWindowOf(event: { status: SportEventStatus; endDate: Date | null; sportLeagueSeason: { sportLeague: SyncProviderRow } }) {
+function scoresWindowOf(event: Pick<LiveScoreTargetRead, 'status' | 'endDate' | 'syncCorrectionHours'>) {
   if (event.status !== SportEventStatus.COMPLETED || event.endDate === null) return { status: event.status };
-  const syncCorrectionHours = syncCorrectionHoursOf(event.sportLeagueSeason.sportLeague);
-  return { status: event.status, endDate: event.endDate, ...(syncCorrectionHours !== null && { syncCorrectionHours }) };
+  return { status: event.status, endDate: event.endDate, ...(event.syncCorrectionHours !== null && { syncCorrectionHours: event.syncCorrectionHours }) };
 }

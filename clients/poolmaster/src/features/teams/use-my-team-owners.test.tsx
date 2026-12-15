@@ -6,6 +6,8 @@ import { bindApiMocks } from '@/test/msw-api';
 import { QueryKeys } from '@/lib/query-keys';
 import type { SquadDto } from '@/lib/api';
 import { useMyTeamOwners } from './use-my-team-owners';
+import { teamReads } from './use-league-squads-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 
 const createSquadOwnerInvitationMock = vi.fn();
 const replaceSquadOwnerMock = vi.fn();
@@ -93,8 +95,8 @@ describe('useMyTeamOwners', () => {
       expect.arrayContaining([
         QueryKeys.leagues.detail('BIGDAWGS'),
         QueryKeys.leagues.members('league-1'),
-        QueryKeys.leagueTeams.byLeague('league-1'),
-        QueryKeys.leagueTeamOwnerInvitations.byLeague('league-1'),
+        ...teamReads('league-1'),
+        ...teamOwnerInvitationReads('league-1'),
       ]),
     );
   });
@@ -121,7 +123,7 @@ describe('useMyTeamOwners', () => {
       expect.arrayContaining([
         QueryKeys.leagues.detail('BIGDAWGS'),
         QueryKeys.leagues.members('league-1'),
-        QueryKeys.leagueTeams.byLeague('league-1'),
+        ...teamReads('league-1'),
       ]),
     );
   });

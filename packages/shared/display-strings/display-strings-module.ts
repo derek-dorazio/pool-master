@@ -92,6 +92,7 @@ export type SharedEnums = {
   AdminOverrideStatus: Enums.AdminOverrideStatus;
   AdminOverrideCloseReason: Enums.AdminOverrideCloseReason;
   StartWatchState: Enums.StartWatchState;
+  StartWatchHorizon: Enums.StartWatchHorizon;
   StartWatchAction: Enums.StartWatchAction;
   StartPrecision: Enums.StartPrecision;
   ProviderSyncFindingAction: Enums.ProviderSyncFindingAction;
@@ -99,6 +100,7 @@ export type SharedEnums = {
   SportEventReleaseAtKind: Enums.SportEventReleaseAtKind;
   ParticipantAddedBy: Enums.ParticipantAddedBy;
   SportLeagueSyncMode: Enums.SportLeagueSyncMode;
+  SportLeagueSyncOffReason: Enums.SportLeagueSyncOffReason;
   SportLeagueIssueTargetType: Enums.SportLeagueIssueTargetType;
   JobTrigger: Enums.JobTrigger;
   JobErrorType: Enums.JobErrorType;

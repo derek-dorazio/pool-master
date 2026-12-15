@@ -68,14 +68,20 @@ export const ProviderSyncFindingDtoSchema = z.object({
     id: z.uuid(),
     displayName: z.string().describe('Their name, for display.'),
   }).nullable().describe('The root admin who last set its status; null when the sync did, or that account was deleted.'),
+  needsAction: z.boolean().describe('Whether it needs a root admin\'s action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.'),
   actions: z.array(ProviderSyncFindingActionSchema).describe('What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind\'s own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.'),
 }).describe('One sync finding: a problem the sync found, one per kind and subject.');
 export type ProviderSyncFindingDto = z.infer<typeof ProviderSyncFindingDtoSchema>;
 
 export const ProviderSyncFindingListResponseSchema = z.object({
   findings: z.array(ProviderSyncFindingDtoSchema),
-}).describe('Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.');
+}).describe('Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.');
 export type ProviderSyncFindingListResponse = z.infer<typeof ProviderSyncFindingListResponseSchema>;
+
+export const ProviderSyncFindingCountsResponseSchema = z.object({
+  needsAction: z.number().int().min(0).describe('How many findings need a root admin\'s action now, across every sport league: those listProviderSyncFindings marks needsAction.'),
+}).describe('The Findings menu\'s count (#3308).');
+export type ProviderSyncFindingCountsResponse = z.infer<typeof ProviderSyncFindingCountsResponseSchema>;
 
 export const ProviderSyncFindingResponseSchema = z.object({
   finding: ProviderSyncFindingDtoSchema,
@@ -119,5 +125,6 @@ registerSchema('ProviderSyncFindingSlotChoiceListResponse', ProviderSyncFindingS
 registerSchema('LinkProviderSyncFindingSlotRequest', LinkProviderSyncFindingSlotRequestSchema);
 registerSchema('ProviderSyncFindingListResponse', ProviderSyncFindingListResponseSchema);
 registerSchema('ProviderSyncFindingResponse', ProviderSyncFindingResponseSchema);
+registerSchema('ProviderSyncFindingCountsResponse', ProviderSyncFindingCountsResponseSchema);
 registerSchema('ChangeProviderSyncFindingStatusRequest', ChangeProviderSyncFindingStatusRequestSchema);
 registerSchema('MapProviderSyncFindingParticipantRequest', MapProviderSyncFindingParticipantRequestSchema);

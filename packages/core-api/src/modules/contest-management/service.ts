@@ -111,6 +111,7 @@ import {
   storedContestRules,
   contestRulesProblem,
   fixedEntryLimitOf,
+  byeCountsAsWin,
   hasSportEventStarted,
   tiebreakerKindIsRead,
   contestSetChoice,
@@ -118,6 +119,8 @@ import {
   PLAYER_PICK_CONTEST_TYPES,
   tierSetKindOf,
   picksByTier,
+  contestTierCounts,
+  isPicksByTierRules,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -1734,15 +1737,21 @@ function buildContestManagementDetail(
   /** How many teams the contest's league's weekly poll ranks (#2165); null with no poll. */
   pollRankCount: number | null,
 ): ContestManagementDetailDto {
+  // Every event of a contest that picks by tier has the same number of tiers (the set it picks
+  // from is checked equal across them), so the first event's tiers are the contest's.
+  const tierCount = sportEvents[0]?.effectiveTiers.length ?? 0;
+  const { rules } = configuration;
   return {
     id: contest.id,
     leagueId: contest.leagueId,
     sportEvents,
     picksByTier: picksByTier(contest.contestType),
+    ...contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null),
     rulesLimits: contestRulesLimits(pollRankCount),
     fixedEntryLimit: fixedEntryLimitOf(contest.contestType),
     scoring: configuration.scoring,
     scoringBounds: contestScoringBounds(),
+    byeCountsAsWin: byeCountsAsWin(contest.contestType),
     salaryCap,
     openBlockedBy,
     canEditRules: canChangeRules(contest),

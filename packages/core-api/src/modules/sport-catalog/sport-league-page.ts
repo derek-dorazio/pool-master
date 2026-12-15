@@ -39,7 +39,7 @@ import {
   type SportLeagueStructure,
   type SportLeagueSync,
 } from '@poolmaster/shared/domain';
-import { failedRunItemsOf, issuesOf, syncHealthOf } from './sport-league-overview';
+import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
 
 
 export interface SportLeaguePageServiceDeps {
@@ -163,6 +163,7 @@ export function buildSportLeagueSyncs(
         kind,
         health,
         mode,
+        offReason: syncOffReasonOf({ isActive: league.isActive, providerId }),
         lastRun: run === null
           ? null
           : { id: run.id, status: run.status, createdAt: run.createdAt, startedAt: run.startedAt, outcomeCode: run.outcomeCode, errorMessage: run.errorMessage, changedCount: run.changedCount },

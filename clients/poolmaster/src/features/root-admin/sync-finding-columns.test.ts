@@ -10,7 +10,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' }, sportEvent: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
     providerValue: null, providerValueName: null, providerSeasonPlace: null, syncKind: null, participant: null, seasonSlot: null, cup: null, adminOverride: null, reason: null, reasonCount: null, waiveNote: null,
     firstSeenAt: '2026-11-20T12:00:00.000Z', lastSeenAt: '2026-11-23T12:00:00.000Z', seenCount: 1,
-    statusChangedAt: '2026-11-20T12:00:00.000Z', statusChangedBy: null, actions: ['RESOLVE', 'WAIVE'],
+    statusChangedAt: '2026-11-20T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'],
     ...overrides,
   };
 }
@@ -23,9 +23,10 @@ function valueOf(id: string, row: ProviderSyncFindingDto): unknown {
 }
 
 describe('syncFindingColumns', () => {
-  it('reads the Provider\'s name, or nothing for a finding about no Provider', () => {
-    expect(valueOf('provider', finding())).toBe('BALLDONTLIE');
-    expect(valueOf('provider', finding({ provider: null }))).toBeNull();
+  it('shows Severity and Kind as two columns, then the league with its event, what, status and open since, and no Provider, Last seen or Times seen column', () => {
+    expect(syncFindingColumns([]).map((column) => column.id ?? ('accessorKey' in column ? column.accessorKey : null))).toEqual([
+      'severity', 'kind', 'sportLeague', 'subject', 'status', 'firstSeenAt',
+    ]);
   });
 
   it('reads what the finding is about, and keys the league column by the league\'s id', () => {

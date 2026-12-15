@@ -44,6 +44,7 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
   const title = dialog.profile === null ? newTitle : dialog.profile.name;
   return (
     <DetailEditModal
+      editLabel="Change profile"
       error={fieldRefusal !== undefined && hasErrorCode(save.error, fieldRefusal) ? null : save.error}
       errorFallback={errorFallback}
       facts={dialog.facts}

@@ -8,12 +8,11 @@ import { formatPoints } from './bracket-layout';
 import { EventScheduleChip } from './event-schedule-chip';
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, YourBestNote } from './leaderboard-kit';
-import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, type PickEmBoardPick } from './pick-em-board';
+import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames, type PickEmBoardPick } from './pick-em-board';
 import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
 import { useContestLeague } from './use-contest-league';
 import { usePickEmLeaderboardQuery } from './use-contest-leaderboard';
-import { useEventTeamNamesQuery, useLeaderboardEventGames } from './use-event-games';
 import { useGamePicksQueries } from './use-game-picks';
 
 type PickEmRow = PickEmLeaderboardResponse['entries'][number];
@@ -107,9 +106,6 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
   const currentWeek = board?.weeks.find((week) => week.contestSeasonSlotId === board.currentWeekId) ?? null;
   const currentWeekId = currentWeek?.started ? currentWeek.contestSeasonSlotId : '';
   const currentEventId = currentWeek?.started ? currentWeek.sportEventId : '';
-  const currentSeasonSlotId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === currentWeekId)?.seasonSlotId;
-  const gamesQuery = useLeaderboardEventGames(currentEventId, contest.status, currentEventId !== '');
-  const namesQuery = useEventTeamNamesQuery(currentEventId);
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
   const ownPicks = useOwnWeekPicks(contest, currentWeekId ? ownEntryIds : [], currentWeekId);
   const fallback = useLeaderboardFallback(leaderboardQuery, { action: 'pickEmLeaderboard.load.failed', contestId });
@@ -119,10 +115,9 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
   }
 
   const isUnderWay = board.weeks.some((week) => week.started);
-  const names = namesQuery.data;
-  const teamName = teamNameIn(names ?? new Map<string, string>(), reportMissingTeam(currentEventId));
-  const weekGames = (gamesQuery.data ?? []).filter((match) => match.slot.seasonSlotId === currentSeasonSlotId);
-  const games = names ? pickEmBoardGames(weekGames, teamName, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences)) : [];
+  // The current week's games come with the board (#3140), in its pick screen's order.
+  const teamName = teamNameIn(teamNamesOfGames(board.currentWeekGames), reportMissingTeam(currentEventId));
+  const games = pickEmBoardGames(board.currentWeekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
 
   const details = (entry: PickEmRow): SeasonWeeksDetail[] => {
     if (!currentWeek) {

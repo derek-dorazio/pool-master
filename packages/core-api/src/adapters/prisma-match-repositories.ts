@@ -27,7 +27,7 @@ import type {
   FeedBracketWrite,
 } from '@poolmaster/shared/db';
 import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
-import { createGames, createMatches, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch } from './match-status';
+import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateSideResult, updateSideResultsWhere } from './match-status';
 import type { BackgroundJobRequest, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
@@ -161,11 +161,9 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       }),
       // Every match has its Game 1 from the start, played in its round's slot, with both sides' results.
       createGames(this.prisma, data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, status: match.status, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite }))),
-      this.prisma.sportEventRoundMatchGameSideResult.createMany({
-        data: data.flatMap(({ match, gameId, sides }) => sides.map((side) => ({
-          sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameId, sportEventRoundMatchSideId: side.id, homeAway: side.homeAway,
-        }))),
-      }),
+      createSideResults(this.prisma, data.flatMap(({ match, gameId, sides }) => sides.map((side) => ({
+        sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameId, sportEventRoundMatchSideId: side.id, homeAway: side.homeAway,
+      })))),
       // A feed's Game 1 holds its game's provider id from the moment it is written (#3265).
       ...(mapping === null ? [] : [this.prisma.sportEventRoundMatchGameProviderMapping.createMany({
         data: data.flatMap(({ match, gameId }) => {
@@ -183,11 +181,12 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       updateMatch(this.prisma, id, kickoff),
       ...sideTeamUpdates(this.prisma, id, sides, at),
       ...(isNeutralSite === undefined ? [] : [updateGamesWhere(this.prisma, { sportEventRoundMatchId: id }, { isNeutralSite })]),
-      // poolmaster-allow-query-in-loop: a match's two sides at most
-      ...gameOneHomeAway.map(({ sideNumber, homeAway }) => this.prisma.sportEventRoundMatchGameSideResult.updateMany({
-        where: { sportEventRoundMatchId: id, game: { gameNumber: 1 }, side: { sideNumber } },
-        data: { homeAway },
-      })),
+      // A match's two sides at most, each its own value (waits on #2834).
+      ...gameOneHomeAway.map(({ sideNumber, homeAway }) => updateSideResultsWhere(
+        this.prisma,
+        { sportEventRoundMatchId: id, game: { gameNumber: 1 }, side: { sideNumber } },
+        { homeAway },
+      )),
       ...(spread === undefined ? [] : [this.prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber: 1 }, data: { spread } })]),
       ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
     ]);
@@ -312,10 +311,7 @@ async function sideResultsOf(
   const missing = games.flatMap((game) => sidesOfMatch(game.sportEventRoundMatchId)
     .filter((side) => game.sideNumbers.includes(side.sideNumber) && !side.gameResults.some((result) => result.sportEventRoundMatchGameId === game.gameId))
     .map((side) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.gameId, sportEventRoundMatchSideId: side.id })));
-  const created = missing.length === 0 ? [] : await db.sportEventRoundMatchGameSideResult.createManyAndReturn({
-    data: missing,
-    select: { id: true, sportEventRoundMatchSideId: true, sportEventRoundMatchGameId: true },
-  });
+  const created = missing.length === 0 ? [] : await createSideResultsAndReturn(db, missing, { id: true, sportEventRoundMatchSideId: true, sportEventRoundMatchGameId: true });
   const results = [
     ...sides.flatMap((side) => side.gameResults.map((result) => ({ id: result.id, gameId: result.sportEventRoundMatchGameId, sideId: side.id }))),
     ...created.map((result) => ({ id: result.id, gameId: result.sportEventRoundMatchGameId, sideId: result.sportEventRoundMatchSideId })),
@@ -358,11 +354,8 @@ async function writeSideScores(db: Prisma.TransactionClient, games: readonly Gam
   if (games.length === 0) return;
   const results = await sideResultsOf(db, games.map(({ sportEventRoundMatchId, gameId, scores }) => ({ sportEventRoundMatchId, gameId, sideNumbers: scores.map((each) => each.sideNumber) })));
   const rows = games.flatMap(({ gameId, scores }) => scores.map((score) => ({ ...score, resultId: requireResult(results, gameId, score.sideNumber) })));
-  // poolmaster-allow-query-in-loop: each scored side result, each row its own value (waits on #2834)
-  await Promise.all(rows.map(({ resultId, score, homeAway }) => db.sportEventRoundMatchGameSideResult.update({
-    where: { id: resultId },
-    data: { score, ...(homeAway !== undefined && { homeAway }) },
-  })));
+  // Each scored side result, each row its own value (waits on #2834).
+  await Promise.all(rows.map(({ resultId, score, homeAway }) => updateSideResult(db, resultId, { score, ...(homeAway !== undefined && { homeAway }) })));
   await db.sportEventRoundMatchGameSideResultPeriodScore.deleteMany({ where: { sportEventRoundMatchGameSideResultId: { in: rows.map((row) => row.resultId) }, kind: PeriodKind.SHOOTOUT } });
   const shootouts = rows.flatMap(({ resultId, shootoutScore }) => (shootoutScore === null ? [] : [{
     sportEventRoundMatchGameSideResultId: resultId, kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: shootoutScore,

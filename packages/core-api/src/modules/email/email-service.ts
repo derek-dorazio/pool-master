@@ -472,3 +472,17 @@ function scopeOf(what: string, ofSubject: string | undefined, named: string | un
   return ofSubject ?? named;
 }
 
+/** The ports the queueing service reads and writes: the outbox's own, or a test's in-memory ones. */
+type EmailServicePorts = {
+  readonly emailMessages: EmailServiceOptions['messages'];
+  readonly emailSuppressions: EmailServiceOptions['suppressions'];
+  readonly emailOptOuts: EmailServiceOptions['optOuts'];
+};
+
+/**
+ * The service every email is queued through, over its ports (#3307): the outbox builds the app's,
+ * and a test builds its own the same way over in-memory ports.
+ */
+export function createEmailService(ports: EmailServicePorts, options: Omit<EmailServiceOptions, 'messages' | 'suppressions' | 'optOuts'>): EmailService {
+  return new EmailService({ ...options, messages: ports.emailMessages, suppressions: ports.emailSuppressions, optOuts: ports.emailOptOuts });
+}

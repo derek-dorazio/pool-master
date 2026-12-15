@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SportEventRoundMatchDto, SportEventSlotTiebreakerDto } from '@/lib/api';
+import type { SlotStatusMoveConsequenceDto, SportEventRoundMatchDto, SportEventSlotTiebreakerDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
 import { roundSlot } from '@/features/contests/test/round-slots';
@@ -13,10 +13,10 @@ import { fieldEntryFixture, participantFixture, seasonSlotFixture } from './spor
 // A slot's dialog on the Event page's Slots tab, with its tiebreaker game (#2048): the game the
 // rule or a root admin chose, and Edit choosing another until it starts.
 
-const { chooseMock, getSeatsMock, listTiebreakersMock, mockLogger, setSeatsMock, setStatusMock } = vi.hoisted(() => {
+const { chooseMock, getSeatsMock, listMovesMock, listTiebreakersMock, mockLogger, setSeatsMock, setStatusMock } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockReturnValue(logger);
-  return { chooseMock: vi.fn(), getSeatsMock: vi.fn(), listTiebreakersMock: vi.fn(), mockLogger: logger, setSeatsMock: vi.fn(), setStatusMock: vi.fn() };
+  return { chooseMock: vi.fn(), getSeatsMock: vi.fn(), listMovesMock: vi.fn(), listTiebreakersMock: vi.fn(), mockLogger: logger, setSeatsMock: vi.fn(), setStatusMock: vi.fn() };
 });
 
 const WEEK = seasonSlotFixture({ id: 'week-18', key: 'WEEK_18', slotKind: 'WEEK', weekNumber: 18, seriesGames: 1, label: null, isTestData: false });
@@ -31,6 +31,7 @@ bindApiMocks({
   listEventSlotTiebreakers: listTiebreakersMock,
   chooseEventSlotTiebreakerGame: chooseMock,
   setEventSlotStatus: setStatusMock,
+  listEventSlotStatusMoves: listMovesMock,
   getSeasonSlotBracketSeats: getSeatsMock,
   setSeasonSlotBracketSeats: setSeatsMock,
   getEventBracket: vi.fn(() => ({
@@ -133,13 +134,33 @@ describe('EventSlotDialog, a slot\'s tiebreaker game', () => {
 });
 
 describe('EventSlotDialog, a slot\'s status set by hand', () => {
-  it('offers one Set action for each status the API allows, and none for a completed slot', () => {
-    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
-    const { unmount } = renderDialog({ ...WEEK, status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] });
+  const COMPLETE: SlotStatusMoveConsequenceDto = {
+    toStatus: 'COMPLETED',
+    resultsFinal: false,
+    matches: 16,
+    matchesNotDecided: 2,
+    settles: { contests: 14, leagues: 9 },
+    finishes: { contests: 3, leagues: 2 },
+    eventBecomes: 'COMPLETED',
+    undoable: false,
+  };
+  const CANCEL: SlotStatusMoveConsequenceDto = {
+    toStatus: 'CANCELLED',
+    settles: { contests: 1, leagues: 1 },
+    finishes: { contests: 0, leagues: 0 },
+    eventBecomes: null,
+    undoable: false,
+  };
+  const movesAnswer = (moves: SlotStatusMoveConsequenceDto[]) => ({ data: { seasonSlotId: WEEK.id, moves } });
 
-    expect(screen.getByTestId(`${testId}-status-COMPLETED`)).toBeInTheDocument();
-    expect(screen.getByTestId(`${testId}-status-CANCELLED`)).toBeInTheDocument();
-    expect(screen.queryByTestId(`${testId}-status-IN_PROGRESS`)).not.toBeInTheDocument();
+  it('offers Start, Complete and Cancel slot for the statuses the API allows, and none for a completed slot', () => {
+    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    const { unmount } = renderDialog({ ...WEEK, status: 'SCHEDULED', allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'] });
+
+    expect(screen.getByTestId(`${testId}-status-IN_PROGRESS`)).toHaveTextContent('Start…');
+    expect(screen.getByTestId(`${testId}-status-COMPLETED`)).toHaveTextContent('Complete…');
+    expect(screen.getByTestId(`${testId}-status-CANCELLED`)).toHaveTextContent('Cancel slot…');
+    expect(listMovesMock).not.toHaveBeenCalled();
     unmount();
 
     renderDialog({ ...WEEK, status: 'COMPLETED', allowedStatusMoves: [], statusSetAt: '2027-01-11T12:00:00.000Z' });
@@ -147,26 +168,74 @@ describe('EventSlotDialog, a slot\'s status set by hand', () => {
     expect(screen.getByTestId(`${testId}-status-set`)).toHaveTextContent('By a root admin');
   });
 
-  it('completes the slot after the confirm, sending the status for the slot, and says its games set it while no one has', async () => {
+  it('says in the Complete confirm what the API answered the move will do, and completes the slot only on "Complete and settle"', async () => {
     listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
-    setStatusMock.mockResolvedValue({ data: { event: {} } });
+    listMovesMock.mockResolvedValue(movesAnswer([COMPLETE, CANCEL]));
+    setStatusMock.mockResolvedValue({ data: { seasonSlotId: WEEK.id, consequence: COMPLETE } });
     renderDialog({ ...WEEK, status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] });
 
     expect(screen.getByTestId(`${testId}-status-set`)).toHaveTextContent('By its games');
     await userEvent.click(screen.getByTestId(`${testId}-status-COMPLETED`));
+
+    const modal = await screen.findByTestId(`${testId}-status-modal`);
+    expect(modal).toHaveTextContent('Complete Week 18?');
+    await waitFor(() => expect(screen.getByTestId(`${testId}-status-consequence`)).toHaveTextContent(
+      'The slot\'s results are not final: 2 of 16 not decided. Contests are scored on the results as they stand. '
+      + 'Completing settles 14 contests in 9 leagues. 3 contests in 2 leagues go Final with it, and their leagues are emailed the results. '
+      + 'The event becomes Completed. This cannot be undone.',
+    ));
+    expect(listMovesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: WEEK.id } }));
     expect(setStatusMock).not.toHaveBeenCalled();
-    await userEvent.click(await screen.findByTestId(`${testId}-status-confirm`));
+    expect(screen.getByTestId(`${testId}-status-confirm`)).toHaveTextContent('Complete and settle');
+    await userEvent.click(screen.getByTestId(`${testId}-status-confirm`));
 
     await waitFor(() => expect(setStatusMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: WEEK.id }, body: { toStatus: 'COMPLETED' } })));
   });
 
+  it('names the Cancel confirm\'s buttons "Keep the slot" and "Cancel slot and settle", and keeping the slot sends nothing', async () => {
+    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    listMovesMock.mockResolvedValue(movesAnswer([COMPLETE, CANCEL]));
+    renderDialog({ ...WEEK, status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] });
+
+    await userEvent.click(screen.getByTestId(`${testId}-status-CANCELLED`));
+    const modal = await screen.findByTestId(`${testId}-status-modal`);
+    await waitFor(() => expect(screen.getByTestId(`${testId}-status-consequence`)).toHaveTextContent(
+      'Cancelling settles 1 contest in 1 league. None of them goes Final yet, so no results emails go out. This cannot be undone.',
+    ));
+    expect(screen.getByTestId(`${testId}-status-confirm`)).toHaveTextContent('Cancel slot and settle');
+    await userEvent.click(within(modal).getByRole('button', { name: 'Keep the slot' }));
+
+    await waitFor(() => expect(screen.queryByTestId(`${testId}-status-modal`)).not.toBeInTheDocument());
+    expect(setStatusMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the confirm disabled while the API\'s answer is not in, when it fails, and when it no longer offers the move', async () => {
+    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    listMovesMock.mockResolvedValueOnce({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'That slot is not one of the event\'s.' } }, response: { status: 404 } });
+    renderDialog({ ...WEEK, status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] });
+
+    await userEvent.click(screen.getByTestId(`${testId}-status-COMPLETED`));
+    expect(await screen.findByTestId(`${testId}-status-confirm`)).toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId(`${testId}-status-consequence`)).toHaveTextContent('Slot not found.'));
+    expect(screen.getByTestId(`${testId}-status-confirm`)).toBeDisabled();
+    await userEvent.click(within(screen.getByTestId(`${testId}-status-modal`)).getByRole('button', { name: 'Cancel' }));
+
+    listMovesMock.mockResolvedValue(movesAnswer([CANCEL]));
+    await userEvent.click(await screen.findByTestId(`${testId}-status-COMPLETED`));
+    await waitFor(() => expect(screen.getByTestId(`${testId}-status-consequence`)).toHaveTextContent('The slot can no longer take this status.'));
+    expect(screen.getByTestId(`${testId}-status-confirm`)).toBeDisabled();
+    expect(setStatusMock).not.toHaveBeenCalled();
+  });
+
   it('shows the API\'s refusal in the confirm and keeps it open', async () => {
     listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    listMovesMock.mockResolvedValue(movesAnswer([CANCEL]));
     setStatusMock.mockResolvedValue({ error: { error: { code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', message: 'The slot cannot be set to that status from where it stands now. Reload to see its status.' } }, response: { status: 409 } });
     renderDialog({ ...WEEK, status: 'SCHEDULED', allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'] });
 
     await userEvent.click(screen.getByTestId(`${testId}-status-CANCELLED`));
-    await userEvent.click(await screen.findByTestId(`${testId}-status-confirm`));
+    await waitFor(() => expect(screen.getByTestId(`${testId}-status-confirm`)).toBeEnabled());
+    await userEvent.click(screen.getByTestId(`${testId}-status-confirm`));
 
     expect(await screen.findByTestId(`${testId}-status-modal`)).toHaveTextContent('Reload to see its status');
     expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'event.slot.status.set.failed' }), expect.any(String));

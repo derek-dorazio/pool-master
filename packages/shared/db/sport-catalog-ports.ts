@@ -17,9 +17,13 @@ import type {
   SeasonSlotStatus,
   SportEventStatusMove,
   CompetitionFormat,
+  CompetitionFieldSource,
+  ScoringFamily,
   AutoReleaseCheck,
   BackgroundJobRequest,
   FieldOrderBasis,
+  MatchFormat,
+  ProviderCode,
   MatchStatus,
   PlatformPricingProfile,
   ProviderEventRef,
@@ -62,6 +66,9 @@ import type {
   SlotNamePattern,
   SlotKind,
   CurrentSeasonCandidate,
+  ProviderDateSpan,
+  ProviderSeasonType,
+  SportLeagueProviderMapping,
 } from '../domain';
 
 export interface SportRepository {
@@ -120,6 +127,31 @@ export interface SportLeagueRepository {
    * such sport league exists.
    */
   deleteUnlessUsed(id: string): Promise<SportLeagueUses | null>;
+  /**
+   * What a sync reads a provider by for the league (#2073): its name, its sport, the kind of
+   * participant it holds and its selected provider mapping. Null when no such sport league exists.
+   */
+  findFeedSource(id: string): Promise<SportLeagueFeedSource | null>;
+  /**
+   * What one Season's slate is asked for by at the league mapping's provider (#2442, #2155): the
+   * season types its SEASON_PLACE slot mappings name, in the order a season plays them, and the span
+   * of the Season's real slots' windows a date-window slot mapping places; null while none has one.
+   */
+  findSeasonSlateScope(sportLeagueProviderMappingId: string, providerSeasonId: string): Promise<SeasonSlateScope>;
+}
+
+/** A sport league as a sync reads its provider (`SportLeagueRepository.findFeedSource`). */
+export interface SportLeagueFeedSource {
+  name: string;
+  sport: Sport;
+  participantType: ParticipantType;
+  selectedProviderMapping: SportLeagueProviderMapping | null;
+}
+
+/** What one Season's slate is asked for by (`SportLeagueRepository.findSeasonSlateScope`). */
+export interface SeasonSlateScope {
+  seasonTypes: ProviderSeasonType[];
+  dateWindow: ProviderDateSpan | null;
 }
 
 export interface ParticipantRanking {
@@ -222,6 +254,36 @@ export interface SportEventReleaseFacts {
   formatScored: boolean | null;
 }
 
+/** An event as a field sync reads it (`SportEventRepository.findFieldSyncTarget`). */
+export interface FieldSyncTarget {
+  id: string;
+  status: SportEventStatus;
+  sportLeagueSeasonId: string;
+  sportLeague: { id: string; participantType: ParticipantType };
+  slots: ReadonlyArray<{
+    matchFormat: MatchFormat;
+    fieldSource: CompetitionFieldSource;
+    /** The provider places games in it only once a root admin confirms them (a rest-of-phase slot, #2349). */
+    placesByConfirmedGames: boolean;
+    /** The provider games a root admin confirmed in it. */
+    placedGameIds: readonly string[];
+  }>;
+}
+
+/** An event as a live-score publish reads it (`SportEventRepository.findLiveScoreTarget`). */
+export interface LiveScoreTargetRead {
+  id: string;
+  status: SportEventStatus;
+  endDate: Date | null;
+  /** How long after it completes its provider still corrects it (#2357); null when its league is not synced. */
+  syncCorrectionHours: number | null;
+  sportLeagueId: string;
+  sport: Sport;
+  scoringFamily: ScoringFamily;
+  /** SEATS when any of its slots' competitions takes its field from its seats (10h.2d); an event never crosses competitions. */
+  fieldSource: CompetitionFieldSource;
+}
+
 /** A DRAFT event the automatic release sweep may try (#1823). */
 export interface SportEventAutoReleaseCandidate {
   id: string;
@@ -251,6 +313,20 @@ export interface CoveredProviderEvent {
 
 export interface SportEventRepository {
   findById(id: string): Promise<SportEvent | null>;
+  /**
+   * The event a provider's live scores are written to (#2182), by our id, with what decides whether
+   * it takes them now and which scoring family writes them: its status and end, its provider's
+   * correction window, its league, sport and scoring family, and where its competition's field
+   * comes from. Null when no such event exists.
+   */
+  findLiveScoreTarget(id: string): Promise<LiveScoreTargetRead | null>;
+  /**
+   * The event a provider's field sync writes (#2182), by our id: its status, Season and league with
+   * the kind of participant it holds, and each of its slots' match format, where its competition's
+   * field comes from, whether the provider places games in it by a root admin's confirmation
+   * (#2349) and the provider games confirmed in it. Null when no such event exists.
+   */
+  findFieldSyncTarget(id: string, providerCode: ProviderCode): Promise<FieldSyncTarget | null>;
   /** The events with these ids, in no particular order; an unknown id is left out. */
   findByIds(ids: readonly string[]): Promise<SportEvent[]>;
   /** The events with these ids, id, name, sport league and provider only, in one read; an unknown id is left out. */
@@ -607,6 +683,76 @@ export interface SportEventParticipantRepository {
   countPicks(id: string): Promise<number>;
   /** Which of these field rows a contest entry has picked, in one read. */
   findPicked(ids: readonly string[]): Promise<string[]>;
+  /**
+   * Every row of the event, team and player rows alike, with its status and the team row a player
+   * row points at (#2025), in one read: what an event's player rows are written against.
+   */
+  findRowLinks(sportEventId: string): Promise<FieldRowLink[]>;
+  /**
+   * Writes an event's player rows (#2025) with the follow-up jobs: new rows on their team rows, rows
+   * moved onto a team row and made ACTIVE (one statement per team row), and rows WITHDRAWN. One
+   * statement per kind of change, in the caller's unit of work.
+   */
+  writePlayerRows(write: PlayerRowsWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  /** The event's team rows (#2025: no player row), in one read: a field that withdraws a team the feed left out reads them all. */
+  findTeamRows(sportEventId: string): Promise<FedFieldRow[]>;
+  /**
+   * The event's team rows as `findTeamRows`, each with its team's name and feed id at the provider
+   * (null where it has none), in one read: a field that reports the teams the feed left out.
+   */
+  findTeamRowsWithFeedIds(sportEventId: string, providerCode: ProviderCode): Promise<FedFieldRow[]>;
+  /** The event's rows of these participants, in one read. */
+  findRowsOfParticipants(sportEventId: string, participantIds: readonly string[]): Promise<FedFieldRow[]>;
+  /**
+   * Writes a provider's field onto the event (#1183) with the follow-up jobs: the new rows, each
+   * changed row's values and the rows WITHDRAWN, in the caller's unit of work. Answers each new
+   * row's id by its participant. A write with no row writes the jobs alone.
+   */
+  writeFedField(write: FedFieldWrite, jobs: readonly BackgroundJobRequest[]): Promise<Map<string, string>>;
+}
+
+/** A field row as a field sync reads it; `team` only where the read names the team. */
+export interface FedFieldRow {
+  id: string;
+  participantId: string;
+  status: SportEventParticipantStatus;
+  ranking: number | null;
+  oddsToWin: number | null;
+  seedNumber: number | null;
+  team?: { name: string; externalId: string | null };
+}
+
+/** The values a field sync writes on a row; a status only where it states one (#2356). */
+export interface FedFieldValues {
+  status?: SportEventParticipantStatus;
+  ranking: number | null;
+  oddsToWin: number | null;
+  seedNumber: number | null;
+}
+
+/** `SportEventParticipantRepository.writeFedField`'s write. */
+export interface FedFieldWrite {
+  sportEventId: string;
+  created: ReadonlyArray<{ participantId: string; values: FedFieldValues }>;
+  updated: ReadonlyArray<{ id: string; values: FedFieldValues }>;
+  withdrawn: readonly string[];
+}
+
+/** A row of an event as `findRowLinks` reads it: a team row has no team row id. */
+export interface FieldRowLink {
+  id: string;
+  participantId: string;
+  status: SportEventParticipantStatus;
+  teamSportEventParticipantId: string | null;
+}
+
+/** An event's player row changes (`SportEventParticipantRepository.writePlayerRows`). */
+export interface PlayerRowsWrite {
+  sportEventId: string;
+  created: ReadonlyArray<{ participantId: string; teamSportEventParticipantId: string }>;
+  /** The rows each team row gains, by the team row's id. */
+  moved: ReadonlyArray<{ teamSportEventParticipantId: string; ids: readonly string[] }>;
+  withdrawn: readonly string[];
 }
 
 export interface SportEventSlotTierRepository {
@@ -1079,6 +1225,8 @@ export interface SportLeagueSeasonRepository {
    * The league's Seasons, each with its id at the given provider mapping (null where the Season
    * has none), in date order. One read.
    */
+  /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
+  findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null>;
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
   /**
    * The league's Season competitions whose first game is still to be read (#2142, slice 26.4): of

@@ -189,6 +189,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
 
   return (
     <DetailEditModal
+      editLabel="Change status, provider and profiles"
       {...(remapAction !== null && { actions: [remapAction] })}
       canSave={form.formState.isValid && form.formState.isDirty}
       error={profilesDisagree || switchRefused ? null : updateMutation.error}

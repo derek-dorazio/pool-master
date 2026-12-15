@@ -68,6 +68,7 @@ export type {
   LockedPredictionWeek,
   ContestHead,
   ContestRepository,
+  SeasonSlotOfSeason,
   EmailChangeRepositories,
   EmailChangeTransaction,
   EmailChangeUndoTokenIssue,
@@ -89,6 +90,10 @@ export type {
   ParticipantProviderMappingRepository,
   ProviderMappingScope,
   ParticipantFeedId,
+  FedParticipantValues,
+  FedParticipantsRefresh,
+  FedParticipantsAdd,
+  FedParticipantMapping,
   ParticipantRepository,
   ParticipantSearchFilters,
   SquadDetails,
@@ -149,7 +154,7 @@ export type {
 } from './match-ports';
 export type { UnfinishedRankedContest, PollRankReader } from './poll-rank-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
-export type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
+export type { BracketMatchHolder, BracketSeatRepository, ConferenceCode, ConferenceCodes, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
 export type { SeasonSlotStatusMoveWrite, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {
@@ -165,6 +170,12 @@ export type {
   SportEventParticipantCreate,
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
+  FieldRowLink,
+  FedFieldRow,
+  FedFieldValues,
+  FedFieldWrite,
+  FieldSyncTarget,
+  PlayerRowsWrite,
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
   ValuedSlot,
@@ -174,6 +185,7 @@ export type {
   CoveredProviderEvent,
   SportEventProviderSummary,
   SportEventAutoReleaseCandidate,
+  LiveScoreTargetRead,
   SportEventReleaseFacts,
   ProviderNotifiedEvent,
   ProviderIdNotifiedEventQuery,
@@ -242,6 +254,8 @@ export type {
   SportLeagueRepository,
   SportLeagueUpdate,
   SportLeagueUses,
+  SportLeagueFeedSource,
+  SeasonSlateScope,
   SportRepository,
   TierAssignment,
   PlatformTierProfileRepository,
@@ -305,7 +319,7 @@ export type {
 } from './provider-sync-finding-ports';
 export type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, UndatedGameView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
 export type { UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from './upcoming-starts-ports';
-export type { RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
+export type { RosteredPlayer, RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
 export type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';
 export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfileRepository, PlatformScoringProfileSummary, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
 export type {

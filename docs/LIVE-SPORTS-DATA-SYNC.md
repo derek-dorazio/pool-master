@@ -824,11 +824,13 @@ posted start, so the same check watches the starts themselves, under the same ru
 `DATE_TIME` when the adapter read a time of day, `DATE` when the feed sent the day alone (the NBA's
 `date` without `datetime`, the NHL's `game_date` without `start_time_utc`). The adapter knows which
 field it read; nothing infers it from midnight. The game slate writes it with the kickoff, and the
-feed's real time replaces a day the next time it is sent. Upcoming starts shows a day-only Game as
+feed's real time replaces a day the next time it is sent. Starting soon shows a day-only Game as
 `START_MISSING`.
 
-**Watching starts (#3067).** Manage › Sports › Upcoming starts (`/manage/sports/upcoming-starts`)
-shows `listUpcomingStarts` as one grid: each synced Season slot with its Games under it, highlighted
+**Watching starts (#3067, #3308).** Manage › Findings › Starting soon (`/manage/findings/starting-soon`,
+once Manage › Sports › Upcoming starts, whose old link now opens it) shows `listUpcomingStarts` as
+one grid, for the next 2 days or, once chosen, the next 7 (`horizon` NEXT_2_DAYS or NEXT_7_DAYS: the
+API owns how far each reads, `startWatchWindowOf`): each synced Season slot with its Games under it, highlighted
 by the API's `watchState` (red for `NOT_LIVE_AFTER_START` and `START_MISSING`, pinned to the top with
 their slot; amber within the hour; green live; grey once over), with counts above it and a fresh
 read every minute. Each line's ⋯ offers exactly the API's `actions`: Sync scores and Sync schedule
@@ -896,8 +898,12 @@ While the webhook secret is set, polling is only the safety net:
 ### Sync findings
 
 `provider_sync_findings` (#1999) is the one list of problems the sync found, shown in root admin at
-Manage › Providers › Findings and counted per league, by severity, in the Sports page's Issues
-column. Each finding names its sport league; its event, Provider row and the feed's raw value
+Manage › Findings (`/manage/findings`, #3308: the root admin's start page and a top menu item) and
+counted per league, by severity, in the Sports page's Issues column. `listProviderSyncFindings`
+sends them errors first, then warnings, then information only, and marks each `needsAction` (OPEN,
+and an ERROR or a WARNING: `providerSyncFindingNeedsAction`); `countProviderSyncFindings` counts
+the same findings for the Findings menu item. The Open tab lists those that need an action, each
+closed in its row with the actions the API offers, and shows the information-only ones once asked. Each finding names its sport league; its event, Provider row and the feed's raw value
 (`provider_value`) are there when its kind has them.
 
 - **One row per kind and subject.** A NULLS NOT DISTINCT unique index on (kind, league, event,

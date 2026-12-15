@@ -19,6 +19,7 @@ import {
   Sport,
   StartPrecision,
   StartWatchAction,
+  StartWatchHorizon,
   StartWatchState,
 } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
@@ -234,6 +235,23 @@ describe('GET /api/v1/ingestion/upcoming-starts (#3065)', () => {
     const body = UpcomingStartsResponseSchema.parse(response.json());
     const slot = body.slots.find((row) => row.seasonSlotId === event.seasonSlotId);
     expect(slot?.games).toEqual([expect.objectContaining({ id: game.id, kickoffPrecision: StartPrecision.DATE, watchState: StartWatchState.START_MISSING })]);
+  });
+
+  it('lists a slot starting in 5 days only when the next 7 days are asked for, and refuses a horizon it does not know with 400', async () => {
+    const now = new Date();
+    const sportLeagueId = await syncedLeague();
+    const event = await eventStarting(sportLeagueId, at(5 * 24 * HOUR, now));
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    const twoDays = UpcomingStartsResponseSchema.parse((await get('/api/v1/ingestion/upcoming-starts', rootAdmin)).json());
+    const sevenDays = UpcomingStartsResponseSchema.parse((await get(`/api/v1/ingestion/upcoming-starts?horizon=${StartWatchHorizon.NEXT_7_DAYS}`, rootAdmin)).json());
+    const unknown = await get('/api/v1/ingestion/upcoming-starts?horizon=NEXT_30_DAYS', rootAdmin);
+
+    expect(twoDays.horizon).toBe(StartWatchHorizon.NEXT_2_DAYS);
+    expect(twoDays.slots.map((slot) => slot.seasonSlotId)).not.toContain(event.seasonSlotId);
+    expect(sevenDays.horizon).toBe(StartWatchHorizon.NEXT_7_DAYS);
+    expect(sevenDays.slots.map((slot) => slot.seasonSlotId)).toContain(event.seasonSlotId);
+    expect(unknown.statusCode).toBe(400);
   });
 
   it('refuses a member who is not a root admin with 403', async () => {

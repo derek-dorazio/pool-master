@@ -9,10 +9,13 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
+  ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
+  compareByEnumOrder,
   PROVIDER_SYNC_FINDING_STATUS_ACTIONS,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
+  ProviderSyncFindingSeverityOrder,
   ProviderSyncFindingStatus,
   ProviderSyncRunStatus,
   providerCodeOfSourceId,
@@ -695,9 +698,24 @@ export class ProviderSyncFindingService {
     return resolved;
   }
 
-  /** Every finding kept, most recently seen first. Nothing pages it: resolved ones are cleared after 90 days. */
+  /**
+   * How many findings need a root admin's action now, across every sport league (#3308): the OPEN
+   * ones of the severities `providerSyncFindingNeedsAction` marks. The Findings menu's count. One count.
+   */
+  async countNeedingAction(): Promise<number> {
+    return this.deps.repository.countOpenOfSeverities(ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
+  }
+
+  /**
+   * Every finding kept, most serious first by the severity's declared order (#3308), then most
+   * recently seen first. Nothing pages it (resolved ones are cleared after 90 days), so it is sorted
+   * here, by the one order the domain holds, rather than by the database enum's.
+   */
   async list(): Promise<ProviderSyncFinding[]> {
-    return this.deps.repository.findAll();
+    const findings = await this.deps.repository.findAll();
+    const bySeverity = compareByEnumOrder(ProviderSyncFindingSeverityOrder);
+    // Array sort is stable, so findings of one severity keep the repository's most-recently-seen order.
+    return [...findings].sort((left, right) => bySeverity(left.severity, right.severity));
   }
 
   async get(findingId: string): Promise<ProviderSyncFinding> {

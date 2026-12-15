@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
-import { PrismaSportEventRoundMatchRepository } from '../../packages/core-api/src/adapters/prisma-match-repositories';
-import { PrismaSportEventRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
-import { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import type { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs';
+import { createMatchResultService } from '../../packages/core-api/src/modules/events/wiring';
+import { adaptersOver } from './adapters-over';
 import type { MatchResultWrite, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
 import { refreshEventLockRows } from './lock-rows';
-import { NO_SETTLED_SLOTS } from './no-settled-slots';
 import { timedPrecisionOf } from './timed-starts';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 
@@ -79,7 +78,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     return sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME;
   };
   const { roundNumber } = await prisma.sportEventRound.findUniqueOrThrow({ where: { id: sportEventRoundId }, select: { roundNumber: true } });
-  const matches = new PrismaSportEventRoundMatchRepository(prisma);
+  const matches = adaptersOver(prisma).sportEventRoundMatches;
   const id = randomUUID();
   await matches.addMatches(sportEventId, [{
     id,
@@ -135,18 +134,12 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
 
 /**
  * The head-to-head result writer as the app wires it, over test ports: nothing follows a result
- * here (no follow-up job is written with it; a test of those wires its own), and no settled slot
- * is corrected. `now` is when a result is recorded.
+ * here (no follow-up job is written with it; a test of those wires its own), and a result on a
+ * settled slot raises no finding. `now` is when a result is recorded.
  */
 export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultService {
-  return new MatchResultService({
-    now: () => new Date(),
-    sportEvents: new PrismaSportEventRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
-    domainEvents: { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE },
-    settledSlots: NO_SETTLED_SLOTS.settledSlots,
-    ...(now === undefined ? {} : { now: () => now }),
-  });
+  const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE };
+  return createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, () => now ?? new Date());
 }
 
 /** Where the match of `id` sits in its event, for the result writer, which finds a match by its place. */

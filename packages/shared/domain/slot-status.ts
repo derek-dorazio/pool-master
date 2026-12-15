@@ -3,10 +3,11 @@
  * status from its slots. Pure, so the refresh jobs and their tests read the same rule.
  */
 
-import { MatchStatus, SeasonSlotStatus, SportEventStatus } from './enums';
+import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus } from './enums';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
 import { ScoringFamily } from './sports/scoring-family';
-import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
+import { SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
+import { isDeclaredStatusMove, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 
 /**
  * A Season slot's declared status moves (#3160), keyed by the status it is in. Its Matches start it,
@@ -26,6 +27,22 @@ export const SEASON_SLOT_STATUS_MOVES = {
 /** A declared move of a Season slot's status: into `To`, or any declared move. */
 export type SeasonSlotStatusMove<To extends SeasonSlotStatus = SeasonSlotStatus> = To extends SeasonSlotStatus
   ? ([To] extends [AnyStatusMove<typeof SEASON_SLOT_STATUS_MOVES>['to']] ? StatusMove<typeof SEASON_SLOT_STATUS_MOVES, To> : never)
+  : never;
+
+/**
+ * A Season slot's date window status's declared moves (#3160): the feed or a root admin sets a
+ * window as a best guess or as the published dates, either over the other, and a sync confirms a
+ * guessed window once its games arrive. Any to any. `writeSlotWindow` and `moveSlotWindowStatus` in
+ * the core-api adapters are its writers.
+ */
+export const SLOT_WINDOW_STATUS_MOVES = {
+  [SlotWindowStatus.TENTATIVE]: [SlotWindowStatus.CONFIRMED],
+  [SlotWindowStatus.CONFIRMED]: [SlotWindowStatus.TENTATIVE],
+} as const satisfies StatusMoves<SlotWindowStatus>;
+
+/** A declared move of a Season slot's window status: into `To`, or any declared move. */
+export type SlotWindowStatusMove<To extends SlotWindowStatus = SlotWindowStatus> = To extends SlotWindowStatus
+  ? ([To] extends [AnyStatusMove<typeof SLOT_WINDOW_STATUS_MOVES>['to']] ? StatusMove<typeof SLOT_WINDOW_STATUS_MOVES, To> : never)
   : never;
 
 /** What a slot's status is computed from: where it stands, its Matches' statuses, and the feed's word that its play is over. */
@@ -58,6 +75,14 @@ const SLOT_COMPLETES = {
   [ScoringFamily.FINISH_POSITION]: everyMatchDecided,
   [ScoringFamily.STROKE_PLAY]: (facts: SlotStatusFacts) => facts.feedFinal,
 } as const satisfies Record<ScoringFamily, (facts: SlotStatusFacts) => boolean>;
+
+/**
+ * Whether a slot's play is complete by its scoring family's own rule, whatever status it is in:
+ * what a root admin who completes it by hand is told (`SlotCompleteConsequence.resultsFinal`).
+ */
+export function isSlotPlayComplete(scoringFamily: ScoringFamily, facts: SlotStatusFacts): boolean {
+  return SLOT_COMPLETES[scoringFamily](facts);
+}
 
 /**
  * Whether a slot's play is over: COMPLETED or CANCELLED, which it never leaves on its own. A
@@ -113,6 +138,16 @@ export function isSlotChangedAfterCompleted(scoringFamily: ScoringFamily, facts:
   return facts.current === SeasonSlotStatus.COMPLETED && facts.matchStatuses.length > 0 && !SLOT_COMPLETES[scoringFamily](facts);
 }
 
+/** A status a root admin may set a slot to by hand: any but SCHEDULED, which only its Matches take it back to. */
+export type AdminSlotStatusTarget = Exclude<SeasonSlotStatus, typeof SeasonSlotStatus.SCHEDULED>;
+
+/** Those statuses as a list, in the order they come, for the contract that names them. */
+export const ADMIN_SLOT_STATUS_TARGETS = [
+  SeasonSlotStatus.IN_PROGRESS,
+  SeasonSlotStatus.COMPLETED,
+  SeasonSlotStatus.CANCELLED,
+] as const satisfies readonly AdminSlotStatusTarget[];
+
 /**
  * The statuses a root admin may set a slot to by hand (#2013), from where it stands: start it,
  * complete it (a postponed game that will not be played, a test slot, a tournament the feed never
@@ -120,7 +155,7 @@ export function isSlotChangedAfterCompleted(scoringFamily: ScoringFamily, facts:
  * slot set IN_PROGRESS by hand goes back to SCHEDULED on the next refresh of its Matches if none has
  * started; COMPLETED and CANCELLED hold.
  */
-const ADMIN_SLOT_STATUS_MOVES: { readonly [From in SeasonSlotStatus]: readonly (typeof SEASON_SLOT_STATUS_MOVES)[From][number][] } = {
+const ADMIN_SLOT_STATUS_MOVES: { readonly [From in SeasonSlotStatus]: readonly Extract<(typeof SEASON_SLOT_STATUS_MOVES)[From][number], AdminSlotStatusTarget>[] } = {
   // A root admin never takes a slot back to SCHEDULED.
   [SeasonSlotStatus.SCHEDULED]: [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
   [SeasonSlotStatus.IN_PROGRESS]: [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
@@ -129,7 +164,7 @@ const ADMIN_SLOT_STATUS_MOVES: { readonly [From in SeasonSlotStatus]: readonly (
 };
 
 /** The statuses a root admin may set a slot to from `status`, in the order they come. */
-export function adminSlotStatusMoves(status: SeasonSlotStatus): readonly SeasonSlotStatus[] {
+export function adminSlotStatusMoves(status: SeasonSlotStatus): readonly AdminSlotStatusTarget[] {
   return ADMIN_SLOT_STATUS_MOVES[status];
 }
 
@@ -138,7 +173,7 @@ export function adminSlotStatusMoves(status: SeasonSlotStatus): readonly SeasonS
  * CANCELLED when every slot is, COMPLETED when every slot is complete or cancelled, IN_PROGRESS
  * once any slot has started (a cancelled one has not), SCHEDULED before.
  */
-export function sportEventStatusOfSlots(slotStatuses: readonly SeasonSlotStatus[]): SportEventStatus | null {
+function sportEventStatusOfSlots(slotStatuses: readonly SeasonSlotStatus[]): SportEventStatus | null {
   if (slotStatuses.length === 0) return null;
   if (slotStatuses.every((status) => status === SeasonSlotStatus.CANCELLED)) return SportEventStatus.CANCELLED;
   if (slotStatuses.every(isSlotStatusSettled)) return SportEventStatus.COMPLETED;
@@ -146,4 +181,20 @@ export function sportEventStatusOfSlots(slotStatuses: readonly SeasonSlotStatus[
   return slotStatuses.some((status) => status === SeasonSlotStatus.IN_PROGRESS || status === SeasonSlotStatus.COMPLETED)
     ? SportEventStatus.IN_PROGRESS
     : SportEventStatus.SCHEDULED;
+}
+
+/**
+ * The statuses an event moves through to take the status its slots give it, in order; none when
+ * it stays where it is. A draft stays a draft (only release moves it). An event its slots finish
+ * before it started passes through IN_PROGRESS, as its declared moves require. A status its
+ * declared moves do not reach (back to SCHEDULED once started) is not taken.
+ */
+export function sportEventStatusStepsOfSlots(current: SportEventStatus, slotStatuses: readonly SeasonSlotStatus[]): SportEventStatus[] {
+  if (current === SportEventStatus.DRAFT) return [];
+  const target = sportEventStatusOfSlots(slotStatuses);
+  if (target === null || target === current) return [];
+  if (isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, current, target)) return [target];
+  return target === SportEventStatus.COMPLETED && isDeclaredStatusMove(SPORT_EVENT_STATUS_MOVES, current, SportEventStatus.IN_PROGRESS)
+    ? [SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED]
+    : [];
 }

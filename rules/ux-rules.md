@@ -339,9 +339,18 @@ administration area (root admin included), reusing the same shared components.
    Commissioner tools (`ToolsArea`) is a slim navy band naming the area, the
    league and the way back, then its tools as one row of `PageTabs` on every
    width, with no side menu; a tool's sub-pages keep its tab lit. Manage, the
-   root admin area, uses the same frame: its menu is Sports · Activity ·
-   Notifications · Providers · Customers · Plans · Pricing, with Sports its
-   landing page.
+   root admin area, uses the same frame: its menu is Sports · Findings ·
+   Activity · Notifications · Providers · Customers · Plans · Pricing, with
+   Findings its landing page, the root admin's start (#3308). The Findings item
+   carries the API's count of findings that need an action
+   (`countProviderSyncFindings`), never a count the web works out. Findings has
+   its own tabs: Open, the findings that need an action as the API marks them,
+   errors first in the API's order, Severity and Kind as two columns, the
+   information-only ones shown only once asked, and each row closed in the row
+   with the actions the API offers, opening the same confirm its dialog does;
+   and Starting soon, the start watch (`listUpcomingStarts`) for the next 2 or
+   7 days as the API reads them. Its overrides tab joins them with the
+   override work.
    A sport league's page under Sports carries its own tabs (Events,
    Participants, Activity, Contest templates, and Tools where no provider
    syncs it) in its `PageHeader`, so Sports has no second row (#1866).
@@ -633,7 +642,17 @@ administration area (root admin included), reusing the same shared components.
     page reads the same for every sport. A settings dialog in Manage opens in view
     mode, its settings as facts with Close and Edit, and Edit swaps in the form
     with Cancel and Save (`DetailEditModal`). Every Manage dialog does this,
-    not only settings: a participant, a contest template, a profile. What the
+    not only settings: a participant, a contest template, a profile. The Edit
+    button is named for what its form changes ("Change tiebreaker game",
+    "Correct seed and rank"), never a bare "Edit": `DetailEditModal` requires
+    `editLabel`. Every Manage page explains itself the same way, with the (?)
+    after its title: every Manage page uses `ManagePageHeader`, which requires
+    `help`, never a plain `PageHeader` with a hand-placed `HelpTip`. The type
+    holds the (?) once a page uses it; review holds that every page does. Grid columns
+    keep their (i), and a page title names its own tab, never its parent
+    menu's. On a grid with an Issues column, Issues comes straight after the
+    name, and the name column is pinned so the reference columns are the ones
+    that scroll at 1280 wide. What the
     thing itself can do, such as an email's Preview and Send me this email, sits
     between Close and Edit (`viewActions`), never in the form. A thing with
     nothing to change has no Edit. A dialog whose actions each need a line of

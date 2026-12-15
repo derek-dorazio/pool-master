@@ -1,5 +1,4 @@
 import type { LeagueMembershipDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
 import { useLeagueInvitationsQuery } from './use-league-invitations-query';
 import { InvitesPageInvitePeopleSection } from './invites-page-invite-people-section';
 import { InvitesPageWaitingInvitesSection } from './invites-page-waiting-invites-section';
@@ -23,7 +22,6 @@ type LeagueInvitationsProps = {
 };
 
 export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId }: LeagueInvitationsProps) {
-  const invitationsKey = QueryKeys.leagueInvitations.byLeague(leagueId);
   const invitationsQuery = useLeagueInvitationsQuery(leagueId);
 
   // The invitations arrive newest first, and the API names the join link to share (#3140).
@@ -34,14 +32,12 @@ export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId 
   return (
     <div className="space-y-8" data-testid="league-invitations">
       <InvitesPageInvitePeopleSection
-        invitationsKey={invitationsKey}
         isInactiveLeague={isInactiveLeague}
         joinLink={joinLink}
         leagueId={leagueId}
       />
       <InvitesPageWaitingInvitesSection
         invitations={invitations}
-        invitationsKey={invitationsKey}
         isError={invitationsQuery.isError}
         isInactiveLeague={isInactiveLeague}
         isLoading={invitationsQuery.isLoading}

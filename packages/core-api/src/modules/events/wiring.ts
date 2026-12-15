@@ -247,10 +247,12 @@ export function createMatchResultService(
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
+  /** When a result is recorded: the system clock in the app. */
+  now: Clock,
   logger?: FastifyBaseLogger,
 ): MatchResultService {
   return new MatchResultService({
-    now: systemClock,
+    now,
     sportEvents: ports.sportEvents,
     matches: ports.sportEventRoundMatches,
     domainEvents,
@@ -278,7 +280,7 @@ export function createGameScoreWriterDeps(
     games: ports.sportEventRoundMatchGames,
     eventParticipants: ports.sportEventParticipants,
     mappings: ports.participantProviderMappings,
-    results: createMatchResultService(ports, domainEvents, findings, logger),
+    results: createMatchResultService(ports, domainEvents, findings, systemClock, logger),
     overrides: ports.adminOverrides,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     domainEvents,
@@ -388,7 +390,7 @@ export function createSportEventServices(
     domainEvents,
     logger,
   });
-  const matchResults = createMatchResultService(ports, domainEvents, findings, logger);
+  const matchResults = createMatchResultService(ports, domainEvents, findings, systemClock, logger);
   const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides });
   return {
     rounds,

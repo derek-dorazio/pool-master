@@ -5,7 +5,7 @@
 
 import { expect } from '@jest/globals';
 import type { UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
-import { MatchStatus, ProviderSyncFindingKind, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchState } from '@poolmaster/shared/domain';
+import { MatchStatus, ProviderSyncFindingKind, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchHorizon, StartWatchState } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { toUpcomingStartsResponse } from '../../../packages/core-api/src/mappers/upcoming-starts.mapper';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
@@ -55,7 +55,16 @@ describe('UpcomingStartsService.list', () => {
     const starts = await service.list();
 
     expect(calls).toEqual([{ from: at(-12 * HOUR), to: at(48 * HOUR) }]);
-    expect(starts).toEqual({ asOf: NOW, window: { from: at(-12 * HOUR), to: at(48 * HOUR) }, slots: [] });
+    expect(starts).toEqual({ asOf: NOW, horizon: StartWatchHorizon.NEXT_2_DAYS, window: { from: at(-12 * HOUR), to: at(48 * HOUR) }, slots: [] });
+  });
+
+  it('asks the reader for 12 hours back to 7 days ahead when the next 7 days are asked for, and says which horizon it read', async () => {
+    const { calls, service } = serviceReading([]);
+
+    const starts = await service.list(StartWatchHorizon.NEXT_7_DAYS);
+
+    expect(calls).toEqual([{ from: at(-12 * HOUR), to: at(7 * 24 * HOUR) }]);
+    expect(starts).toMatchObject({ horizon: StartWatchHorizon.NEXT_7_DAYS, window: { from: at(-12 * HOUR), to: at(7 * 24 * HOUR) } });
   });
 
   it('judges a slot and its Games by its event: a Game whose kickoff passed with the feed scheduled is NOT_LIVE_AFTER_START, minutes since negative', async () => {

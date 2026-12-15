@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, type StartWatchHorizon } from '@poolmaster/shared/domain';
 import { enterGameKickoff, listUpcomingStarts, submitEventSync, syncLeagueEvents, type UpcomingStartsResponse } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -7,12 +7,12 @@ import { QueryKeys } from '@/lib/query-keys';
 /** How often the page reads the watch again, so a start passing with no change shows within a minute. */
 const UPCOMING_STARTS_REFRESH_MS = 60_000;
 
-/** Upcoming starts (#3067): every synced slot and Game starting soon, read whole and again each minute. */
-export function useUpcomingStartsQuery() {
+/** Starting soon (#3067, #3308): every synced slot and Game starting within the horizon, read whole and again each minute. */
+export function useUpcomingStartsQuery(horizon: StartWatchHorizon) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.upcomingStarts,
+    queryKey: QueryKeys.rootAdmin.upcomingStartsWithin(horizon),
     queryFn: async (): Promise<UpcomingStartsResponse> => {
-      const response = await listUpcomingStarts();
+      const response = await listUpcomingStarts({ query: { horizon } });
       return response.data;
     },
     refetchInterval: UPCOMING_STARTS_REFRESH_MS,

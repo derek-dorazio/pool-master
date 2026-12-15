@@ -41,10 +41,12 @@ import {
   SportLeagueNoun,
   SportLeagueSyncHealth,
   SportLeagueSyncMode,
+  SportLeagueSyncOffReason,
   FieldOrderBasis,
   ReleaseCheckKey,
 } from '../domain/enums';
 import { ScoringFamily } from '../domain/sports/scoring-family';
+import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
@@ -246,6 +248,7 @@ export const SportLeagueSyncDtoSchema = z.object({
   kind: z.enum(ProviderSyncKind).describe('The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES).'),
   health: z.enum(SportLeagueSyncHealth).describe('By the Sports page\'s rule, from this sync\'s latest run alone: OFF while the league is off or no provider syncs it, ERROR when that run failed, NOT_RUN_YET before any run, OK otherwise.'),
   mode: z.enum(SportLeagueSyncMode).describe('SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider\'s webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).'),
+  offReason: z.enum(SportLeagueSyncOffReason).nullable().describe('Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.'),
   lastRun: z.object({
     id: z.uuid().describe('The run, on the run log.'),
     status: z.enum(ProviderSyncRunStatus),
@@ -490,7 +493,7 @@ export const SportLeagueSeasonSlotDtoSchema = z.object({
   endsAt: DateTimeSchema.nullable().describe('The latest end of its Games; null until the sync has matched one.'),
   status: z.enum(SeasonSlotStatus),
   statusSetAt: DateTimeSchema.nullable().describe('When a root admin last set the status by hand (#2013); null while its Matches set it.'),
-  allowedStatusMoves: z.array(z.enum(SeasonSlotStatus)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.'),
+  allowedStatusMoves: z.array(z.enum(ADMIN_SLOT_STATUS_TARGETS)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.'),
   seriesFormat: z.enum(SeriesFormat).describe('Copied from the definition when the Season was added, so a later format change never rewrites a past Season.'),
   seriesGames: z.number().int().min(1),
   pairing: z.enum(SlotPairing),

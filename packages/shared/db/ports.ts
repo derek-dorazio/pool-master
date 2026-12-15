@@ -24,12 +24,16 @@ import type {
   LeagueRole,
   Participant,
   ParticipantProviderMapping,
+  ParticipantStatus,
+  ParticipantType,
   Sport,
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
   SquadOwnerInvitationCreatedIn,
-  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType,
+  ContestReach,
+  SlotFinishReach,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -709,6 +713,51 @@ export interface ParticipantRepository {
    * counted under the lock: 0 means they were deleted. Null when no such participant exists.
    */
   deleteUnlessOnAField(id: string): Promise<number | null>;
+  /**
+   * What a provider's feed says of participants it already maps (#1183, #1865): each changed
+   * participant's values written, and every listed mapping seen at `seenAt`, in one statement for
+   * the mappings. In the caller's unit of work.
+   */
+  refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void>;
+  /**
+   * The participants a provider's feed names for the first time in a sport league (#1850): each
+   * created with its chosen id and its mapping to the Provider row, seen at `seenAt`, with the new
+   * mappings' follow-up `jobs` (#2069). In the caller's unit of work.
+   */
+  addFedParticipants(add: FedParticipantsAdd, jobs: readonly BackgroundJobRequest[]): Promise<void>;
+}
+
+/** The participant columns a provider's feed sets; a status only where the feed states one (#2356). */
+export interface FedParticipantValues {
+  name: string;
+  firstName: string | null;
+  lastName: string | null;
+  nationality: string | null;
+  abbreviation: string | null;
+  status?: ParticipantStatus;
+}
+
+/** `ParticipantRepository.refreshFedParticipants`'s write. */
+export interface FedParticipantsRefresh {
+  changed: ReadonlyArray<{ participantId: string; values: FedParticipantValues }>;
+  seenMappingIds: readonly string[];
+  seenAt: Date;
+}
+
+/** `ParticipantRepository.addFedParticipants`'s write. */
+export interface FedParticipantsAdd {
+  sportLeague: { id: string; participantType: ParticipantType };
+  participants: ReadonlyArray<{ participantId: string; providerRowId: string; externalId: string; values: FedParticipantValues }>;
+  seenAt: Date;
+}
+
+/** A sport league's mapping of a feed participant, with the participant's stored feed columns (`findFedMappings`). */
+export interface FedParticipantMapping {
+  id: string;
+  participantId: string;
+  providerCode: ProviderCode;
+  externalId: string;
+  participant: Required<Pick<FedParticipantValues, 'status'>> & Omit<FedParticipantValues, 'status'>;
 }
 
 /**
@@ -743,6 +792,12 @@ export interface ParticipantProviderMappingRepository {
    * (#2069), are written in the same transaction.
    */
   bind(mapping: Omit<ParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt' | 'providerName'>, jobs?: readonly BackgroundJobRequest[]): Promise<ParticipantProviderMapping | null>;
+  /**
+   * The sport league's mappings of these feed ids, by the Provider code that names each (#2040),
+   * of the league's participant type only (a team league's rostered players carry feed ids too,
+   * #2025), each with its participant's feed columns, in one read.
+   */
+  findFedMappings(sportLeague: { id: string; participantType: ParticipantType }, externalIdsByCode: ReadonlyMap<ProviderCode, readonly string[]>): Promise<FedParticipantMapping[]>;
 }
 
 // --- Contest ---
@@ -774,6 +829,12 @@ export type ContestHead = Pick<Contest, 'id' | 'leagueId' | 'updatedAt'>;
  * The one port for `Contest` (#247 merged the contest-management copy into it). `create` is
  * called by the one creation path, `ContestManagementService.createContest` (#245).
  */
+/** A Season slot named with its Season: the pair a contest's slot rows are indexed by. */
+export interface SeasonSlotOfSeason {
+  seasonSlotId: string;
+  sportLeagueSeasonId: string;
+}
+
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
   /** The contest's own row in one read, remembered for the request; null when there is none (#2089). */
@@ -819,11 +880,26 @@ export interface ContestRepository {
    */
   findSquaresOnGames(gameIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The ids of the contests in any of these statuses covering one Season slot (18.A), oldest
-   * first: a finished slot's settle job fans out over them, in two reads (the slot's Season, then
-   * its contests) however many cover it. None for a slot that does not exist.
+   * The ids of the contests in any of these statuses that one Season slot runs (18.A), oldest
+   * first: those covering it, but a contest played on one Game (squares), which goes live and
+   * settles with that Game. A finished slot's settle job fans out over them, in two reads (the
+   * slot's Season, then its contests) however many cover it. None for a slot that does not exist.
    */
   findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
+  /**
+   * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
+   * leagues they are in: what a root admin is told a slot's start takes live (#3300). The slot is
+   * named with its Season, which the caller read it with. Counts only, two reads however many
+   * cover it.
+   */
+  countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<ContestReach>;
+  /**
+   * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
+   * lists for it and the leagues they are in, and `finishes`, those of them whose every other
+   * covered slot is already over, so they go final with it. Counts only, four reads however many
+   * cover it.
+   */
+  countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
   /** The contests on any of the events, each once, oldest first (#1255). */
   findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
   /**

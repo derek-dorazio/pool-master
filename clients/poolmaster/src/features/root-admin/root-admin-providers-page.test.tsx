@@ -104,12 +104,12 @@ describe('RootAdminProvidersPage', () => {
     expect(await screen.findByTestId('root-admin-providers-counts')).toHaveTextContent('2 providers · 1 up');
   });
 
-  it('links Run event sync and Findings from the header, to their pages under Providers', async () => {
+  it('links Run event sync from the header, to its page under Providers, and no longer Findings, which is its own menu item', async () => {
     seed();
     renderPage();
 
     expect(await screen.findByTestId('root-admin-open-run-event-sync-page')).toHaveAttribute('href', '/manage/providers/run-event-sync');
-    expect(screen.getByTestId('root-admin-open-sync-findings-page')).toHaveAttribute('href', '/manage/providers/findings');
+    expect(screen.queryByTestId('root-admin-open-sync-findings-page')).not.toBeInTheDocument();
   });
 
   it('lists each provider with its status in a word, its request rate, sport leagues, error rate as a percent and rate-limited jobs of the last 24 hours, and no latency column', async () => {
@@ -155,7 +155,7 @@ describe('RootAdminProvidersPage', () => {
     expect(dialog.getByTestId('root-admin-provider-dialog-base-url')).toHaveTextContent('https://api.balldontlie.io');
     expect(dialog.getByTestId('root-admin-provider-dialog-poll')).toHaveTextContent('15 minutes');
     expect(dialog.queryByTestId('root-admin-provider-dialog-priority')).not.toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Change provider settings' })).toBeInTheDocument();
     await userEvent.click(dialog.getByTestId('root-admin-provider-dialog-help'));
     expect(await screen.findByText(/stay in Secrets Manager/)).toBeInTheDocument();
     expect(mocks.listProviders).toHaveBeenCalledTimes(1);
@@ -236,7 +236,7 @@ describe('RootAdminProvidersPage', () => {
 
     await userEvent.click(await screen.findByTestId('root-admin-provider-mock'));
     const dialog = within(await screen.findByTestId('root-admin-provider-dialog'));
-    expect(dialog.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Change provider settings' })).not.toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Check now' })).toBeInTheDocument();
   });
 

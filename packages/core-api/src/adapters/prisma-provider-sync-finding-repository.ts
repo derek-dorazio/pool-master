@@ -84,6 +84,10 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return this.prisma.providerSyncFinding.count({ where: { sportLeagueId: filter.sportLeagueId, severity: filter.severity, status: ProviderSyncFindingStatus.OPEN } });
   }
 
+  async countOpenOfSeverities(severities: readonly ProviderSyncFindingSeverity[]): Promise<number> {
+    return this.prisma.providerSyncFinding.count({ where: { status: ProviderSyncFindingStatus.OPEN, severity: { in: [...severities] } } });
+  }
+
   async resolveOpenOfEvent(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId }),
@@ -337,6 +341,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   async findAll(): Promise<ProviderSyncFinding[]> {
     const rows = await this.prisma.providerSyncFinding.findMany({
       include: FINDING_INCLUDE,
+      // The severity enum is declared most serious first (ERROR, WARNING, INFO), so it sorts that way.
       orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
     });
     return this.toFindings(rows);

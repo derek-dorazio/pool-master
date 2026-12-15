@@ -5,6 +5,8 @@ import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { showToast } from '@/features/shared/ui';
 import type { ActiveTeamDialog } from './my-team-shared';
+import { teamReads } from './use-league-squads-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 
 /**
  * Inactivate and delete for Commissioner tools › Manage team. Inactivating closes its dialog and
@@ -56,8 +58,8 @@ export function useMyTeamLifecycle({
       QueryKeys.leagues.detail(leagueCode),
       QueryKeys.leagues.list,
       QueryKeys.leagues.members(leagueId),
-      QueryKeys.leagueTeamOwnerInvitations.byLeague(leagueId),
-      QueryKeys.leagueTeams.byLeague(leagueId),
+      ...teamOwnerInvitationReads(leagueId),
+      ...teamReads(leagueId),
     ],
   });
 
@@ -81,8 +83,8 @@ export function useMyTeamLifecycle({
     // The league context counts the league's active teams.
     invalidates: [
       QueryKeys.leagues.detail(leagueCode),
-      QueryKeys.leagueTeamOwnerInvitations.byLeague(leagueId),
-      QueryKeys.leagueTeams.byLeague(leagueId),
+      ...teamOwnerInvitationReads(leagueId),
+      ...teamReads(leagueId),
     ],
   });
 

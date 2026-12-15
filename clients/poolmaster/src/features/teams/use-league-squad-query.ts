@@ -1,28 +1,18 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
-import { getLeagueSquad, type SquadDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery } from '@tanstack/react-query';
+import { getLeagueSquadOptions } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 
 /**
- * One team in a league, with its owners (#1165), as a query a component can read or prefetch.
- * A team that is not in the league fails with `SQUAD_NOT_FOUND`. Disabled until both ids are
- * known, so a viewer with no team issues no request.
+ * One team in a league, with its owners (#1165). A page about one team reads this rather than
+ * the whole team list. A team that is not in the league fails with `SQUAD_NOT_FOUND`. Waits
+ * until both ids are known, so a viewer with no team issues no request.
  */
-function leagueSquadQueryOptions(leagueId: string, squadId: string | null) {
-  return queryOptions({
-    queryKey: QueryKeys.leagueTeams.detail(leagueId, squadId ?? ''),
-    queryFn: async (): Promise<SquadDto> => {
-      const response = await getLeagueSquad({ path: { id: leagueId, squadId: squadId ?? '' } });
-
-      return response.data.squad;
-    },
-    enabled: Boolean(leagueId && squadId),
+export function useLeagueSquadQuery(leagueId: string, squadId: string | null) {
+  return useQuery({
+    ...readWhenKnown(getLeagueSquadOptions, leagueId && squadId ? { path: { id: leagueId, squadId } } : null),
+    select: (answer) => answer.squad,
     retry: false,
   });
-}
-
-/** One team in a league, with its owners. A page about one team reads this rather than the whole team list. */
-export function useLeagueSquadQuery(leagueId: string, squadId: string | null) {
-  return useQuery(leagueSquadQueryOptions(leagueId, squadId));
 }
 
 /**
@@ -31,12 +21,12 @@ export function useLeagueSquadQuery(leagueId: string, squadId: string | null) {
  */
 const TEAM_PEEK_STALE_MS = 5 * 60_000;
 
-/** A team as an entry's (i) peek reads it (#1564): the shared team read, kept fresh for minutes. */
+/** A team as an entry's (i) peek reads or prefetches it (#1564): the shared team read, kept fresh for minutes. */
 export function teamPeekQueryOptions(leagueId: string, squadId: string) {
-  return { ...leagueSquadQueryOptions(leagueId, squadId), staleTime: TEAM_PEEK_STALE_MS };
+  return { ...getLeagueSquadOptions({ path: { id: leagueId, squadId } }), staleTime: TEAM_PEEK_STALE_MS, retry: false };
 }
 
 /** The team an entry's peek shows. */
 export function useTeamPeekQuery(leagueId: string, squadId: string) {
-  return useQuery(teamPeekQueryOptions(leagueId, squadId));
+  return useQuery({ ...teamPeekQueryOptions(leagueId, squadId), select: (answer) => answer.squad });
 }

@@ -10,6 +10,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { TeamFormFields } from './team-form-fields';
 import { createTeamFormSchema, type TeamFormValues } from './team-form-schema';
+import { teamReads } from './use-league-squads-query';
 
 /**
  * Create team: for a member who has no team yet in this league (a commissioner who just created
@@ -42,7 +43,7 @@ export function CreateTeamForm({
       });
       return response.data.squad;
     },
-    invalidates: [QueryKeys.leagueTeams.byLeague(leagueId), QueryKeys.leagues.detail(leagueCode)],
+    invalidates: [...teamReads(leagueId), QueryKeys.leagues.detail(leagueCode)],
   });
 
   return (

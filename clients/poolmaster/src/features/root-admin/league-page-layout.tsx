@@ -1,7 +1,7 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
-import { PageHeader, PageTabs, Text, type PageLinkTab } from '@/features/shared/ui';
+import { PageTabs, Text, type PageLinkTab } from '@/features/shared/ui';
 import type { SportLeagueDto } from '@/lib/api';
 import { isSyncedLeague, LEAGUE_PAGE_TABS, type LeaguePageContext } from './league-page-context';
 import { buildSportLeaguePath, SPORTS_PATH } from './manage-navigation';
@@ -17,6 +17,7 @@ import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
 import { failedJobCount, useActivity } from './use-activity';
 import { useManagedSport } from './use-managed-sport';
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/sports/:sport/leagues/:leagueId, a sport league's own page (#1866): the breadcrumb back
@@ -61,19 +62,25 @@ function LoadedLeaguePage({ sportLeague }: { sportLeague: SportLeagueDto }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <ManagePageHeader
+        help="One sport league: its events, participants, Season structure, contest templates and jobs. The chips say whether its syncs run and what needs a root admin."
+        helpLabel="About this sport league"
         actions={<PageSettingsButton name={sportLeague.name} onClick={() => setSettingsOpen(true)} testId="root-admin-league-settings" />}
         breadcrumbs={[{ href: SPORTS_PATH, label: 'Sports' }, { label: enumLabel('Sport', sport) }]}
         meta={overview === undefined ? undefined : (
           <span className="inline-flex flex-wrap items-center gap-2" data-testid="root-admin-league-facts">
-            <SyncHealthChip health={overview.syncHealth} />
             <SportLeagueIssueChips onOpenSyncRun={setOpenSyncRunId} overview={overview} />
             <Text tone="muted">
               {providerText(overview)}
             </Text>
           </span>
         )}
-        status={<OnOffChip on={sportLeague.isActive} />}
+        status={(
+          <span className="inline-flex items-center gap-2" data-testid="root-admin-league-status">
+            <OnOffChip on={sportLeague.isActive} />
+            {overview === undefined ? null : <SyncHealthChip health={overview.syncHealth} named />}
+          </span>
+        )}
         tabs={<PageTabs aria-label="League views" items={items} variant="link" />}
         testId="root-admin-league-header"
         title={sportLeague.name}

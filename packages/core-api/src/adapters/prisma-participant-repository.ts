@@ -4,6 +4,8 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
+  FedParticipantsAdd,
+  FedParticipantsRefresh,
   ParticipantEdit,
   ParticipantFeedId,
   ParticipantRanking,
@@ -11,7 +13,7 @@ import type {
   ParticipantSearchFilters,
 } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 
 export class PrismaParticipantRepository implements ParticipantRepository {
@@ -159,10 +161,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     }
   }
 
-  /**
-   * Unguarded: a participant's roster status is an attribute the root admin sets to any value,
-   * not a move from one state to the next, so it is written whatever it was.
-   */
+  /** A root admin's edit. Any status may follow any (`PARTICIPANT_STATUS_MOVES`), so it is written whatever it was. */
   async edit(id: string, edit: ParticipantEdit): Promise<Participant> {
     const row = await this.prisma.participant.update({
       where: { id },
@@ -192,6 +191,44 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       await tx.participant.delete({ where: { id } });
       return 0;
     });
+  }
+
+  async refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void> {
+    for (const { participantId, values } of refresh.changed) {
+      // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
+      await this.prisma.participant.update({ where: { id: participantId }, data: values });
+    }
+    // Every mapped participant the feed listed was seen now (#1865), in one statement for the whole field.
+    if (refresh.seenMappingIds.length > 0) {
+      await this.prisma.participantProviderMapping.updateMany({
+        where: { id: { in: [...refresh.seenMappingIds] } },
+        data: { lastSeenAt: refresh.seenAt },
+      });
+    }
+  }
+
+  async addFedParticipants(add: FedParticipantsAdd, jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    if (add.participants.length === 0) return;
+    const { sportLeague, seenAt } = add;
+    await this.prisma.participant.createMany({
+      data: add.participants.map(({ participantId, values }) => ({
+        id: participantId,
+        sportLeagueId: sportLeague.id,
+        participantType: sportLeague.participantType,
+        ...values,
+      })),
+    });
+    await this.prisma.participantProviderMapping.createMany({
+      data: add.participants.map(({ participantId, providerRowId, externalId }) => ({
+        participantId,
+        sportLeagueId: sportLeague.id,
+        participantType: sportLeague.participantType,
+        providerId: providerRowId,
+        externalId,
+        lastSeenAt: seenAt,
+      })),
+    });
+    await insertBackgroundJobs(this.prisma, jobs);
   }
 }
 
@@ -229,7 +266,21 @@ export function mapToParticipant(row: {
   };
 }
 
-function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>) {
+/**
+ * The writes of a participant's row from outside this file (#3160): its status is the feed's or
+ * the root admin's word, and `PARTICIPANT_STATUS_MOVES` lets any status follow any, so these take
+ * it with the other columns. This file is the one writer of `Participant` rows.
+ */
+export function createParticipants(db: PrismaClient | Prisma.TransactionClient, rows: readonly Prisma.ParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.participant.createMany({ data: [...rows] });
+}
+
+/** Writes one participant's columns, its status among them when the feed states one; answers the unsent statement. */
+export function updateParticipant(db: PrismaClient | Prisma.TransactionClient, id: string, data: Prisma.ParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
+  return db.participant.update({ where: { id }, data, select: { id: true } });
+}
+
+function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>): Prisma.ParticipantCreateManyInput {
   return {
     sportLeagueId: participant.sportLeagueId,
     ranking: participant.ranking,

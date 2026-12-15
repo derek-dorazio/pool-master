@@ -48,6 +48,7 @@ export function SyncScheduleDialog({
 
   return (
     <DetailEditModal
+      editLabel="Change schedule"
       canSave={form.formState.isValid && form.formState.isDirty}
       error={saveMutation.error}
       errorFallback="We could not save this schedule."

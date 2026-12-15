@@ -1,17 +1,16 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, eventNameLabel } from '@poolmaster/shared/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
   ProviderSyncFindingKindOrder,
-  ProviderSyncFindingReasonOrder,
   ProviderSyncFindingSeverityOrder,
   ProviderSyncFindingStatus,
   ProviderSyncFindingStatusOrder,
   type ProviderSyncFindingKind,
-  type ProviderSyncFindingReason,
   type ProviderSyncFindingSeverity,
 } from '@poolmaster/shared/domain';
-import { StatusBadge, type DataGridOption } from '@/features/shared/ui';
+import { StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
+import { sportLeagueFilterOptions } from './sport-league-filter-options';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingSubject } from './sync-finding-labels';
 
 const columnHelper = createColumnHelper<ProviderSyncFindingDto>();
@@ -24,16 +23,19 @@ export const SYNC_FINDING_LEAGUE_COLUMN = 'sportLeague';
  * order. The column holds the league's id, so two leagues of one name stay apart.
  */
 export function syncFindingLeagueOptions(findings: readonly ProviderSyncFindingDto[]): DataGridOption[] {
-  const names = new Map(findings.map((finding) => [finding.sportLeague.id, finding.sportLeague.name]));
-  return [...names].map(([value, label]) => ({ value, label })).sort((left, right) => left.label.localeCompare(right.label));
+  return sportLeagueFilterOptions(findings.map((finding) => finding.sportLeague));
 }
 
-/** The Findings grid's columns (#1999), each explained behind its (i), for the leagues the findings name. */
+/**
+ * Findings' Open tab columns (#1999, #3308), each explained behind its (i), for the leagues the
+ * findings name: Severity and Kind apart, so errors sort first; the league with its event under
+ * it; what it is about with why it was raised; its status; and how long it has been open.
+ */
 export const syncFindingColumns = (leagues: readonly DataGridOption[]) => [
   columnHelper.accessor('severity', {
     header: 'Severity',
     meta: {
-      info: 'Error: synced data is wrong or missing until someone acts, and it raises the alarm. Warning: something the sync skipped. Info: something it left alone on purpose.',
+      info: 'Error: synced data is wrong or missing until someone acts, and it raises the alarm. Warning: something the sync skipped. Info: something it left alone on purpose, hidden until you show everything.',
       type: { kind: 'enum', order: ProviderSyncFindingSeverityOrder, label: (severity) => enumLabel('ProviderSyncFindingSeverity', severity as ProviderSyncFindingSeverity) },
     },
     cell: ({ getValue }) => (
@@ -50,27 +52,28 @@ export const syncFindingColumns = (leagues: readonly DataGridOption[]) => [
   }),
   columnHelper.accessor((finding) => finding.sportLeague.id, {
     id: SYNC_FINDING_LEAGUE_COLUMN,
-    header: 'Sport league',
-    meta: { info: 'The sport league it is about. Every finding has one.', type: { kind: 'enum', values: leagues } },
-    cell: ({ row }) => row.original.sportLeague.name,
+    header: 'Sport league · Event',
+    meta: { info: 'The sport league it is about, which every finding has, and under it the event, when it names one.', type: { kind: 'enum', values: leagues } },
+    cell: ({ row }) => (
+      <span className="flex flex-col">
+        <span>{row.original.sportLeague.name}</span>
+        {row.original.sportEvent === null ? null : <Text as="span" tone="muted">{eventNameLabel(row.original.sportEvent)}</Text>}
+      </span>
+    ),
   }),
   columnHelper.accessor((finding) => syncFindingSubject(finding), {
     id: 'subject',
-    header: 'About',
-    meta: { info: 'What the feed sent that nothing maps, with the feed\'s name for it; or the event or provider it is about.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor('reason', {
-    header: 'Reason',
-    meta: {
-      info: 'Why the sync raised it, as its code and words, apart from the feed\'s own name for the value.',
-      type: { kind: 'enum', order: ProviderSyncFindingReasonOrder, label: (reason) => enumLabel('ProviderSyncFindingReason', reason as ProviderSyncFindingReason) },
+    header: 'What',
+    meta: { info: 'What the feed sent that nothing maps, with the feed\'s name for it, or the event or provider it is about; under it, why the sync raised it.', type: { kind: 'text' } },
+    cell: ({ getValue, row }) => {
+      const reason = syncFindingReason(row.original);
+      return (
+        <span className="flex flex-col">
+          <span>{getValue() ?? '—'}</span>
+          {reason === null ? null : <Text as="span" tone="muted">{reason}</Text>}
+        </span>
+      );
     },
-    cell: ({ row }) => syncFindingReason(row.original),
-  }),
-  columnHelper.accessor((finding) => finding.provider?.name ?? null, {
-    id: 'provider',
-    header: 'Provider',
-    meta: { info: 'The provider it is about, when it is about one.', type: { kind: 'enum' } },
   }),
   columnHelper.accessor('status', {
     header: 'Status',
@@ -87,12 +90,8 @@ export const syncFindingColumns = (leagues: readonly DataGridOption[]) => [
       <StatusBadge tone={SYNC_FINDING_STATUS_TONES[getValue()]}>{enumLabel('ProviderSyncFindingStatus', getValue())}</StatusBadge>
     ),
   }),
-  columnHelper.accessor('lastSeenAt', {
-    header: 'Last seen',
-    meta: { info: 'When the sync last raised it, in your time zone.', type: { kind: 'datetime', direction: 'past' } },
-  }),
-  columnHelper.accessor('seenCount', {
-    header: 'Times seen',
-    meta: { info: 'How many sync passes have raised it.', type: { kind: 'number' } },
+  columnHelper.accessor('firstSeenAt', {
+    header: 'Open since',
+    meta: { info: 'When the sync first raised it, in your time zone. Its dialog says when it last saw it and how often.', type: { kind: 'datetime', direction: 'past' } },
   }),
 ];

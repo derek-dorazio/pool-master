@@ -18939,6 +18939,18 @@
             ],
             "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
           },
+          "offReason": {
+            "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "LEAGUE_OFF",
+              "NO_PROVIDER",
+              null
+            ]
+          },
           "lastRun": {
             "description": "Its latest run; null before any.",
             "type": [
@@ -19020,6 +19032,7 @@
           "kind",
           "health",
           "mode",
+          "offReason",
           "lastRun"
         ],
         "additionalProperties": false,
@@ -19061,6 +19074,18 @@
                     "WEBHOOK"
                   ],
                   "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
+                },
+                "offReason": {
+                  "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "LEAGUE_OFF",
+                    "NO_PROVIDER",
+                    null
+                  ]
                 },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
@@ -19143,6 +19168,7 @@
                 "kind",
                 "health",
                 "mode",
+                "offReason",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -20218,6 +20244,18 @@
                   ],
                   "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
                 },
+                "offReason": {
+                  "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "LEAGUE_OFF",
+                    "NO_PROVIDER",
+                    null
+                  ]
+                },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
                   "type": [
@@ -20299,6 +20337,7 @@
                 "kind",
                 "health",
                 "mode",
+                "offReason",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -20745,6 +20784,18 @@
                       ],
                       "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
                     },
+                    "offReason": {
+                      "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "LEAGUE_OFF",
+                        "NO_PROVIDER",
+                        null
+                      ]
+                    },
                     "lastRun": {
                       "description": "Its latest run; null before any.",
                       "type": [
@@ -20826,6 +20877,7 @@
                     "kind",
                     "health",
                     "mode",
+                    "offReason",
                     "lastRun"
                   ],
                   "additionalProperties": false,
@@ -23786,7 +23838,6 @@
             "items": {
               "type": "string",
               "enum": [
-                "SCHEDULED",
                 "IN_PROGRESS",
                 "COMPLETED",
                 "CANCELLED"
@@ -23966,7 +24017,6 @@
             "items": {
               "type": "string",
               "enum": [
-                "SCHEDULED",
                 "IN_PROGRESS",
                 "COMPLETED",
                 "CANCELLED"
@@ -24377,7 +24427,6 @@
                 "items": {
                   "type": "string",
                   "enum": [
-                    "SCHEDULED",
                     "IN_PROGRESS",
                     "COMPLETED",
                     "CANCELLED"
@@ -24632,7 +24681,6 @@
                   "items": {
                     "type": "string",
                     "enum": [
-                      "SCHEDULED",
                       "IN_PROGRESS",
                       "COMPLETED",
                       "CANCELLED"
@@ -24950,7 +24998,6 @@
                         "items": {
                           "type": "string",
                           "enum": [
-                            "SCHEDULED",
                             "IN_PROGRESS",
                             "COMPLETED",
                             "CANCELLED"
@@ -25357,7 +25404,6 @@
                               "items": {
                                 "type": "string",
                                 "enum": [
-                                  "SCHEDULED",
                                   "IN_PROGRESS",
                                   "COMPLETED",
                                   "CANCELLED"
@@ -25792,7 +25838,6 @@
                                     "items": {
                                       "type": "string",
                                       "enum": [
-                                        "SCHEDULED",
                                         "IN_PROGRESS",
                                         "COMPLETED",
                                         "CANCELLED"
@@ -27799,7 +27844,6 @@
                   "items": {
                     "type": "string",
                     "enum": [
-                      "SCHEDULED",
                       "IN_PROGRESS",
                       "COMPLETED",
                       "CANCELLED"
@@ -29418,7 +29462,6 @@
                         "items": {
                           "type": "string",
                           "enum": [
-                            "SCHEDULED",
                             "IN_PROGRESS",
                             "COMPLETED",
                             "CANCELLED"
@@ -30986,7 +31029,6 @@
                       "items": {
                         "type": "string",
                         "enum": [
-                          "SCHEDULED",
                           "IN_PROGRESS",
                           "COMPLETED",
                           "CANCELLED"
@@ -39426,6 +39468,21 @@
             "type": "boolean",
             "description": "Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type."
           },
+          "tierCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many tiers the set the contest picks from has (#3162): every event of a contest that picks by tier has the same number. 0 while it has none, and for a contest that does not pick by tier."
+          },
+          "rosterSize": {
+            "description": "The roster an entry fills (#3162): tierCount times the picks per tier, for a contest that picks by tier. Null while its set has no tiers, and for any other contest type.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "name": {
             "type": "string",
             "description": "Contest display name."
@@ -40242,6 +40299,10 @@
             "additionalProperties": false,
             "description": "The bounds of each scoring setting the commissioner may set on the contest (#2018)."
           },
+          "byeCountsAsWin": {
+            "type": "boolean",
+            "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+          },
           "salaryCap": {
             "description": "A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet.",
             "type": [
@@ -40337,6 +40398,8 @@
           "leagueId",
           "sportEvents",
           "picksByTier",
+          "tierCount",
+          "rosterSize",
           "name",
           "status",
           "configuration",
@@ -40344,6 +40407,7 @@
           "fixedEntryLimit",
           "scoring",
           "scoringBounds",
+          "byeCountsAsWin",
           "salaryCap",
           "openBlockedBy",
           "canEditRules",
@@ -41314,6 +41378,10 @@
             "additionalProperties": false,
             "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
           },
+          "byeCountsAsWin": {
+            "type": "boolean",
+            "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+          },
           "tiebreaker": {
             "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
             "type": [
@@ -41368,6 +41436,7 @@
           "fixedEntryLimit",
           "scoring",
           "scoringBounds",
+          "byeCountsAsWin",
           "tiebreaker"
         ],
         "additionalProperties": false,
@@ -41512,6 +41581,21 @@
               "picksByTier": {
                 "type": "boolean",
                 "description": "Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type."
+              },
+              "tierCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many tiers the set the contest picks from has (#3162): every event of a contest that picks by tier has the same number. 0 while it has none, and for a contest that does not pick by tier."
+              },
+              "rosterSize": {
+                "description": "The roster an entry fills (#3162): tierCount times the picks per tier, for a contest that picks by tier. Null while its set has no tiers, and for any other contest type.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
               },
               "name": {
                 "type": "string",
@@ -42329,6 +42413,10 @@
                 "additionalProperties": false,
                 "description": "The bounds of each scoring setting the commissioner may set on the contest (#2018)."
               },
+              "byeCountsAsWin": {
+                "type": "boolean",
+                "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+              },
               "salaryCap": {
                 "description": "A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet.",
                 "type": [
@@ -42424,6 +42512,8 @@
               "leagueId",
               "sportEvents",
               "picksByTier",
+              "tierCount",
+              "rosterSize",
               "name",
               "status",
               "configuration",
@@ -42431,6 +42521,7 @@
               "fixedEntryLimit",
               "scoring",
               "scoringBounds",
+              "byeCountsAsWin",
               "salaryCap",
               "openBlockedBy",
               "canEditRules",
@@ -43357,6 +43448,10 @@
                   "additionalProperties": false,
                   "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                 },
+                "byeCountsAsWin": {
+                  "type": "boolean",
+                  "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                },
                 "tiebreaker": {
                   "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                   "type": [
@@ -43411,6 +43506,7 @@
                 "fixedEntryLimit",
                 "scoring",
                 "scoringBounds",
+                "byeCountsAsWin",
                 "tiebreaker"
               ],
               "additionalProperties": false,
@@ -46333,6 +46429,10 @@
                 "additionalProperties": false,
                 "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
               },
+              "byeCountsAsWin": {
+                "type": "boolean",
+                "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+              },
               "tiebreaker": {
                 "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                 "type": [
@@ -46387,6 +46487,7 @@
               "fixedEntryLimit",
               "scoring",
               "scoringBounds",
+              "byeCountsAsWin",
               "tiebreaker"
             ],
             "additionalProperties": false,
@@ -55078,6 +55179,144 @@
               "description": "One entry's standing in a pick'em contest."
             },
             "description": "The entries that submitted at least one week, best first."
+          },
+          "currentWeekGames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventRoundMatchId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kickoff": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the game starts: its scheduled time, else its event's start, as on the pick screen."
+                },
+                "kickoffScheduled": {
+                  "type": "boolean",
+                  "description": "Whether `kickoff` is the game's own scheduled time; false while the event's start stands in."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "SCHEDULED",
+                    "IN_PROGRESS",
+                    "COMPLETED",
+                    "CANCELLED",
+                    "POSTPONED"
+                  ]
+                },
+                "sides": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sideNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2,
+                        "description": "The side's fixed place in the game: 1 or 2."
+                      },
+                      "homeAway": {
+                        "type": "string",
+                        "enum": [
+                          "HOME",
+                          "AWAY",
+                          "NONE"
+                        ],
+                        "description": "Where the side plays the game's game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says)."
+                      },
+                      "team": {
+                        "description": "The team really playing on this side; null until it is decided.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "sportEventParticipantId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The team's field row in the event: what a pick names."
+                          },
+                          "participantId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "seedNumber": {
+                            "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "sportEventParticipantId",
+                          "participantId",
+                          "name",
+                          "shortName",
+                          "seedNumber"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "score": {
+                        "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "WON",
+                          "LOST",
+                          "TIED"
+                        ],
+                        "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
+                      }
+                    },
+                    "required": [
+                      "sideNumber",
+                      "homeAway",
+                      "team",
+                      "score",
+                      "outcome"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One side of a game as a week's games show it."
+                  },
+                  "description": "The game's two sides, side 1 then side 2. A screen bills them from `homeAway`: \"away at home\", or \"vs\" where neither side is home."
+                }
+              },
+              "required": [
+                "sportEventRoundMatchId",
+                "kickoff",
+                "kickoffScheduled",
+                "status",
+                "sides"
+              ],
+              "additionalProperties": false,
+              "description": "One game of a pick'em board's current week (#3140), with its teams and result."
+            },
+            "description": "The current week's games once it has started (#3140): its own slot's, cancelled ones left out, in the order its pick screen lists them (by kickoff, then round and match), which a client keeps. Empty until the week starts."
           }
         },
         "required": [
@@ -55087,7 +55326,8 @@
           "againstTheSpread",
           "rankedTopN",
           "weeks",
-          "entries"
+          "entries",
+          "currentWeekGames"
         ],
         "additionalProperties": false,
         "description": "A pick'em contest's season leaderboard: the season total, each week's points and places, and the weekly winners."
@@ -55667,6 +55907,10 @@
                   "format": "date-time",
                   "description": "When the game starts: its scheduled time, else its event's start. Its pick locks then."
                 },
+                "kickoffScheduled": {
+                  "type": "boolean",
+                  "description": "Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set."
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -55734,6 +55978,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -55748,9 +55999,29 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
+                      },
+                      "score": {
+                        "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "WON",
+                          "LOST",
+                          "TIED"
+                        ],
+                        "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
                       },
                       "predictedTeam": {
                         "description": "The team the entry's own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team's entry, the real team until the game is revealed.",
@@ -55771,6 +56042,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -55785,6 +56063,7 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
@@ -55827,6 +56106,13 @@
                                 "name": {
                                   "type": "string"
                                 },
+                                "shortName": {
+                                  "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "seedNumber": {
                                   "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                                   "type": [
@@ -55841,6 +56127,7 @@
                                 "sportEventParticipantId",
                                 "participantId",
                                 "name",
+                                "shortName",
                                 "seedNumber"
                               ],
                               "additionalProperties": false,
@@ -55877,6 +56164,8 @@
                       "sideNumber",
                       "homeAway",
                       "team",
+                      "score",
+                      "outcome",
                       "predictedTeam",
                       "predictedFedSeat",
                       "spread",
@@ -56002,6 +56291,7 @@
                 "slot",
                 "isFinal",
                 "kickoff",
+                "kickoffScheduled",
                 "status",
                 "isNeutralSite",
                 "seedGroupId",
@@ -56046,6 +56336,13 @@
                     "name": {
                       "type": "string"
                     },
+                    "shortName": {
+                      "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "seedNumber": {
                       "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                       "type": [
@@ -56060,6 +56357,7 @@
                     "sportEventParticipantId",
                     "participantId",
                     "name",
+                    "shortName",
                     "seedNumber"
                   ],
                   "additionalProperties": false
@@ -56124,6 +56422,140 @@
         ],
         "additionalProperties": false,
         "description": "A prediction contest entry's picks on one event's games."
+      },
+      "PickEmBoardGameDto": {
+        "type": "object",
+        "properties": {
+          "sportEventRoundMatchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kickoff": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the game starts: its scheduled time, else its event's start, as on the pick screen."
+          },
+          "kickoffScheduled": {
+            "type": "boolean",
+            "description": "Whether `kickoff` is the game's own scheduled time; false while the event's start stands in."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED",
+              "POSTPONED"
+            ]
+          },
+          "sides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sideNumber": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2,
+                  "description": "The side's fixed place in the game: 1 or 2."
+                },
+                "homeAway": {
+                  "type": "string",
+                  "enum": [
+                    "HOME",
+                    "AWAY",
+                    "NONE"
+                  ],
+                  "description": "Where the side plays the game's game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says)."
+                },
+                "team": {
+                  "description": "The team really playing on this side; null until it is decided.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "sportEventParticipantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The team's field row in the event: what a pick names."
+                    },
+                    "participantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "shortName": {
+                      "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "seedNumber": {
+                      "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "sportEventParticipantId",
+                    "participantId",
+                    "name",
+                    "shortName",
+                    "seedNumber"
+                  ],
+                  "additionalProperties": false
+                },
+                "score": {
+                  "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "WON",
+                    "LOST",
+                    "TIED"
+                  ],
+                  "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
+                }
+              },
+              "required": [
+                "sideNumber",
+                "homeAway",
+                "team",
+                "score",
+                "outcome"
+              ],
+              "additionalProperties": false,
+              "description": "One side of a game as a week's games show it."
+            },
+            "description": "The game's two sides, side 1 then side 2. A screen bills them from `homeAway`: \"away at home\", or \"vs\" where neither side is home."
+          }
+        },
+        "required": [
+          "sportEventRoundMatchId",
+          "kickoff",
+          "kickoffScheduled",
+          "status",
+          "sides"
+        ],
+        "additionalProperties": false,
+        "description": "One game of a pick'em board's current week (#3140), with its teams and result."
       },
       "RosterPickPreviewRequest": {
         "type": "object",
@@ -56779,6 +57211,10 @@
                   "format": "date-time",
                   "description": "When the game starts: its scheduled time, else its event's start. Its pick locks then."
                 },
+                "kickoffScheduled": {
+                  "type": "boolean",
+                  "description": "Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set."
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -56846,6 +57282,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -56860,9 +57303,29 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
+                      },
+                      "score": {
+                        "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "WON",
+                          "LOST",
+                          "TIED"
+                        ],
+                        "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
                       },
                       "predictedTeam": {
                         "description": "The team the entry's own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team's entry, the real team until the game is revealed.",
@@ -56883,6 +57346,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -56897,6 +57367,7 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
@@ -56939,6 +57410,13 @@
                                 "name": {
                                   "type": "string"
                                 },
+                                "shortName": {
+                                  "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "seedNumber": {
                                   "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                                   "type": [
@@ -56953,6 +57431,7 @@
                                 "sportEventParticipantId",
                                 "participantId",
                                 "name",
+                                "shortName",
                                 "seedNumber"
                               ],
                               "additionalProperties": false,
@@ -56989,6 +57468,8 @@
                       "sideNumber",
                       "homeAway",
                       "team",
+                      "score",
+                      "outcome",
                       "predictedTeam",
                       "predictedFedSeat",
                       "spread",
@@ -57065,6 +57546,7 @@
                 "slot",
                 "isFinal",
                 "kickoff",
+                "kickoffScheduled",
                 "status",
                 "isNeutralSite",
                 "seedGroupId",
@@ -70383,6 +70865,854 @@
         ],
         "additionalProperties": false
       },
+      "ConsequenceContestReachDto": {
+        "type": "object",
+        "properties": {
+          "contests": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many contests."
+          },
+          "leagues": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many leagues those contests are in."
+          }
+        },
+        "required": [
+          "contests",
+          "leagues"
+        ],
+        "additionalProperties": false,
+        "description": "The contests a root admin action reaches and the leagues they are in: counts only."
+      },
+      "SlotStatusMoveConsequenceDto": {
+        "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "toStatus": {
+                "type": "string",
+                "enum": [
+                  "IN_PROGRESS"
+                ]
+              },
+              "startsNow": {
+                "type": "boolean",
+                "description": "Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started."
+              },
+              "goesLive": {
+                "type": "object",
+                "properties": {
+                  "contests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many contests."
+                  },
+                  "leagues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many leagues those contests are in."
+                  }
+                },
+                "required": [
+                  "contests",
+                  "leagues"
+                ],
+                "additionalProperties": false,
+                "description": "The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`."
+              },
+              "eventBecomes": {
+                "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "DRAFT",
+                  "SCHEDULED",
+                  "IN_PROGRESS",
+                  "COMPLETED",
+                  "CANCELLED",
+                  null
+                ]
+              },
+              "undoable": {
+                "type": "boolean",
+                "description": "Whether a root admin can take the action back afterwards."
+              }
+            },
+            "required": [
+              "toStatus",
+              "startsNow",
+              "goesLive",
+              "eventBecomes",
+              "undoable"
+            ],
+            "additionalProperties": false,
+            "description": "Starting the slot by hand."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "toStatus": {
+                "type": "string",
+                "enum": [
+                  "COMPLETED"
+                ]
+              },
+              "resultsFinal": {
+                "type": "boolean",
+                "description": "Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand."
+              },
+              "matches": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The Matches played in the slot."
+              },
+              "matchesNotDecided": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Those of `matches` not decided yet."
+              },
+              "settles": {
+                "type": "object",
+                "properties": {
+                  "contests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many contests."
+                  },
+                  "leagues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many leagues those contests are in."
+                  }
+                },
+                "required": [
+                  "contests",
+                  "leagues"
+                ],
+                "additionalProperties": false,
+                "description": "The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game."
+              },
+              "finishes": {
+                "type": "object",
+                "properties": {
+                  "contests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many contests."
+                  },
+                  "leagues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many leagues those contests are in."
+                  }
+                },
+                "required": [
+                  "contests",
+                  "leagues"
+                ],
+                "additionalProperties": false,
+                "description": "Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed."
+              },
+              "eventBecomes": {
+                "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "DRAFT",
+                  "SCHEDULED",
+                  "IN_PROGRESS",
+                  "COMPLETED",
+                  "CANCELLED",
+                  null
+                ]
+              },
+              "undoable": {
+                "type": "boolean",
+                "description": "Whether a root admin can take the action back afterwards."
+              }
+            },
+            "required": [
+              "toStatus",
+              "resultsFinal",
+              "matches",
+              "matchesNotDecided",
+              "settles",
+              "finishes",
+              "eventBecomes",
+              "undoable"
+            ],
+            "additionalProperties": false,
+            "description": "Completing the slot by hand: its contests settle on its results as they stand."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "toStatus": {
+                "type": "string",
+                "enum": [
+                  "CANCELLED"
+                ]
+              },
+              "settles": {
+                "type": "object",
+                "properties": {
+                  "contests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many contests."
+                  },
+                  "leagues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many leagues those contests are in."
+                  }
+                },
+                "required": [
+                  "contests",
+                  "leagues"
+                ],
+                "additionalProperties": false,
+                "description": "The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game."
+              },
+              "finishes": {
+                "type": "object",
+                "properties": {
+                  "contests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many contests."
+                  },
+                  "leagues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many leagues those contests are in."
+                  }
+                },
+                "required": [
+                  "contests",
+                  "leagues"
+                ],
+                "additionalProperties": false,
+                "description": "Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed."
+              },
+              "eventBecomes": {
+                "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "DRAFT",
+                  "SCHEDULED",
+                  "IN_PROGRESS",
+                  "COMPLETED",
+                  "CANCELLED",
+                  null
+                ]
+              },
+              "undoable": {
+                "type": "boolean",
+                "description": "Whether a root admin can take the action back afterwards."
+              }
+            },
+            "required": [
+              "toStatus",
+              "settles",
+              "finishes",
+              "eventBecomes",
+              "undoable"
+            ],
+            "additionalProperties": false,
+            "description": "Cancelling the slot by hand: it counts for nothing in the contests covering it."
+          }
+        ]
+      },
+      "SlotStatusMovesResponse": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season slot (SportLeagueSeasonSlotDto.id)."
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "toStatus": {
+                      "type": "string",
+                      "enum": [
+                        "IN_PROGRESS"
+                      ]
+                    },
+                    "startsNow": {
+                      "type": "boolean",
+                      "description": "Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started."
+                    },
+                    "goesLive": {
+                      "type": "object",
+                      "properties": {
+                        "contests": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many contests."
+                        },
+                        "leagues": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many leagues those contests are in."
+                        }
+                      },
+                      "required": [
+                        "contests",
+                        "leagues"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`."
+                    },
+                    "eventBecomes": {
+                      "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DRAFT",
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "COMPLETED",
+                        "CANCELLED",
+                        null
+                      ]
+                    },
+                    "undoable": {
+                      "type": "boolean",
+                      "description": "Whether a root admin can take the action back afterwards."
+                    }
+                  },
+                  "required": [
+                    "toStatus",
+                    "startsNow",
+                    "goesLive",
+                    "eventBecomes",
+                    "undoable"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Starting the slot by hand."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "toStatus": {
+                      "type": "string",
+                      "enum": [
+                        "COMPLETED"
+                      ]
+                    },
+                    "resultsFinal": {
+                      "type": "boolean",
+                      "description": "Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand."
+                    },
+                    "matches": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "The Matches played in the slot."
+                    },
+                    "matchesNotDecided": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Those of `matches` not decided yet."
+                    },
+                    "settles": {
+                      "type": "object",
+                      "properties": {
+                        "contests": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many contests."
+                        },
+                        "leagues": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many leagues those contests are in."
+                        }
+                      },
+                      "required": [
+                        "contests",
+                        "leagues"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game."
+                    },
+                    "finishes": {
+                      "type": "object",
+                      "properties": {
+                        "contests": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many contests."
+                        },
+                        "leagues": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many leagues those contests are in."
+                        }
+                      },
+                      "required": [
+                        "contests",
+                        "leagues"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed."
+                    },
+                    "eventBecomes": {
+                      "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DRAFT",
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "COMPLETED",
+                        "CANCELLED",
+                        null
+                      ]
+                    },
+                    "undoable": {
+                      "type": "boolean",
+                      "description": "Whether a root admin can take the action back afterwards."
+                    }
+                  },
+                  "required": [
+                    "toStatus",
+                    "resultsFinal",
+                    "matches",
+                    "matchesNotDecided",
+                    "settles",
+                    "finishes",
+                    "eventBecomes",
+                    "undoable"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Completing the slot by hand: its contests settle on its results as they stand."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "toStatus": {
+                      "type": "string",
+                      "enum": [
+                        "CANCELLED"
+                      ]
+                    },
+                    "settles": {
+                      "type": "object",
+                      "properties": {
+                        "contests": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many contests."
+                        },
+                        "leagues": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many leagues those contests are in."
+                        }
+                      },
+                      "required": [
+                        "contests",
+                        "leagues"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game."
+                    },
+                    "finishes": {
+                      "type": "object",
+                      "properties": {
+                        "contests": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many contests."
+                        },
+                        "leagues": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many leagues those contests are in."
+                        }
+                      },
+                      "required": [
+                        "contests",
+                        "leagues"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed."
+                    },
+                    "eventBecomes": {
+                      "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DRAFT",
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "COMPLETED",
+                        "CANCELLED",
+                        null
+                      ]
+                    },
+                    "undoable": {
+                      "type": "boolean",
+                      "description": "Whether a root admin can take the action back afterwards."
+                    }
+                  },
+                  "required": [
+                    "toStatus",
+                    "settles",
+                    "finishes",
+                    "eventBecomes",
+                    "undoable"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Cancelling the slot by hand: it counts for nothing in the contests covering it."
+                }
+              ]
+            },
+            "description": "One per status a root admin may set the slot to now, in the order of the slot's allowedStatusMoves and naming the same statuses; empty once the slot is COMPLETED or CANCELLED."
+          }
+        },
+        "required": [
+          "seasonSlotId",
+          "moves"
+        ],
+        "additionalProperties": false,
+        "description": "The moves a root admin may make of one of an event's slots, each with what it will do."
+      },
+      "SetSlotStatusResponse": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season slot the move was made on (SportLeagueSeasonSlotDto.id)."
+          },
+          "consequence": {
+            "description": "What the move did, worked out as listEventSlotStatusMoves offered it; null when the slot already had the status, so nothing changed.",
+            "anyOf": [
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "toStatus": {
+                    "type": "string",
+                    "enum": [
+                      "IN_PROGRESS"
+                    ]
+                  },
+                  "startsNow": {
+                    "type": "boolean",
+                    "description": "Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started."
+                  },
+                  "goesLive": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`."
+                  },
+                  "eventBecomes": {
+                    "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "DRAFT",
+                      "SCHEDULED",
+                      "IN_PROGRESS",
+                      "COMPLETED",
+                      "CANCELLED",
+                      null
+                    ]
+                  },
+                  "undoable": {
+                    "type": "boolean",
+                    "description": "Whether a root admin can take the action back afterwards."
+                  }
+                },
+                "required": [
+                  "toStatus",
+                  "startsNow",
+                  "goesLive",
+                  "eventBecomes",
+                  "undoable"
+                ],
+                "additionalProperties": false,
+                "description": "Starting the slot by hand."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "toStatus": {
+                    "type": "string",
+                    "enum": [
+                      "COMPLETED"
+                    ]
+                  },
+                  "resultsFinal": {
+                    "type": "boolean",
+                    "description": "Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand."
+                  },
+                  "matches": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The Matches played in the slot."
+                  },
+                  "matchesNotDecided": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Those of `matches` not decided yet."
+                  },
+                  "settles": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game."
+                  },
+                  "finishes": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed."
+                  },
+                  "eventBecomes": {
+                    "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "DRAFT",
+                      "SCHEDULED",
+                      "IN_PROGRESS",
+                      "COMPLETED",
+                      "CANCELLED",
+                      null
+                    ]
+                  },
+                  "undoable": {
+                    "type": "boolean",
+                    "description": "Whether a root admin can take the action back afterwards."
+                  }
+                },
+                "required": [
+                  "toStatus",
+                  "resultsFinal",
+                  "matches",
+                  "matchesNotDecided",
+                  "settles",
+                  "finishes",
+                  "eventBecomes",
+                  "undoable"
+                ],
+                "additionalProperties": false,
+                "description": "Completing the slot by hand: its contests settle on its results as they stand."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "toStatus": {
+                    "type": "string",
+                    "enum": [
+                      "CANCELLED"
+                    ]
+                  },
+                  "settles": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game."
+                  },
+                  "finishes": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed."
+                  },
+                  "eventBecomes": {
+                    "description": "The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "DRAFT",
+                      "SCHEDULED",
+                      "IN_PROGRESS",
+                      "COMPLETED",
+                      "CANCELLED",
+                      null
+                    ]
+                  },
+                  "undoable": {
+                    "type": "boolean",
+                    "description": "Whether a root admin can take the action back afterwards."
+                  }
+                },
+                "required": [
+                  "toStatus",
+                  "settles",
+                  "finishes",
+                  "eventBecomes",
+                  "undoable"
+                ],
+                "additionalProperties": false,
+                "description": "Cancelling the slot by hand: it counts for nothing in the contests covering it."
+              }
+            ]
+          }
+        },
+        "required": [
+          "seasonSlotId",
+          "consequence"
+        ],
+        "additionalProperties": false,
+        "description": "What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent."
+      },
       "SlotResettleResponse": {
         "type": "object",
         "properties": {
@@ -72021,6 +73351,10 @@
             ],
             "additionalProperties": false
           },
+          "needsAction": {
+            "type": "boolean",
+            "description": "Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind \"show\"; countProviderSyncFindings counts these."
+          },
           "actions": {
             "type": "array",
             "items": {
@@ -72068,6 +73402,7 @@
           "seenCount",
           "statusChangedAt",
           "statusChangedBy",
+          "needsAction",
           "actions"
         ],
         "additionalProperties": false,
@@ -72741,6 +74076,10 @@
                   ],
                   "additionalProperties": false
                 },
+                "needsAction": {
+                  "type": "boolean",
+                  "description": "Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind \"show\"; countProviderSyncFindings counts these."
+                },
                 "actions": {
                   "type": "array",
                   "items": {
@@ -72788,6 +74127,7 @@
                 "seenCount",
                 "statusChangedAt",
                 "statusChangedBy",
+                "needsAction",
                 "actions"
               ],
               "additionalProperties": false,
@@ -72799,7 +74139,7 @@
           "findings"
         ],
         "additionalProperties": false,
-        "description": "Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept."
+        "description": "Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept."
       },
       "ProviderSyncFindingResponse": {
         "type": "object",
@@ -73314,6 +74654,10 @@
                 ],
                 "additionalProperties": false
               },
+              "needsAction": {
+                "type": "boolean",
+                "description": "Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind \"show\"; countProviderSyncFindings counts these."
+              },
               "actions": {
                 "type": "array",
                 "items": {
@@ -73361,6 +74705,7 @@
               "seenCount",
               "statusChangedAt",
               "statusChangedBy",
+              "needsAction",
               "actions"
             ],
             "additionalProperties": false,
@@ -73372,6 +74717,22 @@
         ],
         "additionalProperties": false,
         "description": "One sync finding."
+      },
+      "ProviderSyncFindingCountsResponse": {
+        "type": "object",
+        "properties": {
+          "needsAction": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many findings need a root admin's action now, across every sport league: those listProviderSyncFindings marks needsAction."
+          }
+        },
+        "required": [
+          "needsAction"
+        ],
+        "additionalProperties": false,
+        "description": "The Findings menu's count (#3308)."
       },
       "ChangeProviderSyncFindingStatusRequest": {
         "type": "object",
@@ -74104,6 +75465,10 @@
                   ],
                   "additionalProperties": false
                 },
+                "needsAction": {
+                  "type": "boolean",
+                  "description": "Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind \"show\"; countProviderSyncFindings counts these."
+                },
                 "actions": {
                   "type": "array",
                   "items": {
@@ -74151,6 +75516,7 @@
                 "seenCount",
                 "statusChangedAt",
                 "statusChangedBy",
+                "needsAction",
                 "actions"
               ],
               "additionalProperties": false,
@@ -74783,6 +76149,10 @@
                       ],
                       "additionalProperties": false
                     },
+                    "needsAction": {
+                      "type": "boolean",
+                      "description": "Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind \"show\"; countProviderSyncFindings counts these."
+                    },
                     "actions": {
                       "type": "array",
                       "items": {
@@ -74830,6 +76200,7 @@
                     "seenCount",
                     "statusChangedAt",
                     "statusChangedBy",
+                    "needsAction",
                     "actions"
                   ],
                   "additionalProperties": false,
@@ -80984,6 +82355,10 @@
                 "additionalProperties": false,
                 "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
               },
+              "byeCountsAsWin": {
+                "type": "boolean",
+                "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+              },
               "tiebreaker": {
                 "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                 "type": [
@@ -81038,6 +82413,7 @@
               "fixedEntryLimit",
               "scoring",
               "scoringBounds",
+              "byeCountsAsWin",
               "tiebreaker"
             ],
             "additionalProperties": false,
@@ -82245,6 +83621,10 @@
                       "additionalProperties": false,
                       "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                     },
+                    "byeCountsAsWin": {
+                      "type": "boolean",
+                      "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                    },
                     "tiebreaker": {
                       "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                       "type": [
@@ -82299,6 +83679,7 @@
                     "fixedEntryLimit",
                     "scoring",
                     "scoringBounds",
+                    "byeCountsAsWin",
                     "tiebreaker"
                   ],
                   "additionalProperties": false,
@@ -83530,6 +84911,10 @@
                           "additionalProperties": false,
                           "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                         },
+                        "byeCountsAsWin": {
+                          "type": "boolean",
+                          "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                        },
                         "tiebreaker": {
                           "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                           "type": [
@@ -83584,6 +84969,7 @@
                         "fixedEntryLimit",
                         "scoring",
                         "scoringBounds",
+                        "byeCountsAsWin",
                         "tiebreaker"
                       ],
                       "additionalProperties": false,
@@ -84816,6 +86202,10 @@
                           "additionalProperties": false,
                           "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                         },
+                        "byeCountsAsWin": {
+                          "type": "boolean",
+                          "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                        },
                         "tiebreaker": {
                           "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                           "type": [
@@ -84870,6 +86260,7 @@
                         "fixedEntryLimit",
                         "scoring",
                         "scoringBounds",
+                        "byeCountsAsWin",
                         "tiebreaker"
                       ],
                       "additionalProperties": false,
@@ -86148,6 +87539,10 @@
                             "additionalProperties": false,
                             "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                           },
+                          "byeCountsAsWin": {
+                            "type": "boolean",
+                            "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                          },
                           "tiebreaker": {
                             "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                             "type": [
@@ -86202,6 +87597,7 @@
                           "fixedEntryLimit",
                           "scoring",
                           "scoringBounds",
+                          "byeCountsAsWin",
                           "tiebreaker"
                         ],
                         "additionalProperties": false,
@@ -101162,6 +102558,21 @@
         "additionalProperties": false,
         "description": "What an action on an override did."
       },
+      "UpcomingStartsQuery": {
+        "type": "object",
+        "properties": {
+          "horizon": {
+            "description": "How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch's own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS.",
+            "type": "string",
+            "enum": [
+              "NEXT_2_DAYS",
+              "NEXT_7_DAYS"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "How far ahead Starting soon reads."
+      },
       "UpcomingStartsResponse": {
         "type": "object",
         "properties": {
@@ -101169,6 +102580,14 @@
             "type": "string",
             "format": "date-time",
             "description": "The moment every row was judged at."
+          },
+          "horizon": {
+            "type": "string",
+            "enum": [
+              "NEXT_2_DAYS",
+              "NEXT_7_DAYS"
+            ],
+            "description": "The horizon read: the one asked for, or NEXT_2_DAYS."
           },
           "window": {
             "type": "object",
@@ -101189,7 +102608,7 @@
               "to"
             ],
             "additionalProperties": false,
-            "description": "The posted starts listed: from 12 hours before asOf to 48 hours after it. A row holding an open start finding is listed whatever its start."
+            "description": "The posted starts listed: from 12 hours before asOf to the end of the horizon (48 hours after it, or 7 days for NEXT_7_DAYS). A row holding an open start finding is listed whatever its start."
           },
           "slots": {
             "type": "array",
@@ -101758,6 +103177,7 @@
         },
         "required": [
           "asOf",
+          "horizon",
           "window",
           "slots"
         ],
@@ -117169,6 +118589,105 @@
         }
       }
     },
+    "/api/v1/events/{eventId}/slots/{seasonSlotId}/status-moves": {
+      "get": {
+        "operationId": "listEventSlotStatusMoves",
+        "summary": "List a slot's status moves, each with what it will do",
+        "tags": [
+          "Events"
+        ],
+        "description": "The statuses a root admin may set one of the event's slots to now (setEventSlotStatus), each with its consequence, for the confirm (#3300): the contests it takes live or settles and the leagues they are in, those that go Final and whose leagues are emailed, the status the event takes, and whether it can be undone. The same statuses as the slot's allowedStatusMoves, in the same order; none once the slot is COMPLETED or CANCELLED. setEventSlotStatus answers the same consequence for the move it made, worked out by the same function. Counts only, a fixed number of reads however many contests cover the slot. Changes nothing, and grants nothing: the move checks again when it writes. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "The moves a root admin may make of one of an event's slots, each with what it will do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotStatusMovesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{eventId}/slots/{seasonSlotId}/status": {
       "post": {
         "operationId": "setEventSlotStatus",
@@ -117176,7 +118695,7 @@
         "tags": [
           "Events"
         ],
-        "description": "A root admin starts, completes or cancels one of the event's slots by hand (#2013), on a synced or a test event alike: to one of the slot's allowedStatusMoves. The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event's status refresh and its contests going live. The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft), and the answer is the event. A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "A root admin starts, completes or cancels one of the event's slots by hand (#2013), on a synced or a test event alike: to one of the slot's allowedStatusMoves. The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event's status refresh and its contests going live. The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft). The answer is what the move did, the consequence listEventSlotStatusMoves offered for it (#3300); the event as it stands after is read through getEvent. A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -117216,11 +118735,11 @@
         },
         "responses": {
           "200": {
-            "description": "One sport event.",
+            "description": "What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SportEventResponse"
+                  "$ref": "#/components/schemas/SetSlotStatusResponse"
                 }
               }
             }
@@ -123586,7 +125105,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "Every sync finding kept, most recently seen first, each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Every sync finding kept, errors first, then warnings, then information only, each most recently seen first (#3308), each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "x-roles": [
           "ROOT_ADMIN"
         ],
@@ -123596,11 +125115,70 @@
         },
         "responses": {
           "200": {
-            "description": "Every finding kept, most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.",
+            "description": "Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProviderSyncFindingListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingestion/sync-findings/counts": {
+      "get": {
+        "operationId": "countProviderSyncFindings",
+        "summary": "Count sync findings that need an action",
+        "tags": [
+          "Ingestion"
+        ],
+        "description": "The Findings menu's count (#3308): how many findings need a root admin's action now across every sport league, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING). One count. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "The Findings menu's count (#3308).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSyncFindingCountsResponse"
                 }
               }
             }
@@ -124756,7 +126334,22 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "Every Season slot of a synced league whose posted start is from 12 hours ago to 48 hours ahead, and every Game whose own kickoff is, grouped under its slot; plus every slot or Game holding an open start finding (START_TIME_MISSING, GAME_KICKOFF_MISSING, SLOT_GAMES_NOT_PLACED_AT_START) at any age (#3065). Each row carries where it stands against its posted start (watchState) and the actions it offers, both decided here. Test slots are left out. Never paged. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Every Season slot of a synced league whose posted start is from 12 hours ago to the end of the horizon (48 hours ahead, or 7 days for horizon NEXT_7_DAYS, #3308), and every Game whose own kickoff is, grouped under its slot; plus every slot or Game holding an open start finding (START_TIME_MISSING, GAME_KICKOFF_MISSING, SLOT_GAMES_NOT_PLACED_AT_START) at any age (#3065). Each row carries where it stands against its posted start (watchState) and the actions it offers, both decided here. Test slots are left out. Never paged. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NEXT_2_DAYS",
+                "NEXT_7_DAYS"
+              ]
+            },
+            "in": "query",
+            "name": "horizon",
+            "required": false,
+            "description": "How far ahead to read posted starts (#3308): NEXT_2_DAYS (48 hours, the watch's own horizon) or NEXT_7_DAYS. Omitted: NEXT_2_DAYS."
+          }
+        ],
         "x-roles": [
           "ROOT_ADMIN"
         ],
@@ -124771,6 +126364,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpcomingStartsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }

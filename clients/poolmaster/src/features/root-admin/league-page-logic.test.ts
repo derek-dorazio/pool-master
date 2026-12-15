@@ -138,7 +138,12 @@ describe('sync row text', () => {
   });
 
   it('says whether the webhook or the ingestion schedule drives a sync', () => {
-    expect(syncModeText({ mode: 'SCHEDULE' })).toBe('Runs on the ingestion schedule');
-    expect(syncModeText({ mode: 'WEBHOOK' })).toBe('Follows the webhook, with a poll while an event is live');
+    expect(syncModeText({ mode: 'SCHEDULE', offReason: null })).toBe('Runs on the ingestion schedule');
+    expect(syncModeText({ mode: 'WEBHOOK', offReason: null })).toBe('Follows the webhook, with a poll while an event is live');
+  });
+
+  it('says an off sync is off and why, as the API answers it, never that a schedule runs it', () => {
+    expect(syncModeText({ mode: 'SCHEDULE', offReason: 'NO_PROVIDER' })).toBe('Off: no provider');
+    expect(syncModeText({ mode: 'SCHEDULE', offReason: 'LEAGUE_OFF' })).toBe('Off: the sport league is off');
   });
 });

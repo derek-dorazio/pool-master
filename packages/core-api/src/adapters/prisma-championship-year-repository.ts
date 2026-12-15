@@ -3,10 +3,29 @@
  * and what the hourly year check reads to settle them.
  */
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
-import { ChampionshipYearStatus, type ChampionshipYearSeasonSlots, ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import {
+  CHAMPIONSHIP_YEAR_INITIAL_STATUS,
+  ChampionshipYearStatus,
+  type ChampionshipYearSeasonSlots,
+  type ChampionshipYearStatusMove,
+  ContestStatus,
+  SeasonSlotStatus,
+} from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
+
+/** The daily check's one move: an OPEN year is settled. */
+const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> = { from: [ChampionshipYearStatus.OPEN], to: ChampionshipYearStatus.SETTLED };
+
+/**
+ * Creates the championship year's row, OPEN, unless it has one (#2666, #3160): the season
+ * repository calls it with the first Season that names the year, in the same transaction. This
+ * file is the one writer of `ChampionshipYear` rows.
+ */
+export function ensureChampionshipYear(db: PrismaClient | Prisma.TransactionClient, year: number): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.championshipYear.createMany({ data: [{ id: year, status: CHAMPIONSHIP_YEAR_INITIAL_STATUS }], skipDuplicates: true });
+}
 
 /** A Season with no counted slot: nothing to play, so nothing to date. */
 const NO_SLOTS = { _count: { _all: 0, endsAt: 0 }, _max: { endsAt: null } } as const;
@@ -97,9 +116,17 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
   }
 
   async settle(year: number, settledAt: Date): Promise<boolean> {
+    return this.moveStatus(year, SETTLE, { settledAt });
+  }
+
+  /**
+   * The one writer of `ChampionshipYear.status` (#3160): a declared move, while the year still has
+   * a status the move starts from, with the columns that go with it. Answers whether it moved.
+   */
+  private async moveStatus(year: number, move: ChampionshipYearStatusMove, riders: { settledAt: Date }): Promise<boolean> {
     const { count } = await this.prisma.championshipYear.updateMany({
-      where: { id: year, status: ChampionshipYearStatus.OPEN },
-      data: { status: ChampionshipYearStatus.SETTLED, settledAt },
+      where: { id: year, status: { in: [...move.from] } },
+      data: { status: move.to, ...riders },
     });
     return count === 1;
   }

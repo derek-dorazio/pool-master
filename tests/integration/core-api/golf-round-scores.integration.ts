@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
@@ -6,14 +7,13 @@ import {
   cleanupTestData,
   createTestUser,
   getApp,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
   drainBackgroundJobs,
   integrationBackgroundJobs, integrationSlotStatuses, integrationSportEventServices, integrationSyncFindings, integrationAdapters } from '../helpers';
-import { ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -352,7 +352,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [1, 2, 3, 4].map((round) => update('ext-rory', round)).concat(update('ext-rory', 5), update('ext-jordan', 1, 19)),
-    }, { now: () => new Date(), prisma, ports: integrationAdapters(prisma), providerId: 'balldontlie', domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() });
+    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: 'balldontlie', domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() });
 
     expect(result).toMatchObject({ updatesReturned: 6, updatesPersisted: 4, updatesSkipped: 2 });
     const roundNumbers = (await prisma.sportEventRound.findMany({ where: { sportEventId: event.id } })).map((round) => round.roundNumber).sort((left, right) => left - right);
@@ -403,7 +403,7 @@ describe('Golf round scores — a live sync writes only what changed', () => {
         { participantExternalId: 'ext-rory', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null },
         { participantExternalId: 'ext-jordan', round: 1, strokes: 36 + jordanToPar, scoreToPar: jordanToPar, thru: 9, status: null },
       ],
-    }, { now: () => new Date(), prisma, ports: integrationAdapters(prisma), providerId: 'balldontlie', domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() });
+    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: 'balldontlie', domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() });
     const stamps = async (): Promise<Record<string, Array<string | undefined>>> => {
       const byEntry: Record<string, Array<string | undefined>> = {};
       for (const { sep } of [rory, jordan]) {
@@ -472,7 +472,7 @@ describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () 
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],
-    }, { now: () => new Date(), prisma: getAppPrisma(), ports: integrationAdapters(), providerId: 'balldontlie', domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings() });
+    }, { now: () => new Date(), ports: integrationAdapters(), providerId: 'balldontlie', domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings() });
 
     await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id).dedupeKey } })).resolves.toBe(1);
   });
@@ -581,5 +581,37 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
     await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 });
 
     await expect(raisedFindings(event.id)).resolves.toEqual([]);
+  });
+});
+
+describe('SportEventRepository', () => {
+  describe('findLiveScoreTarget', () => {
+    it('reads the event\'s status, end, league, sport and scoring family, its fed field, then SEATS once its competition is seats-fed, and null for an unknown event', async () => {
+      const prisma = getPrisma();
+      const { event } = await createField('Live Score Target');
+      const sportEvents = integrationAdapters().sportEvents;
+      const { sportLeagueSeason } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeason: { select: { sportLeagueId: true } } } });
+
+      await expect(sportEvents.findLiveScoreTarget(event.id)).resolves.toEqual({
+        id: event.id,
+        status: SportEventStatus.IN_PROGRESS,
+        endDate: null,
+        syncCorrectionHours: null,
+        sportLeagueId: sportLeagueSeason.sportLeagueId,
+        sport: Sport.GOLF,
+        scoringFamily: ScoringFamily.STROKE_PLAY,
+        fieldSource: CompetitionFieldSource.FEED,
+      });
+
+      const { slots: [slot] } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { id: true, fieldSource: true } } } } } } } } } });
+      const { competition } = expectDefined(slot).seasonSlot.definition;
+      await prisma.sportLeagueCompetition.update({ where: { id: competition.id }, data: { fieldSource: CompetitionFieldSource.SEATS } });
+      try {
+        await expect(sportEvents.findLiveScoreTarget(event.id)).resolves.toMatchObject({ fieldSource: CompetitionFieldSource.SEATS });
+      } finally {
+        await prisma.sportLeagueCompetition.update({ where: { id: competition.id }, data: { fieldSource: competition.fieldSource } });
+      }
+      await expect(sportEvents.findLiveScoreTarget(randomUUID())).resolves.toBeNull();
+    });
   });
 });
