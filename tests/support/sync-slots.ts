@@ -100,7 +100,11 @@ async function nextOrderIndex(prisma: Db, sportLeagueId: string, phase: 'POSTSEA
  * in each of `seasonIds` and listed by an active contest template: what a league has before its
  * definitions are mapped to a provider's values. Answers the definition's id and key.
  */
-export async function unmappedSlotFor(prisma: Db, input: { sportLeagueId: string; seasonIds: readonly string[] }): Promise<{ definitionId: string; key: string }> {
+export async function unmappedSlotFor(
+  prisma: Db,
+  /** `weekNumber` makes it a WEEK definition of that week, as `syncSlotsFor` does; by default a TOURNAMENT. */
+  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number },
+): Promise<{ definitionId: string; key: string }> {
   const { definitionId } = await slotDefinitionFor(prisma, { ...input, mapping: null });
   const { key } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true } });
   return { definitionId, key };

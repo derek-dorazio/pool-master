@@ -7,6 +7,7 @@ import {
   loadProviderDocument,
   releaseEvent,
   updateSportLeague,
+  writeSportLeagueProviderIdentityMappings,
   type Client,
 } from '@poolmaster/contract/sdk';
 import { ProviderLeagueResponseSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
@@ -19,8 +20,8 @@ import { expectDefined } from '../support/expect-defined';
 import type { EventWire } from '../support/provider-documents';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { setProviderCatalogFromRows } from '../support/provider-catalog';
-import { reg, vendor } from '../support/provider-places';
-import { syncSlotsFor } from '../support/sync-slots';
+import { vendor } from '../support/provider-places';
+import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
 
@@ -106,6 +107,16 @@ async function leagueSyncedFromDocuments(client: Client, sport: Sport, providerS
 }
 
 /**
+ * Maps the league's definitions to the provider's values as a root admin does for a provider that
+ * names our keys: the identity mapping action, which answers how many slot rows it added.
+ */
+async function mapDefinitions(client: Client, sportLeagueId: string): Promise<number> {
+  const mapped = await writeSportLeagueProviderIdentityMappings({ throwOnError: false, client, path: { sportLeagueId } });
+  expect([mapped.response?.status, mapped.error]).toEqual([200, undefined]);
+  return expectDefined(mapped.data, 'the identity mapping action\'s answer').added.slots;
+}
+
+/**
  * Loads a document as the root admin and waits for the syncs it queued and for every job those
  * queue for the league's events in turn (an event's games and tiers follow its field). Answers how
  * many syncs the load queued.
@@ -162,13 +173,15 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     await setProviderCatalogFromRows(database);
     const admin = await rootAdmin();
     const providerSeasonId = `season-${RUN}`;
-    const { league, seasonId, providerLeagueCode, sportLeagueProviderMappingId } = await leagueSyncedFromDocuments(admin.client, Sport.GOLF, providerSeasonId);
+    const { league, seasonId, providerLeagueCode } = await leagueSyncedFromDocuments(admin.client, Sport.GOLF, providerSeasonId);
     const externalId = `open-${randomUUID().slice(0, 8)}`;
-    await syncSlotsFor(database, { sportLeagueId: league.id, sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [seasonId] });
+    // The tournament's slot is mapped by the identity action, so the document names its place by the slot's own key.
+    const slot = await unmappedSlotFor(database, { sportLeagueId: league.id, seasonIds: [seasonId] });
+    expect(await mapDefinitions(admin.client, league.id)).toBe(1);
     const startDate = new Date(Date.now() + 10 * DAY).toISOString();
     const endDate = new Date(Date.now() + 13 * DAY).toISOString();
     const source = { providerCode: 'POOLMASTER', providerLeagueCode, shapeVersion: 1 } as const;
-    const theOpen: EventWire = { idKind: 'EVENT', externalId, name: `The Open ${RUN}`, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }] };
+    const theOpen: EventWire = { idKind: 'EVENT', externalId, name: `The Open ${RUN}`, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(slot.key), startsAt: startDate, endsAt: endDate }] };
     const eventsDocument: ProviderDocumentWire = { ...source, kind: 'EVENTS', providerSeasonId, events: [theOpen] };
     const fieldDocument: ProviderDocumentWire = {
       ...source, kind: 'FIELD', eventReadId: externalId,
@@ -221,13 +234,14 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     await setProviderCatalogFromRows(database);
     const admin = await rootAdmin();
     const providerSeasonId = `slate-${RUN}`;
-    const { league, seasonId, providerLeagueCode, sportLeagueProviderMappingId } = await leagueSyncedFromDocuments(admin.client, Sport.FOOTBALL, providerSeasonId);
-    // Two regular-season weeks, each an event of its own, placed by the provider's week number.
-    for (const week of [1, 2]) await syncSlotsFor(database, { sportLeagueId: league.id, sportLeagueProviderMappingId, place: reg(week), seasonIds: [seasonId], weekNumber: week });
+    const { league, seasonId, providerLeagueCode } = await leagueSyncedFromDocuments(admin.client, Sport.FOOTBALL, providerSeasonId);
+    // Two regular-season weeks, each an event of its own, mapped by the identity action: the documents name each week's place by its slot's own key.
+    const [slotOne, slotTwo] = [await unmappedSlotFor(database, { sportLeagueId: league.id, seasonIds: [seasonId], weekNumber: 1 }), await unmappedSlotFor(database, { sportLeagueId: league.id, seasonIds: [seasonId], weekNumber: 2 })];
+    expect(await mapDefinitions(admin.client, league.id)).toBe(2);
     await database.sportLeagueCompetition.updateMany({ where: { sportLeagueId: league.id }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
     const at = (days: number, hours = 0) => new Date(Date.now() + days * DAY + hours * 60 * 60 * 1000).toISOString();
-    const weekOne = { place: reg(1), startsAt: at(10), endsAt: at(10, 4) };
-    const weekTwo = { place: reg(2), startsAt: at(17), endsAt: at(17, 4) };
+    const weekOne = { place: vendor(slotOne.key), startsAt: at(10), endsAt: at(10, 4) };
+    const weekTwo = { place: vendor(slotTwo.key), startsAt: at(17), endsAt: at(17, 4) };
     // Ten teams: eight play week one's four games, enough to fill the tiers a release asks for, and two play week two's one.
     const teams = Array.from({ length: 10 }, (_, index) => ({ externalId: `t-${String(index).padStart(2, '0')}`, name: `Team ${String(index).padStart(2, '0')} ${RUN}`, abbreviation: `T${String(index).padStart(2, '0')}`, ranking: index + 1 }));
     const slate: EventWire = { idKind: 'SEASON_SLATE', externalId: providerSeasonId, startDate: weekOne.startsAt, endDate: weekTwo.endsAt, providerSlots: [weekOne, weekTwo], teams: teams.map((team) => team.externalId) };
