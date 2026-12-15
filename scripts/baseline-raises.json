@@ -1328,12 +1328,6 @@
       "reason": "renamed by #2192 from its SelectionType name, which goes to 0"
     },
     {
-      "file": "scripts/web-shared-imports-baseline.json",
-      "key": "sportAllowsContestType",
-      "now": 1,
-      "reason": "renamed by #2192 from its SelectionType name, which goes to 0"
-    },
-    {
       "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/profiles.dto.ts",
       "now": 10,

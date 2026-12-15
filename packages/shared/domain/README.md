@@ -118,7 +118,7 @@ are covered by the `sports/` row, not one row each.
 | What a system email is about, and who it is to, as the outbox keys it (#2418) | `email-subject.ts` | `EmailSubject` passed to `EmailService.send` as `about`; `emailRecipientKey`, never a caller's own recipient string; `NO_EMAIL_SUBJECT` only for an email never refused as a repeat |
 | Event pages: the row, its offers and next slot | `event-pages.ts` | the path is `buildEventPagePath` in `packages/contract/event-page-address.ts`, from the three stored segments |
 | Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE` |
-| A time zone's wall clock (date, time, offset) at an instant | `calendar-weeks.ts` | `wallClock`, `wallClockDate`, `calendarDayIn`; the API's overnight-email day and digest Monday read them (#2638). The web's date-and-time box keeps its own: the web may not import shared-domain helpers (`rules:check:web-shared-imports`) |
+| A time zone's wall clock (date, time, offset) at an instant | `calendar-weeks.ts` | `wallClock`, `wallClockDate`, `calendarDayIn`; the API's overnight-email day and digest Monday read them (#2638). The web's date-and-time box keeps its own: the web imports only the contract (`rules/architecture-rules.md` §5 *The contract package*) |
 | A contest the league has running (Open or Live), or not yet final | `contest-status.ts` | `ACTIVE_LEAGUE_CONTEST_STATUSES`, `UNFINISHED_CONTEST_STATUSES`; slot and event sets `NOT_OVER_SEASON_SLOT_STATUSES` (`slot-status.ts`); a decided Match `DECIDED_MATCH_STATUSES` (`match-status.ts`) |
 | The product's name | `packages/contract/brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |

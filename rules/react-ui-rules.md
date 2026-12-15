@@ -49,7 +49,10 @@ belong is [`testing-rules.md`](testing-rules.md) §1B *Forbidden Application-Cod
 
 ### Primary Rule
 
-Frontend application code must use the shared generated `hey-api` client from `@/lib/api`.
+Import the SDK, enums and display strings from `@poolmaster/contract` (the SDK through
+`@/lib/api`); nothing else exists to import. Lint refuses `@poolmaster/shared`, the API, an
+undeclared package and a relative path into another package (`architecture-rules.md` §5 *The
+contract package*).
 
 Examples:
 
@@ -652,9 +655,10 @@ accumulate.
 
 ## 6. Generated Client Rules
 
-The shared generated client is part of the architecture, not an optional helper.
+Import the SDK, enums and display strings from `@poolmaster/contract`; nothing else exists to
+import. The SDK's functions and types come through `@/lib/api` (the logger's network sink alone
+imports `@poolmaster/contract/sdk` itself, since `@/lib/api` logs through it).
 
-- Import generated SDK functions/types through the app-local API module (`@/lib/api`) unless there is a strong reason to import directly from `@poolmaster/contract/sdk`.
 - Never edit generated files directly.
 - After backend contract changes, expect generated method names/types to change and update callers accordingly.
 - Remove legacy workarounds as the generated contract improves.
