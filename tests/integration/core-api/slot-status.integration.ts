@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import type { MatchStatusWrite } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, ContestType, HomeAway, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, HomeAway, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotWindowStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
@@ -10,8 +10,8 @@ import {
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
-import { moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus, updateGamesWhere, updateMatchesWhere } from '../../../packages/core-api/src/adapters/match-status';
-import { moveSeasonSlotStatus, updateSeasonSlotsWhere } from '../../../packages/core-api/src/adapters/season-slot-status';
+import { moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus, updateGamesWhere, updateMatchesWhere, updateSideResultsWhere } from '../../../packages/core-api/src/adapters/match-status';
+import { moveSeasonSlotStatus, moveSlotWindowStatus, updateSeasonSlotsWhere, writeSlotWindow } from '../../../packages/core-api/src/adapters/season-slot-status';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { linkTestSlot, uniqueTestSlotLabel } from '../../support/test-slots';
@@ -479,6 +479,39 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
 
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: mine.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual({ status: before.status, endsAt: LATER });
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: other.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual(before);
+  });
+
+  it('[leaves-others] moveSlotWindowStatus confirms the guessed windows of the slots named, leaving another slot\'s guessed window and a window set confirmed', async () => {
+    const mine = await week(1);
+    const other = await week(1);
+    const set = await week(1);
+    const window = (status: SlotWindowStatus) => ({ startsAt: KICKOFF, endsAt: LATER, status });
+    await getAppPrisma().$transaction([
+      writeSlotWindow(getAppPrisma(), mine.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
+      writeSlotWindow(getAppPrisma(), other.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
+      writeSlotWindow(getAppPrisma(), set.seasonSlotId, window(SlotWindowStatus.CONFIRMED)),
+    ]);
+
+    const { count } = await moveSlotWindowStatus(getAppPrisma(), [mine.seasonSlotId, set.seasonSlotId], { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED });
+
+    expect(count).toBe(1);
+    const rows = await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [mine.seasonSlotId, other.seasonSlotId, set.seasonSlotId] } }, select: { id: true, windowStatus: true } });
+    expect(new Map(rows.map((row) => [row.id, row.windowStatus]))).toEqual(new Map([
+      [mine.seasonSlotId, SlotWindowStatus.CONFIRMED],
+      [other.seasonSlotId, SlotWindowStatus.TENTATIVE],
+      [set.seasonSlotId, SlotWindowStatus.CONFIRMED],
+    ]));
+  });
+
+  it('[leaves-others] updateSideResultsWhere writes the side results its filter matches, leaving another event\'s', async () => {
+    const mine = await week(1);
+    const other = await week(1);
+
+    await updateSideResultsWhere(getAppPrisma(), { sportEventRoundMatchId: { in: mine.matchIds } }, { score: 7 });
+
+    const rows = await getPrisma().sportEventRoundMatchGameSideResult.findMany({ where: { sportEventRoundMatchId: { in: [...mine.matchIds, ...other.matchIds] } }, select: { sportEventRoundMatchId: true, score: true } });
+    expect(rows.filter((row) => new Set<string>(mine.matchIds).has(row.sportEventRoundMatchId)).map((row) => row.score)).toEqual([7, 7]);
+    expect(rows.filter((row) => new Set<string>(other.matchIds).has(row.sportEventRoundMatchId)).map((row) => row.score)).toEqual([null, null]);
   });
 });
 

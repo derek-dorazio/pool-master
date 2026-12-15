@@ -15,6 +15,7 @@ import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
+import { createFieldRows, createFieldRowsAndReturn, updateFieldRow, updateFieldRowsWhere } from './sport-event-participant-status';
 import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, readSeasonDateWindow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
@@ -1442,9 +1443,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   async createMany(sportEventId: string, rows: readonly SportEventParticipantCreate[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    const create = this.prisma.sportEventParticipant.createMany({
-      data: rows.map((row) => ({ sportEventId, participantId: row.participantId, ...fieldPatch(row) })),
-    });
+    const create = createFieldRows(this.prisma, rows.map((row) => ({ sportEventId, participantId: row.participantId, ...fieldPatch(row) })));
     await forgettingFieldRows(async () => {
       await (jobs.length === 0 ? create : this.prisma.$transaction([create, backgroundJobsInsert(this.prisma, jobs)]));
     });
@@ -1476,8 +1475,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       }]));
     await forgettingFieldRows(() => this.prisma.$transaction(async (tx) => {
       const groups = [...idsByPatch.values()];
-      // poolmaster-allow-query-in-loop: one updateMany per distinct patch; rows given the same values share one (waits on #2836)
-      const results = await Promise.all(groups.map(({ data, ids }) => tx.sportEventParticipant.updateMany({ where: { id: { in: ids } }, data })));
+      // One updateMany per distinct patch; rows given the same values share one (waits on #2836).
+      const results = await Promise.all(groups.map(({ data, ids }) => updateFieldRowsWhere(tx, { id: { in: ids } }, data)));
       // An update of a missing row fails, as one update per row would, so none of the save stands.
       if (results.some((result, index) => result.count !== new Set(groups[index].ids).size)) {
         throw new Error('A field row to update does not exist.');
@@ -1550,8 +1549,9 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   /**
-   * Unguarded: a field row's status is the feed's: a row the feed no longer lists is WITHDRAWN
-   * whatever it was, and a listed one takes the feed's status.
+   * A field row's status is the feed's, whatever it was: a row the feed no longer lists is
+   * WITHDRAWN and a listed one takes the feed's status (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES` is
+   * any to any). The rows are written by their owner, `sport-event-participant-status`.
    */
   async writeFedField(write: FedFieldWrite, jobs: readonly BackgroundJobRequest[]): Promise<Map<string, string>> {
     const { sportEventId } = write;
@@ -1560,19 +1560,17 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       return new Map();
     }
     return forgettingFieldRows(async () => {
-      const created = write.created.length === 0 ? [] : await this.prisma.sportEventParticipant.createManyAndReturn({
-        data: write.created.map(({ participantId, values }) => ({ sportEventId, participantId, ...values })),
-        select: { id: true, participantId: true },
-      });
+      const created = write.created.length === 0 ? [] : await createFieldRowsAndReturn(
+        this.prisma,
+        write.created.map(({ participantId, values }) => ({ sportEventId, participantId, ...values })),
+        { id: true, participantId: true },
+      );
       for (const { id, values } of write.updated) {
-        // poolmaster-allow-query-in-loop: the changed rows of one event's field, each row its own value (waits on #2835)
-        await this.prisma.sportEventParticipant.update({ where: { id }, data: values });
+        // The changed rows of one event's field, each row its own value (waits on #2835).
+        await updateFieldRow(this.prisma, id, values);
       }
       if (write.withdrawn.length > 0) {
-        await this.prisma.sportEventParticipant.updateMany({
-          where: { id: { in: [...write.withdrawn] } },
-          data: { status: SportEventParticipantStatus.WITHDRAWN },
-        });
+        await updateFieldRowsWhere(this.prisma, { id: { in: [...write.withdrawn] } }, { status: SportEventParticipantStatus.WITHDRAWN });
       }
       await insertBackgroundJobs(this.prisma, jobs);
       return new Map(created.map((row) => [row.participantId, row.id]));
@@ -1587,29 +1585,22 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   /**
-   * Unguarded: a player row's status follows the feed's team lists: a listed player is ACTIVE on
-   * their team and an unlisted one WITHDRAWN, whatever either was.
+   * A player row's status follows the feed's team lists, whatever it was: a listed player is ACTIVE
+   * on their team and an unlisted one WITHDRAWN (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES` is any to
+   * any). The rows are written by their owner, `sport-event-participant-status`.
    */
   async writePlayerRows(write: PlayerRowsWrite, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     const { sportEventId } = write;
     await forgettingFieldRows(async () => {
       if (write.created.length > 0) {
-        await this.prisma.sportEventParticipant.createMany({
-          data: write.created.map(({ participantId, teamSportEventParticipantId }) => ({ sportEventId, participantId, teamSportEventParticipantId })),
-        });
+        await createFieldRows(this.prisma, write.created.map(({ participantId, teamSportEventParticipantId }) => ({ sportEventId, participantId, teamSportEventParticipantId })));
       }
       for (const { teamSportEventParticipantId, ids } of write.moved) {
-        // poolmaster-allow-query-in-loop: one statement per team row gaining players (waits on #2835)
-        await this.prisma.sportEventParticipant.updateMany({
-          where: { id: { in: [...ids] } },
-          data: { teamSportEventParticipantId, status: SportEventParticipantStatus.ACTIVE },
-        });
+        // One statement per team row gaining players (waits on #2835).
+        await updateFieldRowsWhere(this.prisma, { id: { in: [...ids] } }, { teamSportEventParticipantId, status: SportEventParticipantStatus.ACTIVE });
       }
       if (write.withdrawn.length > 0) {
-        await this.prisma.sportEventParticipant.updateMany({
-          where: { id: { in: [...write.withdrawn] } },
-          data: { status: SportEventParticipantStatus.WITHDRAWN },
-        });
+        await updateFieldRowsWhere(this.prisma, { id: { in: [...write.withdrawn] } }, { status: SportEventParticipantStatus.WITHDRAWN });
       }
       await insertBackgroundJobs(this.prisma, jobs);
     });

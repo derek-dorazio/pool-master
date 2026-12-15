@@ -299,7 +299,7 @@ describeRepositoryContract<CupsWorld>(
     });
 
     describe('CupRepository.crown', () => {
-      it('[leaves-others] crowns an open cup once, answering null the second time, and leaves another league\'s open cup open', async () => {
+      it('[leaves-others] crowns an open cup once (moveCupStatus), answering null the second time, and leaves another league\'s open cup open', async () => {
         const w = world();
         await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
         const cup = await w.cups.ensure(key(w));

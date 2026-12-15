@@ -8,6 +8,8 @@ export * from './enum-order';
 export * from './user-status';
 export * from './membership-status';
 export * from './invitation-status';
+export * from './championship-year-status';
+export * from './feed-status-moves';
 export * from './unvalidated';
 export * from './contest-validity';
 export * from './tiered-roster';
