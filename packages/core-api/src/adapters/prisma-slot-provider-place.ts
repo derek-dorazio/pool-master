@@ -4,9 +4,10 @@
  * row's columns to its match type, so a row of another type, or one breaking them, names none.
  */
 
-import { PrismaSlotProviderMatchType, type PrismaClient, type PrismaProviderSeasonType } from '@prisma/client';
+import { PrismaSlotProviderMatchType, type PrismaProviderSeasonType } from '@prisma/client';
 import { placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
 import { calendarWeek, compareByEnumOrder, ProviderSeasonTypeOrder, seasonPlace, vendorPlace, type CalendarWeek, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** The columns of a slot provider mapping row that name its place. */
 export const SLOT_PROVIDER_PLACE_SELECT = { matchType: true, providerValue: true, providerSeasonType: true, providerPlace: true } as const;
@@ -43,7 +44,7 @@ export function seasonTypesOfMappings(rows: ReadonlyArray<Pick<SlotProviderPlace
 }
 
 /** The season types a league provider mapping's slot mappings name (`seasonTypesOfMappings`), in one read. */
-export async function readMappedSeasonTypes(prisma: Pick<PrismaClient, 'sportLeagueCompetitionSlotProviderMapping'>, sportLeagueProviderMappingId: string): Promise<ProviderSeasonType[]> {
+export async function readMappedSeasonTypes(prisma: Pick<RepositoryClient, 'sportLeagueCompetitionSlotProviderMapping'>, sportLeagueProviderMappingId: string): Promise<ProviderSeasonType[]> {
   const rows = await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
     where: { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.SEASON_PLACE },
     distinct: ['providerSeasonType'],
@@ -97,7 +98,7 @@ export function windowsOfMappings(rows: ReadonlyArray<{
  * place for those games reads the Season's schedule of them in this span.
  */
 export async function readSeasonDateWindow(
-  prisma: Pick<PrismaClient, 'sportLeagueSeasonCompetitionSlot'>,
+  prisma: Pick<RepositoryClient, 'sportLeagueSeasonCompetitionSlot'>,
   sportLeagueProviderMappingId: string,
   providerSeasonId: string,
 ): Promise<ProviderDateSpan | null> {

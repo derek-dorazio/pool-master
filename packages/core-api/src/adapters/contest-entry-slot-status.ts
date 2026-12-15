@@ -6,8 +6,9 @@
  * default is `CONTEST_ENTRY_INITIAL_STATUS`.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { CONTEST_ENTRY_INITIAL_STATUS, ContestEntryStatus, type ContestEntryStatusMove } from '@poolmaster/shared/domain';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** The rows a move is asked of: every row of these entries, or their rows for one slot. */
 export interface EntrySlotsToMove {
@@ -39,7 +40,7 @@ export interface MovedEntrySlot {
  * - one-slot: the entries' rows for one slot only, as a member's week is submitted or made a draft
  */
 export async function moveEntrySlotStatus(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   slots: EntrySlotsToMove,
   move: ContestEntryStatusMove,
   at: Date,
@@ -62,7 +63,7 @@ export async function moveEntrySlotStatus(
  * the row and then moves it. Answers the row as moved, or null when this call moved nothing.
  */
 export async function moveEntrySlotStatusOf(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   slot: EntrySlotKey,
   move: ContestEntryStatusMove,
   at: Date,
@@ -86,7 +87,7 @@ export interface EntrySlotCreate extends EntrySlotKey {
  * `select` picks them.
  */
 export function createEntrySlotsAndReturn<S extends Prisma.ContestEntrySlotSelect>(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   slots: readonly EntrySlotCreate[],
   select: S,
 ) {
@@ -97,7 +98,7 @@ export function createEntrySlotsAndReturn<S extends Prisma.ContestEntrySlotSelec
  * Writes the tiebreaker on every row of one entry, which a roster contest keeps on its one row
  * (#2016); their statuses do not move. Answers the unsent statement.
  */
-export function writeEntryTiebreaker(db: PrismaClient | Prisma.TransactionClient, contestEntryId: string, tiebreakerValue: number | null): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function writeEntryTiebreaker(db: RepositoryClient | RepositoryTransactionClient, contestEntryId: string, tiebreakerValue: number | null): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.contestEntrySlot.updateMany({ where: { contestEntryId }, data: { tiebreakerValue } });
 }
 
@@ -105,7 +106,7 @@ export function writeEntryTiebreaker(db: PrismaClient | Prisma.TransactionClient
  * Writes the entries' rows for these slots that are not written yet, each in the initial status
  * (the column's default); a row already written is left as it is.
  */
-export function createEntrySlots(db: PrismaClient | Prisma.TransactionClient, slots: readonly EntrySlotKey[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function createEntrySlots(db: RepositoryClient | RepositoryTransactionClient, slots: readonly EntrySlotKey[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.contestEntrySlot.createMany({ data: [...slots], skipDuplicates: true });
 }
 
@@ -114,7 +115,7 @@ export function createEntrySlots(db: PrismaClient | Prisma.TransactionClient, sl
  * when it is not written yet; its status does not move. Answers the row as `select` picks it.
  */
 export function writeEntrySlotTiebreaker<S extends Prisma.ContestEntrySlotSelect>(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   slot: EntrySlotKey,
   tiebreakerValue: number | null,
   select: S,

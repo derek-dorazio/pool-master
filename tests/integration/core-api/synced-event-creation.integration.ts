@@ -33,6 +33,7 @@ import { createContestNotices } from '../../../packages/core-api/src/modules/not
 import { fakeLogger } from '../../support/fake-logger';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -105,7 +106,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma),
   );
   const leagueEventsSync = new LeagueEventsSync({
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [] },
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => [] },
@@ -129,9 +130,9 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
   });
   const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
     unitOfWork: passThroughUnitOfWork,
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     dueWork: new PrismaSyncDueWorkReader(prisma),
-    jobHistory: new PrismaBackgroundJobRepository(prisma),
+    jobHistory: new PrismaBackgroundJobRepository(prisma, dueRowClaimsOver(prisma)),
     jobs: backgroundJobs.queue,
     registry: registryWith(fakeSportDataProvider()),
     schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
@@ -315,7 +316,7 @@ describe('Synced event creation', () => {
     /** The member's email of the move to `startsAt`, from a day before, as its job records it, recorded `hoursAgo` before now. */
     const toldMembers = async (hoursAgo: number, startsAt: string) => {
       const movedTo = new Date(startsAt);
-      const { message } = await new PrismaEmailMessageRepository(prisma).record({
+      const { message } = await new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
         templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
         about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, previousStart: new Date(movedTo.getTime() - 24 * 3_600_000), startsAt: movedTo },
         recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
@@ -379,7 +380,7 @@ describe('Synced event creation', () => {
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SETL${suffix}`, name: `Settled League ${suffix}`, iconKey: 'TROPHY' } });
     const contest = await prisma.contest.create({ data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Settled Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
     /** The members' email of a move to `startsAt`, as its job records it. */
-    const toldMembers = async (startsAt: Date) => new PrismaEmailMessageRepository(prisma).record({
+    const toldMembers = async (startsAt: Date) => new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
       templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
       about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: event.id, previousStart: new Date(startsAt.getTime() - DAY), startsAt },
       recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,

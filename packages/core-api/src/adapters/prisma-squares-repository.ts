@@ -2,7 +2,7 @@
  * Prisma adapter for squares contests' boxes, digits and frozen winners (#711).
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
   ContestEntrySquareClaim,
   ContestEntrySquareClaimResult,
@@ -14,12 +14,13 @@ import type {
 import { ContestEntryStatus, contestEntryStatusMoveTo, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { moveEntrySlotStatus } from './contest-entry-slot-status';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import { lockContestRow } from './contest-row-lock';
 import { lockedWhere } from './prisma-lock';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 export class PrismaSquaresRepository implements ContestSquaresRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findSquares(contestId: string): Promise<ContestEntrySquare[]> {
     return squaresOf(this.prisma, contestId);
@@ -28,7 +29,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
   async claim(claim: ContestEntrySquareClaim): Promise<ContestEntrySquareClaimResult> {
     try {
       return await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
-        await lockContestRow(tx, claim.contestId);
+        await this.locks.contest(claim.contestId);
         if (await tx.contestSquaresDraw.count({ where: { contestId: claim.contestId } }) > 0) return 'drawn';
         const held = await tx.contestEntrySquare.count({ where: { contestEntryId: claim.contestEntryId } });
         if (held >= claim.maxSquaresPerEntry) return 'limitReached';
@@ -53,7 +54,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
   async clear(box: ContestEntrySquareKey): Promise<ContestEntrySquareClearResult> {
     const { contestId, contestEntryId, rowIndex, columnIndex } = box;
     return this.prisma.$transaction(async (tx) => {
-      await lockContestRow(tx, contestId);
+      await this.locks.contest(contestId);
       if (await tx.contestSquaresDraw.count({ where: { contestId } }) > 0) return 'drawn';
       const { count } = await tx.contestEntrySquare.deleteMany({ where: { contestId, contestEntryId, rowIndex, columnIndex } });
       return count > 0 ? 'cleared' : 'empty';
@@ -80,7 +81,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     try {
       // The contest's read carries its draw time, so the request's remembered contests are forgotten.
       return await mayFailOnConstraint(() => forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
-        await lockContestRow(tx, draw.contestId);
+        await this.locks.contest(draw.contestId);
         await tx.contestSquaresDraw.create({
           data: {
             contestId: draw.contestId,
@@ -163,7 +164,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
 }
 
 /** A contest's claimed boxes, row by row, through `db` (the client, or a transaction holding the contest lock). */
-async function squaresOf(db: Pick<PrismaClient, 'contestEntrySquare'>, contestId: string): Promise<ContestEntrySquare[]> {
+async function squaresOf(db: Pick<RepositoryClient, 'contestEntrySquare'>, contestId: string): Promise<ContestEntrySquare[]> {
   const rows = await db.contestEntrySquare.findMany({
     where: { contestId },
     orderBy: [{ rowIndex: 'asc' }, { columnIndex: 'asc' }],

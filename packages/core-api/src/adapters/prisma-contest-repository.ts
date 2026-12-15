@@ -3,7 +3,7 @@
  */
 
 import { testSlotName } from '@poolmaster/shared/display-strings';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type {
   ContestCreate,
   ContestCreateResult,
@@ -22,7 +22,6 @@ import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockingWithinWhere } from './prisma-lock';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
-import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
 import { deleteContestConfigurations } from './contest-configuration-delete';
 import { rulesConfigurationCreate } from './contest-rules-rows';
 import { scoringConfigurationCreate } from './contest-scoring-rows';
@@ -30,6 +29,8 @@ import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { createEntrySlots } from './contest-entry-slot-status';
 import type { WithoutStatus } from './without-status';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /**
  * The order a contest's covered slots are read in: by their event's start, then the slot's own
@@ -137,9 +138,21 @@ function contestsRunBySeasonSlotWhere(slot: { id: string; sportLeagueSeasonId: s
   };
 }
 
+/**
+ * How many contests match, and how many leagues hold one of them, in two counts: a root admin
+ * consequence's `ContestReach` (#3300), by the where the job that does the work reads by.
+ */
+export async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league'>, where: Prisma.ContestWhereInput): Promise<ContestReach> {
+  const [contests, leagues] = await Promise.all([
+    prisma.contest.count({ where }),
+    prisma.league.count({ where: { contests: { some: where } } }),
+  ]);
+  return { contests, leagues };
+}
+
 /** A status filter as a where on a contest's status: empty when it names no status. */
 export class PrismaContestRepository implements ContestRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findById(id: string): Promise<Contest | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contest}${id}`, async () => {
@@ -248,7 +261,7 @@ export class PrismaContestRepository implements ContestRepository {
   async create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult> {
     const { configuration } = contest;
     return forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
-      const full = await yearWithoutRoom(tx, contest.leagueId, contest.championshipYear, limits);
+      const full = await yearWithoutRoom(tx, this.locks, contest.leagueId, contest.championshipYear, limits);
       if (full) return full;
       const row = await tx.contest.create({
         data: {
@@ -339,13 +352,8 @@ export class PrismaContestRepository implements ContestRepository {
     return this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { id: true, sportLeagueSeasonId: true } });
   }
 
-  /** How many contests match, and how many leagues hold one of them: two counts. */
   private async reachOf(where: Prisma.ContestWhereInput): Promise<ContestReach> {
-    const [contests, leagues] = await Promise.all([
-      this.prisma.contest.count({ where }),
-      this.prisma.league.count({ where: { contests: { some: where } } }),
-    ]);
-    return { contests, leagues };
+    return contestReachOf(this.prisma, where);
   }
 
   async findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]> {
@@ -491,7 +499,7 @@ export class PrismaContestRepository implements ContestRepository {
   async moveStatus(ids: readonly string[], move: ContestStatusMoveWrite): Promise<string[]> {
     if (ids.length === 0) return [];
     const { jobs } = move;
-    const write = async (db: PrismaClient | Prisma.TransactionClient): Promise<string[]> => {
+    const write = async (db: RepositoryClient | RepositoryTransactionClient): Promise<string[]> => {
       const moved = (await db.contest.updateManyAndReturn({
         where: { id: { in: [...ids] }, status: { in: [...move.from] } },
         data: {
@@ -514,7 +522,7 @@ export class PrismaContestRepository implements ContestRepository {
     // entry created meanwhile is either seen here or created after with the new events, and the
     // status read under it is the one the change is made in.
     return forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
-      await lockContestRow(tx, id);
+      await this.locks.contest(id);
       const contest = await tx.contest.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, status: true, contestType: true } });
       if (!whileIn.includes(contest.status)) return false;
       const current = await tx.contestSeasonSlot.findMany({
@@ -575,7 +583,7 @@ export class PrismaContestRepository implements ContestRepository {
     // standings cascade from the contest.
     // The contest row lock comes first, the order a random draw takes it in (#646).
     await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
-      await lockContestRow(tx, id);
+      await this.locks.contest(id);
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId: id } } });
       await tx.contestEntry.deleteMany({ where: { contestId: id } });
       await deleteContestConfigurations(tx, { contestId: id });
@@ -590,7 +598,7 @@ export class PrismaContestRepository implements ContestRepository {
     return this.prisma.$transaction(async (tx) => {
       // The candidates were chosen before the locks. A commissioner may have opened one or given
       // it a later slot meanwhile, so the batch is read again under them.
-      await lockContestRowsAtOnce(tx, candidates.map((contest) => contest.id));
+      await this.locks.contestsAtOnce(candidates.map((contest) => contest.id));
       const drafts = await tx.contest.findMany({
         where: { id: { in: candidates.map((contest) => contest.id) }, ...where },
         select: { id: true, leagueId: true },
@@ -735,7 +743,7 @@ function mapToContest(row: {
 
 /** The different sports leagues of the league's contests in one season (#947), drafts included. */
 async function sportLeagueIdsByYear(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   leagueId: string,
   championshipYear: number,
 ): Promise<string[]> {
@@ -754,14 +762,14 @@ async function sportLeagueIdsByYear(
  * year meanwhile are counted, and two racing for its last sports league cannot both get it.
  */
 async function yearWithoutRoom(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
+  locks: RowLocks,
   leagueId: string,
   championshipYear: number,
   limits: ContestYearLimits,
 ): Promise<ContestYearFull | null> {
   if (limits.sportLeaguesPerYear === null) return null;
-  // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
-  await tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+  await locks.league(leagueId);
   const used = await sportLeagueIdsByYear(tx, leagueId, championshipYear);
   return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, limits.sportLeagueId)
     ? { status: 'sportsLeagueLimitReached', sportLeaguesPerYear: limits.sportLeaguesPerYear, sportLeagueCount: used.length }
@@ -773,6 +781,6 @@ async function yearWithoutRoom(
  * Writes one contest's columns other than its status, which moves only through `moveStatus`
  * (#3223). Answers the unsent statement.
  */
-export function updateContest(db: PrismaClient | Prisma.TransactionClient, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
+export function updateContest(db: RepositoryClient | RepositoryTransactionClient, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
   return db.contest.update({ where: { id }, data, select: { id: true } });
 }

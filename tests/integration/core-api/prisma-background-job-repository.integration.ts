@@ -19,6 +19,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { sportPlay } from '../../support/sport-play';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 const jobIds: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -32,7 +33,7 @@ const HOUR = 60 * 60 * 1000;
 const NOON = new Date('2019-06-15T12:00:00Z').getTime();
 const at = (hoursBefore: number) => new Date(NOON - hoursBefore * HOUR);
 const WINDOW = { createdFrom: at(24), createdTo: at(0) };
-const repository = () => new PrismaBackgroundJobRepository(getAppPrisma());
+const repository = () => new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
 const ids = (jobs: ReadonlyArray<{ id: string }>) => jobs.map((job) => job.id);
 
 async function league(withEvent: boolean) {
@@ -53,7 +54,7 @@ async function league(withEvent: boolean) {
  * (`BACKGROUND_JOB_SCOPES`), then dated and finished as the test needs.
  */
 async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
-  const repository = new PrismaBackgroundJobRepository(getAppPrisma());
+  const repository = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   const request = input.scope === 'none'
     ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { dedupeKey: null })

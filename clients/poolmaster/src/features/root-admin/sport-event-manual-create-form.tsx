@@ -21,12 +21,12 @@ import { useSportLeagueSeasonsQuery, seasonReads } from '@/features/contests/use
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { SportEventEditionFields } from './sport-event-edition-fields';
 import { testEventSlotsOf, isCompleteEdition, type SportEventEdition } from './sport-event-edition';
 import { buildSportEventPath } from './manage-navigation';
 import { TestSlotCreateForm } from './test-slot-create-form';
 import { useManagedSport } from './use-managed-sport';
+import { leagueEventOverviewReads } from './use-sport-league-page';
 
 const manualFormSchema = z.object({
   seasonSlotId: z.string().min(1, 'Choose a test slot'),
@@ -85,7 +85,7 @@ export function SportEventManualCreateForm({
       });
       return response.data.event;
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.events, ...seasonReads(edition.sportLeagueId)],
+    invalidates: [...leagueEventOverviewReads(edition.sportLeagueId), ...seasonReads(edition.sportLeagueId)],
     onSuccess: (created) => {
       logger.info({ action: 'event.create.manual', data: { id: created.id } }, 'Created a test event');
       void navigate(buildSportEventPath(sportUrlSegment, created.id));

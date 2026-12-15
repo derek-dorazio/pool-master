@@ -3,7 +3,7 @@
  * championship years and what still holds a year open.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type {
   ChampionshipYearState,
   ClosedChampionshipYear,
@@ -15,6 +15,7 @@ import { type BackgroundJobRequest, type ChampionshipCalendarInput, ContestStatu
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** A Season slot still to play: neither finished nor called off. */
 const UNFINISHED_SLOT_STATUSES = NOT_OVER_SEASON_SLOT_STATUSES;
@@ -33,7 +34,7 @@ function unfinishedYearSlotsWhere(counted: Prisma.ContestWhereInput, season: Pri
 }
 
 export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshipYearRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]> {
     return this.prisma.leagueChampionshipYear.findMany({

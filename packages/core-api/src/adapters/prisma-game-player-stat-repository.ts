@@ -4,17 +4,19 @@
  * box score's feed ids name.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
 import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
 import { NOT_TEST_EVENT } from './prisma-synced-event';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** A settled contest picking players: a change to the stats of a Game it covers is raised, not scored. */
 const SETTLED_PLAYER_PICK_CONTEST: Prisma.ContestWhereInput = { contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, status: ContestStatus.COMPLETED };
 
 export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode | null; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]> {
     if (input.sportEventRoundMatchGameIds.length === 0) return [];
@@ -175,8 +177,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     // a row lock taken here in another order would deadlock with it. A hash collision only makes
     // two unrelated writes wait for each other.
     await this.prisma.$transaction(async (tx) => {
-      // poolmaster-allow-raw-sql: transaction advisory locks (pg_advisory_xact_lock): Prisma has no advisory-lock API
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(${[...gameIds].sort()}::uuid[]) AS id ORDER BY id`;
+      await this.locks.gamePlayerStatsOf(gameIds);
       await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } });
       await tx.sportEventRoundMatchGamePlayerStat.createMany({ data });
       if (input.jobs.length > 0) await backgroundJobsInsert(tx, input.jobs);

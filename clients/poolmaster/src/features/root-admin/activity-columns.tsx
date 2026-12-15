@@ -17,7 +17,7 @@ import type { ActivityJobDto } from '@/lib/api';
 import {
   JOB_STATUS_TONES,
 } from './activity-labels';
-import { ACTIVITY_STARTED_COLUMN } from './use-activity';
+import { ACTIVITY_STARTED_COLUMN } from './activity-window';
 
 const columnHelper = createColumnHelper<ActivityJobDto>();
 

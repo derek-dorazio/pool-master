@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { listEventFieldCandidates, type ParticipantDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listEventFieldCandidatesOptions, type ListEventFieldCandidatesResponse } from '@/lib/api';
 
 /**
  * Who can be added to an event's field (#3136), as the API decides: its sport league's active
@@ -8,11 +7,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useEventFieldCandidatesQuery(eventId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.eventFieldCandidates(eventId),
-    queryFn: async (): Promise<ParticipantDto[]> => {
-      const response = await listEventFieldCandidates({ path: { eventId } });
-      return response.data.participants;
-    },
+    ...listEventFieldCandidatesOptions({ path: { eventId } }),
+    select: (answer: ListEventFieldCandidatesResponse) => answer.participants,
     retry: false,
   });
 }

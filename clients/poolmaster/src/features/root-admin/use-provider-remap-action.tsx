@@ -5,7 +5,7 @@ import { Button, Select, Text, type DetailAction } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { activityReads } from './use-activity';
 
 const logger = getLogger().child({ feature: 'root-admin-sport-league-settings' });
 const TEST_ID = 'root-admin-sport-league-settings';
@@ -35,7 +35,7 @@ export function useProviderRemapAction({ providerLeagues, sportLeague }: { provi
       const response = await queueProviderRemap({ path: { sportLeagueId: sportLeague.id }, body: { syncProviderLeagueId } });
       return response.data.job;
     },
-    invalidates: [QueryKeys.rootAdmin.activity],
+    invalidates: activityReads(),
     onError: (error) => {
       logger.warn({ action: 'sportLeague.remap.failed', data: { sportLeagueId: sportLeague.id }, err: error }, 'Run re-mapping was refused');
     },

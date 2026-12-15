@@ -3,8 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { Resolver } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
-import type { PlanConfig } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getSettingsGroupQueryKey, type PlanConfig } from '@/lib/api';
 import { planGroupFixture } from './sport-test-fixtures';
 import { useSettingsGroupForm } from './use-settings-group-form';
 
@@ -36,27 +35,25 @@ describe('useSettingsGroupForm loadLatest', () => {
     return queryClient.query({ queryKey, queryFn: read }).then(() => read);
   }
 
-  it('reads only the one group again when the screen read it alone, even with the list of every group cached', async () => {
+  it('reads the group again after a conflict and starts the draft from the latest version', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const readList = await cachedRead(queryClient, QueryKeys.rootAdmin.settings, [planGroupFixture()], [theirs]);
-    const readGroup = await cachedRead(queryClient, QueryKeys.rootAdmin.settingsGroup('PLAN_CONFIG'), planGroupFixture(), theirs);
+    const readGroup = await cachedRead(queryClient, getSettingsGroupQueryKey({ path: { key: 'PLAN_CONFIG' } }), planGroupFixture(), theirs);
     const { result } = renderForm(queryClient);
 
     await act(() => result.current.loadLatest());
 
     expect(readGroup).toHaveBeenCalledTimes(2);
-    expect(readList).toHaveBeenCalledTimes(1);
     expect(result.current.form.getValues().caps.ENTRIES_PER_CONTEST.FREE).toBe(10);
   });
 
-  it('reads the list of every group again when that is what the screen holds', async () => {
+  it('leaves the draft as it is when the group read is not cached, or holds another group', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const readList = await cachedRead(queryClient, QueryKeys.rootAdmin.settings, [planGroupFixture()], [theirs]);
     const { result } = renderForm(queryClient);
 
     await act(() => result.current.loadLatest());
+    queryClient.setQueryData(getSettingsGroupQueryKey({ path: { key: 'PLAN_CONFIG' } }), { ...theirs, key: 'BILLING_CONFIG' });
+    await act(() => result.current.loadLatest());
 
-    expect(readList).toHaveBeenCalledTimes(2);
-    expect(result.current.form.getValues().caps.ENTRIES_PER_CONTEST.FREE).toBe(10);
+    expect(result.current.form.getValues().caps.ENTRIES_PER_CONTEST.FREE).toBe(ours.value.caps.ENTRIES_PER_CONTEST.FREE);
   });
 });

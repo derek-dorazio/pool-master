@@ -3,12 +3,12 @@
  * timestamps and the counts (members, contests, favorites, invitations) the guide's other steps are worked out from.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
 import { InviteType, LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   /** Two reads: the league with its member and contest counts, then its invitations counted by kind. */
   async readFacts(leagueId: string): Promise<LeagueSetupFacts | null> {

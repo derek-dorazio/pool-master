@@ -30,6 +30,7 @@ import {
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { emailServiceInto } from '../../support/email-service';
+import { rowLocksOver } from '../../support/lock-code';
 
 /** `call`'s result and how many statements it sent to the league memberships table. */
 async function countMembershipReads<T>(call: () => Promise<T>): Promise<{ count: number; result: T }> {
@@ -68,8 +69,8 @@ function task() {
   const cache = new LeagueMembershipCache(30_000, () => new Date());
   return {
     cache,
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), cache),
-    transaction: new PrismaMembershipTransaction(getAppPrisma(), cache),
+    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
+    transaction: new PrismaMembershipTransaction(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
   };
 }
 
@@ -158,7 +159,7 @@ describe('league membership cache: an active membership is kept', () => {
     const { league, commissioner, commissionerMembershipId } = await seedLeague();
     let nowMs = Date.now();
     const aCache = new LeagueMembershipCache(30_000, () => new Date(nowMs));
-    const a = new PrismaLeagueMembershipRepository(getAppPrisma(), aCache);
+    const a = new PrismaLeagueMembershipRepository(getAppPrisma(), aCache, rowLocksOver(getAppPrisma()));
     const b = task();
 
     await request(() => a.findByLeagueAndUser(league.id, commissioner.id));
@@ -229,10 +230,10 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     const invitations = new InvitationService({ now: () => new Date(),
       invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
       memberships: a.memberships,
-      leagues: new PrismaLeagueRepository(getAppPrisma()),
-      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), a.cache),
-      users: new PrismaUserRepository(getAppPrisma()),
-      contests: new PrismaContestRepository(getAppPrisma()),
+      leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), a.cache, rowLocksOver(getAppPrisma())),
+      users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       memberJoined: { tellJoined: async () => undefined },
       squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
       email: emailServiceInto(),
@@ -267,13 +268,13 @@ describe('league membership cache: deleting a league', () => {
   it('forgets every member of the deleted league kept by this task\'s cache', async () => {
     const { league, commissioner } = await seedLeague();
     await getPrisma().league.update({ where: { id: league.id }, data: { isActive: false } });
-    const before = await request(() => new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache).findByLeagueAndUser(league.id, commissioner.id));
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
+    const before = await request(() => new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).findByLeagueAndUser(league.id, commissioner.id));
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
     const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
-      leagues: new PrismaLeagueRepository(getAppPrisma()),
+      leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       memberships,
-      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache),
-      users: new PrismaUserRepository(getAppPrisma()),
+      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+      users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
       championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
       cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),

@@ -42,7 +42,6 @@ import noEnumStringLiterals from './no-enum-string-literals.mjs';
 import noDtoShapedLocalTypes from './no-dto-shaped-local-types.mjs';
 import noLocalEnums from './no-local-enums.mjs';
 import noPositionalPick from './no-positional-pick.mjs';
-import noRawSql from './no-raw-sql.mjs';
 import noTestDoubleCast from './no-test-double-cast.mjs';
 import noNameMatch from './no-name-match.mjs';
 import noArbitraryTypeSizes from './no-arbitrary-type-sizes.mjs';
@@ -81,7 +80,6 @@ export default {
     'no-dto-shaped-local-types': noDtoShapedLocalTypes,
     'no-local-enums': noLocalEnums,
     'no-positional-pick': noPositionalPick,
-    'no-raw-sql': noRawSql,
     'no-test-double-cast': noTestDoubleCast,
     'no-name-match': noNameMatch,
     'no-raw-theme-colors': noRawThemeColors,

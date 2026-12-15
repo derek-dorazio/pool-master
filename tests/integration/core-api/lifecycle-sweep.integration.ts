@@ -52,6 +52,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { makeSeasonCurrent } from '../../support/current-season';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { rowLocksOver } from '../../support/lock-code';
 
 let jobLock: PostgresJobLock;
 
@@ -435,7 +436,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await sweep();
     await expect(reminders()).resolves.toEqual([]);
 
-    await recheckEventRemindersJobHandler(new PrismaContestRepository(getAppPrisma()), () => now)({ sportEventId: weekTwo.event.id });
+    await recheckEventRemindersJobHandler(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), () => now)({ sportEventId: weekTwo.event.id });
     await sweep();
     await sweep();
 

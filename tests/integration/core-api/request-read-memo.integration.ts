@@ -25,8 +25,10 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationAdapters,
+  asWriteRoute,
 } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
+import { rowLocksOver } from '../../support/lock-code';
 
 // The request read memo against Postgres (#1176, #1355): within one request the league, a member's
 // membership, a user and a team are read once and shared, a write through the repository is seen
@@ -63,8 +65,8 @@ function userService(users: PrismaUserRepository): UserService {
 describe('request read memo with the Prisma repositories (#1176)', () => {
   it('reads the league and the membership once per request, and afresh in the next request', async () => {
     const { league, user } = await seedLeague();
-    const leagues = new PrismaLeagueRepository(getAppPrisma());
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
+    const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
 
     const first = await runWithReadMemo(async () => ({
       league: [await leagues.findById(league.id), await leagues.findById(league.id)],
@@ -80,8 +82,8 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
   it('sees a write made earlier in the same request through the repository', async () => {
     const { league, user, membership } = await seedLeague();
-    const leagues = new PrismaLeagueRepository(getAppPrisma());
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
+    const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);
@@ -101,13 +103,13 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
   it('never answers a transaction\'s read from the request\'s memo', async () => {
     const { league, user } = await seedLeague();
     const prisma = getAppPrisma();
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
 
     const inside = await runWithReadMemo(async () => {
       const before = await memberships.findByLeagueAndUser(league.id, user.id);
       return prisma.$transaction(async (tx) => {
         await tx.leagueMembership.update({ where: { leagueId_userId: { leagueId: league.id, userId: user.id } }, data: { role: LeagueRole.MEMBER } });
-        const read = await new PrismaLeagueMembershipRepository(tx, leagueMembershipCache).findByLeagueAndUser(league.id, user.id);
+        const read = await new PrismaLeagueMembershipRepository(tx, leagueMembershipCache, rowLocksOver(tx)).findByLeagueAndUser(league.id, user.id);
         return { before, read };
       });
     });
@@ -118,7 +120,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
   it('sees a plan change made earlier in the same request', async () => {
     const { league, user } = await seedLeague();
-    const leagues = new PrismaLeagueRepository(getAppPrisma());
+    const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     const after = await runWithReadMemo(async () => {
       const before = await leagues.findById(league.id);
@@ -132,9 +134,9 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
   it('reads no league and no membership after the request deletes the league', async () => {
     const { league, user } = await seedLeague(false);
-    const leagues = new PrismaLeagueRepository(getAppPrisma());
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache), users: new PrismaUserRepository(getAppPrisma()), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), contests: integrationAdapters().contests });
+    const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())), users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()), contests: integrationAdapters().contests });
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);
@@ -151,10 +153,10 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
   it('forgets a membership read during a membership transaction once the transaction commits', async () => {
     const { league, user, membership } = await seedLeague();
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
 
     const after = await runWithReadMemo(async () => {
-      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache).run(async (repos) => {
+      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (repos) => {
         await repos.leagueMemberships.inactivate(membership.id);
         // Outside the transaction, so it sees the row as it was before the write.
         await memberships.findByLeagueAndUser(league.id, user.id);
@@ -168,8 +170,8 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
   it('reads a user and a team once per request (#1355)', async () => {
     const { league, user } = await seedLeague();
     const squad = await seedSquad(league.id, user.id);
-    const users = new PrismaUserRepository(getAppPrisma());
-    const squads = new PrismaSquadRepository(getAppPrisma());
+    const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const squads = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     const first = await runWithReadMemo(async () => ({
       user: [await users.findById(user.id), await users.findById(user.id)],
@@ -185,7 +187,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
   it('answers a batch of users from the request\'s memo where it can, reading only the users not yet read', async () => {
     const { user: caller } = await createTestUser({ displayName: 'Memo Caller' });
     const { user: other } = await createTestUser({ displayName: 'Memo Other' });
-    const users = new PrismaUserRepository(getAppPrisma());
+    const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     const { result, statements } = await recordStatements(() => runWithReadMemo(async () => {
       const first = await users.findById(caller.id);
@@ -202,8 +204,8 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
   it('sees a user and a team renamed earlier in the same request through their repositories (#1355)', async () => {
     const { league, user } = await seedLeague();
     const squad = await seedSquad(league.id, user.id);
-    const users = new PrismaUserRepository(getAppPrisma());
-    const squads = new PrismaSquadRepository(getAppPrisma());
+    const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const squads = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     const after = await runWithReadMemo(async () => {
       await users.findById(user.id);
@@ -220,11 +222,11 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
   it('answers an account set inactive as inactive when the same request read it before the change (#1355)', async () => {
     const { user } = await seedLeague();
     const { user: admin } = await createTestUser({ isRootAdmin: true });
-    const users = new PrismaUserRepository(getAppPrisma());
+    const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     const disabled = await runWithReadMemo(async () => {
       await users.findById(user.id);
-      return userService(users).setStatus({ userId: admin.id, isRootAdmin: true }, user.id, 'INACTIVE');
+      return asWriteRoute(() => userService(users).setStatus({ userId: admin.id, isRootAdmin: true }, user.id, 'INACTIVE'));
     });
 
     expect(disabled.status).toBe('INACTIVE');
@@ -233,10 +235,10 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
   it('forgets a team read during a membership transaction once the transaction commits (#1355)', async () => {
     const { league, user } = await seedLeague();
     const squad = await seedSquad(league.id, user.id);
-    const squads = new PrismaSquadRepository(getAppPrisma());
+    const squads = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     const after = await runWithReadMemo(async () => {
-      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache).run(async (repos) => {
+      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (repos) => {
         await repos.squads.inactivate(squad.id);
         // Outside the transaction, so it sees the row as it was before the write.
         await squads.findById(squad.id);

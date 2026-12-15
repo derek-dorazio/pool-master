@@ -2,7 +2,7 @@
  * Prisma adapter for BackgroundJobRepository: the background job table (#1439).
  */
 
-import type { BackgroundJob as BackgroundJobRow, Prisma, PrismaClient, User } from '@prisma/client';
+import type { BackgroundJob as BackgroundJobRow, Prisma, User } from '@prisma/client';
 import type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from '@poolmaster/shared/db';
 import {
   BACKGROUND_JOB_INITIAL_STATUS,
@@ -26,6 +26,8 @@ const CLAIM: BackgroundJobStatusMove<typeof BackgroundJobStatus.RUNNING> = { fro
 const SUCCEED: BackgroundJobStatusMove<typeof BackgroundJobStatus.SUCCEEDED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.SUCCEEDED };
 const FAIL: BackgroundJobStatusMove<typeof BackgroundJobStatus.FAILED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.FAILED };
 const REQUEUE_TRY: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.QUEUED };
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { DueRowClaims } from './due-row-claims';
 
 /** The starter's columns a job is read with: what screens name a person by. */
 const STARTED_BY_SELECT = { id: true, firstName: true, lastName: true, username: true, email: true } as const;
@@ -35,7 +37,7 @@ type StartedByRow = Pick<User, keyof typeof STARTED_BY_SELECT>;
 export const BACKGROUND_JOB_ERROR_MAX_LENGTH = 2000;
 
 export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly claims: DueRowClaims) {}
 
   enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number> {
     return insertBackgroundJobs(this.prisma, requests);
@@ -153,7 +155,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     // An idle poll, every task's usual one, is one read with no transaction (#1446): the claim's
     // BEGIN, locking read and COMMIT run only when a job is due. A job that falls due in between
     // waits for the next poll, or for the wake its queueing sends. Its due rule is the locking
-    // read's below: change both together.
+    // read's (`DueRowClaims.dueBackgroundJobIds`): change both together.
     const anyDue = await this.prisma.backgroundJob.findFirst({
       where: {
         OR: [
@@ -165,18 +167,10 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     });
     if (anyDue === null) return [];
     return this.prisma.$transaction(async (tx) => {
-      // SKIP LOCKED: two tasks never claim the same job (a row lock; raw SQL only for it). Its due
-      // rule is the idle check's above: change both together.
-      // poolmaster-allow-raw-sql: claims due rows with FOR UPDATE SKIP LOCKED: Prisma can't lock rows or skip locked ones
-      const due = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "background_jobs"
-        WHERE ("status" = 'QUEUED' AND "run_at" <= ${now})
-           OR ("status" = 'RUNNING' AND "lease_until" <= ${now})
-        ORDER BY "run_at", "created_at"
-        LIMIT ${limit}
-        FOR UPDATE SKIP LOCKED`;
-      if (due.length === 0) return [];
-      const ids = due.map((row) => row.id);
+      // The claim skips rows another task holds: two tasks never claim the same job. Its due rule
+      // (`DueRowClaims.dueBackgroundJobIds`) is the idle check's above: change both together.
+      const ids = await this.claims.dueBackgroundJobIds(now, limit);
+      if (ids.length === 0) return [];
       // One write answering the claimed rows.
       const rows = await tx.backgroundJob.updateManyAndReturn({
         where: { id: { in: ids }, status: { in: [...CLAIM.from] } },
@@ -308,7 +302,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
  * Resolves to how many were written.
  */
 export async function insertBackgroundJobs(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   requests: readonly BackgroundJobRequest[],
 ): Promise<number> {
   if (requests.length === 0) return 0;
@@ -321,7 +315,7 @@ export async function insertBackgroundJobs(
  * transaction (`$transaction([...])`): appended to the batch, the jobs commit with the change.
  * Only for a non-empty `requests`.
  */
-export function backgroundJobsInsert(db: PrismaClient | Prisma.TransactionClient, requests: readonly BackgroundJobRequest[]) {
+export function backgroundJobsInsert(db: RepositoryClient | RepositoryTransactionClient, requests: readonly BackgroundJobRequest[]) {
   return db.backgroundJob.createMany({ data: requests.map(toCreateData), skipDuplicates: true });
 }
 

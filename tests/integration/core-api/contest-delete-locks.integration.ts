@@ -22,6 +22,7 @@ import {
 import { contestEntriesFree, holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { anySeason } from '../../support/contest-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -103,7 +104,7 @@ describe('deleting entries while a draw holds the contest', () => {
 
     const holder = holdContestLocks<boolean>(prisma, [seeded.contest.id]);
     const holderPid = await holder.ready;
-    const deleted = new PrismaContestRepository(getAppPrisma()).delete(seeded.contest.id);
+    const deleted = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).delete(seeded.contest.id);
     let entriesFree: boolean | undefined;
     await waitUntilBlockedBy(prisma, holderPid).finally(async () => {
       entriesFree = await holder.release((tx) => contestEntriesFree(tx, seeded.contest.id));

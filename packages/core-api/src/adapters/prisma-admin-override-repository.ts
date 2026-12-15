@@ -7,7 +7,8 @@
  * the value and the override change together or not at all.
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_STATUS_MOVES,
@@ -62,7 +63,7 @@ const KEEP = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.KEPT_
 const REOPEN_KEPT = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.OPEN);
 
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   /**
    * Cases:
@@ -113,7 +114,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
 }
 
 /** Opens a new override, standing OPEN (the column's default): the database refuses a second standing one. */
-function openAdminOverride(db: PrismaClient | Prisma.TransactionClient, { subject, kind, enteredByUserId, enteredAt, note }: AdminOverrideEntry): Promise<StandingRow> {
+function openAdminOverride(db: RepositoryClient | RepositoryTransactionClient, { subject, kind, enteredByUserId, enteredAt, note }: AdminOverrideEntry): Promise<StandingRow> {
   return db.adminOverride.create({
     data: { fact: subject.fact, [ADMIN_OVERRIDE_SUBJECT_KEYS[subject.fact]]: subject.subjectId, kind, enteredByUserId, enteredAt, note },
     select: STANDING_SELECT,
@@ -125,7 +126,7 @@ type MoveRiders = Pick<Prisma.AdminOverrideUncheckedUpdateManyInput,
   'keptByUserId' | 'keptAt' | 'keptNote' | 'keptAgainstFeedValue' | 'heldFeedValue' | 'heldFeedValueAt' | 'closeReason' | 'closedByUserId' | 'closedAt' | 'closedValue'>;
 
 /** The one write of an override's status: a declared move, only while the row is still in a status it starts from. */
-async function moveStatus(db: PrismaClient | Prisma.TransactionClient, overrideId: string, move: AdminOverrideStatusMove, riders: MoveRiders): Promise<boolean> {
+async function moveStatus(db: RepositoryClient | RepositoryTransactionClient, overrideId: string, move: AdminOverrideStatusMove, riders: MoveRiders): Promise<boolean> {
   const moved = await db.adminOverride.updateMany({
     where: { id: overrideId, status: { in: [...move.from] } },
     data: { ...riders, status: move.to },
@@ -142,20 +143,20 @@ async function moveStatus(db: PrismaClient | Prisma.TransactionClient, overrideI
  * - held against a kept override: the same, and the override goes back to OPEN
  * - closed: the feed's value now stands, and the override closes with its reason
  */
-export async function applyAdminOverrideSyncEffects(tx: Prisma.TransactionClient, effects: readonly AdminOverrideSyncEffect[], at: Date): Promise<void> {
+export async function applyAdminOverrideSyncEffects(tx: RepositoryTransactionClient, effects: readonly AdminOverrideSyncEffect[], at: Date): Promise<void> {
   // The overrides one sync reached, each row its own value (waits on #2834). A standing override
   // is rare, and a held value is written only when it changes, so a run has few of these or none.
   for (const effect of effects) await applySyncEffect(tx, effect, at);
 }
 
-function applySyncEffect(tx: Prisma.TransactionClient, effect: AdminOverrideSyncEffect, at: Date): Promise<boolean> {
+function applySyncEffect(tx: RepositoryTransactionClient, effect: AdminOverrideSyncEffect, at: Date): Promise<boolean> {
   if (effect.effect === 'CLOSE') return moveStatus(tx, effect.overrideId, CLOSE, { closeReason: effect.reason, closedAt: at, closedValue: storedOrNull(effect.closedValue) });
   const held = { heldFeedValue: toJsonValue(effect.heldFeedValue), heldFeedValueAt: at };
   return effect.reopens ? moveStatus(tx, effect.overrideId, REOPEN_KEPT, held) : writeHeldFeedValue(tx, effect.overrideId, held);
 }
 
 /** Records the feed's held-out value on an override that still stands, its status as it is. */
-async function writeHeldFeedValue(tx: Prisma.TransactionClient, overrideId: string, held: Pick<MoveRiders, 'heldFeedValue' | 'heldFeedValueAt'>): Promise<boolean> {
+async function writeHeldFeedValue(tx: RepositoryTransactionClient, overrideId: string, held: Pick<MoveRiders, 'heldFeedValue' | 'heldFeedValueAt'>): Promise<boolean> {
   const written = await tx.adminOverride.updateMany({ where: { id: overrideId, ...STANDING }, data: held });
   return written.count === 1;
 }

@@ -1,9 +1,9 @@
-import type { PrismaClient } from '@prisma/client';
 import type { EmailChangeUndoTokenRepository, LiveEmailChangeUndoLink } from '@poolmaster/shared/db';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** Prisma adapter for `EmailChangeUndoTokenRepository`. */
 export class PrismaEmailChangeUndoTokenRepository implements EmailChangeUndoTokenRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   findLive(tokenHash: string, now: Date): Promise<LiveEmailChangeUndoLink | null> {
     return this.prisma.emailChangeUndoToken.findUnique({

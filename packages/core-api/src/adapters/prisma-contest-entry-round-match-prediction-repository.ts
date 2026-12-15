@@ -1,5 +1,5 @@
 import { insertBackgroundJobs } from './prisma-background-job-repository';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type {
   ContestEntryRoundMatchPredictionRepository,
   ContestEntryRoundMatchPredictionSave,
@@ -19,8 +19,9 @@ import {
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
+import type { RepositoryClient } from '../core/repository-client';
 
-type PredictionRow = Awaited<ReturnType<PrismaClient['contestEntryRoundMatchPrediction']['findMany']>>[number];
+type PredictionRow = Awaited<ReturnType<RepositoryClient['contestEntryRoundMatchPrediction']['findMany']>>[number];
 
 /** The entry's row for one event, as a change reads and writes it. */
 const WEEK_SLOT = { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } as const;
@@ -62,7 +63,7 @@ function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
 
 /** A prediction contest entry's game picks (#716). */
 export class PrismaContestEntryRoundMatchPredictionRepository implements ContestEntryRoundMatchPredictionRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]> {
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({

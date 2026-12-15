@@ -58,6 +58,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -732,10 +733,10 @@ describe('mock contest feed provider event-first verification', () => {
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       providerSettings: { all: () => [] },
       webhooks: { isOn: () => false, isSecretSet: () => false },
-      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
+      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
       syncRunLedger,
       jobs: backgroundJobs.queue,
     });
@@ -746,9 +747,9 @@ describe('mock contest feed provider event-first verification', () => {
     });
     const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: passThroughUnitOfWork,
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       dueWork,
-      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
+      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
       jobs: backgroundJobs.queue,
       registry,
       // The tick here queues only fields: the leagues' events sync is not this test's.
@@ -876,10 +877,10 @@ describe('mock contest feed provider event-first verification', () => {
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       providerSettings: { all: () => [] },
       webhooks: { isOn: () => false, isSecretSet: () => false },
-      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
+      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
       syncRunLedger,
       jobs: backgroundJobs.queue,
     });

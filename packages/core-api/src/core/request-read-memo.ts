@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { RepositoryClient, RepositoryTransactionClient } from './repository-client';
 
 /**
  * Point reads remembered for one request (#1176): the permission gate, the plan gate, the
@@ -77,7 +77,7 @@ export function outsideReadMemo<T>(work: () => T): T {
  * transaction always sees its own rows.
  */
 export function memoizedRead<T>(
-  client: PrismaClient | Prisma.TransactionClient,
+  client: RepositoryClient | RepositoryTransactionClient,
   key: string,
   load: () => Promise<T>,
 ): Promise<T> {
@@ -94,7 +94,7 @@ export function memoizedRead<T>(
  * one `load` call. Rows come back in the order of `ids`, missing ones left out.
  */
 export async function memoizedReadMany<T extends { id: string }>(
-  client: PrismaClient | Prisma.TransactionClient,
+  client: RepositoryClient | RepositoryTransactionClient,
   prefix: ReadMemoPrefix,
   ids: readonly string[],
   load: (ids: readonly string[]) => Promise<T[]>,
@@ -116,7 +116,7 @@ export async function memoizedReadMany<T extends { id: string }>(
  * is asked for. Answers a map from each key to its value.
  */
 export async function memoizedReadGroups<T>(
-  client: PrismaClient | Prisma.TransactionClient,
+  client: RepositoryClient | RepositoryTransactionClient,
   prefix: ReadMemoPrefix,
   keys: readonly string[],
   load: (keys: readonly string[]) => Promise<Map<string, T>>,
@@ -157,7 +157,7 @@ export async function forgettingReads<T>(prefixes: ReadMemoPrefix | readonly Rea
 }
 
 /** An interactive transaction's client has no `$transaction` of its own. */
-export function isRootClient(client: PrismaClient | Prisma.TransactionClient): client is PrismaClient {
+export function isRootClient(client: RepositoryClient | RepositoryTransactionClient): client is RepositoryClient {
   return '$transaction' in client;
 }
 

@@ -2,17 +2,18 @@
  * Prisma adapter for ParticipantProviderMappingRepository port.
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { FedParticipantMapping, ParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type ProviderCode } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** The Provider's name, read with each mapping, which the API returns beside its id. */
 const WITH_PROVIDER_NAME = { provider: { select: { name: true } } } as const;
 
 export class PrismaParticipantProviderMappingRepository implements ParticipantProviderMappingRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByParticipant(participantId: string): Promise<ParticipantProviderMapping[]> {
     const rows = await this.prisma.participantProviderMapping.findMany({

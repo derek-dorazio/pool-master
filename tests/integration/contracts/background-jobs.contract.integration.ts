@@ -11,6 +11,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -63,7 +64,7 @@ describeRepositoryContract<JobsWorld>(
     postgres: async () => {
       await getPrisma().backgroundJob.deleteMany();
       return {
-        jobs: new PrismaBackgroundJobRepository(getAppPrisma()),
+        jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
         state: async (id) => getPrisma().backgroundJob.findUnique({
           where: { id },
           select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true },

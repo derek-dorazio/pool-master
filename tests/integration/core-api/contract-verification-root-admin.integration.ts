@@ -130,6 +130,7 @@ import { newRulesConfigurationId, testRules } from '../../support/rules-configur
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildTestFastify } from '../../support/test-fastify';
 import { createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -338,15 +339,15 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     registry,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     providerSettings: providerRows.store,
     webhooks: providerRows.webhooks,
-    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
+    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
     jobs: backgroundJobs.queue,
   });
   const leagueEventsSync = new LeagueEventsSync({
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => [] },
@@ -368,11 +369,11 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(authGuard);
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
-    jobs: new PrismaBackgroundJobRepository(prisma),
+    jobs: new PrismaBackgroundJobRepository(prisma, dueRowClaimsOver(prisma)),
     retries: backgroundJobs.queue,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
   });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
@@ -382,7 +383,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerRemap: new ProviderRemapService({
       now: () => new Date(),
       remap: new PrismaProviderRemapRepository(getAppPrisma()),
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       schedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
       findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
       jobs: backgroundJobs.queue,

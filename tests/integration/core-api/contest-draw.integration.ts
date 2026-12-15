@@ -47,6 +47,7 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -169,7 +170,7 @@ describe('ContestEntryPickService.recordDraw', () => {
     const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
-    const contest = await new PrismaContestRepository(getAppPrisma()).findById(fixture.contestId);
+    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(fixture.contestId);
     expect(contest?.drawnAt).toEqual(stored.drawnAt);
   });
 
@@ -231,7 +232,7 @@ describe('ContestEntryPickService.recordDraw', () => {
   it('reads a contest that has not been drawn with no draw time', async () => {
     const fixture = await seedRandomDrawContest();
 
-    const contest = await new PrismaContestRepository(getAppPrisma()).findById(fixture.contestId);
+    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(fixture.contestId);
 
     expect(contest?.drawnAt).toBeUndefined();
   });
@@ -299,7 +300,7 @@ describe('a draw racing an entry write', () => {
       data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
     }));
     const holderPid = await holder.ready;
-    const created = new PrismaContestEntryRepository(getAppPrisma()).create({
+    const created = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({
       contestId: fixture.contestId,
       squadId: firstEntry.squadId,
       nameOf: () => 'Late Entry',
@@ -322,7 +323,7 @@ describe('a draw racing an entry write', () => {
       data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
     }));
     const holderPid = await holder.ready;
-    const deleted = new PrismaContestEntryRepository(getAppPrisma()).delete(first);
+    const deleted = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).delete(first);
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
     expect(await deleted).toEqual({ status: 'contestDrawn' });
@@ -391,7 +392,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const fixture = await seedRandomDrawContest();
     const undrawn = await seedRandomDrawContest();
     const otherDrawn = await seedRandomDrawContest();
-    const contests = new PrismaContestRepository(getAppPrisma());
+    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     await integrationPickWrites().recordDraw(drawOf(fixture));
     await integrationPickWrites().recordDraw(drawOf(otherDrawn));
@@ -413,7 +414,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
   it('[leaves-others] PrismaContestRepository.recordDrawReceiptsFailed counts each failed try on a draw still owing its receipts and lists the count with it, while a cleared draw counts no more and another contest\'s draw counts none', async () => {
     const fixture = await seedRandomDrawContest();
     const other = await seedRandomDrawContest();
-    const contests = new PrismaContestRepository(getAppPrisma());
+    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     await integrationPickWrites().recordDraw(drawOf(fixture));
     await integrationPickWrites().recordDraw(drawOf(other));
 
@@ -441,7 +442,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     }));
     const enteringPid = await entering.ready;
 
-    const draw = selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }).then(() => 'drawn', (error: unknown) => error);
+    const draw = asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId })).then(() => 'drawn', (error: unknown) => error);
     await waitUntilBlockedBy(prisma, enteringPid).finally(() => entering.release());
 
     expect(await draw).toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED', statusCode: 409 });
@@ -453,7 +454,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const fixture = await seedOwnedDraw();
     const { selections } = wiring();
 
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
 
     expect(fixture.ownerIds.length).toBeGreaterThan(1);
     await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId).dedupeKey }, select: { type: true, status: true } }))
@@ -464,7 +465,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const fixture = await seedOwnedDraw();
     const { selections, sweepReceipts } = wiring();
 
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
 
     expect(await receiptsOf(fixture.contestId)).toEqual([]);
 
@@ -473,7 +474,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const sent = (await receiptsOf(fixture.contestId)).map((row) => row.recipientUserId ?? '');
     expect(sent.sort((left, right) => left.localeCompare(right)))
       .toEqual([...fixture.ownerIds].sort((left, right) => left.localeCompare(right)));
-    expect(await new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingIds()).not.toContain(fixture.contestId);
+    expect(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDrawReceiptsPendingIds()).not.toContain(fixture.contestId);
 
     await sweepReceipts();
 
@@ -483,19 +484,19 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
   it('counts a failed receipts try that the job\'s rollback undoes, so the sweep\'s retries still stop at the most tries a draw is given', async () => {
     const fixture = await seedOwnedDraw();
     const { selections, sweepReceipts } = wiring();
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
 
     await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', () => sweepReceipts());
 
     expect(await receiptsOf(fixture.contestId)).toEqual([]);
-    await expect(new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingOf(fixture.contestId))
+    await expect(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDrawReceiptsPendingOf(fixture.contestId))
       .resolves.toMatchObject({ contestId: fixture.contestId, failedAttempts: 1 });
   });
 
   it('counts a failed receipts try when its caller catches the failure and lets its unit of work end without throwing, so the count never depends on a rollback', async () => {
     const fixture = await seedOwnedDraw();
     const { selections, drawReceipts } = wiring();
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
 
     const caught = await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', () => asWriteRoute(
       () => drawReceipts.sendForContest(fixture.contestId).catch((error: unknown) => error),
@@ -503,7 +504,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
 
     expect(caught).toBeInstanceOf(Error);
     expect(await receiptsOf(fixture.contestId)).toEqual([]);
-    await expect(new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingOf(fixture.contestId))
+    await expect(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDrawReceiptsPendingOf(fixture.contestId))
       .resolves.toMatchObject({ contestId: fixture.contestId, failedAttempts: 1 });
   });
 
@@ -516,9 +517,9 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
       .filter((contestId) => ours.includes(contestId))
       .sort();
 
-    await selections.runDraw({ contestId: first.contestId, actorUserId: first.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: first.contestId, actorUserId: first.userId }));
     const { statements: oneOwed } = await recordStatements(() => drawReceipts.queueDue());
-    await selections.runDraw({ contestId: second.contestId, actorUserId: second.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: second.contestId, actorUserId: second.userId }));
     const { statements: twoOwed } = await recordStatements(() => drawReceipts.queueDue());
 
     // One read of the draws owing receipts and one insert of their jobs, whether one is owed or two.
@@ -530,7 +531,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
   it('SWEEPSTAKES_DRAW_RECEIPTS [run-twice]: a draw\'s receipts job run again sends no receipt twice and leaves no row the second time', async () => {
     const fixture = await seedOwnedDraw();
     const { selections, drawReceipts } = wiring();
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
 
     const first = await drawReceipts.sendForContest(fixture.contestId);
     const second = await drawReceipts.sendForContest(fixture.contestId);
@@ -546,7 +547,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const later = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Draw Later Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2031-01-01T12:00:00.000Z') }] });
     await coverEvents(prisma, fixture.contestId, [later.id]);
     const { selections, sweepReceipts } = wiring();
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
     // The drawn event starts before the sweep runs.
     await moveEventStart(prisma, fixture.sportEventId, new Date(Date.now() - 60_000));
     await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: fixture.sportEventId, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
@@ -566,7 +567,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
   it('queues each receipt once even when a sweep queued them but did not clear the mark, so the next sweep sends none again', async () => {
     const fixture = await seedOwnedDraw();
     const { selections, sweepReceipts } = wiring();
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
 
     await selections.sendDrawReceipts({ contestId: fixture.contestId, sportEventId: fixture.sportEventId });
     await sweepReceipts();
@@ -578,7 +579,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const prisma = getPrisma();
     const fixture = await seedOwnedDraw();
     const { selections, sweepReceipts } = wiring();
-    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
     await selections.sendDrawReceipts({ contestId: fixture.contestId, sportEventId: fixture.sportEventId });
     // A rename moves the entry's updatedAt before the next sweep retries the uncleared draw.
     await prisma.contestEntry.updateMany({ where: { contestId: fixture.contestId }, data: { name: 'Renamed After The Draw' } });
@@ -606,7 +607,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
   }
   const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
-    contests: new PrismaContestRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
   }));
@@ -659,7 +660,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     const prisma = getPrisma();
     const fixture = await seedDueDraw(3);
 
-    const answer = await handler()({ contestId: fixture.contestId });
+    const answer = await asWriteRoute(() => handler()({ contestId: fixture.contestId }));
 
     expect(answer).toMatchObject({ changedCount: 1 });
     expect((await prisma.contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).drawnByUserId).toBeNull();
@@ -678,7 +679,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
       data: { contestId: fixture.contestId, squadId: firstEntry.squadId, entryNumber: 2, name: 'Last-second Entry', slots: { create: { contestSeasonSlotId: fixture.contestSeasonSlotId } } },
     }));
     const holderPid = await holder.ready;
-    const first = handler()({ contestId: fixture.contestId }).then(() => 'drawn', (error: unknown) => error);
+    const first = asWriteRoute(() => handler()({ contestId: fixture.contestId })).then(() => 'drawn', (error: unknown) => error);
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
     expect(await first).toBeInstanceOf(PermanentBackgroundJobError);
@@ -686,7 +687,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
 
     // The sweep's next job, a minute later and still within the draw window.
-    await expect(handler()({ contestId: fixture.contestId })).resolves.toMatchObject({ changedCount: 1 });
+    await expect(asWriteRoute(() => handler()({ contestId: fixture.contestId }))).resolves.toMatchObject({ changedCount: 1 });
     const picks = await prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { entry: { contestId: fixture.contestId } }, _count: { _all: true } });
     expect(picks.map((row) => row._count._all)).toEqual([1, 1, 1]);
     const slots = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
@@ -696,7 +697,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
   describe('DRAW_SWEEPSTAKES job', () => {
     it('[run-twice] a second run after it dealt the Sweepstakes deals nothing, submits nothing again and queues nothing', async () => {
       const fixture = await seedDueDraw(3);
-      await expect(handler()({ contestId: fixture.contestId })).resolves.toMatchObject({ changedCount: 1 });
+      await expect(asWriteRoute(() => handler()({ contestId: fixture.contestId }))).resolves.toMatchObject({ changedCount: 1 });
 
       await expect(expectSecondRunWritesNothing(() => handler()({ contestId: fixture.contestId }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
     });
@@ -708,7 +709,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     await integrationPickWrites().recordDraw(drawOf(fixture));
 
     await sweep().runSweep();
-    const answer = await handler()({ contestId: fixture.contestId });
+    const answer = await asWriteRoute(() => handler()({ contestId: fixture.contestId }));
 
     expect(await drawJobsOf([fixture.contestId])).toEqual([]);
     expect(answer).toBe(DISCARD_BACKGROUND_JOB);
@@ -719,7 +720,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     const prisma = getPrisma();
     const fixture = await seedDueDraw(3, 3);
 
-    await handler()({ contestId: fixture.contestId });
+    await asWriteRoute(() => handler()({ contestId: fixture.contestId }));
 
     expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
     const findings = await prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW, sportEventId: fixture.sportEventId } });

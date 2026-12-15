@@ -1545,7 +1545,7 @@ export const previewEventSlotResettleQueryKey = (options: Options<PreviewEventSl
 /**
  * Preview a slot's Re-settle
  *
- * The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm: every contest covering the slot but a draft, each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * What a Re-settle of one of the event's slots will do (18.B, #3300), for the root admin's confirm: how many contests it settles again and how many stand because their league closed the championship year, with the leagues they are in, counted by the filter the Re-settle's job lists them by; and whether the slot can be re-settled. Counts only: no contest or league is named. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const previewEventSlotResettleOptions = (options: Options<PreviewEventSlotResettleData>) => queryOptions<PreviewEventSlotResettleResponse, PreviewEventSlotResettleError, PreviewEventSlotResettleResponse, ReturnType<typeof previewEventSlotResettleQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

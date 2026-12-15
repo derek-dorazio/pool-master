@@ -44,6 +44,7 @@ import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrat
 import { writeEntryTiebreaker } from '../../../packages/core-api/src/adapters/contest-entry-slot-status';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent } from './postgres-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 interface EntriesWorld {
   entries: ContestEntryRepository;
@@ -81,16 +82,16 @@ const tag = () => randomUUID().slice(0, 8);
 async function postgresWorld(): Promise<EntriesWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = new PrismaContestRepository(app);
+  const contests = new PrismaContestRepository(app, rowLocksOver(app));
   return {
-    entries: new PrismaContestEntryRepository(app),
+    entries: new PrismaContestEntryRepository(app, rowLocksOver(app)),
     picks: new PrismaContestEntryPickRepository(app),
     standings: new PrismaContestEntryStandingRepository(app),
     slotStandings: new PrismaContestEntrySlotStandingRepository(app),
-    memberships: new PrismaLeagueMembershipRepository(app, leagueMembershipCache),
+    memberships: new PrismaLeagueMembershipRepository(app, leagueMembershipCache, rowLocksOver(app)),
     squadMemberships: new PrismaSquadMembershipRepository(app),
-    leagues: new PrismaLeagueRepository(app),
-    users: new PrismaUserRepository(app),
+    leagues: new PrismaLeagueRepository(app, rowLocksOver(app)),
+    users: new PrismaUserRepository(app, rowLocksOver(app)),
     league: async ({ isActive = true } = {}) => {
       await tick();
       const suffix = tag().toUpperCase();

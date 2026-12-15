@@ -3,13 +3,13 @@
  * leagues name each.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { PlatformRatingProfileRepository, PlatformRatingProfileSummary } from '@poolmaster/shared/db';
+import type { RepositoryClient } from '../core/repository-client';
 
 const PROFILE_SELECT = { id: true, code: true, description: true, gamesCounted: true, lowestDropped: true, baselineFillPercent: true } as const;
 
 export class PrismaPlatformRatingProfileRepository implements PlatformRatingProfileRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findAll(): Promise<PlatformRatingProfileSummary[]> {
     const [profiles, counts] = await Promise.all([

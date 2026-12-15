@@ -42,6 +42,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -67,7 +68,7 @@ function soonAfterQueued(): Date {
 }
 
 function repository() {
-  return new PrismaBackgroundJobRepository(getAppPrisma());
+  return new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
 }
 
 describe('background job table (#1440)', () => {
@@ -457,7 +458,7 @@ describe('Activity reads and job results (#1819)', () => {
       },
     });
 
-    const job = await new PrismaBackgroundJobRepository(asPrismaClient(racing)).enqueueReturning(request);
+    const job = await new PrismaBackgroundJobRepository(asPrismaClient(racing), dueRowClaimsOver(asPrismaClient(racing))).enqueueReturning(request);
 
     expect(claimedBetween).toBe(true);
     expect(job.id).not.toBe(waiting.id);
@@ -488,7 +489,7 @@ describe('Activity reads and job results (#1819)', () => {
       },
     });
 
-    await expect(new PrismaBackgroundJobRepository(asPrismaClient(racing)).enqueueReturning(request))
+    await expect(new PrismaBackgroundJobRepository(asPrismaClient(racing), dueRowClaimsOver(asPrismaClient(racing))).enqueueReturning(request))
       .rejects.toThrow('A SYNC_EVENT_FIELD job was neither written nor found waiting');
   });
 

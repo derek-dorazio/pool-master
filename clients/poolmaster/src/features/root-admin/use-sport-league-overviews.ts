@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
-import { listSportLeagueOverviews } from '@/lib/api';
-import type { SportLeagueOverviewDto } from '@/lib/api';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { listSportLeagueOverviewsOptions, listSportLeagueOverviewsQueryKey, type ListSportLeagueOverviewsResponse } from '@/lib/api';
 import { sportLeagueQueryOptions } from '@/features/contests/use-bracket-round-label';
-import { QueryKeys } from '@/lib/query-keys';
+
+/** The Sports page's overview rows: what a change to any sport league, event or finding makes stale. */
+export function sportLeagueOverviewReads(): QueryKey[] {
+  return [listSportLeagueOverviewsQueryKey()];
+}
 
 /**
  * Every sport league's overview row for the Sports page (#1847): health, issues, season, next
@@ -11,11 +14,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useSportLeagueOverviewsQuery() {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.overviews,
-    queryFn: async (): Promise<SportLeagueOverviewDto[]> => {
-      const response = await listSportLeagueOverviews();
-      return response.data.sportLeagues;
-    },
+    ...listSportLeagueOverviewsOptions(),
+    select: (answer: ListSportLeagueOverviewsResponse) => answer.sportLeagues,
     retry: false,
   });
 }

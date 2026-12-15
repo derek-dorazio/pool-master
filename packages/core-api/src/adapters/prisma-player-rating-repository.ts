@@ -6,15 +6,16 @@
  * many teams, players and Games.
  */
 
-import { PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
+import { PrismaSlotProviderMatchType } from '@prisma/client';
 import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWeekSlot, RatingWindowHistory, RatingWrite } from '@poolmaster/shared/db';
 import { MatchStatus, ParticipantType, ratingWindowSeasonIds, SeasonSlotStatus, type BackgroundJobRequest, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
-import { lockRosterRows } from './roster-row-lock';
+import type { RowLocks } from './row-locks';
 import { calendarWeekOf } from './prisma-slot-provider-place';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findLeague(sportLeagueId: string): Promise<RatingLeague | null> {
     const league = await this.prisma.sportLeague.findUnique({
@@ -181,7 +182,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     for (const write of input.writes) idsByRating.set(write.rating, [...(idsByRating.get(write.rating) ?? []), write.rosterRowId]);
     // The rows locked first in id order (#3302): the roster sync writes the same rows, and
     // statements grouped by rating would otherwise take them in rating order and deadlock with it.
-    await this.prisma.$transaction([lockRosterRows(this.prisma, input.writes.map((write) => write.rosterRowId)), ...[...idsByRating].map(([rating, ids]) =>
+    await this.prisma.$transaction([this.locks.rosterRows(input.writes.map((write) => write.rosterRowId)), ...[...idsByRating].map(([rating, ids]) =>
       // poolmaster-allow-query-in-loop: one statement per distinct rating, in one transaction (waits on #2837)
       this.prisma.sportLeagueSeasonParticipantTeam.updateMany({
         where: { id: { in: ids } },

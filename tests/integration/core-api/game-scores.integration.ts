@@ -45,6 +45,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -240,7 +241,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null, start: { trigger: JobTrigger.SYSTEM } });
+  return enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null, start: { trigger: JobTrigger.SYSTEM } });
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -908,16 +909,16 @@ describe('period scores from the feed (#2476)', () => {
     const squaresAt = (now: Date) => {
       const prisma = getAppPrisma();
       return new SquaresService({
-        contests: new PrismaContestRepository(prisma),
+        contests: new PrismaContestRepository(prisma, rowLocksOver(prisma)),
         configurations: new PrismaContestConfigurationRepository(prisma),
-        entries: new PrismaContestEntryRepository(prisma),
-        memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
+        entries: new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)),
+        memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
         squadMemberships: new PrismaSquadMembershipRepository(prisma),
         sportEvents: new PrismaSportEventRepository(prisma),
         matches: new PrismaSportEventRoundMatchRepository(prisma),
         field: new PrismaSportEventParticipantRepository(prisma),
-        participants: new PrismaParticipantRepository(prisma),
-        squares: new PrismaSquaresRepository(prisma),
+        participants: new PrismaParticipantRepository(prisma, rowLocksOver(prisma)),
+        squares: new PrismaSquaresRepository(prisma, rowLocksOver(prisma)),
         standings: new PrismaContestEntryStandingRepository(prisma),
         logger: fakeLogger(),
         now: () => now,

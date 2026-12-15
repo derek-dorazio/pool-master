@@ -17,6 +17,7 @@ import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
+import { rowLocksOver } from '../../support/lock-code';
 
 // Tiers and prices made from the feed after each field sync (#1822), against real Postgres: the
 // valuations and the event's pricing values written through the adapters, a hand edit kept, a
@@ -128,7 +129,7 @@ describe('Synced field valuation (#1822)', () => {
         domainEvents: testDomainEvents(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
         providers: { all: () => [{ ...provider, leagues: [] }] },
-        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
         slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
         now: () => new Date(),
       }),

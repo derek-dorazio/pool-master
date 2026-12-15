@@ -11,6 +11,7 @@ import {
   type ContestTiebreaker,
   type TiebreakerKind,
 } from '@poolmaster/shared/domain';
+import type { RepositoryTransactionClient } from '../core/repository-client';
 
 /** What every scoring configuration read joins: its settings rows and tiebreaker. */
 export const SCORING_CONFIGURATION_INCLUDE = {
@@ -122,7 +123,7 @@ export function scoringConfigurationCreate(scoring: ContestScoring, tiebreaker: 
  * Replaces a configuration's scoring in place (#2018): its settings rows go and the new ones are
  * written; its tiebreaker stays. Run inside the caller's transaction.
  */
-export async function replaceScoring(tx: Prisma.TransactionClient, configurationId: string, scoring: ContestScoring): Promise<void> {
+export async function replaceScoring(tx: RepositoryTransactionClient, configurationId: string, scoring: ContestScoring): Promise<void> {
   await tx.contestScoringStrokesToPar.deleteMany({ where: { configurationId } });
   await tx.contestScoringFinishPoints.deleteMany({ where: { configurationId } });
   await tx.contestScoringGamePoints.deleteMany({ where: { configurationId } });
