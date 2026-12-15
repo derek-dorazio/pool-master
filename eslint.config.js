@@ -80,19 +80,6 @@ function asErrors(rules) {
 }
 
 /**
- * Repo conventions live here rather than in `scripts/check-*.mjs` wherever ESLint
- * can express them, so violations surface in the editor at write time instead of
- * at push time in CI. The migration was #134; the failure modes it hit are
- * codified in `rules/workflow-rules.md §2` *Retiring an enforcement script*.
- *
- * Every migrated rule was verified against the scanner it replaces by diffing
- * findings across the real tree. A rule that merely looks equivalent is not.
- *
- * Severity is `error` throughout: `npm run lint` runs with `--max-warnings 0`,
- * so a `warn` would fail CI anyway while reading as advisory. The backlogs these
- * rules would have inherited were cleared first rather than tolerated.
- */
-/**
  * How import-x resolves a TS file's imports. `flatConfigs.typescript` is what puts .ts/.tsx into
  * `import-x/extensions`: without it the module graph is empty for every TS file and `no-cycle`
  * reports zero forever, however many cycles exist. `resolver-next` takes precedence over the
@@ -127,6 +114,19 @@ const NO_ZOD_TYPE_ANY = {
   message: 'ZodTypeAny is ZodType<any, any, any>. Use ZodType<unknown>, or a generic bounded by it.',
 };
 
+/**
+ * Repo conventions live here rather than in `scripts/check-*.mjs` wherever ESLint
+ * can express them, so violations surface in the editor at write time instead of
+ * at push time in CI. The migration was #134; the failure modes it hit are
+ * codified in `rules/workflow-rules.md §2` *Retiring an enforcement script*.
+ *
+ * Every migrated rule was verified against the scanner it replaces by diffing
+ * findings across the real tree. A rule that merely looks equivalent is not.
+ *
+ * Severity is `error` throughout: `npm run lint` runs with `--max-warnings 0`,
+ * so a `warn` would fail CI anyway while reading as advisory. The backlogs these
+ * rules would have inherited were cleared first rather than tolerated.
+ */
 export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
