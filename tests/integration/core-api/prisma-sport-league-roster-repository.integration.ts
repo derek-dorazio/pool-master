@@ -11,6 +11,7 @@ import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { rowLocksOver } from '../../support/lock-code';
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -48,7 +49,7 @@ describe('PrismaSportLeagueRosterRepository.applyRoster', () => {
     });
     const seenAt = new Date('2026-10-05T00:00:00Z');
 
-    await new PrismaSportLeagueRosterRepository(getAppPrisma()).applyRoster({
+    await new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
       sportLeagueId, sportLeagueSeasonId, providerId: BALLDONTLIE_TEST_PROVIDER_ID,
       newPlayers: [], renamedPlayers: [], newRows: [],
       movedRows: [{ participantId: traded.id, seasonTeamId: toRow.id, sportLeaguePositionId: forward.id }],

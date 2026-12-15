@@ -34,6 +34,7 @@ import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../supp
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
+import { rowLocksOver } from '../../support/lock-code';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -294,7 +295,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const season = await fourMajors(ContestStatus.ACTIVE, false);
     const service = serviceOn(getAppPrisma());
 
-    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(season.contest.id));
+    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(season.contest.id));
 
     const { statements } = await recordStatements(async () => {
       await service.getLeaderboard(season.contest.id, season.viewerId);
@@ -739,7 +740,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     expect((await snapshotRows(contest.id)).map((row) => row.contestSeasonSlotId)).toEqual(expect.arrayContaining([null, settledSlot]));
     expect(await snapshotRows(contest.id)).toHaveLength(2);
 
-    await new PrismaContestRepository(getAppPrisma()).delete(contest.id);
+    await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).delete(contest.id);
     expect(await snapshotRows(contest.id)).toEqual([]);
   });
 

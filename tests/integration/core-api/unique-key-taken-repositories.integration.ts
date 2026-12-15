@@ -27,6 +27,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -46,17 +47,17 @@ const newUser = (email: string, username: string) => ({
 
 /** A league with a commissioner of its own, made straight through the repositories. */
 async function league() {
-  const leagues = new PrismaLeagueRepository(getPrisma());
+  const leagues = new PrismaLeagueRepository(getPrisma(), rowLocksOver(getPrisma()));
   const { leagueCode } = buildCreateLeaguePayload('Taken Key League');
   const created = await leagues.create({ leagueCode, name: 'Taken Key League', isActive: true, iconKey: LeagueIconKey.TROPHY, cupName: 'Taken Key Cup' });
   const commissioner = await createTestUser({ displayName: 'Taken Commissioner' });
-  await new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache).create({ leagueId: created.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, joinedAt: new Date() });
+  await new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache, rowLocksOver(getPrisma())).create({ leagueId: created.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, joinedAt: new Date() });
   return { leagues, league: created, commissioner };
 }
 
 describe('a repository create that meets a held unique key', () => {
   it('PrismaUserRepository names USER_EMAIL for an address an account holds', async () => {
-    const users = new PrismaUserRepository(getPrisma());
+    const users = new PrismaUserRepository(getPrisma(), rowLocksOver(getPrisma()));
     const email = `taken-${randomUUID()}@integration.test`;
     await users.create(newUser(email, email));
 
@@ -64,7 +65,7 @@ describe('a repository create that meets a held unique key', () => {
   });
 
   it('PrismaUserRepository names USER_USERNAME for a username an account holds', async () => {
-    const users = new PrismaUserRepository(getPrisma());
+    const users = new PrismaUserRepository(getPrisma(), rowLocksOver(getPrisma()));
     const email = `taken-${randomUUID()}@integration.test`;
     await users.create(newUser(email, email));
 
@@ -80,7 +81,7 @@ describe('a repository create that meets a held unique key', () => {
 
   it('PrismaLeagueMembershipRepository names LEAGUE_MEMBERSHIP for a person already in the league', async () => {
     const { league: held, commissioner } = await league();
-    const memberships = new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache);
+    const memberships = new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache, rowLocksOver(getPrisma()));
 
     await expect(keyLostBy(() => memberships.create({ leagueId: held.id, userId: commissioner.user.id, role: LeagueRole.MEMBER, joinedAt: new Date() })))
       .resolves.toBe(UniqueKey.LEAGUE_MEMBERSHIP);
@@ -88,7 +89,7 @@ describe('a repository create that meets a held unique key', () => {
 
   it('PrismaSquadRepository names SQUAD_NAME for a name a team in the league holds', async () => {
     const { league: held, commissioner } = await league();
-    const squads = new PrismaSquadRepository(getPrisma());
+    const squads = new PrismaSquadRepository(getPrisma(), rowLocksOver(getPrisma()));
     const team = { leagueId: held.id, createdBy: commissioner.user.id, name: 'Held Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true };
     await squads.create(team);
 
@@ -97,7 +98,7 @@ describe('a repository create that meets a held unique key', () => {
 
   it('PrismaSquadMembershipRepository names SQUAD_MEMBERSHIP for a person with a team in the league, on another team or the same one', async () => {
     const { league: held, commissioner } = await league();
-    const squads = new PrismaSquadRepository(getPrisma());
+    const squads = new PrismaSquadRepository(getPrisma(), rowLocksOver(getPrisma()));
     const [first, second] = await Promise.all(['First Team', 'Second Team'].map((name) =>
       squads.create({ leagueId: held.id, createdBy: commissioner.user.id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true })));
     const seats = new PrismaSquadMembershipRepository(getPrisma());

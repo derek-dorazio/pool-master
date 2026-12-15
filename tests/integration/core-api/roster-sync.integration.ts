@@ -21,6 +21,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -65,10 +66,10 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   };
   const sync = new LeagueRosterSync({
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     rosterSource: { listSeasonRoster: async () => roster() },
-    rosters: new PrismaSportLeagueRosterRepository(prisma),
+    rosters: new PrismaSportLeagueRosterRepository(prisma, rowLocksOver(prisma)),
     findings,
     runLedger: new ProviderSyncRunLedger(inMemorySyncRuns(), () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
     domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
@@ -266,7 +267,7 @@ describe('the roster sync', () => {
     const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Pat Doe', participantType: ParticipantType.INDIVIDUAL } });
     const position = await prisma.sportLeaguePosition.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'QB' } });
 
-    await expect(new PrismaSportLeagueRosterRepository(prisma).applyRoster({
+    await expect(new PrismaSportLeagueRosterRepository(prisma, rowLocksOver(prisma)).applyRoster({
       sportLeagueId: league.id,
       sportLeagueSeasonId: seasonId,
       providerId,
@@ -284,7 +285,7 @@ describe('the roster sync', () => {
   it('finds no Season team, player or roster row for a feed that lists no team and no player, asking only for the provider', async () => {
     const { league, seasonId, providerId } = await rosteredLeague();
 
-    const ids = await new PrismaSportLeagueRosterRepository(getPrisma()).findRosterIds({
+    const ids = await new PrismaSportLeagueRosterRepository(getPrisma(), rowLocksOver(getPrisma())).findRosterIds({
       sportLeagueId: league.id, sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, teamExternalIds: [], playerExternalIds: [],
     });
 

@@ -29,6 +29,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { defineTiersByHand, tierSetSlot, valueByHand, type TierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 // The root-admin event tools' batch writes against real Postgres (#1252): each writes a whole
 // field in a fixed number of queries, however big the field, and leaves the rows as the
@@ -270,7 +271,7 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     await prisma.participant.update({ where: { id: dropped.id }, data: { ranking: 4 } });
     const before = new Map((await prisma.participant.findMany({ where: { id: { in: [kept.id, alsoKept.id] } } })).map((row) => [row.id, row.updatedAt]));
 
-    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma()).updateRankings(sportLeagueId, [
+    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
       { participantId: kept.id, ranking: 1 },
       { participantId: alsoKept.id, ranking: 2 },
       { participantId: moved.id, ranking: 3 },
@@ -292,14 +293,14 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     const prisma = getPrisma();
     await prisma.participant.updateMany({ where: { id: { in: [unnamed.id, elsewhere.id] } }, data: { ranking: 7 } });
 
-    await new PrismaParticipantRepository(getAppPrisma()).updateRankings(sportLeagueId, [{ participantId: named.id, ranking: 7 }]);
+    await new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [{ participantId: named.id, ranking: 7 }]);
 
     const rows = new Map((await prisma.participant.findMany({ where: { id: { in: [named.id, unnamed.id, elsewhere.id] } } })).map((row) => [row.id, row.ranking]));
     expect([rows.get(named.id), rows.get(unnamed.id), rows.get(elsewhere.id)]).toEqual([7, 7, 7]);
   });
 
   it('writes nothing for an empty rankings save', async () => {
-    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma()).updateRankings(randomUUID(), []));
+    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(randomUUID(), []));
 
     expect(statementCounts(statements)).toEqual([]);
   });
@@ -310,7 +311,7 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     const [stranger] = await participants(await participantLeagueId(getPrisma(), sport.id), 1);
     await getPrisma().participant.update({ where: { id: expectDefined(ranked).id }, data: { ranking: 5 } });
 
-    await expect(new PrismaParticipantRepository(getAppPrisma()).updateRankings(sportLeagueId, [
+    await expect(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
       { participantId: expectDefined(ranked).id, ranking: 1 },
       { participantId: expectDefined(stranger).id, ranking: 2 },
     ])).rejects.toThrow(`Only 1 of the 2 participants to rank are in sport league ${sportLeagueId}.`);

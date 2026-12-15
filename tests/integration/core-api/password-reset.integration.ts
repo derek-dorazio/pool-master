@@ -42,6 +42,7 @@ import {
   type MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 const APP_BASE_URL = 'https://app.example.test';
 const MINUTE_MS = 60_000;
@@ -104,7 +105,7 @@ class DeliveringPasswordResetService extends PasswordResetService {
 function buildService(options: { now?: () => Date } = {}) {
   const mail = new RecordingMailDelivery();
   const adapters = integrationAdapters();
-  const messages = new PrismaEmailMessageRepository(getAppPrisma());
+  const messages = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig });
   const service = new DeliveringPasswordResetService({

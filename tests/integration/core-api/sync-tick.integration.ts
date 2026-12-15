@@ -45,6 +45,7 @@ import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -284,7 +285,7 @@ describe("each subject's latest job", () => {
       ],
     });
 
-    const latest = await new PrismaBackgroundJobRepository(getAppPrisma()).findLatestRunAt({
+    const latest = await new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).findLatestRunAt({
       type: BackgroundJobType.SYNC_EVENT_SCORES, by: 'sportEventId', ids: [first, second, none], dueBy: at(0),
     });
 
@@ -297,7 +298,7 @@ async function playerPickContestOn(sportEventId: string, status: ContestStatus) 
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `BOX${suffix.toUpperCase()}`, name: `Box ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(prisma), {
+  return createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
     leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
@@ -364,10 +365,10 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
 
 describe('one sync tick', () => {
   function tick() {
-    const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
+    const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     return runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: passThroughUnitOfWork,
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       jobHistory: jobs,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
@@ -516,14 +517,14 @@ describe('the Games that may be overdue (#2013)', () => {
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma()), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date()),
+      participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => now,
     });
-    const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
+    const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: passThroughUnitOfWork,
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       jobHistory: jobs,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
@@ -538,7 +539,7 @@ describe('the Games that may be overdue (#2013)', () => {
       now: () => now,
     }));
     const check = new ProviderFindingsCheck({
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
@@ -918,7 +919,7 @@ async function contestOver(sportEventIds: string[], status: ContestStatus = Cont
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const customerLeague = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SW${suffix.toUpperCase()}`, name: `Starts ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(prisma), {
+  return createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), {
     leagueId: customerLeague.id, sportEventIds, name: `Playoffs ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }

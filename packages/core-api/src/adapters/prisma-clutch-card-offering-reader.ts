@@ -2,12 +2,12 @@
  * Which sport leagues offer the Clutch Card (#2030): reads each league's profiles and its synced
  * provider's player stats flag, and judges them by `offersClutchCard`, the one rule.
  */
-import type { PrismaClient } from '@prisma/client';
 import type { ClutchCardOfferingReader } from '@poolmaster/shared/db';
 import { offersClutchCard } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>> {
     return new Set((await this.findOfferedScoringProfileIds(sportLeagueIds)).keys());

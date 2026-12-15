@@ -4,10 +4,11 @@
  * never changed.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { ChampionshipProfileRepository, PointsProfileRepository } from '@poolmaster/shared/db';
 import { isPlatformPointsProfile, type ChampionshipProfile, type PlatformPointsProfile, type PointsProfile, type PointsProfilePlace } from '@poolmaster/shared/domain';
 import { deleteUnlessUsed } from './prisma-profile-repositories';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 const POINTS_PROFILE_INCLUDE = {
   places: { orderBy: { place: 'asc' }, select: { place: true, points: true } },
@@ -36,7 +37,7 @@ function samePlaces(left: readonly PointsProfilePlace[], right: readonly PointsP
 }
 
 export class PrismaPointsProfileRepository implements PointsProfileRepository {
-  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
+  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient) {}
 
   async findForLeague(leagueId: string): Promise<PointsProfile[]> {
     const rows = await this.prisma.platformPointsProfile.findMany({
@@ -91,7 +92,7 @@ export class PrismaPointsProfileRepository implements PointsProfileRepository {
 }
 
 export class PrismaChampionshipProfileRepository implements ChampionshipProfileRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findAll(): Promise<ChampionshipProfile[]> {
     return this.prisma.platformChampionshipProfile.findMany({ orderBy: { code: 'asc' }, select: { id: true, code: true, counting: true } });

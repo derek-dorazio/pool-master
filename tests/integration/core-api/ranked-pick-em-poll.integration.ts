@@ -28,6 +28,7 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { rowLocksOver } from '../../support/lock-code';
 
 // A ranked pick'em's weekly poll (#2165) against real Postgres: the poll size a league's feed
 // gives, a week's stored poll read by its event's field rows, and the week's tiebreaker game
@@ -255,7 +256,7 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
         rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 }),
       },
     });
-    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(created.id));
+    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(created.id));
     const entry = await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
     });

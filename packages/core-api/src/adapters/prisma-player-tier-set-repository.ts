@@ -2,16 +2,17 @@
  * A slot's player (PLAYER) tier set (#2030): the one reader and writer of the player tiers and the
  * player rows' valuations in them. Every other tier and valuation read is of the team (FIELD) set.
  */
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { PlayerSetPlacement, PlayerSetRow, PlayerTierSetRepository, SportEventSlotTierDefinition, ValuedSlot } from '@poolmaster/shared/db';
 import { SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient } from '../core/repository-client';
 
 const PLAYER_SET = { setKind: TierSetKind.PLAYER } as const;
 
 export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findBuiltSlotIds(sportEventSlotIds: readonly string[]): Promise<Set<string>> {
     if (sportEventSlotIds.length === 0) return new Set();

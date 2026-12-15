@@ -666,23 +666,6 @@ export default tseslint.config(
     rules: { 'poolmaster/no-positional-pick': 'error' },
   },
   {
-    // #2113: no raw SQL unless a reviewed marker says what Prisma cannot express
-    // (rules/service-rules.md §5). The Unsafe forms are never allowed. Tests and scripts may query freely.
-    files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
-    ignores: [
-      'packages/contract/generated/**',
-      'packages/shared/dist/**',
-      'packages/contract/dist/**',
-      '**/test/**',
-      '**/__tests__/**',
-      '**/*.test.{ts,tsx}',
-      '**/*.spec.{ts,tsx}',
-      '**/*.stories.tsx',
-    ],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/no-raw-sql': 'error' },
-  },
-  {
     // #2114: no domain row looked up by its name (rules/domain-model-conventions-rules.md §17).
     // Tests build rows by name freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],

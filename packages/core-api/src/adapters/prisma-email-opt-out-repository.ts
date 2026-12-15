@@ -3,12 +3,12 @@
  * turned off. A row means off; no row means on.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { EmailOptOutRepository } from '@poolmaster/shared/db';
 import type { OptionalEmailCategory } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaEmailOptOutRepository implements EmailOptOutRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByUser(userId: string): Promise<OptionalEmailCategory[]> {
     const rows = await this.prisma.emailOptOut.findMany({ where: { userId }, select: { category: true } });

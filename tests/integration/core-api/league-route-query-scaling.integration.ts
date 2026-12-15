@@ -31,6 +31,7 @@ import { DAY, get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { anySeason } from '../../support/contest-rows';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 // No mocks.
 
@@ -77,7 +78,7 @@ async function seedInvitations(invitations: number) {
       },
     });
     if (email) {
-      const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
+      const { message } = await new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record({
         templateKey: 'LEAGUE_MEMBER_INVITE',
         about: { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: invitation.id, inviteCode: invitation.inviteCode },
         recipientEmail: email,

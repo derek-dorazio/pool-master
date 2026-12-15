@@ -14,6 +14,7 @@ import { setProviderCatalog } from '../../../packages/core-api/src/adapters/prov
 import type * as ProviderCatalogModule from '../../../packages/core-api/src/adapters/provider-catalog';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { syncLeagueTo } from '../../support/league-sync';
+import { rowLocksOver } from '../../support/lock-code';
 
 // A sport league read names its sync provider from the Provider rows the task holds (#2063),
 // against real Postgres and the provider store the app loads.
@@ -41,7 +42,7 @@ describe('the provider rows a sport league read names its sync provider from', (
   it('names a synced league\'s provider and provider league from the rows the app loaded', async () => {
     const leagueId = await syncedGolfLeagueId();
 
-    const league = await new PrismaSportLeagueRepository(getAppPrisma()).findById(leagueId);
+    const league = await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(leagueId);
 
     expect(league?.selectedProviderMapping).toMatchObject({ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerLeagueCode: 'pga' });
   });
@@ -50,7 +51,7 @@ describe('the provider rows a sport league read names its sync provider from', (
     const leagueId = await syncedGolfLeagueId();
     setProviderCatalog({ findLeague: () => undefined });
     try {
-      await expect(new PrismaSportLeagueRepository(getAppPrisma()).findById(leagueId)).rejects.toThrow('is not among the provider rows this task holds');
+      await expect(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(leagueId)).rejects.toThrow('is not among the provider rows this task holds');
     } finally {
       await restoreLoadedCatalog();
     }

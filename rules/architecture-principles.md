@@ -142,7 +142,7 @@ the right-hand column, and a slice of the move deletes that column when it lands
 | Move | Lands | Until then, add no new |
 |---|---|---|
 | A. The full-season suite is the stability gate | Suite green and required on PRs that touch the API; a browser contest-setup journey per contest type | Scan, lint rule, check script, marker scheme, baseline, review lens or PR template, until moves B to E land. The one exception is the dependency-direction rule moves B and D add, which replaces custom scans |
-| B. Backend boundary (#3004, #3154) | One composition root; the Prisma client typed without raw queries for adapters | `getAppPrisma()` call or `new Prisma…Repository(...)` in a route file; Prisma call in a service; raw SQL outside the lock code; `poolmaster-allow-raw-sql` marker |
+| B. Backend boundary (#3004, #3154) | One composition root; the Prisma client typed without raw queries for adapters | `getAppPrisma()` call or `new Prisma…Repository(...)` in a route file; Prisma call in a service (raw SQL outside the lock code no longer compiles, #3154) |
 | C. Route access (#3161) | `access` on every route, one enforcer | Per-route auth hook, public path list entry, authorization opt-out |
 | D. Web contract (#3162, epic #3017) | The contract package `packages/contract` holds the SDK, enums, display strings and word-only formatters (landed); the web depends on it alone, held by the dependency-direction rule (to come) | Web import of logic, limits or definitions from `@poolmaster/shared`; function, list or constant in `packages/contract` that decides, limits, filters, sorts or derives; entry in the web shared-imports list |
 | E. One owner per state; services get no queue (#3152, #3160) | A transition table and one `move` method per status; computed columns written by their owner's method only; job fan-out and re-queue as return values | Write of a status or computed column outside its owner; queue call from a service; `poolmaster-allow-direct-job` or `poolmaster-allow-computed-write` marker |
@@ -150,7 +150,7 @@ the right-hand column, and a slice of the move deletes that column when it lands
 | G. Fed values and admin overrides (owner 2026-12-14, ADR 0016) | One writer per fed fact with a required source; `AdminOverride` and one decision function; leagues with no licensed feed loaded through the push provider | Waived-finding hold of an admin's value (gone for kickoffs and period scores, #3281); test-event-only guard on a result route; `??` fall-through between a fed and an entered value; source column that freezes a whole event; a second way of loading a league is row F's; a root admin action shipped without its consequence (`service-rules.md` §4 *A root admin action answers its consequence before it is taken*); a confirm sentence the web words from counts it works out itself. Epic #3280: the override row and decision function #3281; results #3284; participant and event details #3285; field row #3286; tier freeze #3287; push provider #3282; provider per sync kind #3288 |
 
 Sections of other rules files that describe the old mechanisms (baselines and ratchets, allow
-markers, the raw-SQL marker, the web shared-imports list, the per-route gates) stay accurate
+markers, the web shared-imports list, the per-route gates) stay accurate
 about code that still exists, and are rewritten or deleted by the slice that removes the
 mechanism (principle 13). They are never a reason to add to it.
 

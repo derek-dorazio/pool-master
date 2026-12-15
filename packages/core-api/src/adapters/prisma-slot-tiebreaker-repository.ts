@@ -4,13 +4,13 @@
  * names each slot's tiebreaker game.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import { gameKickoffOf, MatchStatus, SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findBySportEvent(sportEventId: string): Promise<SlotTiebreakerState[]> {
     const [slots, games] = await Promise.all([

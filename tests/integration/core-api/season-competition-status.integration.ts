@@ -43,6 +43,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 // A Season competition's and phase's status and the champion (#2158) against real Postgres: real
 // slots move their competition, competitions their phase, the FINAL's result names the champion,
@@ -267,7 +268,7 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     await queue.enqueueAll((await testDomainEvents().collect(moved)).jobs);
     expect(await refreshes()).toBe(1);
 
-    await new PrismaBackgroundJobRepository(getAppPrisma()).claimDue({ now: new Date('2099-01-01T00:00:00.000Z'), limit: 1000, leaseUntil: new Date('2099-01-01T00:05:00.000Z') });
+    await new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).claimDue({ now: new Date('2099-01-01T00:00:00.000Z'), limit: 1000, leaseUntil: new Date('2099-01-01T00:05:00.000Z') });
     await queue.enqueueAll((await testDomainEvents().collect(moved)).jobs);
     expect(await refreshes()).toBe(2);
   });

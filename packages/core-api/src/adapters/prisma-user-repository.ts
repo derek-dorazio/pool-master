@@ -1,18 +1,11 @@
-import type {
-  Prisma,
-  PrismaClient,
-  User as PrismaUser,
-  UserAuthProvider as PrismaUserAuthProvider,
-  UserTimeFormat as PrismaUserTimeFormat,
-  UserColorScheme as PrismaUserColorScheme,
-} from '@prisma/client';
+import type { Prisma, User as PrismaUser, UserAuthProvider as PrismaUserAuthProvider, UserTimeFormat as PrismaUserTimeFormat, UserColorScheme as PrismaUserColorScheme } from '@prisma/client';
 import type { UserDeleteDependencyCounts, UserRepository, UserUpdate } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import { lockMemberRow } from './member-row-lock';
-import { lockActiveRootAdmins } from './root-admin-lock';
 import type { WithoutStatus } from './without-status';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** A sign-up that lost to one sent at the same moment names the address or username it lost (#2869). */
 const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
@@ -37,7 +30,7 @@ const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
  * service copies go when their callers move onto the port.
  */
 export class PrismaUserRepository implements UserRepository {
-  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
+  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient, private readonly locks: RowLocks) {}
 
   /** Remembered for the request (#1355): a join reads the joiner for the check, the team and each email. */
   async findById(id: string): Promise<User | null> {
@@ -204,11 +197,11 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   lockForSessionChange(id: string): Promise<void> {
-    return lockMemberRow(this.prisma, id);
+    return this.locks.member(id);
   }
 
   lockActiveRootAdmins(): Promise<string[]> {
-    return lockActiveRootAdmins(this.prisma);
+    return this.locks.activeRootAdmins();
   }
 
   async countDeleteDependencies(id: string): Promise<UserDeleteDependencyCounts> {
@@ -223,7 +216,7 @@ export class PrismaUserRepository implements UserRepository {
   async deleteUserCascade(id: string): Promise<void> {
     // The member's lock before their tokens, in the order a refresh takes them (#1264): the other
     // order deadlocks with a refresh under way.
-    await lockMemberRow(this.prisma, id);
+    await this.locks.member(id);
     await this.prisma.refreshToken.deleteMany({ where: { userId: id } });
     await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
     // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
@@ -317,7 +310,7 @@ function toPrismaTimeFormat(value: TimeFormat): PrismaUserTimeFormat {
  * unit of work that revokes the account's sessions. Answers the moved row, or null when another
  * writer moved it first.
  */
-async function moveUserStatus(tx: Prisma.TransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
+async function moveUserStatus(tx: RepositoryTransactionClient, id: string, move: UserStatusMove): Promise<PrismaUser | null> {
   const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to } });
   return rows.at(0) ?? null;
 }
@@ -329,11 +322,11 @@ export type UserColumns = WithoutStatus<Prisma.UserUncheckedUpdateManyInput>;
  * Writes one account's other columns (#3223): the auth and user services call it inside the
  * transaction that also revokes the account's sessions.
  */
-export async function updateUser(db: PrismaClient | Prisma.TransactionClient, id: string, data: UserColumns): Promise<void> {
+export async function updateUser(db: RepositoryClient | RepositoryTransactionClient, id: string, data: UserColumns): Promise<void> {
   await db.user.update({ where: { id }, data, select: { id: true } });
 }
 
 /** Writes the other columns of the accounts the caller's filter picks; answers how many it wrote. */
-export async function updateUsersWhere(db: PrismaClient | Prisma.TransactionClient, where: Prisma.UserWhereInput, data: UserColumns): Promise<number> {
+export async function updateUsersWhere(db: RepositoryClient | RepositoryTransactionClient, where: Prisma.UserWhereInput, data: UserColumns): Promise<number> {
   return (await db.user.updateMany({ where, data })).count;
 }

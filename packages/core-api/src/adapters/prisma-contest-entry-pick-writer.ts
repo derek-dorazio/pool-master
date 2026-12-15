@@ -4,7 +4,6 @@
  * order inside the request's or job's unit of work, so a lock taken here holds until it ends.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type {
   ContestEntryPickWriter,
   ContestEntrySlotKey,
@@ -14,19 +13,20 @@ import type {
 } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, ContestEntryStatus, ContestEntryStatusMove } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
-import { lockContestEntryRow, lockContestRow } from './contest-row-lock';
 import { moveEntrySlotStatus, moveEntrySlotStatusOf } from './contest-entry-slot-status';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { takenKeyOf, refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** A contest's one draw row: a second draw of it loses here (#601). */
 const DRAW_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id'], key: UniqueKey.CONTEST_DRAW }];
 
 export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   lockEntry(entryId: string): Promise<void> {
-    return lockContestEntryRow(this.prisma, entryId);
+    return this.locks.contestEntry(entryId);
   }
 
   async findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string }): Promise<EntryEventUnderLock | null> {
@@ -82,7 +82,7 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
   }
 
   lockContest(contestId: string): Promise<void> {
-    return lockContestRow(this.prisma, contestId);
+    return this.locks.contest(contestId);
   }
 
   async findDrawEntryIds(contestId: string): Promise<string[] | null> {

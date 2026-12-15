@@ -9,7 +9,7 @@
  * every extension at once, mapped by those adapters' own mappers.
  */
 
-import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { PrismaSlotProviderMatchType, type Prisma } from '@prisma/client';
 import { seasonSlotStartingWithinWhere, sportEventSlotStartedWhere } from './prisma-season-slot-started';
 import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
@@ -99,9 +99,11 @@ import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 
-type Db = PrismaClient;
+type Db = RepositoryClient;
 
 /**
  * A sport league's selected provider mapping (#1997): its id and its provider league's id, whose
@@ -149,7 +151,7 @@ export class PrismaSportRepository implements SportRepository {
 }
 
 export class PrismaSportLeagueRepository implements SportLeagueRepository {
-  constructor(private readonly prisma: Db) {}
+  constructor(private readonly prisma: Db, private readonly locks: RowLocks) {}
 
   async findById(id: string): Promise<SportLeague | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.sportLeague}${id}`, async () => {
@@ -229,9 +231,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       // a cup, setup, offer or event (each on the sport league) made meanwhile
       // either committed first and is counted below, or waits and then fails once the rows are gone.
       // A cup would otherwise go silently, by its cascade.
-      // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
-      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "sport_leagues" WHERE id = ${id}::uuid FOR UPDATE`;
-      if (locked.length === 0) return null;
+      if (!(await this.locks.sportLeague(id))) return null;
       // Each use is counted where its sport league is: a relation `_count` would group every row of
       // the child table and join the groups back, reading the whole sport event catalog.
       const uses: SportLeagueUses = {
@@ -667,7 +667,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
 
   async update(id: string, updates: SportEventUpdate, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportEvent> {
     const jobs = options.jobs ?? [];
-    const write = (db: PrismaClient | Prisma.TransactionClient) => db.sportEvent.update({
+    const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportEvent.update({
       where: { id },
       data: {
         ...(updates.name !== undefined && { name: updates.name }),
@@ -692,7 +692,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async moveStatus(ids: readonly string[], move: SportEventStatusMoveWrite): Promise<string[]> {
     if (ids.length === 0) return [];
     const jobs = move.jobs ?? [];
-    const write = async (db: PrismaClient | Prisma.TransactionClient): Promise<string[]> => {
+    const write = async (db: RepositoryClient | RepositoryTransactionClient): Promise<string[]> => {
       const moved = (await db.sportEvent.updateManyAndReturn({
         where: { id: { in: [...ids] }, status: { in: [...move.from] } },
         data: {
@@ -1886,7 +1886,7 @@ type ValuationChange = ReturnType<typeof valuedRow> & Partial<Pick<
  * applied, each keeping its id, its creation time and the columns the change leaves alone. A
  * row with no valuation in the slot's set yet gets one. Runs inside the caller's transaction.
  */
-async function rewriteValuations(tx: Prisma.TransactionClient, changes: readonly ValuationChange[]): Promise<void> {
+async function rewriteValuations(tx: RepositoryTransactionClient, changes: readonly ValuationChange[]): Promise<void> {
   // A row changed twice in one slot keeps the later change, as two upserts in a row would leave it.
   const changesBySlot = new Map<string, Map<string, ValuationChange>>();
   for (const change of changes) {

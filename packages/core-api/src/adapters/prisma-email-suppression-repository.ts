@@ -3,12 +3,13 @@
  * emails after a permanent bounce or a complaint.
  */
 
-import type { EmailSuppression as EmailSuppressionRow, PrismaClient } from '@prisma/client';
+import type { EmailSuppression as EmailSuppressionRow } from '@prisma/client';
 import type { EmailSuppressionRepository } from '@poolmaster/shared/db';
 import type { EmailSuppression, EmailSuppressionReason } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaEmailSuppressionRepository implements EmailSuppressionRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async suppress(input: { email: string; suppressionReason: EmailSuppressionReason; emailMessageId?: string }): Promise<void> {
     // The first bounce or complaint stands; a later report for the same address changes nothing.

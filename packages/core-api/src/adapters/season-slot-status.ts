@@ -6,11 +6,12 @@
  * SCHEDULED, is the first row of the table.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
 import { isSlotStatusSettled, type SeasonSlotStatusMove, type SlotWindow, type SlotWindowStatusMove } from '@poolmaster/shared/domain';
 import { resolveSlotNotSettledIn } from './prisma-provider-sync-finding-repository';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /**
  * Moves every one of the slots still in one of the move's `from` statuses, in one guarded write,
@@ -21,7 +22,7 @@ import { resolveSlotNotSettledIn } from './prisma-provider-sync-finding-reposito
  * A test slot is never covered (findCoveredSlotsAwaitingSettle), so its settle runs no resolve.
  */
 export async function moveSeasonSlotStatus(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   seasonSlotIds: readonly string[],
   move: SeasonSlotStatusMove,
   movedAt: Date,
@@ -44,7 +45,7 @@ export async function moveSeasonSlotStatus(
  * root admin's window replaces the last one, in either status, as `SLOT_WINDOW_STATUS_MOVES` lets
  * any status follow any. Answers the unsent statement.
  */
-export function writeSlotWindow(db: PrismaClient | Prisma.TransactionClient, seasonSlotId: string, window: SlotWindow): Prisma.PrismaPromise<{ id: string }> {
+export function writeSlotWindow(db: RepositoryClient | RepositoryTransactionClient, seasonSlotId: string, window: SlotWindow): Prisma.PrismaPromise<{ id: string }> {
   return db.sportLeagueSeasonCompetitionSlot.update({
     where: { id: seasonSlotId },
     data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
@@ -58,7 +59,7 @@ export function writeSlotWindow(db: PrismaClient | Prisma.TransactionClient, sea
  * unsent statement.
  */
 export function moveSlotWindowStatus(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   seasonSlotIds: readonly string[],
   move: SlotWindowStatusMove,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {
@@ -76,7 +77,7 @@ export type SeasonSlotColumns = WithoutSlotStatuses<Prisma.SportLeagueSeasonComp
 
 /** Creates one Season slot in its first status (the column's default), and its window in any status. Answers it as `select` picks it. */
 export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>,
   select: S,
 ) {
@@ -85,7 +86,7 @@ export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSl
 
 /** Creates the Season slots, each in its first status. Answers them as `select` picks them. */
 export function createSeasonSlots<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   rows: readonly WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>[],
   select: S,
 ) {
@@ -93,13 +94,13 @@ export function createSeasonSlots<S extends Prisma.SportLeagueSeasonCompetitionS
 }
 
 /** Writes one Season slot's other columns; answers the unsent statement. */
-export function updateSeasonSlot(db: PrismaClient | Prisma.TransactionClient, id: string, data: SeasonSlotColumns): Prisma.PrismaPromise<{ id: string }> {
+export function updateSeasonSlot(db: RepositoryClient | RepositoryTransactionClient, id: string, data: SeasonSlotColumns): Prisma.PrismaPromise<{ id: string }> {
   return db.sportLeagueSeasonCompetitionSlot.update({ where: { id }, data, select: { id: true } });
 }
 
 /** Writes the other columns of the Season slots the caller's filter picks; answers the unsent statement. */
 export function updateSeasonSlotsWhere(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput,
   data: SeasonSlotColumns,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {

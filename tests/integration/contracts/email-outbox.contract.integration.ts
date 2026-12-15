@@ -15,6 +15,7 @@ import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions 
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 const RUN = randomUUID().slice(0, 8);
 const MINUTE = 60_000;
@@ -116,7 +117,7 @@ describeRepositoryContract<OutboxWorld>(
       const prisma = getAppPrisma();
       return {
         ...(await postgresNamed()),
-        messages: new PrismaEmailMessageRepository(prisma),
+        messages: new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)),
         suppressions: new PrismaEmailSuppressionRepository(prisma),
         optOuts: new PrismaEmailOptOutRepository(prisma),
       };

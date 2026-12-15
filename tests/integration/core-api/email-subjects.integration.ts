@@ -21,12 +21,13 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 const RUN = randomUUID().slice(0, 8);
 const DAY = 24 * 60 * 60 * 1000;
 
 function repository() {
-  return new PrismaEmailMessageRepository(getAppPrisma());
+  return new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
 }
 
 /** A skipped email (no content to carry) to `recipientEmail`, about `about`. */

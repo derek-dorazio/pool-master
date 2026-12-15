@@ -165,6 +165,9 @@ import { PrismaUpcomingStartsReader } from '../adapters/prisma-upcoming-starts-r
 import { PrismaUserRepository } from '../adapters/prisma-user-repository';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import type { StoredLeaderboard } from '../modules/contests/service';
+import { DueRowClaims } from '../adapters/due-row-claims';
+import { RowLocks } from '../adapters/row-locks';
+import type { RepositoryClient } from '../core/repository-client';
 
 export interface BuildAdaptersDeps {
   /** The task's one league membership cache: every adapter that reads or changes a membership shares it. */
@@ -177,42 +180,46 @@ export interface BuildAdaptersDeps {
  * Each is declared as its port, so what the root hands out is the port and nothing an adapter
  * class adds to it. No logic belongs here: one construction per line.
  */
-export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: BuildAdaptersDeps) {
-  const users: UserRepository = new PrismaUserRepository(prisma);
+export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache }: BuildAdaptersDeps) {
+  // Every adapter holds the client without raw statements; only the locks and the claims hold the full one (#3154).
+  const prisma: RepositoryClient = fullClient;
+  const locks = new RowLocks(fullClient);
+  const claims = new DueRowClaims(fullClient);
+  const users: UserRepository = new PrismaUserRepository(prisma, locks);
   const userCredentials: UserCredentialsRepository = new PrismaUserCredentialsRepository(prisma);
   const refreshTokens: RefreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
   const passwordResetTokens: PasswordResetTokenRepository = new PrismaPasswordResetTokenRepository(prisma);
   const emailChangeUndoTokens: EmailChangeUndoTokenRepository = new PrismaEmailChangeUndoTokenRepository(prisma);
-  const leagues: LeagueRepository = new PrismaLeagueRepository(prisma);
+  const leagues: LeagueRepository = new PrismaLeagueRepository(prisma, locks);
   const leagueSetupGuides: LeagueSetupGuideRepository = new PrismaLeagueSetupGuideRepository(prisma);
   const leagueFavoriteSportLeagues: LeagueFavoriteSportLeagueRepository = new PrismaLeagueFavoriteSportLeagueRepository(prisma);
   const leagueFeatureSwitches: LeagueFeatureSwitchRepository = new PrismaLeagueFeatureSwitchRepository(prisma);
-  const leagueMemberships: LeagueMembershipRepository = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
+  const leagueMemberships: LeagueMembershipRepository = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, locks);
   const leagueInvitations: LeagueInvitationRepository = new PrismaLeagueInvitationRepository(prisma);
   const leaguePayments: LeaguePaymentRepository = new PrismaLeaguePaymentRepository(prisma);
   const leagueChampionshipYears: LeagueChampionshipYearRepository = new PrismaLeagueChampionshipYearRepository(prisma);
-  const squads: SquadRepository = new PrismaSquadRepository(prisma);
+  const squads: SquadRepository = new PrismaSquadRepository(prisma, locks);
   const squadMemberships: SquadMembershipRepository = new PrismaSquadMembershipRepository(prisma);
   const squadOwnerInvitations: SquadOwnerInvitationRepository = new PrismaSquadOwnerInvitationRepository(prisma);
   const invitationEmailTransaction: InvitationEmailTransaction = new PrismaInvitationEmailTransaction(prisma);
-  const emailChangeTransaction: EmailChangeTransaction = new PrismaEmailChangeTransaction(prisma);
-  const membershipTransaction: MembershipTransaction = new PrismaMembershipTransaction(prisma, leagueMembershipCache);
-  const leagueJoinTransaction: LeagueJoinTransaction = new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache);
+  const emailChangeTransaction: EmailChangeTransaction = new PrismaEmailChangeTransaction(prisma, locks);
+  const membershipTransaction: MembershipTransaction = new PrismaMembershipTransaction(prisma, leagueMembershipCache, locks);
+  const leagueJoinTransaction: LeagueJoinTransaction = new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache, locks);
   const leagueCupSettingsTransaction: LeagueCupSettingsTransaction = new PrismaLeagueCupSettingsTransaction(prisma);
-  const contests: ContestRepository = new PrismaContestRepository(prisma);
+  const contests: ContestRepository = new PrismaContestRepository(prisma, locks);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(prisma);
   const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
-  const contestEntries: ContestEntryRepository = new PrismaContestEntryRepository(prisma);
+  const contestEntries: ContestEntryRepository = new PrismaContestEntryRepository(prisma, locks);
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(prisma);
-  const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma);
+  const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma, locks);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(prisma);
   const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(prisma);
   const standingsEmailPositions: StandingsEmailPositionRepository = new PrismaStandingsEmailPositionRepository(prisma);
   const contestLeaderboardSnapshots: ContestLeaderboardSnapshotRepository<StoredLeaderboard> = new PrismaContestLeaderboardSnapshotRepository(prisma);
-  const contestExpansions: ContestExpansionRepository = new PrismaContestExpansionRepository(prisma);
+  const contestExpansions: ContestExpansionRepository = new PrismaContestExpansionRepository(prisma, locks);
   const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(prisma);
-  const squares: ContestSquaresRepository = new PrismaSquaresRepository(prisma);
+  const squares: ContestSquaresRepository = new PrismaSquaresRepository(prisma, locks);
   const cups: CupRepository = new PrismaCupRepository(prisma);
   const championships: ChampionshipRepository = new PrismaChampionshipRepository(prisma);
   const championshipYears: ChampionshipYearRepository = new PrismaChampionshipYearRepository(prisma);
@@ -222,17 +229,17 @@ export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: B
   const platformTierProfiles: PlatformTierProfileRepository = new PrismaPlatformTierProfileRepository(prisma);
   const platformRatingProfiles: PlatformRatingProfileRepository = new PrismaPlatformRatingProfileRepository(prisma);
   const platformScoringProfiles: PlatformScoringProfileRepository = new PrismaPlatformScoringProfileRepository(prisma);
-  const platformRuntimeConfig: PlatformRuntimeConfigRepository = new PrismaPlatformRuntimeConfigRepository(prisma);
-  const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma);
+  const platformRuntimeConfig: PlatformRuntimeConfigRepository = new PrismaPlatformRuntimeConfigRepository(prisma, locks);
+  const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
-  const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(prisma);
-  const participants: ParticipantRepository = new PrismaParticipantRepository(prisma);
+  const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(prisma, locks);
+  const participants: ParticipantRepository = new PrismaParticipantRepository(prisma, locks);
   const participantProviderMappings: ParticipantProviderMappingRepository = new PrismaParticipantProviderMappingRepository(prisma);
   const sports: SportRepository = new PrismaSportRepository(prisma);
-  const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma);
+  const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma, locks);
   const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(prisma);
-  const sportLeagueRosters: SportLeagueRosterRepository = new PrismaSportLeagueRosterRepository(prisma);
+  const sportLeagueRosters: SportLeagueRosterRepository = new PrismaSportLeagueRosterRepository(prisma, locks);
   const sportLeagueOverviews: SportLeagueOverviewReader = new PrismaSportLeagueOverviewReader(prisma);
   const sportLeaguePages: SportLeaguePageReader = new PrismaSportLeaguePageReader(prisma);
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
@@ -253,10 +260,10 @@ export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: B
   const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma);
   const pollRanks: PollRankReader = new PrismaPollRankReader(prisma);
   const eventPages: EventPageRepository = new PrismaEventPageRepository(prisma);
-  const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma);
+  const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma, claims);
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(prisma);
   const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(prisma);
-  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(prisma);
+  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(prisma, claims);
   const providerSettings: ProviderSettingsRepository = new PrismaProviderSettingsRepository(prisma);
   const providerSyncRuns: ProviderSyncRunRepository = new PrismaProviderSyncRunRepository(prisma);
   const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(prisma);
