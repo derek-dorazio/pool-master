@@ -45,7 +45,8 @@ function groupMembership(data: Pick<SeasonSlotBracketSeats, 'seedGroups' | 'team
  * line or a seat whose group the Season sets) that hold none of the competition's other seats this
  * Season, and the team the seat holds itself. A seat a play-in link fills takes none (its team
  * arrives by the link). The same rule `seasonSeatChangeProblem` holds a write to, so every choice
- * offered can be saved.
+ * offered can be saved: on a seat whose group the Season sets, only when the write sends with it a
+ * group that holds the team, since the write checks the team against the group it is sent with.
  */
 export function seatChoicesOf(data: SeasonSlotBracketSeats): Map<string, SeasonSeatTeam[]> {
   const inGroup = groupMembership(data);

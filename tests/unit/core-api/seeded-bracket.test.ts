@@ -163,6 +163,15 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
       playInLinks: [{ slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'SF-EAST-1' } }],
     } satisfies SeasonSlotBracketSeats;
     expect(offered(data)).toEqual([['SF-EAST-1', []], ['SF-EAST-2', ['bos', 'nyk', 'den']], ['SF-WEST-1', ['okc', 'den']]]);
+    // Every choice offered is one the write takes: on the seat whose group the Season sets, sent with a group that holds the team.
+    const conferenceOf = new Map(data.teams.map((team) => [team.participantId, team.conferenceId]));
+    const groupHolding = (participantId: string) => data.seedGroups.find((group) => group.conferenceId === conferenceOf.get(participantId))?.id ?? null;
+    for (const [seatId, teams] of offered(data)) {
+      for (const participantId of teams) {
+        const seedGroupId = data.seasonGroupSeatIds.has(seatId) ? groupHolding(participantId) : null;
+        expect(seasonSeatChangeProblem(data, [{ seatId, participantId, seedGroupId }])).toBeNull();
+      }
+    }
   });
 });
 
