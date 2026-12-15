@@ -780,26 +780,20 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
   kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
   entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
-  league and squad membership, league and team-owner invitation, championship year and cup
-  status are held this way. A status the feed or a root admin sets gets an any-to-any table and
+  league and squad membership, league and team-owner invitation, championship year, cup,
+  background job, email message and provider sync run status are held this way (a job's or an
+  email's claim takes the rows `FOR UPDATE SKIP LOCKED` and then moves them by a guarded write in
+  the same transaction). A status the feed or a root admin sets gets an any-to-any table and
   the same one writer, whose column writers take the status with the other columns, since every
   move is declared: a participant's roster status, a field row's place in its event, a FIELD side
-  result's status and a standing's status. A Season slot's window status is any to any too, but
+  result's status, a standing's status and a provider sync finding's status (a root admin's choice
+  can still race the sync, #3022). A Season slot's window status is any to any too, but
   its column writers refuse it: `writeSlotWindow` sets a window with its dates, and
-  `moveSlotWindowStatus` confirms a guessed one by a guarded move. The job, email and sync
-  statuses follow (#3160), and until each has its table the next bullet holds it.
-- **A status column with no table yet moves only through a guarded write.** A write that sets a status (a column
-  named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
-  `updateManyAndReturn` to answer the row), so a request that read the row before another
-  committed matches nothing instead of overwriting it, and the method answers whether its move
-  won (null or false); the caller refuses the loser with its typed error. Where a status is not a
-  state the row moves through by request (the feed's value replacing the last one, an attribute
-  an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
-  says so on a line starting `Unguarded:` with the reason, and review holds the reason. New code
-  adds no `Unguarded:` line: it gives the status a table.
-  `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
-  prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
-  left the invitation REVOKED with the invitee seated (#2981).
+  `moveSlotWindowStatus` confirms a guessed one by a guarded move. Every enum status column in the
+  schema has a table and an owner: the rule refuses to run when one has none, so a new status
+  column arrives with its table. The defect a guarded move prevents: an invitation revoke read
+  PENDING, an accept committed, and the revoke's write by id left the invitation REVOKED with the
+  invitee seated (#2981).
 - **Name what it answers.** The name says which question and for whom
   (`findNotifiedEventsOfGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.

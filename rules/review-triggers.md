@@ -58,7 +58,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | A model with no `Definitive for:` line, a field with no `Source: … Write: ….` line, or a field changed while its comment was not | `rules:check:schema-docs` (no list: every missing line fails) |
 | A new `$queryRaw` / `$executeRaw` outside the lock code, any `…Unsafe` raw query or `Prisma.raw`, or a new `poolmaster-allow-raw-sql` marker (none is added; `rules/service-rules.md` §5 *Prisma and Persistence*) | `poolmaster/no-raw-sql` (ESLint, no list) until #3154 replaces it with the adapter client type |
 | A repository port taking `Partial<Entity>` (or `Partial<Omit<Entity, …>>`) instead of a named method per change | `poolmaster/no-catch-all-updates` (ESLint, no baseline) |
-| A write of a model whose status has a transition table (any column, a create or a nested write), outside its owner's adapter file; or, for a status with no table yet, a write that sets it without the status it moves from in its `where`, and no `Unguarded:` reason in the method's JSDoc | `poolmaster/guarded-status-writes` (ESLint, no baseline; review holds the reason). For a tabled model it does not read the data: any write call on its delegate outside the owner's file is refused, and the owner's column writers take `WithoutStatus<…>` data. For a status with no table yet it reads the `data` written inline at the Prisma call only, spreads of object literals included: a `data` built elsewhere or passed into a helper is not checked and stays a review trigger |
+| A write of a model whose status has a transition table (any column, a create or a nested write), outside its owner's adapter file; a status column with no table | `poolmaster/guarded-status-writes` (ESLint, no baseline, no marker). It does not read the data: any write call on a tabled delegate outside the owner's file is refused, and the owner's column writers take `WithoutStatus<…>` data (or, for an any-to-any status, the status with the other columns). The lint run stops when a status column of the schema has no table and owner |
 | A data-access rule on `rules/data-access-rules.md` that names no check, or a check that no longer exists | `rules:check:data-access-rules` |
 | A Prisma `where` on `name` (plain or `equals`), or a `find`/`filter`/`some` callback or `a.name === b.name` comparing names or labels, without a `poolmaster-allow-name-match` reason | `poolmaster/no-name-match` (ESLint, no list) |
 
@@ -90,12 +90,11 @@ State the trigger and one line of context. If none apply, write `None.`
 - A change to the **provider registry** or to how a provider is selected or configured — a
   misconfiguration here can silently leave an environment syncing nothing, or from the wrong
   feed.
-- A **status write whose `data` the status-write lint cannot see**: built elsewhere or passed
-  into a helper (`written(id, data)`, `movedFrom(id, from, data)`). The reviewer checks it is
-  guarded on the status it moves from, or carries an honest `Unguarded:` reason
-  (`architecture-rules.md` §5 *One function per question*). For a status with a transition
-  table the reviewer checks more: no port input but `moveStatus` carries the column, and no
-  file but the owner's writes it, a nested write under another model's `create` included.
+- A **status write inside an owner file**, whose data the status-write lint does not read. The
+  reviewer checks it is a declared move of the table, guarded on the statuses it moves from
+  (`architecture-rules.md` §5 *One function per question*), that no port input but `moveStatus`
+  carries the column (an any-to-any status's column writers aside), and that no file but the
+  owner's writes the model, a nested write under another model's `create` included.
 
 ### Performance
 

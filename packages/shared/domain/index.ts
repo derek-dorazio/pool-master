@@ -26,6 +26,7 @@ export * from './player-rating';
 export * from './contest-rules';
 export * from './sport-event-status';
 export * from './status-moves';
+export * from './sync-status-moves';
 export * from './contest-status';
 export * from './contest-entry-status';
 export * from './match-status';

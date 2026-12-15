@@ -1,4 +1,28 @@
 import { EmailMessageStatus, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
+import type { AnyStatusMove, FromsInto, StatusMove, StatusMoves } from './status-moves';
+
+/**
+ * An email's declared status moves (#3160). A sender claims a QUEUED email, or a SENDING one whose
+ * claim ran out, into SENDING; the send ends it SENT, FAILED or SKIPPED, or puts it back QUEUED for
+ * a later try; a delivery report then moves a sent email on as `DELIVERY_OUTCOME_FROM` says.
+ * SKIPPED, FAILED (after its send), BOUNCED and COMPLAINED are final. Written only in the email
+ * message repository adapter.
+ */
+export const EMAIL_MESSAGE_STATUS_MOVES = {
+  [EmailMessageStatus.QUEUED]: [EmailMessageStatus.SENDING],
+  [EmailMessageStatus.SENDING]: [EmailMessageStatus.SENDING, EmailMessageStatus.QUEUED, EmailMessageStatus.SENT, EmailMessageStatus.FAILED, EmailMessageStatus.SKIPPED],
+  [EmailMessageStatus.SENT]: [EmailMessageStatus.DELIVERED, EmailMessageStatus.BOUNCED, EmailMessageStatus.COMPLAINED, EmailMessageStatus.FAILED],
+  [EmailMessageStatus.DELIVERED]: [EmailMessageStatus.BOUNCED, EmailMessageStatus.COMPLAINED],
+  [EmailMessageStatus.FAILED]: [],
+  [EmailMessageStatus.SKIPPED]: [],
+  [EmailMessageStatus.BOUNCED]: [],
+  [EmailMessageStatus.COMPLAINED]: [],
+} as const satisfies StatusMoves<EmailMessageStatus>;
+
+/** A declared move of an email's status: into `To`, or any declared move. */
+export type EmailMessageStatusMove<To extends EmailMessageStatus = EmailMessageStatus> = To extends EmailMessageStatus
+  ? ([To] extends [AnyStatusMove<typeof EMAIL_MESSAGE_STATUS_MOVES>['to']] ? StatusMove<typeof EMAIL_MESSAGE_STATUS_MOVES, To> : never)
+  : never;
 
 /** What an SES delivery event can make of a sent email (#844 slice 4). */
 export type DeliveryOutcomeStatus =
@@ -11,14 +35,15 @@ export type DeliveryOutcomeStatus =
  * The statuses each delivery outcome may follow. SES reports arrive in any order and may repeat,
  * so an outcome only ever moves an email forward: a delivery follows the send; a bounce or a
  * complaint can come after a delivery; a rejection only follows the send. A report from any other
- * status changes nothing.
+ * status changes nothing. Each is a part of the moves `EMAIL_MESSAGE_STATUS_MOVES` declares into it.
  */
 export const DELIVERY_OUTCOME_FROM = {
   [EmailMessageStatus.DELIVERED]: [EmailMessageStatus.SENT],
   [EmailMessageStatus.BOUNCED]: [EmailMessageStatus.SENT, EmailMessageStatus.DELIVERED],
   [EmailMessageStatus.COMPLAINED]: [EmailMessageStatus.SENT, EmailMessageStatus.DELIVERED],
   [EmailMessageStatus.FAILED]: [EmailMessageStatus.SENT],
-} as const satisfies Record<DeliveryOutcomeStatus, readonly EmailMessageStatus[]>;
+} as const satisfies { readonly [To in DeliveryOutcomeStatus]: readonly FromsInto<typeof EMAIL_MESSAGE_STATUS_MOVES, To>[] };
+
 
 
 /** Whether a member can turn this email category off. */
