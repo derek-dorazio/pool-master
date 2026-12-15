@@ -247,6 +247,31 @@ describe('providerSyncFindingActions', () => {
   });
 });
 
+describe('providerSyncFindingActions for an unmapped value of a provider that names our keys (#3282)', () => {
+  const UNMAPPED_VALUE_KINDS = [
+    ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
+    ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
+    ProviderSyncFindingKind.DIVISION_UNMAPPED,
+    ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+  ];
+  const provider = (namesOurKeys: boolean) => ({ id: 'provider-1', name: 'A provider', namesOurKeys });
+
+  it('offers writing the league\'s identity mappings first on an OPEN unmapped slot value, conference, division or seed group, and on no other kind', () => {
+    const offering = Object.values(ProviderSyncFindingKind)
+      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(true) })[0] === ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+
+    expect(offering.sort()).toEqual([...UNMAPPED_VALUE_KINDS].sort());
+  });
+
+  it('does not offer it for a provider whose values are its own, for a finding about no provider, or once the finding is closed', () => {
+    for (const kind of UNMAPPED_VALUE_KINDS) {
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(false) })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: null })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.RESOLVED, provider: provider(true) })).toEqual([ProviderSyncFindingAction.REOPEN]);
+    }
+  });
+});
+
 describe('providerSyncFindingActions for missing rating history', () => {
   it('offers an OPEN rating history finding its re-run action first, then resolve and waive', () => {
     expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))

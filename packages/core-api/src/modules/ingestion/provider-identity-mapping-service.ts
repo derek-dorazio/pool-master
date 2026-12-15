@@ -10,7 +10,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, providerSourceIdOf, SlotProviderMatchType, type ProviderSettings } from '@poolmaster/shared/domain';
+import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, providerSourceIdOf, SlotProviderMatchType, type IdentityMappedValueKind, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 
 type ProviderIdentityMappingErrorCode = 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NAMES_ITS_OWN_VALUES';
@@ -74,24 +74,21 @@ export class ProviderIdentityMappingService {
     });
     // The values the provider can now be read with: a finding about one of them has its row.
     const source = providerSourceIdOf(provider.code);
-    const resolved = await this.resolveUnmapped(source, sportLeagueId, [
-      [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, league.slots.map((slot) => slot.key)],
-      [ProviderSyncFindingKind.CONFERENCE_UNMAPPED, league.conferences.map((conference) => conference.code)],
-      [ProviderSyncFindingKind.DIVISION_UNMAPPED, league.divisions.map((division) => division.code)],
-      [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, league.seedGroups.map((group) => group.code)],
-    ]);
+    const mapped: Record<IdentityMappedValueKind, readonly string[]> = {
+      [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: league.slots.map((slot) => slot.key),
+      [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: league.conferences.map((conference) => conference.code),
+      [ProviderSyncFindingKind.DIVISION_UNMAPPED]: league.divisions.map((division) => division.code),
+      [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: league.seedGroups.map((group) => group.code),
+    };
+    let resolved = 0;
+    for (const kind of IDENTITY_MAPPED_VALUE_KINDS) {
+      const providerValues = mapped[kind];
+      if (providerValues.length > 0) resolved += await this.deps.findings.resolveValuesOfSource(source, { kind, sportLeagueId, providerValues });
+    }
     this.deps.logger?.info(
       { action: 'ingestion.identityMappings.applied', sportLeagueId, sportLeagueProviderMappingId: mapping.id, providerCode: provider.code, added, findingsResolved: resolved },
       'Wrote a league\'s identity mapping rows',
     );
     return added;
-  }
-
-  private async resolveUnmapped(providerSourceId: string, sportLeagueId: string, kinds: ReadonlyArray<readonly [ProviderSyncFindingKind, readonly string[]]>): Promise<number> {
-    let resolved = 0;
-    for (const [kind, providerValues] of kinds) {
-      if (providerValues.length > 0) resolved += await this.deps.findings.resolveValuesOfSource(providerSourceId, { kind, sportLeagueId, providerValues });
-    }
-    return resolved;
   }
 }

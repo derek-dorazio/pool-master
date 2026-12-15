@@ -1,4 +1,4 @@
-import { ProviderCode, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
@@ -155,6 +155,38 @@ describe('ProviderSettingsService (#1997)', () => {
       const { service } = await setup({ rows: [poolmasterTestProvider()] });
 
       await expect(service.createLeague('00000000-0000-4000-8000-000000000000', NEW_LEAGUE)).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+    });
+  });
+
+  describe('the test data provider (#3282)', () => {
+    it('makes the TEST_DATA row where there is none, answers its id, and this task holds it at once as a provider that names our keys and syncs on load', async () => {
+      const { service, store } = await setup();
+
+      const made = await service.createTestDataProvider();
+
+      const held = store.byCode(ProviderCode.TEST_DATA);
+      expect(made).toEqual({ providerId: held?.id });
+      expect(held).toMatchObject({ code: ProviderCode.TEST_DATA, namesOurKeys: true, syncStart: ProviderSyncStart.ON_LOAD, isEnabled: true });
+    });
+
+    it('[run-twice] answers the same row the second time and holds one TEST_DATA provider', async () => {
+      const { service, store } = await setup();
+      const first = await service.createTestDataProvider();
+
+      const second = await service.createTestDataProvider();
+
+      expect(second).toEqual(first);
+      expect(store.all().filter((provider) => provider.code === ProviderCode.TEST_DATA)).toHaveLength(1);
+    });
+
+    it('refuses with 403 TEST_DATA_NOT_ALLOWED where the environment allows no test data, writes no row and logs the refusal', async () => {
+      const { service, store, repository, logger } = await setup({ allowsTestData: false });
+
+      await expect(service.createTestDataProvider()).rejects.toMatchObject({ code: 'TEST_DATA_NOT_ALLOWED', statusCode: 403 });
+
+      expect(store.byCode(ProviderCode.TEST_DATA)).toBeUndefined();
+      expect((await repository.findAll()).map((row) => row.code)).not.toContain(ProviderCode.TEST_DATA);
+      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providerSettings.testDataRefused' }), expect.any(String));
     });
   });
 });

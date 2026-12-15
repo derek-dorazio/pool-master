@@ -218,12 +218,15 @@ const OVERRIDE_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [ProviderSync
  * identity mapping action writes rows for (#3282). For a provider that names our own keys the
  * value is a definition's key or code, so the finding's own action is to write the missing rows.
  */
-export const IDENTITY_MAPPED_VALUE_KINDS: readonly ProviderSyncFindingKind[] = [
+export const IDENTITY_MAPPED_VALUE_KINDS = [
   ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
   ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
   ProviderSyncFindingKind.DIVISION_UNMAPPED,
   ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
-];
+] as const satisfies readonly ProviderSyncFindingKind[];
+
+/** One of `IDENTITY_MAPPED_VALUE_KINDS`: the identity mapping action states the values it mapped for each. */
+export type IdentityMappedValueKind = (typeof IDENTITY_MAPPED_VALUE_KINDS)[number];
 
 /** Whether the kind is about a root admin's override, so only its own actions close it. */
 function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
@@ -354,7 +357,7 @@ export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindi
 export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider'>): ProviderSyncFindingAction[] {
   if (isOverrideFindingKind(finding.kind)) return finding.status === ProviderSyncFindingStatus.OPEN ? [...KIND_ACTIONS[finding.kind]] : [];
   if (finding.status !== ProviderSyncFindingStatus.OPEN) return [ProviderSyncFindingAction.REOPEN];
-  const identity = IDENTITY_MAPPED_VALUE_KINDS.includes(finding.kind) && finding.provider?.namesOurKeys === true ? [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS] : [];
+  const identity = (IDENTITY_MAPPED_VALUE_KINDS as readonly ProviderSyncFindingKind[]).includes(finding.kind) && finding.provider?.namesOurKeys === true ? [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS] : [];
   return [...identity, ...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
 }
 
