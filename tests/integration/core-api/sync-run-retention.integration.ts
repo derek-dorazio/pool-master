@@ -3,9 +3,9 @@
  * cleared 30 days after submission, and the run itself is deleted a year after it.
  */
 import { syncRunOutcome } from '../../support/sync-run-payload';
-import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
+import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { Prisma } from '@prisma/client';
-import { ProviderCode, ProviderSyncRunStatus } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncRunStatus, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters';
 import {
   SyncRunDetailsRetention,
@@ -33,10 +33,10 @@ const labelOfRun = new Map<string, string>();
 
 async function seedRun(label: string, createdAt: Date, details: object | null = DETAILS) {
   const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
-  const run = await repo.create({
+  const run = await seedSyncRun(repo, {
     ...SCHEDULED_SCORES_RUN,
     providerCode: ProviderCode.BALLDONTLIE,
-    status: ProviderSyncRunStatus.COMPLETED,
+    status: details ? ProviderSyncRunStatus.IN_PROGRESS : ProviderSyncRunStatus.COMPLETED,
     startedAt: null,
     completedAt: null,
     ...syncRunOutcome(),
@@ -44,7 +44,7 @@ async function seedRun(label: string, createdAt: Date, details: object | null = 
   });
   labelOfRun.set(run.id, label);
   if (details) {
-    await repo.update(run.id, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome(), details: { ...details } });
+    await expect(repo.update(run.id, { move: SYNC_RUN_COMPLETE, ...syncRunOutcome(), details: { ...details } })).resolves.toBe(true);
   }
   return run.id;
 }
@@ -122,7 +122,7 @@ describe('sync-run retention (#1174)', () => {
 describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () => {
   it('counts each Provider\'s runs submitted since the time that finished, and how many failed, leaving out older and unfinished runs', async () => {
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
-    const write = (status: ProviderSyncRunStatus, createdAt: Date) => repo.create({
+    const write = (status: ProviderSyncRunStatus, createdAt: Date) => seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
       startedAt: null, completedAt: null, ...syncRunOutcome(), createdAt,
     });
@@ -136,5 +136,26 @@ describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () =
 
     await expect(repo.countFinishedByProvider(since)).resolves.toEqual([{ providerId: provider.id, finished: 3, failed: 1 }]);
     await expect(repo.countFinishedByProvider(NOW)).resolves.toEqual([]);
+  });
+});
+
+describe('PrismaProviderSyncRunRepository.update (#3160)', () => {
+  it('[leaves-others] PrismaProviderSyncRunRepository.update moves only the named run, and only from a status its move starts from: a finished run stays finished and another run is untouched', async () => {
+    const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
+    const create = (status: ProviderSyncRunStatus) => seedSyncRun(repo, {
+      ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
+      startedAt: null, completedAt: null, ...syncRunOutcome(), createdAt: NOW,
+    });
+    const submitted = await create(ProviderSyncRunStatus.SUBMITTED);
+    const neighbour = await create(ProviderSyncRunStatus.SUBMITTED);
+    const finished = await create(ProviderSyncRunStatus.COMPLETED);
+
+    await expect(repo.update(submitted.id, { move: SYNC_RUN_START, ...syncRunOutcome(), startedAt: NOW })).resolves.toBe(true);
+    await expect(repo.update(finished.id, { move: SYNC_RUN_START, ...syncRunOutcome(), startedAt: NOW })).resolves.toBe(false);
+
+    const statusOf = async (id: string) => (await getPrisma().providerSyncRun.findUniqueOrThrow({ where: { id }, select: { status: true, startedAt: true } }));
+    await expect(statusOf(submitted.id)).resolves.toEqual({ status: ProviderSyncRunStatus.IN_PROGRESS, startedAt: NOW });
+    await expect(statusOf(finished.id)).resolves.toEqual({ status: ProviderSyncRunStatus.COMPLETED, startedAt: null });
+    await expect(statusOf(neighbour.id)).resolves.toEqual({ status: ProviderSyncRunStatus.SUBMITTED, startedAt: null });
   });
 });

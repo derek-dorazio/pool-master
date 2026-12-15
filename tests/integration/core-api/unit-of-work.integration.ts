@@ -206,6 +206,32 @@ describe('unit of work for routes', () => {
     await app.close();
   });
 
+  it('runs a POST declared to change nothing as a read, so a write it makes is refused and nothing is written', async () => {
+    const email = addressOf('changes-nothing');
+    let refused: unknown;
+    let wrapped: boolean | undefined;
+    const app = await appWithRoutes((routes) => {
+      routes.post('/preview', { changesNothing: true }, async () => {
+        wrapped = inUnitOfWork();
+        try {
+          await suppress(refusing, email);
+        } catch (error) {
+          refused = error;
+          throw error;
+        }
+        return {};
+      });
+    });
+
+    const response = await app.inject({ method: 'POST', url: '/preview' });
+
+    expect(wrapped).toBe(false);
+    expect(response.statusCode).toBe(500);
+    expect(refused).toMatchObject({ name: 'WriteOutsideUnitOfWorkError' });
+    expect(await suppressed(email)).toBe(false);
+    await app.close();
+  });
+
   it('leaves a route marked to open its own units of work unwrapped, so its writes outside one are refused', async () => {
     let wrapped: boolean | undefined;
     const app = await appWithRoutes((routes) => {

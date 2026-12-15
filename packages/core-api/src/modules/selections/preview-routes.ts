@@ -46,6 +46,7 @@ export function pickPreviewModule(fastify: FastifyInstance, opts: PickPreviewMod
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    changesNothing: true,
     handler: handlers.previewRosterPicks,
   });
 
@@ -66,6 +67,7 @@ export function pickPreviewModule(fastify: FastifyInstance, opts: PickPreviewMod
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    changesNothing: true,
     handler: handlers.previewGamePicks,
   });
 }

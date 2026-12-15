@@ -35,9 +35,10 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
       return Promise.resolve(row);
     },
     update: (id, patch) => {
-      updates.push({ id, ...(patch as Omit<(typeof updates)[number], 'id'>) });
-      statusById.set(id, patch.status);
-      return Promise.resolve();
+      const { move, ...rest } = patch;
+      updates.push({ id, status: move.to, ...rest });
+      statusById.set(id, move.to);
+      return Promise.resolve(true);
     },
     findByBackgroundJobIds: (jobIds) => Promise.resolve(created
       .filter((row) => row.backgroundJobId !== null && jobIds.includes(row.backgroundJobId))

@@ -113357,6 +113357,7 @@
         "x-roles": [
           "ROOT_ADMIN"
         ],
+        "x-changes-nothing": true,
         "x-rate-limit": {
           "perMinute": 600,
           "per": "user"
@@ -113734,6 +113735,7 @@
         "x-roles": [
           "ROOT_ADMIN"
         ],
+        "x-changes-nothing": true,
         "x-rate-limit": {
           "perMinute": 600,
           "per": "user"
@@ -124825,6 +124827,7 @@
           "COMMISSIONER",
           "ROOT_ADMIN"
         ],
+        "x-changes-nothing": true,
         "x-rate-limit": {
           "perMinute": 300,
           "per": "user"
@@ -124936,6 +124939,7 @@
           "COMMISSIONER",
           "ROOT_ADMIN"
         ],
+        "x-changes-nothing": true,
         "x-rate-limit": {
           "perMinute": 300,
           "per": "user"

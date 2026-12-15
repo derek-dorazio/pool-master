@@ -3263,6 +3263,12 @@
       "key": "lineupSpend",
       "now": 0,
       "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isLineupComplete",
+      "now": 0,
+      "reason": "retired by #3162"
     }
   ]
 }
