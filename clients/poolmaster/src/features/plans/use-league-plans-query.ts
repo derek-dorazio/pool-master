@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { listLeaguePlans, type LeaguePlanListResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listLeaguePlansOptions } from '@/lib/api';
 
 /**
  * Every plan's caps and features, lowest plan first (#945): the comparison table's columns. With
@@ -9,13 +8,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useLeaguePlansQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    ...listLeaguePlansOptions(),
     enabled,
-    queryKey: QueryKeys.plans.list,
-    queryFn: async (): Promise<LeaguePlanListResponse> => {
-      const response = await listLeaguePlans();
-
-      return response.data;
-    },
     retry: false,
   });
 }
