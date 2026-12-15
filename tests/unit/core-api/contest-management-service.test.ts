@@ -6,6 +6,7 @@ import {
   type ContestCoveredSlot,
   BackgroundJobType,
   ContestStatus,
+  type ContestRules,
   type ContestScoring,
   type ContestScoringSettings,
   ScoringDefinition,
@@ -94,7 +95,7 @@ import {
   fakeSportEventParticipantRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
-import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
+import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, SQUARES_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
@@ -197,18 +198,16 @@ function createCupKeeper(asked: string[] = []): Pick<CupService, 'ensureCups'> {
 // in-memory stub, not a fake: it holds a mutable `state` so the service can read back what
 // it wrote. The shared builders exist to remove duplicated METHOD LISTS; replacing this
 // with neutral defaults would delete the behaviour the test depends on.
-/** `scoring` is the stored contest's scoring; golf's by default. */
-function createContestConfigurationRepo(scoring: ContestScoring = GOLF_TEMPLATE_SCORING): ContestConfigurationRepository {
+/** `scoring` and `rules` are the stored contest's; a golf tiered contest's by default. */
+function createContestConfigurationRepo(
+  scoring: ContestScoring = GOLF_TEMPLATE_SCORING,
+  rules: ContestRules = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+): ContestConfigurationRepository {
   const state = {
     id: 'config-1',
     contestId: 'contest-1',
     templateId: null,
-    rules: {
-      maxEntriesPerSquad: 1,
-      contestType: ContestType.TIERED,
-      picksPerTier: 1,
-      countedScores: 4,
-    },
+    rules,
     maxEntriesPerSquad: 1,
     rosterSize: 6,
     pickCount: 1,
@@ -2498,7 +2497,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     const result = await service.updateContestConfiguration('league-1', 'contest-1', tieredRules);
 
     expect(jest.mocked(configurations.editSettings).mock.calls[0]?.[1]).not.toHaveProperty('scoring');
-    expect(result.scoring).toEqual(kept);
+    expect(result.configuration.scoring).toEqual(kept);
   });
 
   it('replaces a draft\'s place points with the ones a rules update sends', async () => {
@@ -3398,7 +3397,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     } = {},
   ) {
     const contestCoreRepo = createContestRepo();
-    const contestConfigurationRepo = createContestConfigurationRepo();
+    const contestConfigurationRepo = createContestConfigurationRepo(SQUARES_SCORING, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 });
     const reader = createSportEventReader({ sport: Sport.FOOTBALL, playsMatches: true, gameCount: 1 });
     // The event's one match, its Game 1 the game sent, read through the shared choices rule.
     const match = legacyMatch({

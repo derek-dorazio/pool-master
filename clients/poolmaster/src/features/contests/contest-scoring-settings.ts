@@ -77,6 +77,14 @@ interface ScoringSettingsUi {
   describe: (scoring: ContestScoringRequest | null, byeCountsAsWin: boolean) => string | null;
 }
 
+/**
+ * Whether a scoring is a pick'em's, which carries its settings: the API sends a survivor's correct
+ * picks with no `settings` member at all (#3379), so the member says which one it is.
+ */
+export function isPickEmScoring(scoring: ContestScoringDto): scoring is Extract<ContestScoringDto, { settings: { pickBasis: unknown } }> {
+  return scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && 'settings' in scoring;
+}
+
 /** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a list. */
 function parsePointsList(text: string): number[] | null {
   const cells = text.split(/[\s,]+/).filter((cell) => cell !== '');
@@ -179,7 +187,7 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
 function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
   return {
     Fields: CorrectPickPointsFields,
-    toValues: (scoring, current) => (scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null
+    toValues: (scoring, current) => (isPickEmScoring(scoring)
       ? { ...current, pointsPerWin: String(scoring.settings.pointsPerWin) }
       : current),
     parse: (values) => {
@@ -234,7 +242,7 @@ export function scoringSettingsUiFor(scoring: ContestScoringDto | null): Scoring
     return noSettingsUi;
   }
   // A pick'em's correct picks carry settings; a survivor's carry none (the API's `scoring`).
-  if (scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null) {
+  if (isPickEmScoring(scoring)) {
     return correctPickUi(scoring.settings.pickBasis);
   }
   return isParticipantScoringDefinition(scoring.scoringDefinition)

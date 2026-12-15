@@ -5056,7 +5056,7 @@ export const zContestTiebreakerDto = z.object({
 });
 
 /**
- * How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK (a pick'em with its settings, a survivor with none), or SQUARES_PERIOD_WIN (squares), which takes no settings.
+ * How a contest scores, as its contest type takes it: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK with a pick'em's settings, CORRECT_PICK with none for a survivor, or SQUARES_PERIOD_WIN for squares.
  */
 export const zContestScoringDto = z.union([
     z.union([
@@ -5094,7 +5094,10 @@ export const zContestScoringDto = z.union([
         settings: z.object({
             pointsPerWin: z.int().gte(1).lte(1000),
             pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-        }).nullable()
+        })
+    }),
+    z.object({
+        scoringDefinition: z.enum(['CORRECT_PICK'])
     }),
     z.object({
         scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
@@ -12886,7 +12889,37 @@ export const zContestManagementDetailDto = z.object({
             countedScores: z.int().gte(1).lte(9007199254740991),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['BUDGET_PICK']),
@@ -12894,7 +12927,37 @@ export const zContestManagementDetailDto = z.object({
             countedScores: z.int().gte(1).lte(9007199254740991),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['RANDOM_DRAW']),
@@ -12902,7 +12965,37 @@ export const zContestManagementDetailDto = z.object({
             countedScores: z.int().gte(1).lte(9007199254740991),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['CLUTCH_CARD']),
@@ -12910,7 +13003,37 @@ export const zContestManagementDetailDto = z.object({
             countedScores: z.int().gte(1).lte(9007199254740991),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['PICK_EM']),
@@ -12918,14 +13041,24 @@ export const zContestManagementDetailDto = z.object({
             rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['CORRECT_PICK']),
+                settings: z.object({
+                    pointsPerWin: z.int().gte(1).lte(1000),
+                    pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                })
+            })
         }),
         z.object({
             contestType: z.enum(['SQUARES']),
             maxSquaresPerEntry: z.int().gte(1).lte(100),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+            })
         }),
         z.object({
             contestType: z.enum(['SURVIVOR']),
@@ -12933,13 +13066,24 @@ export const zContestManagementDetailDto = z.object({
             reuseTeamsOnceAllUsed: z.boolean(),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['CORRECT_PICK'])
+            })
         }),
         z.object({
             contestType: z.enum(['BRACKET']),
             id: z.string(),
             contestId: z.string(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                settings: z.object({
+                    pointsPerWin: z.int().gte(1).lte(1000),
+                    roundMultiplier: z.int().gte(1).lte(4),
+                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                })
+            })
         })
     ]),
     rulesLimits: z.object({
@@ -12950,48 +13094,6 @@ export const zContestManagementDetailDto = z.object({
         rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
     }),
     fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-    scoring: z.union([
-        z.union([
-            z.object({
-                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                settings: z.object({
-                    unplayedRoundToPar: z.int().gte(0).lte(20)
-                })
-            }),
-            z.object({
-                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                settings: z.object({
-                    places: z.array(z.object({
-                        place: z.int().gte(1).lte(50),
-                        points: z.int().gte(0).lte(1000)
-                    })).min(1).max(50),
-                    didNotFinishPoints: z.int().gte(0).lte(1000)
-                })
-            }),
-            z.object({
-                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                settings: z.object({
-                    pointsPerWin: z.int().gte(1).lte(1000),
-                    roundMultiplier: z.int().gte(1).lte(4),
-                    upsetBonusPerSeed: z.int().gte(0).lte(100)
-                })
-            }),
-            z.object({
-                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                settings: z.record(z.string(), z.never())
-            })
-        ]),
-        z.object({
-            scoringDefinition: z.enum(['CORRECT_PICK']),
-            settings: z.object({
-                pointsPerWin: z.int().gte(1).lte(1000),
-                pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-            }).nullable()
-        }),
-        z.object({
-            scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-        })
-    ]),
     scoringBounds: z.object({
         placePoints: z.object({
             min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -13129,46 +13231,187 @@ export const zContestConfigTemplateDto = z.object({
             contestType: z.enum(['TIERED']),
             picksPerTier: z.int().gte(1).lte(9007199254740991),
             countedScores: z.int().gte(1).lte(9007199254740991),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['BUDGET_PICK']),
             rosterSize: z.int().gte(1).lte(12),
             countedScores: z.int().gte(1).lte(9007199254740991),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['RANDOM_DRAW']),
             picksPerEntry: z.int().gte(1).lte(12),
             countedScores: z.int().gte(1).lte(9007199254740991),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['CLUTCH_CARD']),
             picksPerTier: z.int().gte(1).lte(9007199254740991),
             countedScores: z.int().gte(1).lte(9007199254740991),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.union([
+                z.object({
+                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                    settings: z.object({
+                        unplayedRoundToPar: z.int().gte(0).lte(20)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                    settings: z.object({
+                        places: z.array(z.object({
+                            place: z.int().gte(1).lte(50),
+                            points: z.int().gte(0).lte(1000)
+                        })).min(1).max(50),
+                        didNotFinishPoints: z.int().gte(0).lte(1000)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                }),
+                z.object({
+                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                    settings: z.record(z.string(), z.never())
+                })
+            ])
         }),
         z.object({
             contestType: z.enum(['PICK_EM']),
             mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
             rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['CORRECT_PICK']),
+                settings: z.object({
+                    pointsPerWin: z.int().gte(1).lte(1000),
+                    pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                })
+            })
         }),
         z.object({
             contestType: z.enum(['SQUARES']),
             maxSquaresPerEntry: z.int().gte(1).lte(100),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+            })
         }),
         z.object({
             contestType: z.enum(['SURVIVOR']),
             lives: z.int().gte(1).lte(2),
             reuseTeamsOnceAllUsed: z.boolean(),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['CORRECT_PICK'])
+            })
         }),
         z.object({
             contestType: z.enum(['BRACKET']),
-            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+            maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+            scoring: z.object({
+                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                settings: z.object({
+                    pointsPerWin: z.int().gte(1).lte(1000),
+                    roundMultiplier: z.int().gte(1).lte(4),
+                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                })
+            })
         })
     ]),
     rulesLimits: z.object({
@@ -13179,48 +13422,6 @@ export const zContestConfigTemplateDto = z.object({
         rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
     }),
     fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-    scoring: z.union([
-        z.union([
-            z.object({
-                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                settings: z.object({
-                    unplayedRoundToPar: z.int().gte(0).lte(20)
-                })
-            }),
-            z.object({
-                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                settings: z.object({
-                    places: z.array(z.object({
-                        place: z.int().gte(1).lte(50),
-                        points: z.int().gte(0).lte(1000)
-                    })).min(1).max(50),
-                    didNotFinishPoints: z.int().gte(0).lte(1000)
-                })
-            }),
-            z.object({
-                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                settings: z.object({
-                    pointsPerWin: z.int().gte(1).lte(1000),
-                    roundMultiplier: z.int().gte(1).lte(4),
-                    upsetBonusPerSeed: z.int().gte(0).lte(100)
-                })
-            }),
-            z.object({
-                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                settings: z.record(z.string(), z.never())
-            })
-        ]),
-        z.object({
-            scoringDefinition: z.enum(['CORRECT_PICK']),
-            settings: z.object({
-                pointsPerWin: z.int().gte(1).lte(1000),
-                pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-            }).nullable()
-        }),
-        z.object({
-            scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-        })
-    ]),
     scoringBounds: z.object({
         placePoints: z.object({
             min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -13293,7 +13494,37 @@ export const zContestManagementResponse = z.object({
                 countedScores: z.int().gte(1).lte(9007199254740991),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['BUDGET_PICK']),
@@ -13301,7 +13532,37 @@ export const zContestManagementResponse = z.object({
                 countedScores: z.int().gte(1).lte(9007199254740991),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['RANDOM_DRAW']),
@@ -13309,7 +13570,37 @@ export const zContestManagementResponse = z.object({
                 countedScores: z.int().gte(1).lte(9007199254740991),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['CLUTCH_CARD']),
@@ -13317,7 +13608,37 @@ export const zContestManagementResponse = z.object({
                 countedScores: z.int().gte(1).lte(9007199254740991),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['PICK_EM']),
@@ -13325,14 +13646,24 @@ export const zContestManagementResponse = z.object({
                 rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                    })
+                })
             }),
             z.object({
                 contestType: z.enum(['SQUARES']),
                 maxSquaresPerEntry: z.int().gte(1).lte(100),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                })
             }),
             z.object({
                 contestType: z.enum(['SURVIVOR']),
@@ -13340,13 +13671,24 @@ export const zContestManagementResponse = z.object({
                 reuseTeamsOnceAllUsed: z.boolean(),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK'])
+                })
             }),
             z.object({
                 contestType: z.enum(['BRACKET']),
                 id: z.string(),
                 contestId: z.string(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                })
             })
         ]),
         rulesLimits: z.object({
@@ -13357,48 +13699,6 @@ export const zContestManagementResponse = z.object({
             rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
         }),
         fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-        scoring: z.union([
-            z.union([
-                z.object({
-                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                    settings: z.object({
-                        unplayedRoundToPar: z.int().gte(0).lte(20)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                    settings: z.object({
-                        places: z.array(z.object({
-                            place: z.int().gte(1).lte(50),
-                            points: z.int().gte(0).lte(1000)
-                        })).min(1).max(50),
-                        didNotFinishPoints: z.int().gte(0).lte(1000)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                    settings: z.object({
-                        pointsPerWin: z.int().gte(1).lte(1000),
-                        roundMultiplier: z.int().gte(1).lte(4),
-                        upsetBonusPerSeed: z.int().gte(0).lte(100)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                    settings: z.record(z.string(), z.never())
-                })
-            ]),
-            z.object({
-                scoringDefinition: z.enum(['CORRECT_PICK']),
-                settings: z.object({
-                    pointsPerWin: z.int().gte(1).lte(1000),
-                    pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                }).nullable()
-            }),
-            z.object({
-                scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-            })
-        ]),
         scoringBounds: z.object({
             placePoints: z.object({
                 min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -13517,46 +13817,187 @@ export const zContestConfigTemplateListResponse = z.object({
                 contestType: z.enum(['TIERED']),
                 picksPerTier: z.int().gte(1).lte(9007199254740991),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['BUDGET_PICK']),
                 rosterSize: z.int().gte(1).lte(12),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['RANDOM_DRAW']),
                 picksPerEntry: z.int().gte(1).lte(12),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['CLUTCH_CARD']),
                 picksPerTier: z.int().gte(1).lte(9007199254740991),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['PICK_EM']),
                 mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
                 rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                    })
+                })
             }),
             z.object({
                 contestType: z.enum(['SQUARES']),
                 maxSquaresPerEntry: z.int().gte(1).lte(100),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                })
             }),
             z.object({
                 contestType: z.enum(['SURVIVOR']),
                 lives: z.int().gte(1).lte(2),
                 reuseTeamsOnceAllUsed: z.boolean(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK'])
+                })
             }),
             z.object({
                 contestType: z.enum(['BRACKET']),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                })
             })
         ]),
         rulesLimits: z.object({
@@ -13567,48 +14008,6 @@ export const zContestConfigTemplateListResponse = z.object({
             rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
         }),
         fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-        scoring: z.union([
-            z.union([
-                z.object({
-                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                    settings: z.object({
-                        unplayedRoundToPar: z.int().gte(0).lte(20)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                    settings: z.object({
-                        places: z.array(z.object({
-                            place: z.int().gte(1).lte(50),
-                            points: z.int().gte(0).lte(1000)
-                        })).min(1).max(50),
-                        didNotFinishPoints: z.int().gte(0).lte(1000)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                    settings: z.object({
-                        pointsPerWin: z.int().gte(1).lte(1000),
-                        roundMultiplier: z.int().gte(1).lte(4),
-                        upsetBonusPerSeed: z.int().gte(0).lte(100)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                    settings: z.record(z.string(), z.never())
-                })
-            ]),
-            z.object({
-                scoringDefinition: z.enum(['CORRECT_PICK']),
-                settings: z.object({
-                    pointsPerWin: z.int().gte(1).lte(1000),
-                    pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                }).nullable()
-            }),
-            z.object({
-                scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-            })
-        ]),
         scoringBounds: z.object({
             placePoints: z.object({
                 min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -14064,46 +14463,187 @@ export const zContestConfigTemplateResponse = z.object({
                 contestType: z.enum(['TIERED']),
                 picksPerTier: z.int().gte(1).lte(9007199254740991),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['BUDGET_PICK']),
                 rosterSize: z.int().gte(1).lte(12),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['RANDOM_DRAW']),
                 picksPerEntry: z.int().gte(1).lte(12),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['CLUTCH_CARD']),
                 picksPerTier: z.int().gte(1).lte(9007199254740991),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['PICK_EM']),
                 mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
                 rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                    })
+                })
             }),
             z.object({
                 contestType: z.enum(['SQUARES']),
                 maxSquaresPerEntry: z.int().gte(1).lte(100),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                })
             }),
             z.object({
                 contestType: z.enum(['SURVIVOR']),
                 lives: z.int().gte(1).lte(2),
                 reuseTeamsOnceAllUsed: z.boolean(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK'])
+                })
             }),
             z.object({
                 contestType: z.enum(['BRACKET']),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                })
             })
         ]),
         rulesLimits: z.object({
@@ -14114,48 +14654,6 @@ export const zContestConfigTemplateResponse = z.object({
             rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
         }),
         fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-        scoring: z.union([
-            z.union([
-                z.object({
-                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                    settings: z.object({
-                        unplayedRoundToPar: z.int().gte(0).lte(20)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                    settings: z.object({
-                        places: z.array(z.object({
-                            place: z.int().gte(1).lte(50),
-                            points: z.int().gte(0).lte(1000)
-                        })).min(1).max(50),
-                        didNotFinishPoints: z.int().gte(0).lte(1000)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                    settings: z.object({
-                        pointsPerWin: z.int().gte(1).lte(1000),
-                        roundMultiplier: z.int().gte(1).lte(4),
-                        upsetBonusPerSeed: z.int().gte(0).lte(100)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                    settings: z.record(z.string(), z.never())
-                })
-            ]),
-            z.object({
-                scoringDefinition: z.enum(['CORRECT_PICK']),
-                settings: z.object({
-                    pointsPerWin: z.int().gte(1).lte(1000),
-                    pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                }).nullable()
-            }),
-            z.object({
-                scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-            })
-        ]),
         scoringBounds: z.object({
             placePoints: z.object({
                 min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -23065,46 +23563,187 @@ export const zEventPageOfferDto = z.object({
                 contestType: z.enum(['TIERED']),
                 picksPerTier: z.int().gte(1).lte(9007199254740991),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['BUDGET_PICK']),
                 rosterSize: z.int().gte(1).lte(12),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['RANDOM_DRAW']),
                 picksPerEntry: z.int().gte(1).lte(12),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['CLUTCH_CARD']),
                 picksPerTier: z.int().gte(1).lte(9007199254740991),
                 countedScores: z.int().gte(1).lte(9007199254740991),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.union([
+                    z.object({
+                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                        settings: z.object({
+                            unplayedRoundToPar: z.int().gte(0).lte(20)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                        settings: z.object({
+                            places: z.array(z.object({
+                                place: z.int().gte(1).lte(50),
+                                points: z.int().gte(0).lte(1000)
+                            })).min(1).max(50),
+                            didNotFinishPoints: z.int().gte(0).lte(1000)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    }),
+                    z.object({
+                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                        settings: z.record(z.string(), z.never())
+                    })
+                ])
             }),
             z.object({
                 contestType: z.enum(['PICK_EM']),
                 mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
                 rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                    })
+                })
             }),
             z.object({
                 contestType: z.enum(['SQUARES']),
                 maxSquaresPerEntry: z.int().gte(1).lte(100),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                })
             }),
             z.object({
                 contestType: z.enum(['SURVIVOR']),
                 lives: z.int().gte(1).lte(2),
                 reuseTeamsOnceAllUsed: z.boolean(),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['CORRECT_PICK'])
+                })
             }),
             z.object({
                 contestType: z.enum(['BRACKET']),
-                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                scoring: z.object({
+                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                    settings: z.object({
+                        pointsPerWin: z.int().gte(1).lte(1000),
+                        roundMultiplier: z.int().gte(1).lte(4),
+                        upsetBonusPerSeed: z.int().gte(0).lte(100)
+                    })
+                })
             })
         ]),
         rulesLimits: z.object({
@@ -23115,48 +23754,6 @@ export const zEventPageOfferDto = z.object({
             rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
         }),
         fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-        scoring: z.union([
-            z.union([
-                z.object({
-                    scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                    settings: z.object({
-                        unplayedRoundToPar: z.int().gte(0).lte(20)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                    settings: z.object({
-                        places: z.array(z.object({
-                            place: z.int().gte(1).lte(50),
-                            points: z.int().gte(0).lte(1000)
-                        })).min(1).max(50),
-                        didNotFinishPoints: z.int().gte(0).lte(1000)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                    settings: z.object({
-                        pointsPerWin: z.int().gte(1).lte(1000),
-                        roundMultiplier: z.int().gte(1).lte(4),
-                        upsetBonusPerSeed: z.int().gte(0).lte(100)
-                    })
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                    settings: z.record(z.string(), z.never())
-                })
-            ]),
-            z.object({
-                scoringDefinition: z.enum(['CORRECT_PICK']),
-                settings: z.object({
-                    pointsPerWin: z.int().gte(1).lte(1000),
-                    pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                }).nullable()
-            }),
-            z.object({
-                scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-            })
-        ]),
         scoringBounds: z.object({
             placePoints: z.object({
                 min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -23341,46 +23938,187 @@ export const zEventPageDto = z.object({
                     contestType: z.enum(['TIERED']),
                     picksPerTier: z.int().gte(1).lte(9007199254740991),
                     countedScores: z.int().gte(1).lte(9007199254740991),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.union([
+                        z.object({
+                            scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                            settings: z.object({
+                                unplayedRoundToPar: z.int().gte(0).lte(20)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                            settings: z.object({
+                                places: z.array(z.object({
+                                    place: z.int().gte(1).lte(50),
+                                    points: z.int().gte(0).lte(1000)
+                                })).min(1).max(50),
+                                didNotFinishPoints: z.int().gte(0).lte(1000)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                roundMultiplier: z.int().gte(1).lte(4),
+                                upsetBonusPerSeed: z.int().gte(0).lte(100)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                            settings: z.record(z.string(), z.never())
+                        })
+                    ])
                 }),
                 z.object({
                     contestType: z.enum(['BUDGET_PICK']),
                     rosterSize: z.int().gte(1).lte(12),
                     countedScores: z.int().gte(1).lte(9007199254740991),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.union([
+                        z.object({
+                            scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                            settings: z.object({
+                                unplayedRoundToPar: z.int().gte(0).lte(20)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                            settings: z.object({
+                                places: z.array(z.object({
+                                    place: z.int().gte(1).lte(50),
+                                    points: z.int().gte(0).lte(1000)
+                                })).min(1).max(50),
+                                didNotFinishPoints: z.int().gte(0).lte(1000)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                roundMultiplier: z.int().gte(1).lte(4),
+                                upsetBonusPerSeed: z.int().gte(0).lte(100)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                            settings: z.record(z.string(), z.never())
+                        })
+                    ])
                 }),
                 z.object({
                     contestType: z.enum(['RANDOM_DRAW']),
                     picksPerEntry: z.int().gte(1).lte(12),
                     countedScores: z.int().gte(1).lte(9007199254740991),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.union([
+                        z.object({
+                            scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                            settings: z.object({
+                                unplayedRoundToPar: z.int().gte(0).lte(20)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                            settings: z.object({
+                                places: z.array(z.object({
+                                    place: z.int().gte(1).lte(50),
+                                    points: z.int().gte(0).lte(1000)
+                                })).min(1).max(50),
+                                didNotFinishPoints: z.int().gte(0).lte(1000)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                roundMultiplier: z.int().gte(1).lte(4),
+                                upsetBonusPerSeed: z.int().gte(0).lte(100)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                            settings: z.record(z.string(), z.never())
+                        })
+                    ])
                 }),
                 z.object({
                     contestType: z.enum(['CLUTCH_CARD']),
                     picksPerTier: z.int().gte(1).lte(9007199254740991),
                     countedScores: z.int().gte(1).lte(9007199254740991),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.union([
+                        z.object({
+                            scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                            settings: z.object({
+                                unplayedRoundToPar: z.int().gte(0).lte(20)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                            settings: z.object({
+                                places: z.array(z.object({
+                                    place: z.int().gte(1).lte(50),
+                                    points: z.int().gte(0).lte(1000)
+                                })).min(1).max(50),
+                                didNotFinishPoints: z.int().gte(0).lte(1000)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                roundMultiplier: z.int().gte(1).lte(4),
+                                upsetBonusPerSeed: z.int().gte(0).lte(100)
+                            })
+                        }),
+                        z.object({
+                            scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                            settings: z.record(z.string(), z.never())
+                        })
+                    ])
                 }),
                 z.object({
                     contestType: z.enum(['PICK_EM']),
                     mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
                     rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.object({
+                        scoringDefinition: z.enum(['CORRECT_PICK']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                        })
+                    })
                 }),
                 z.object({
                     contestType: z.enum(['SQUARES']),
                     maxSquaresPerEntry: z.int().gte(1).lte(100),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.object({
+                        scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                    })
                 }),
                 z.object({
                     contestType: z.enum(['SURVIVOR']),
                     lives: z.int().gte(1).lte(2),
                     reuseTeamsOnceAllUsed: z.boolean(),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.object({
+                        scoringDefinition: z.enum(['CORRECT_PICK'])
+                    })
                 }),
                 z.object({
                     contestType: z.enum(['BRACKET']),
-                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                    maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                    scoring: z.object({
+                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                        settings: z.object({
+                            pointsPerWin: z.int().gte(1).lte(1000),
+                            roundMultiplier: z.int().gte(1).lte(4),
+                            upsetBonusPerSeed: z.int().gte(0).lte(100)
+                        })
+                    })
                 })
             ]),
             rulesLimits: z.object({
@@ -23391,48 +24129,6 @@ export const zEventPageDto = z.object({
                 rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
             }),
             fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-            scoring: z.union([
-                z.union([
-                    z.object({
-                        scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                        settings: z.object({
-                            unplayedRoundToPar: z.int().gte(0).lte(20)
-                        })
-                    }),
-                    z.object({
-                        scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                        settings: z.object({
-                            places: z.array(z.object({
-                                place: z.int().gte(1).lte(50),
-                                points: z.int().gte(0).lte(1000)
-                            })).min(1).max(50),
-                            didNotFinishPoints: z.int().gte(0).lte(1000)
-                        })
-                    }),
-                    z.object({
-                        scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                        settings: z.object({
-                            pointsPerWin: z.int().gte(1).lte(1000),
-                            roundMultiplier: z.int().gte(1).lte(4),
-                            upsetBonusPerSeed: z.int().gte(0).lte(100)
-                        })
-                    }),
-                    z.object({
-                        scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                        settings: z.record(z.string(), z.never())
-                    })
-                ]),
-                z.object({
-                    scoringDefinition: z.enum(['CORRECT_PICK']),
-                    settings: z.object({
-                        pointsPerWin: z.int().gte(1).lte(1000),
-                        pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                    }).nullable()
-                }),
-                z.object({
-                    scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-                })
-            ]),
             scoringBounds: z.object({
                 placePoints: z.object({
                     min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -23619,46 +24315,187 @@ export const zEventPageResponse = z.object({
                         contestType: z.enum(['TIERED']),
                         picksPerTier: z.int().gte(1).lte(9007199254740991),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['BUDGET_PICK']),
                         rosterSize: z.int().gte(1).lte(12),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['RANDOM_DRAW']),
                         picksPerEntry: z.int().gte(1).lte(12),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['CLUTCH_CARD']),
                         picksPerTier: z.int().gte(1).lte(9007199254740991),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['PICK_EM']),
                         mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
                         rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['CORRECT_PICK']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                            })
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['SQUARES']),
                         maxSquaresPerEntry: z.int().gte(1).lte(100),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['SURVIVOR']),
                         lives: z.int().gte(1).lte(2),
                         reuseTeamsOnceAllUsed: z.boolean(),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['CORRECT_PICK'])
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['BRACKET']),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                roundMultiplier: z.int().gte(1).lte(4),
+                                upsetBonusPerSeed: z.int().gte(0).lte(100)
+                            })
+                        })
                     })
                 ]),
                 rulesLimits: z.object({
@@ -23669,48 +24506,6 @@ export const zEventPageResponse = z.object({
                     rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
                 }),
                 fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-                scoring: z.union([
-                    z.union([
-                        z.object({
-                            scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                            settings: z.object({
-                                unplayedRoundToPar: z.int().gte(0).lte(20)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                            settings: z.object({
-                                places: z.array(z.object({
-                                    place: z.int().gte(1).lte(50),
-                                    points: z.int().gte(0).lte(1000)
-                                })).min(1).max(50),
-                                didNotFinishPoints: z.int().gte(0).lte(1000)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                            settings: z.object({
-                                pointsPerWin: z.int().gte(1).lte(1000),
-                                roundMultiplier: z.int().gte(1).lte(4),
-                                upsetBonusPerSeed: z.int().gte(0).lte(100)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                            settings: z.record(z.string(), z.never())
-                        })
-                    ]),
-                    z.object({
-                        scoringDefinition: z.enum(['CORRECT_PICK']),
-                        settings: z.object({
-                            pointsPerWin: z.int().gte(1).lte(1000),
-                            pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                        }).nullable()
-                    }),
-                    z.object({
-                        scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-                    })
-                ]),
                 scoringBounds: z.object({
                     placePoints: z.object({
                         min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -23892,46 +24687,187 @@ export const zEventPageResponse = z.object({
                         contestType: z.enum(['TIERED']),
                         picksPerTier: z.int().gte(1).lte(9007199254740991),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['BUDGET_PICK']),
                         rosterSize: z.int().gte(1).lte(12),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['RANDOM_DRAW']),
                         picksPerEntry: z.int().gte(1).lte(12),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['CLUTCH_CARD']),
                         picksPerTier: z.int().gte(1).lte(9007199254740991),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['PICK_EM']),
                         mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
                         rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['CORRECT_PICK']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                            })
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['SQUARES']),
                         maxSquaresPerEntry: z.int().gte(1).lte(100),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['SURVIVOR']),
                         lives: z.int().gte(1).lte(2),
                         reuseTeamsOnceAllUsed: z.boolean(),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['CORRECT_PICK'])
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['BRACKET']),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                roundMultiplier: z.int().gte(1).lte(4),
+                                upsetBonusPerSeed: z.int().gte(0).lte(100)
+                            })
+                        })
                     })
                 ]),
                 rulesLimits: z.object({
@@ -23942,48 +24878,6 @@ export const zEventPageResponse = z.object({
                     rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
                 }),
                 fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-                scoring: z.union([
-                    z.union([
-                        z.object({
-                            scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                            settings: z.object({
-                                unplayedRoundToPar: z.int().gte(0).lte(20)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                            settings: z.object({
-                                places: z.array(z.object({
-                                    place: z.int().gte(1).lte(50),
-                                    points: z.int().gte(0).lte(1000)
-                                })).min(1).max(50),
-                                didNotFinishPoints: z.int().gte(0).lte(1000)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                            settings: z.object({
-                                pointsPerWin: z.int().gte(1).lte(1000),
-                                roundMultiplier: z.int().gte(1).lte(4),
-                                upsetBonusPerSeed: z.int().gte(0).lte(100)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                            settings: z.record(z.string(), z.never())
-                        })
-                    ]),
-                    z.object({
-                        scoringDefinition: z.enum(['CORRECT_PICK']),
-                        settings: z.object({
-                            pointsPerWin: z.int().gte(1).lte(1000),
-                            pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                        }).nullable()
-                    }),
-                    z.object({
-                        scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-                    })
-                ]),
                 scoringBounds: z.object({
                     placePoints: z.object({
                         min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -24200,46 +25094,187 @@ export const zEventPageListResponse = z.object({
                         contestType: z.enum(['TIERED']),
                         picksPerTier: z.int().gte(1).lte(9007199254740991),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['BUDGET_PICK']),
                         rosterSize: z.int().gte(1).lte(12),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['RANDOM_DRAW']),
                         picksPerEntry: z.int().gte(1).lte(12),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['CLUTCH_CARD']),
                         picksPerTier: z.int().gte(1).lte(9007199254740991),
                         countedScores: z.int().gte(1).lte(9007199254740991),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.union([
+                            z.object({
+                                scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
+                                settings: z.object({
+                                    unplayedRoundToPar: z.int().gte(0).lte(20)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
+                                settings: z.object({
+                                    places: z.array(z.object({
+                                        place: z.int().gte(1).lte(50),
+                                        points: z.int().gte(0).lte(1000)
+                                    })).min(1).max(50),
+                                    didNotFinishPoints: z.int().gte(0).lte(1000)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                                settings: z.object({
+                                    pointsPerWin: z.int().gte(1).lte(1000),
+                                    roundMultiplier: z.int().gte(1).lte(4),
+                                    upsetBonusPerSeed: z.int().gte(0).lte(100)
+                                })
+                            }),
+                            z.object({
+                                scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
+                                settings: z.record(z.string(), z.never())
+                            })
+                        ])
                     }),
                     z.object({
                         contestType: z.enum(['PICK_EM']),
                         mode: z.enum(['STRAIGHT_UP', 'CONFIDENCE']),
                         rankedTopN: z.int().gte(1).lte(9007199254740991).nullable(),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['CORRECT_PICK']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
+                            })
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['SQUARES']),
                         maxSquaresPerEntry: z.int().gte(1).lte(100),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['SURVIVOR']),
                         lives: z.int().gte(1).lte(2),
                         reuseTeamsOnceAllUsed: z.boolean(),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['CORRECT_PICK'])
+                        })
                     }),
                     z.object({
                         contestType: z.enum(['BRACKET']),
-                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable()
+                        maxEntriesPerSquad: z.int().gte(1).lte(9007199254740991).nullable(),
+                        scoring: z.object({
+                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
+                            settings: z.object({
+                                pointsPerWin: z.int().gte(1).lte(1000),
+                                roundMultiplier: z.int().gte(1).lte(4),
+                                upsetBonusPerSeed: z.int().gte(0).lte(100)
+                            })
+                        })
                     })
                 ]),
                 rulesLimits: z.object({
@@ -24250,48 +25285,6 @@ export const zEventPageListResponse = z.object({
                     rankedTopNMax: z.int().gte(1).lte(9007199254740991).nullable()
                 }),
                 fixedEntryLimit: z.int().gte(1).lte(9007199254740991).nullable(),
-                scoring: z.union([
-                    z.union([
-                        z.object({
-                            scoringDefinition: z.enum(['STROKES_TO_PAR_TOTAL']),
-                            settings: z.object({
-                                unplayedRoundToPar: z.int().gte(0).lte(20)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['FINISH_POSITION_POINTS']),
-                            settings: z.object({
-                                places: z.array(z.object({
-                                    place: z.int().gte(1).lte(50),
-                                    points: z.int().gte(0).lte(1000)
-                                })).min(1).max(50),
-                                didNotFinishPoints: z.int().gte(0).lte(1000)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['KNOCKOUT_ROUND_POINTS']),
-                            settings: z.object({
-                                pointsPerWin: z.int().gte(1).lte(1000),
-                                roundMultiplier: z.int().gte(1).lte(4),
-                                upsetBonusPerSeed: z.int().gte(0).lte(100)
-                            })
-                        }),
-                        z.object({
-                            scoringDefinition: z.enum(['COMPOSITE_TOTAL']),
-                            settings: z.record(z.string(), z.never())
-                        })
-                    ]),
-                    z.object({
-                        scoringDefinition: z.enum(['CORRECT_PICK']),
-                        settings: z.object({
-                            pointsPerWin: z.int().gte(1).lte(1000),
-                            pickBasis: z.enum(['STRAIGHT_UP', 'AGAINST_THE_SPREAD'])
-                        }).nullable()
-                    }),
-                    z.object({
-                        scoringDefinition: z.enum(['SQUARES_PERIOD_WIN'])
-                    })
-                ]),
                 scoringBounds: z.object({
                     placePoints: z.object({
                         min: z.int().gte(-9007199254740991).lte(9007199254740991),

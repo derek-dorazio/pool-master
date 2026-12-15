@@ -217,7 +217,6 @@ function template(overrides: Partial<ContestConfigTemplateDto> = {}): ContestCon
     configuration: {} as ContestConfigTemplateDto['configuration'],
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
-    scoring: { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
     scoringBounds: SCORING_BOUNDS,
     byeCountsAsWin: false,
     ...overrides,

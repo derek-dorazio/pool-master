@@ -111,7 +111,7 @@ describe('previewRulesFor', () => {
       rules: { contestType: 'BRACKET' },
       pickBasis: undefined,
     });
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK', settings: null })).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK' })).toEqual({
       kind: 'games',
       rules: { contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false },
       pickBasis: undefined,

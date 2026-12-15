@@ -173,7 +173,10 @@ export async function createContestOn(
   const squaresGameId = input.template.contestType === 'SQUARES'
     ? [...(await squaresGameIdsThroughApi(api, adminHeaders, input.event.eventId)).values()][0]
     : undefined;
-  const configuration = Object.fromEntries(Object.entries(input.template.configuration).map(([key, value]) => [
+  // The template's scoring is left out: a create that sends none takes the template's settings, and
+  // a survivor's or squares' scoring answers with no settings, which a request never sends (#3379).
+  const rules = Object.entries(input.template.configuration).filter(([key]) => key !== 'scoring');
+  const configuration = Object.fromEntries(rules.map(([key, value]) => [
     key,
     PICK_COUNT_KEYS.has(key) && typeof value === 'number' ? Math.min(value, FIELD_SIZE) : value,
   ]));
