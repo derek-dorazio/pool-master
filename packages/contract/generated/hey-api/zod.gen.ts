@@ -6650,7 +6650,11 @@ export const zSportLeagueProviderMappingDto = z.object({
     providerLeagueId: z.uuid(),
     providerLeagueCode: z.string(),
     providerLeagueName: z.string(),
-    providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+    providerCode: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]),
     providerName: z.string(),
     providerId: z.string()
 });
@@ -6697,7 +6701,11 @@ export const zSportLeagueDto = z.object({
         providerLeagueId: z.uuid(),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string(),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerName: z.string(),
         providerId: z.string()
     }).nullable(),
@@ -6787,7 +6795,11 @@ export const zSportLeagueListResponse = z.object({
             providerLeagueId: z.uuid(),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string(),
-            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             providerName: z.string(),
             providerId: z.string()
         }).nullable(),
@@ -6885,7 +6897,11 @@ export const zSportLeagueResponse = z.object({
             providerLeagueId: z.uuid(),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string(),
-            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             providerName: z.string(),
             providerId: z.string()
         }).nullable(),
@@ -7854,7 +7870,11 @@ export const zSportLeagueParticipantOverviewListResponse = z.object({
  */
 export const zSportLeaguePositionProviderCodeDto = z.object({
     providerCode: z.string(),
-    provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+    provider: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]),
     providerLeagueCode: z.string(),
     providerLeagueName: z.string()
 });
@@ -7869,7 +7889,11 @@ export const zSportLeaguePositionDto = z.object({
     isFieldEligible: z.boolean(),
     providerCodes: z.array(z.object({
         providerCode: z.string(),
-        provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        provider: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string()
     }))
@@ -7886,7 +7910,11 @@ export const zSportLeaguePositionListResponse = z.object({
         isFieldEligible: z.boolean(),
         providerCodes: z.array(z.object({
             providerCode: z.string(),
-            provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            provider: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string()
         }))
@@ -7898,7 +7926,11 @@ export const zSportLeaguePositionListResponse = z.object({
  */
 export const zSportLeagueConferenceProviderCodeDto = z.object({
     providerCode: z.string(),
-    provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+    provider: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]),
     providerLeagueCode: z.string(),
     providerLeagueName: z.string()
 });
@@ -7914,7 +7946,11 @@ export const zSportLeagueConferenceDivisionDto = z.object({
     displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
     providerCodes: z.array(z.object({
         providerCode: z.string(),
-        provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        provider: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string()
     }))
@@ -7931,7 +7967,11 @@ export const zSportLeagueConferenceDto = z.object({
     displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
     providerCodes: z.array(z.object({
         providerCode: z.string(),
-        provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        provider: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string()
     })),
@@ -7943,7 +7983,11 @@ export const zSportLeagueConferenceDto = z.object({
         displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
         providerCodes: z.array(z.object({
             providerCode: z.string(),
-            provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            provider: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string()
         }))
@@ -7962,7 +8006,11 @@ export const zSportLeagueConferenceListResponse = z.object({
         displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
         providerCodes: z.array(z.object({
             providerCode: z.string(),
-            provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            provider: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string()
         })),
@@ -7974,7 +8022,11 @@ export const zSportLeagueConferenceListResponse = z.object({
             displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
             providerCodes: z.array(z.object({
                 providerCode: z.string(),
-                provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+                provider: z.enum([
+                    'BALLDONTLIE',
+                    'POOLMASTER',
+                    'TEST_DATA'
+                ]),
                 providerLeagueCode: z.string(),
                 providerLeagueName: z.string()
             }))
@@ -8521,6 +8573,19 @@ export const zNextSportLeagueSeasonProposalResponse = z.object({
  */
 export const zCreatedSportLeagueSeasonResponse = z.object({
     sportLeagueSeasonId: z.uuid()
+});
+
+/**
+ * What writing a league's identity mapping rows added.
+ */
+export const zProviderIdentityMappingsResponse = z.object({
+    added: z.object({
+        slots: z.int().gte(-9007199254740991).lte(9007199254740991),
+        positions: z.int().gte(-9007199254740991).lte(9007199254740991),
+        conferences: z.int().gte(-9007199254740991).lte(9007199254740991),
+        divisions: z.int().gte(-9007199254740991).lte(9007199254740991),
+        seedGroups: z.int().gte(-9007199254740991).lte(9007199254740991)
+    })
 });
 
 /**
@@ -9182,7 +9247,11 @@ export const zSportEventAutoReleaseCheckDto = z.object({
  * The provider's id for an event, written by the events sync when it created the event from the provider's schedule. (Admin-only: operational detail no member surface reads.)
  */
 export const zSportEventProviderMappingDto = z.object({
-    providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+    providerCode: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]),
     providerName: z.string(),
     externalId: z.string()
 });
@@ -9237,7 +9306,11 @@ export const zSportEventTierSetDto = z.object({
 export const zSportEventDto = z.object({
     id: z.uuid(),
     providerMappings: z.array(z.object({
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerName: z.string(),
         externalId: z.string()
     })),
@@ -9631,7 +9704,11 @@ export const zSportEventListResponse = z.object({
     events: z.array(z.object({
         id: z.uuid(),
         providerMappings: z.array(z.object({
-            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             providerName: z.string(),
             externalId: z.string()
         })),
@@ -9997,7 +10074,11 @@ export const zSportEventResponse = z.object({
     event: z.object({
         id: z.uuid(),
         providerMappings: z.array(z.object({
-            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             providerName: z.string(),
             externalId: z.string()
         })),
@@ -19402,6 +19483,7 @@ export const zProviderSyncFindingDto = z.object({
         'NEXT_SEASON_MISSING',
         'FEED_DISAGREES_WITH_OVERRIDE',
         'ADMIN_FILL_REPLACED',
+        'PROVIDER_LOAD_OVERDUE',
         'PERIOD_SCORES_DISAGREE',
         'CUP_CHANGED_AFTER_CROWNING',
         'CUP_WAITING_ON_CONTEST',
@@ -19544,6 +19626,7 @@ export const zProviderSyncFindingDto = z.object({
     actions: z.array(z.enum([
         'MAP_PARTICIPANT',
         'LINK_SLOT',
+        'WRITE_IDENTITY_MAPPINGS',
         'COMPLETE_SLOT',
         'RERUN_RATINGS',
         'RESETTLE',
@@ -19678,6 +19761,7 @@ export const zProviderSyncFindingListResponse = z.object({
             'NEXT_SEASON_MISSING',
             'FEED_DISAGREES_WITH_OVERRIDE',
             'ADMIN_FILL_REPLACED',
+            'PROVIDER_LOAD_OVERDUE',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -19820,6 +19904,7 @@ export const zProviderSyncFindingListResponse = z.object({
         actions: z.array(z.enum([
             'MAP_PARTICIPANT',
             'LINK_SLOT',
+            'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
             'RESETTLE',
@@ -19900,6 +19985,7 @@ export const zProviderSyncFindingResponse = z.object({
             'NEXT_SEASON_MISSING',
             'FEED_DISAGREES_WITH_OVERRIDE',
             'ADMIN_FILL_REPLACED',
+            'PROVIDER_LOAD_OVERDUE',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -20042,6 +20128,7 @@ export const zProviderSyncFindingResponse = z.object({
         actions: z.array(z.enum([
             'MAP_PARTICIPANT',
             'LINK_SLOT',
+            'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
             'RESETTLE',
@@ -20189,6 +20276,7 @@ export const zSeasonSlotGamesDto = z.object({
             'NEXT_SEASON_MISSING',
             'FEED_DISAGREES_WITH_OVERRIDE',
             'ADMIN_FILL_REPLACED',
+            'PROVIDER_LOAD_OVERDUE',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -20331,6 +20419,7 @@ export const zSeasonSlotGamesDto = z.object({
         actions: z.array(z.enum([
             'MAP_PARTICIPANT',
             'LINK_SLOT',
+            'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
             'RESETTLE',
@@ -20424,6 +20513,7 @@ export const zSeasonSlotGamesResponse = z.object({
                 'NEXT_SEASON_MISSING',
                 'FEED_DISAGREES_WITH_OVERRIDE',
                 'ADMIN_FILL_REPLACED',
+                'PROVIDER_LOAD_OVERDUE',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -20566,6 +20656,7 @@ export const zSeasonSlotGamesResponse = z.object({
             actions: z.array(z.enum([
                 'MAP_PARTICIPANT',
                 'LINK_SLOT',
+                'WRITE_IDENTITY_MAPPINGS',
                 'COMPLETE_SLOT',
                 'RERUN_RATINGS',
                 'RESETTLE',
@@ -28160,6 +28251,16 @@ export const zProviderLeagueDto = z.object({
     quietAfterMinutes: z.int().gte(1).lte(1440),
     typicalGameMinutes: z.int().gte(1).lte(1440),
     statCorrectionHours: z.int().gte(1).lte(720),
+    loadExpectations: z.array(z.object({
+        syncKind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        expectedGapMinutes: z.int().gte(1).lte(43200)
+    })),
     isEnabled: z.boolean()
 });
 
@@ -28168,7 +28269,11 @@ export const zProviderLeagueDto = z.object({
  */
 export const zProviderSettingsDto = z.object({
     id: z.uuid(),
-    code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+    code: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]),
     name: z.string(),
     syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
     connection: z.object({
@@ -28180,6 +28285,7 @@ export const zProviderSettingsDto = z.object({
     webhooksEnabled: z.boolean(),
     webhookSecretSet: z.boolean(),
     hasPlayerStats: z.boolean(),
+    namesOurKeys: z.boolean(),
     isEnabled: z.boolean(),
     leagues: z.array(z.object({
         id: z.uuid(),
@@ -28207,6 +28313,16 @@ export const zProviderSettingsDto = z.object({
         quietAfterMinutes: z.int().gte(1).lte(1440),
         typicalGameMinutes: z.int().gte(1).lte(1440),
         statCorrectionHours: z.int().gte(1).lte(720),
+        loadExpectations: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            expectedGapMinutes: z.int().gte(1).lte(43200)
+        })),
         isEnabled: z.boolean()
     }))
 });
@@ -28231,7 +28347,11 @@ export const zProviderSummaryDto = z.object({
     rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
     settings: z.object({
         id: z.uuid(),
-        code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        code: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         name: z.string(),
         syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
         connection: z.object({
@@ -28243,6 +28363,7 @@ export const zProviderSummaryDto = z.object({
         webhooksEnabled: z.boolean(),
         webhookSecretSet: z.boolean(),
         hasPlayerStats: z.boolean(),
+        namesOurKeys: z.boolean(),
         isEnabled: z.boolean(),
         leagues: z.array(z.object({
             id: z.uuid(),
@@ -28270,6 +28391,16 @@ export const zProviderSummaryDto = z.object({
             quietAfterMinutes: z.int().gte(1).lte(1440),
             typicalGameMinutes: z.int().gte(1).lte(1440),
             statCorrectionHours: z.int().gte(1).lte(720),
+            loadExpectations: z.array(z.object({
+                syncKind: z.enum([
+                    'EVENTS',
+                    'FIELD',
+                    'SCORES',
+                    'ROSTER',
+                    'BOX_SCORES'
+                ]),
+                expectedGapMinutes: z.int().gte(1).lte(43200)
+            })),
             isEnabled: z.boolean()
         }))
     }).nullable()
@@ -28296,7 +28427,11 @@ export const zUpdateProviderRequest = z.object({
 export const zProviderSettingsResponse = z.object({
     provider: z.object({
         id: z.uuid(),
-        code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        code: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         name: z.string(),
         syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
         connection: z.object({
@@ -28308,6 +28443,7 @@ export const zProviderSettingsResponse = z.object({
         webhooksEnabled: z.boolean(),
         webhookSecretSet: z.boolean(),
         hasPlayerStats: z.boolean(),
+        namesOurKeys: z.boolean(),
         isEnabled: z.boolean(),
         leagues: z.array(z.object({
             id: z.uuid(),
@@ -28335,6 +28471,16 @@ export const zProviderSettingsResponse = z.object({
             quietAfterMinutes: z.int().gte(1).lte(1440),
             typicalGameMinutes: z.int().gte(1).lte(1440),
             statCorrectionHours: z.int().gte(1).lte(720),
+            loadExpectations: z.array(z.object({
+                syncKind: z.enum([
+                    'EVENTS',
+                    'FIELD',
+                    'SCORES',
+                    'ROSTER',
+                    'BOX_SCORES'
+                ]),
+                expectedGapMinutes: z.int().gte(1).lte(43200)
+            })),
             isEnabled: z.boolean()
         }))
     })
@@ -28347,6 +28493,16 @@ export const zUpdateProviderLeagueRequest = z.object({
     quietAfterMinutes: z.int().gte(1).lte(1440).optional(),
     typicalGameMinutes: z.int().gte(1).lte(1440).optional(),
     statCorrectionHours: z.int().gte(1).lte(720).optional(),
+    loadExpectations: z.array(z.object({
+        syncKind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        expectedGapMinutes: z.int().gte(1).lte(43200)
+    })).max(5).optional(),
     isEnabled: z.boolean().optional()
 });
 
@@ -28404,8 +28560,25 @@ export const zProviderLeagueResponse = z.object({
         quietAfterMinutes: z.int().gte(1).lte(1440),
         typicalGameMinutes: z.int().gte(1).lte(1440),
         statCorrectionHours: z.int().gte(1).lte(720),
+        loadExpectations: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            expectedGapMinutes: z.int().gte(1).lte(43200)
+        })),
         isEnabled: z.boolean()
     })
+});
+
+/**
+ * The provider row a create answered: the one made, or the one that was already there.
+ */
+export const zProviderCreatedResponse = z.object({
+    providerId: z.uuid()
 });
 
 /**
@@ -28425,6 +28598,10 @@ export const zProviderSettingRangesDto = z.object({
         max: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     statCorrectionHours: z.object({
+        min: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    loadGapMinutes: z.object({
         min: z.int().gte(-9007199254740991).lte(9007199254740991),
         max: z.int().gte(-9007199254740991).lte(9007199254740991)
     })
@@ -28451,7 +28628,11 @@ export const zProviderListResponse = z.object({
         rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
         settings: z.object({
             id: z.uuid(),
-            code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+            code: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             name: z.string(),
             syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
             connection: z.object({
@@ -28463,6 +28644,7 @@ export const zProviderListResponse = z.object({
             webhooksEnabled: z.boolean(),
             webhookSecretSet: z.boolean(),
             hasPlayerStats: z.boolean(),
+            namesOurKeys: z.boolean(),
             isEnabled: z.boolean(),
             leagues: z.array(z.object({
                 id: z.uuid(),
@@ -28490,6 +28672,16 @@ export const zProviderListResponse = z.object({
                 quietAfterMinutes: z.int().gte(1).lte(1440),
                 typicalGameMinutes: z.int().gte(1).lte(1440),
                 statCorrectionHours: z.int().gte(1).lte(720),
+                loadExpectations: z.array(z.object({
+                    syncKind: z.enum([
+                        'EVENTS',
+                        'FIELD',
+                        'SCORES',
+                        'ROSTER',
+                        'BOX_SCORES'
+                    ]),
+                    expectedGapMinutes: z.int().gte(1).lte(43200)
+                })),
                 isEnabled: z.boolean()
             }))
         }).nullable()
@@ -28508,6 +28700,10 @@ export const zProviderListResponse = z.object({
             max: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
         statCorrectionHours: z.object({
+            min: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max: z.int().gte(-9007199254740991).lte(9007199254740991)
+        }),
+        loadGapMinutes: z.object({
             min: z.int().gte(-9007199254740991).lte(9007199254740991),
             max: z.int().gte(-9007199254740991).lte(9007199254740991)
         })
@@ -29999,6 +30195,7 @@ export const zUpcomingStartsResponse = z.object({
                 'NEXT_SEASON_MISSING',
                 'FEED_DISAGREES_WITH_OVERRIDE',
                 'ADMIN_FILL_REPLACED',
+                'PROVIDER_LOAD_OVERDUE',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -30113,6 +30310,7 @@ export const zUpcomingStartsResponse = z.object({
                     'NEXT_SEASON_MISSING',
                     'FEED_DISAGREES_WITH_OVERRIDE',
                     'ADMIN_FILL_REPLACED',
+                    'PROVIDER_LOAD_OVERDUE',
                     'PERIOD_SCORES_DISAGREE',
                     'CUP_CHANGED_AFTER_CROWNING',
                     'CUP_WAITING_ON_CONTEST',
@@ -30248,7 +30446,11 @@ export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         providerSeasonId: z.string().min(1).max(64),
         events: z.array(z.union([z.object({
@@ -30374,7 +30576,11 @@ export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['FIELD']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         eventReadId: z.string().min(1).max(255),
         event: z.union([
@@ -30589,7 +30795,11 @@ export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['SCORES']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         eventReadId: z.string().min(1).max(255),
         scores: z.union([
@@ -30670,7 +30880,11 @@ export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['ROSTER']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         providerSeasonId: z.string().min(1).max(64),
         players: z.array(z.object({
@@ -30681,7 +30895,11 @@ export const zProviderDocument = z.union([
             teamName: z.string().nullable(),
             positionCode: z.string().nullable(),
             crossReferenceIds: z.array(z.object({
-                providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+                providerCode: z.enum([
+                    'BALLDONTLIE',
+                    'POOLMASTER',
+                    'TEST_DATA'
+                ]),
                 externalId: z.string().min(1).max(255)
             })).readonly().optional()
         }))
@@ -30689,7 +30907,11 @@ export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['BOX_SCORES']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         eventReadId: z.string().min(1).max(255),
         lines: z.array(z.object({
@@ -30798,7 +31020,11 @@ export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         providerSeasonId: z.string().min(1).max(64),
         events: z.array(z.union([z.object({
@@ -30917,7 +31143,11 @@ export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['FIELD']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         eventReadId: z.string().min(1).max(255),
         event: z.union([
@@ -31126,7 +31356,11 @@ export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['SCORES']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         eventReadId: z.string().min(1).max(255),
         scores: z.union([
@@ -31207,7 +31441,11 @@ export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['ROSTER']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         providerSeasonId: z.string().min(1).max(64),
         players: z.array(z.object({
@@ -31222,7 +31460,11 @@ export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['BOX_SCORES']),
         shapeVersion: z.literal(1),
-        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerLeagueCode: z.string().min(1).max(50),
         eventReadId: z.string().min(1).max(255),
         lines: z.array(z.object({

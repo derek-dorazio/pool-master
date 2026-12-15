@@ -40,6 +40,7 @@ const LEAGUE: ProviderLeagueSettings = {
   quietAfterMinutes: 90,
   typicalGameMinutes: 150,
   statCorrectionHours: 120,
+  loadExpectations: [],
   isEnabled: true,
 };
 

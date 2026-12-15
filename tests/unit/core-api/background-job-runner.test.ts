@@ -1,4 +1,4 @@
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
 import {
   BACKGROUND_JOB_LEASE_MS,
   BackgroundJobQueue,
@@ -16,13 +16,19 @@ import {
 } from '../../../packages/core-api/src/modules/background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
-import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
+import { registerConfiguredProviders } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
+import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
+import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
+import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne } from '../../support/enqueue-one';
 
 const START = new Date('2026-11-07T12:00:00.000Z').getTime();
 const MINUTE = 60_000;
+/** The Provider row a job queued for POOLMASTER names. */
+const PROVIDER_ID = '00000000-0000-4000-8000-0000000000b1';
 
 type SyncPayload = BackgroundJobPayload<typeof BackgroundJobType.SYNC_EVENT_FIELD>;
 
@@ -47,6 +53,7 @@ function setup(options: {
   handler?: (payload: SyncPayload, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
   concurrency?: number;
   failRunsOfJob?: (job: { id: string }) => Promise<number>;
+  providerRowsHeld?: (providerId: string) => Promise<void>;
 } = {}) {
   const time = clock();
   const jobs = inMemoryBackgroundJobs(time.now);
@@ -54,7 +61,9 @@ function setup(options: {
   const handler = jest.fn(options.handler ?? (() => Promise.resolve({ changedCount: 0 })));
   const handlers: BackgroundJobHandlers = jobHandlers({ SYNC_EVENT_FIELD: handler });
   const failRunsOfJob = jest.fn(options.failRunsOfJob ?? (() => Promise.resolve(1)));
+  const providerRowsHeld = jest.fn(options.providerRowsHeld ?? providerRowsAlwaysHeld);
   const runner = new BackgroundJobRunner({
+    providerRowsHeld,
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers,
@@ -64,8 +73,8 @@ function setup(options: {
     now: time.now,
     sleep: () => Promise.resolve(),
   });
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-  return { time, jobs, logger, handler, failRunsOfJob, runner, queue };
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: (code) => (code === ProviderCode.POOLMASTER ? PROVIDER_ID : undefined) });
+  return { time, jobs, logger, handler, failRunsOfJob, providerRowsHeld, runner, queue };
 }
 
 function only(jobs: InMemoryBackgroundJobs) {
@@ -860,5 +869,90 @@ describe('background job task pool size (league model 1c)', () => {
 
   it.each(['0', '-1', '2.5', 'many'])('refuses to start when BACKGROUND_JOB_MAX_TASKS is "%s"', (raw) => {
     expect(() => readBackgroundJobMaxTasks({ BACKGROUND_JOB_MAX_TASKS: raw })).toThrow(/BACKGROUND_JOB_MAX_TASKS must be a whole number above 0/);
+  });
+});
+
+describe('a job that names a provider (#3282)', () => {
+  it('has its provider row made sure of before its handler runs, by the row\'s id', async () => {
+    const order: string[] = [];
+    const { runner, queue, providerRowsHeld } = setup({
+      providerRowsHeld: async (providerId) => {
+        await Promise.resolve();
+        order.push(`rows held for ${providerId}`);
+      },
+      handler: () => {
+        order.push('handler');
+        return Promise.resolve({ changedCount: 0 });
+      },
+    });
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { providerCode: ProviderCode.POOLMASTER });
+
+    await runner.drain();
+
+    expect(order).toEqual([`rows held for ${PROVIDER_ID}`, 'handler']);
+    expect(providerRowsHeld).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing about provider rows for a job that names no provider', async () => {
+    const { runner, queue, handler, providerRowsHeld } = setup();
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+    await runner.drain();
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(providerRowsHeld).not.toHaveBeenCalled();
+  });
+
+  it('still runs the job when the rows could not be read, logging the job and the provider', async () => {
+    const { jobs, runner, queue, handler, logger } = setup({ providerRowsHeld: () => Promise.reject(new Error('database away')) });
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { providerCode: ProviderCode.POOLMASTER });
+
+    await runner.drain();
+
+    const job = only(jobs);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(job.status).toBe(BackgroundJobStatus.SUCCEEDED);
+    expect(loggedEntries(logger.error).filter((entry) => entry.action === 'backgroundJobs.providerRowsNotRead').map((entry) => entry.data)).toEqual([
+      { jobId: job.id, type: BackgroundJobType.SYNC_EVENT_FIELD, attempt: 1, providerId: PROVIDER_ID },
+    ]);
+  });
+
+  it('runs to success on a task that had never read its provider\'s row: the rows are read once, the provider\'s adapter is registered, and the handler finds it running', async () => {
+    // Task A made an ON_LOAD provider and took a load for it; task B, which claims the job, read the rows before that.
+    let rows = [balldontlieTestProvider()];
+    const findAll = jest.fn(() => Promise.resolve(rows));
+    const taskB = new ProviderSettingsStore({ findAll });
+    await taskB.load();
+    const registry = new ProviderRegistry();
+    registerConfiguredProviders(registry, taskB, { findNewest: () => Promise.resolve(null) }, { POOLMASTER_ENVIRONMENT: 'development', BALLDONTLIE_API_KEY: 'a-key' });
+    rows = [balldontlieTestProvider(), poolmasterTestProvider({ id: PROVIDER_ID })];
+    findAll.mockClear();
+    const { jobs, runner, queue } = setup({
+      providerRowsHeld: (providerId) => taskB.holdingProvider(providerId),
+      handler: () => {
+        if (registry.byCode(ProviderCode.POOLMASTER) === null) throw new PermanentBackgroundJobError('The provider is not running here');
+        return Promise.resolve({ changedCount: 1 });
+      },
+    });
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { providerCode: ProviderCode.POOLMASTER });
+
+    await runner.drain();
+
+    expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 1 });
+    expect(findAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads no rows for a job whose provider row is held, switched on or off', async () => {
+    const findAll = jest.fn(() => Promise.resolve([balldontlieTestProvider(), poolmasterTestProvider({ id: PROVIDER_ID, isEnabled: false })]));
+    const store = new ProviderSettingsStore({ findAll });
+    await store.load();
+    findAll.mockClear();
+    const { runner, queue, handler } = setup({ providerRowsHeld: (providerId) => store.holdingProvider(providerId) });
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { providerCode: ProviderCode.POOLMASTER });
+
+    await runner.drain();
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(findAll).not.toHaveBeenCalled();
   });
 });

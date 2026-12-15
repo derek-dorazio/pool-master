@@ -6,7 +6,7 @@
  * the Providers page.
  */
 
-import { ProviderCode, ProviderWebhookEventSet } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderWebhookEventSet, type ProviderLoadExpectation } from '@poolmaster/shared/domain';
 import type { NotifiedProviderCadence } from './sync-tick';
 import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
@@ -46,6 +46,14 @@ export function providerLeagueQuietAfterMs(store: Pick<ProviderSettingsStore, 'f
  */
 export function providerLeagueTypicalGameMinutes(store: Pick<ProviderSettingsStore, 'findLeague'>): (providerLeagueId: string) => number | undefined {
   return (providerLeagueId) => store.findLeague(providerLeagueId)?.league.typicalGameMinutes;
+}
+
+/**
+ * The expected gaps between each provider league's loads, by its row's id (#3282): its row's
+ * `loadExpectations`; none for a league no Provider row has.
+ */
+export function providerLeagueLoadExpectations(store: Pick<ProviderSettingsStore, 'findLeague'>): (providerLeagueId: string) => readonly ProviderLoadExpectation[] {
+  return (providerLeagueId) => store.findLeague(providerLeagueId)?.league.loadExpectations ?? [];
 }
 
 /**

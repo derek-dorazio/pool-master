@@ -6,6 +6,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 import {
   isConnectedProvider,
+  TEST_DATA_PROVIDER,
   type ProviderLeagueSettings,
   type ProviderLeagueSettingsCreate,
   type ProviderLeagueSettingsUpdate,
@@ -21,7 +22,9 @@ export type ProviderSettingsErrorCode =
   | 'PROVIDER_LEAGUES_NOT_ADDABLE'
   | 'PROVIDER_LEAGUE_CODE_TAKEN'
   | 'PROVIDER_NOT_CALLED'
-  | 'PROVIDER_WEBHOOK_SECRET_MISSING';
+  | 'PROVIDER_TAKES_NO_DOCUMENTS'
+  | 'PROVIDER_WEBHOOK_SECRET_MISSING'
+  | 'TEST_DATA_NOT_ALLOWED';
 
 const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
   PROVIDER_NOT_FOUND: 404,
@@ -29,7 +32,9 @@ const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
   PROVIDER_LEAGUES_NOT_ADDABLE: 422,
   PROVIDER_LEAGUE_CODE_TAKEN: 409,
   PROVIDER_NOT_CALLED: 422,
+  PROVIDER_TAKES_NO_DOCUMENTS: 422,
   PROVIDER_WEBHOOK_SECRET_MISSING: 422,
+  TEST_DATA_NOT_ALLOWED: 403,
 };
 
 class ProviderSettingsError extends Error {
@@ -43,7 +48,9 @@ class ProviderSettingsError extends Error {
 }
 
 export interface ProviderSettingsServiceDeps {
-  repository: Pick<ProviderSettingsRepository, 'findById' | 'update' | 'updateLeague' | 'createLeague'>;
+  repository: Pick<ProviderSettingsRepository, 'findById' | 'update' | 'updateLeague' | 'createLeague' | 'createIfMissing'>;
+  /** Whether this environment allows made-up test data (`allowsTestData`). */
+  allowsTestData: boolean;
   store: Pick<ProviderSettingsStore, 'replace'>;
   webhooks: Pick<ProviderWebhookSwitch, 'isSecretSet'>;
   logger?: FastifyBaseLogger;
@@ -91,6 +98,23 @@ export class ProviderSettingsService {
   }
 
   /**
+   * Makes the test data provider's row where there is none and answers its id (#3282); calling it
+   * again answers the same row and changes nothing. This task serves the provider at once, every
+   * other task from its next read of the rows. 403 TEST_DATA_NOT_ALLOWED in an environment that
+   * allows no test data, where nothing is written.
+   */
+  async createTestDataProvider(): Promise<{ providerId: string }> {
+    if (!this.deps.allowsTestData) {
+      this.deps.logger?.warn({ action: 'ingestion.providerSettings.testDataRefused', providerCode: TEST_DATA_PROVIDER.code }, 'Refused to make the test data provider where test data is not allowed');
+      throw new ProviderSettingsError('This environment allows no test data, so it has no test data provider.', 'TEST_DATA_NOT_ALLOWED');
+    }
+    const provider = await this.deps.repository.createIfMissing(TEST_DATA_PROVIDER);
+    this.deps.store.replace(provider);
+    this.deps.logger?.info({ action: 'ingestion.providerSettings.testDataProviderMade', providerId: provider.id, providerCode: provider.code }, 'The test data provider has its row');
+    return { providerId: provider.id };
+  }
+
+  /**
    * Adds a league to a provider whose reads return loaded documents (#3282), which this task
    * serves from its next read of the rows on. 404 PROVIDER_NOT_FOUND; 422
    * PROVIDER_LEAGUES_NOT_ADDABLE for a provider the API calls over the network, whose leagues are
@@ -114,8 +138,19 @@ export class ProviderSettingsService {
     return saved;
   }
 
-  /** Saves one of a provider's leagues. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. */
+  /**
+   * Saves one of a provider's leagues. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such
+   * league; 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps between loads given to a league of a
+   * provider the API calls over the network, which nothing is loaded for. A refusal saves nothing.
+   */
   async updateLeague(providerId: string, leagueId: string, updates: ProviderLeagueSettingsUpdate): Promise<ProviderLeagueSettings> {
+    if (updates.loadExpectations !== undefined && updates.loadExpectations.length > 0) {
+      // Read from the table, not the rows held: the provider may have been made on another task.
+      const provider = await this.deps.repository.findById(providerId);
+      if (provider !== null && isConnectedProvider(provider)) {
+        throw new ProviderSettingsError(`${provider.name} is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.`, 'PROVIDER_TAKES_NO_DOCUMENTS');
+      }
+    }
     const saved = await this.deps.repository.updateLeague(providerId, leagueId, updates);
     if (saved === null) {
       throw new ProviderSettingsError(`Provider ${providerId} has no league ${leagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND');

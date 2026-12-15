@@ -33,7 +33,7 @@ import type { ContestOffering } from '../../../packages/core-api/src/modules/con
 import type { ContestOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { CommissionerNotices, type CommissionerNoticeDeps } from '../../../packages/core-api/src/modules/notifications';
 import { expectDefined } from '../../support/expect-defined';
@@ -144,7 +144,7 @@ describe('CommissionerNotices', () => {
       logger,
       /** Runs every job queued, at `now`. */
       async runJobs(now: Date): Promise<void> {
-        await new BackgroundJobRunner({ now: () => new Date(),
+        await new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
           unitOfWork: passThroughUnitOfWork,
           jobs: jobRows,
           handlers: jobHandlers({ LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(service, () => now) }),

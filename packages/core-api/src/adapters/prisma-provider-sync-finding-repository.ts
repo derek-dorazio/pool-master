@@ -33,7 +33,7 @@ import type { RepositoryClient, RepositoryTransactionClient } from '../core/repo
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
   sportEvent: { select: { id: true, name: true } },
-  provider: { select: { id: true, name: true } },
+  provider: { select: { id: true, name: true, namesOurKeys: true } },
   participant: { select: { id: true, name: true } },
   seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
   cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },
@@ -144,6 +144,30 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.providerId, syncKind: question.syncKind }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeaguesAtSyncKind(question: { kind: ProviderSyncFindingKind; providerId: string; sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { providerId: question.providerId, sportLeagueId: { in: [...question.sportLeagueIds] }, syncKind: question.syncKind }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfProviderExceptLeagueSyncKinds(
+    question: { kind: ProviderSyncFindingKind; providerId: string; except: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        providerId: question.providerId,
+        syncKind: { not: null },
+        // None of the pairs still held: an empty list leaves every finding with a sync kind to resolve.
+        NOT: question.except.map(({ sportLeagueId, syncKind }) => ({ sportLeagueId, syncKind })),
+      }),
       data: resolvedBySync(resolvedAt),
     });
     return count;

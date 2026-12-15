@@ -37,6 +37,11 @@
  * - NEXT_SEASON_MISSING (#3303): a league whose Seasons still to end all end within the platform's
  *   next-Season lead (`isNextSeasonNeeded`), the same for every league, fed or pushed. Adding its
  *   next Season resolves it in that write, and this check resolves the rest.
+ * - PROVIDER_LOAD_OVERDUE (#3282): a league with an event in play whose provider league expects a
+ *   load of a sync kind every so often (`ProviderLeagueSettings.loadExpectations`), once play has
+ *   been under way, and no document of the kind loaded, for longer than the expected gap
+ *   (`isQuietFor`). One finding per league and sync kind. The next load of the kind resolves it in
+ *   the load's own unit of work, and this check resolves the rest.
  *
  * The job names the provider by its code; findings are raised under the feed's id its leagues'
  * mappings carry.
@@ -51,7 +56,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import {
   gameNotStartedAtKickoffHolds,
   gameNotStartedWindowOf,
@@ -72,6 +77,8 @@ import {
   START_GRACE_MS,
   startWatchHorizonEnd,
   type ProviderCode,
+  type ProviderLoadExpectation,
+  type ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../background-jobs/background-job-outcome';
@@ -90,9 +97,12 @@ export interface ProviderFindingsCheckOptions {
   quietAfterMs: (providerLeagueId: string) => number;
   /** A provider league's typical game length in minutes; undefined for a league no Provider row has, whose Games are never judged overdue. */
   typicalGameMinutes: (providerLeagueId: string) => number | undefined;
+  /** A provider league's expected gaps between loads (`ProviderLeagueSettings.loadExpectations`); none for a league no Provider row has. */
+  loadExpectations: (providerLeagueId: string) => readonly ProviderLoadExpectation[];
+  documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`. */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -174,6 +184,7 @@ export class ProviderFindingsCheck {
       { providerId, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.slotsNotSettledFailed', message: 'Could not raise or resolve the covered slots finished and not settled', check: () => this.checkSlotsNotSettled(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.nextSeasonsFailed', message: 'Could not raise or resolve the leagues needing their next Season', check: () => this.checkNextSeasons(providerId, leagues, config, now) },
+      { providerId, action: 'ingestion.syncFinding.overdueLoadsFailed', message: 'Could not raise or resolve the loads overdue while an event is in play', check: () => this.checkOverdueLoads(providerId, leagues, now) },
     ];
     if (config.SCORES.enabled) {
       checks.push({ providerId, action: 'ingestion.syncFinding.quietLiveScoresFailed', message: 'Could not raise No live scores for the quiet events in play', check: () => this.raiseQuietLiveScores(providerId, leagues, now) });
@@ -361,6 +372,51 @@ export class ProviderFindingsCheck {
       providerValueName: null,
     })));
     const resolved = await this.options.findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, providerId, held.map((league) => league.sportLeagueId));
+    return { opened, resolved };
+  }
+
+  /**
+   * The loads overdue at `now` (#3282): for each league whose provider league expects loads and
+   * which has an event in play, each sync kind with no document loaded for longer than its gap
+   * since play got under way. Leagues with no expectation read nothing. The provider's other
+   * PROVIDER_LOAD_OVERDUE findings resolve: the league is no longer in play, the expectation is
+   * gone, or the document was loaded.
+   */
+  private async checkOverdueLoads(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const expecting = leagues.flatMap((league) => {
+      const expectations = this.options.loadExpectations(league.providerLeagueId);
+      return expectations.length === 0 ? [] : [{ league, expectations }];
+    });
+    const held: { sportLeagueId: string; syncKind: ProviderSyncKind }[] = [];
+    if (expecting.length > 0) {
+      const [live, loads] = await Promise.all([
+        this.options.dueWork.findLiveEvents({ leagues: expecting.map(({ league }) => league), now }),
+        this.options.documents.findNewestLoadTimes([...new Set(expecting.map(({ league }) => league.providerLeagueId))]),
+      ]);
+      const liveByLeague = groupBy(live, (event) => event.sportLeagueId);
+      const loadsByProviderLeague = groupBy(loads, (load) => load.providerLeagueId);
+      for (const { league, expectations } of expecting) {
+        // When play got under way in the league: the earliest of its events in play.
+        const underwaySince = playUnderwaySince((liveByLeague.get(league.sportLeagueId) ?? []).flatMap((event) => event.games));
+        if (underwaySince === null) continue;
+        const loadedAt = new Map((loadsByProviderLeague.get(league.providerLeagueId) ?? []).map((load) => [load.syncKind, load.loadedAt]));
+        for (const { syncKind, expectedGapMinutes } of expectations) {
+          if (isQuietFor({ playUnderwaySince: underwaySince, lastHeardAt: loadedAt.get(syncKind) ?? null, quietAfterMs: expectedGapMinutes * 60_000, now })) {
+            held.push({ sportLeagueId: league.sportLeagueId, syncKind });
+          }
+        }
+      }
+    }
+    const opened = await this.raise(providerId, held.map(({ sportLeagueId, syncKind }) => ({
+      kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: null,
+      providerValueName: null,
+      syncKind,
+    })));
+    const resolved = await this.options.findings.resolveLoadOverdueNoLongerHeld(providerId, held);
     return { opened, resolved };
   }
 

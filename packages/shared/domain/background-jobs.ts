@@ -26,6 +26,8 @@ export interface BackgroundJob {
    */
   sportLeagueId?: string;
   sportEventId?: string;
+  /** The Provider row a sync job reads (#2040); unset for a job that calls no provider. */
+  providerId?: string;
   /** What a SUCCEEDED job's handler reported it did (#1819). */
   result?: BackgroundJobResult;
   /** What started it (#1861). */

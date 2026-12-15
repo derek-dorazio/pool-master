@@ -34,7 +34,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import { jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
@@ -109,7 +109,7 @@ function setup(options: {
     jobs: queue,
     logger: fakeLogger(),
   });
-  const runner = new BackgroundJobRunner({ now: () => new Date(),
+  const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,
     handlers: jobHandlers({

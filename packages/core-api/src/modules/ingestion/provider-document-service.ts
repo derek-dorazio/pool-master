@@ -9,6 +9,7 @@ import type { ProviderDocumentRepository, ProviderDocumentScope, SportEventRepos
 import {
   eventSyncKindsOf,
   isConnectedProvider,
+  isTestDataProvider,
   JobTrigger,
   ProviderSyncKind,
   type BackgroundJobRequest,
@@ -19,6 +20,7 @@ import {
 import { z } from 'zod';
 import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderDocumentSchema, type ProviderDocument } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
+import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import type { ProviderSettingsStore } from './provider-settings-store';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../events/league-events-sync-job';
@@ -34,7 +36,8 @@ export type ProviderDocumentErrorCode =
   | 'PROVIDER_DOCUMENT_SHAPE_VERSION'
   | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN'
   | 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED'
-  | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC';
+  | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC'
+  | 'TEST_DATA_NOT_ALLOWED';
 
 const STATUS_BY_CODE: Record<ProviderDocumentErrorCode, number> = {
   PROVIDER_NOT_FOUND: 404,
@@ -45,6 +48,7 @@ const STATUS_BY_CODE: Record<ProviderDocumentErrorCode, number> = {
   PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 422,
   PROVIDER_DOCUMENT_FIELD_NOT_LOADED: 422,
   PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 422,
+  TEST_DATA_NOT_ALLOWED: 403,
 };
 
 class ProviderDocumentError extends Error {
@@ -77,6 +81,10 @@ export interface ProviderDocumentServiceDeps {
   documents: Pick<ProviderDocumentRepository, 'store' | 'findNewest' | 'findSeasonTargets' | 'findEventTargets' | 'findGameTargets'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'queued'>;
+  /** Where a load resolves the findings that waited for it (#3282). */
+  findings: Pick<ProviderSyncFindingService, 'resolveLoadOverdueOfLoad'>;
+  /** Whether this environment allows made-up test data (`allowsTestData`). */
+  allowsTestData: boolean;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -101,7 +109,11 @@ export class ProviderDocumentService {
    * PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the id the
    * document names; 422 PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores whose event read id
    * has no FIELD document, which names the games each event takes; 422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC when what has it takes no sync of the
-   * kind now. A refused load stores nothing.
+   * kind now. 403 TEST_DATA_NOT_ALLOWED for a document of the test data provider in an environment
+   * that allows no test data. A refused load stores nothing.
+   *
+   * A load also resolves, in the same unit of work, the open PROVIDER_LOAD_OVERDUE findings about
+   * its kind in the leagues it is for.
    */
   async load(document: ProviderDocument, loadedByUserId: string): Promise<ProviderDocumentLoad> {
     // A league another task added seconds ago is not among the rows held yet: they are read once more before it is called unknown.
@@ -109,6 +121,10 @@ export class ProviderDocumentService {
     const league = await this.deps.providers.lookingAgain(() => leagueOf(this.deps.providers.byCode(document.providerCode)));
     const provider = this.deps.providers.byCode(document.providerCode);
     if (provider === undefined) throw new ProviderDocumentError(`There is no provider ${document.providerCode}.`, 'PROVIDER_NOT_FOUND');
+    if (isTestDataProvider(provider) && !this.deps.allowsTestData) {
+      this.deps.logger?.warn({ action: 'ingestion.providerDocument.testDataRefused', providerCode: provider.code, kind: document.kind }, 'Refused a test data document where test data is not allowed');
+      throw new ProviderDocumentError('This environment allows no test data, so no test data document can be loaded here.', 'TEST_DATA_NOT_ALLOWED');
+    }
     if (isConnectedProvider(provider)) {
       throw new ProviderDocumentError(`${provider.name} is read over the network, so it takes no loaded documents.`, 'PROVIDER_TAKES_NO_DOCUMENTS');
     }
@@ -119,7 +135,7 @@ export class ProviderDocumentService {
       throw new ProviderDocumentError(`${provider.name}'s league ${league.name} is switched off, so nothing syncs from it. Enable it on the Providers page first.`, 'PROVIDER_LEAGUE_DISABLED');
     }
     const start: JobStart = { trigger: JobTrigger.ADMIN, startedByUserId: loadedByUserId };
-    const jobs = await this.syncJobs(document, provider, league, start);
+    const { jobs, sportLeagueIds } = await this.syncJobs(document, provider, league, start);
     const stored = await this.deps.documents.store({
       providerLeagueId: league.id,
       scope: scopeOf(document),
@@ -128,16 +144,18 @@ export class ProviderDocumentService {
       loadedByUserId,
       loadedAt: this.deps.now(),
     }, jobs);
+    // The load a league was overdue for has come.
+    const overdueResolved = await this.deps.findings.resolveLoadOverdueOfLoad(provider.id, { sportLeagueIds, syncKind: document.kind });
     this.deps.jobs.queued();
     this.deps.logger?.info(
-      { action: 'ingestion.providerDocument.loaded', providerCode: provider.code, providerLeagueCode: league.code, kind: document.kind, providerDocumentId: stored.id, syncsQueued: jobs.length },
+      { action: 'ingestion.providerDocument.loaded', providerCode: provider.code, providerLeagueCode: league.code, kind: document.kind, providerDocumentId: stored.id, syncsQueued: jobs.length, overdueResolved },
       'Loaded a provider document and queued its syncs',
     );
     return { providerDocumentId: stored.id, syncsQueued: jobs.length };
   }
 
-  /** The sync jobs of the document's kind, one for each Season or event it is for. */
-  private async syncJobs(document: ProviderDocument, provider: ProviderSettings, league: ProviderLeagueSettings, start: JobStart): Promise<BackgroundJobRequest[]> {
+  /** The sync jobs of the document's kind, one for each Season or event it is for, and the leagues it is for. */
+  private async syncJobs(document: ProviderDocument, provider: ProviderSettings, league: ProviderLeagueSettings, start: JobStart): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[] }> {
     const options = { start, providerCode: provider.code };
     const of = `${provider.name} ${league.name}`;
     switch (document.kind) {
@@ -147,11 +165,12 @@ export class ProviderDocumentService {
         if (seasons.length === 0) {
           throw new ProviderDocumentError(`No league syncing from ${of} has a Season with the provider id "${document.providerSeasonId}". Give the Season that id first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }
+        const sportLeagueIds = [...new Set(seasons.map((season) => season.sportLeagueId))];
         if (document.kind === ProviderSyncKind.EVENTS) {
-          return seasons.map((season) => syncLeagueEventsJob(this.deps.jobs, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: season.sportLeagueId, sportLeagueSeasonId: season.sportLeagueSeasonId }, options));
+          return { sportLeagueIds, jobs: seasons.map((season) => syncLeagueEventsJob(this.deps.jobs, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: season.sportLeagueId, sportLeagueSeasonId: season.sportLeagueSeasonId }, options)) };
         }
         // A league's roster sync reads its current Season, whichever of its Seasons the document is for.
-        return [...new Set(seasons.map((season) => season.sportLeagueId))].map((sportLeagueId) => syncLeagueRosterJob(this.deps.jobs, { sportLeagueId }, options));
+        return { sportLeagueIds, jobs: sportLeagueIds.map((sportLeagueId) => syncLeagueRosterJob(this.deps.jobs, { sportLeagueId }, options)) };
       }
       case ProviderSyncKind.FIELD:
       case ProviderSyncKind.SCORES: {
@@ -172,7 +191,7 @@ export class ProviderDocumentService {
         if (syncable.length === 0) {
           throw new ProviderDocumentError(`No event read by the id "${document.eventReadId}" takes a ${kind} sync now.`, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC');
         }
-        return syncable.map((event) => eventSyncJob(this.deps.jobs, kind, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, options));
+        return { sportLeagueIds: [...new Set(targets.map((target) => target.sportLeagueId))], jobs: syncable.map((event) => eventSyncJob(this.deps.jobs, kind, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, options)) };
       }
       case ProviderSyncKind.BOX_SCORES: {
         const games = await this.deps.documents.findGameTargets(league.id, [...new Set(document.lines.map((line) => line.providerGameId))]);
@@ -185,7 +204,7 @@ export class ProviderDocumentService {
           event.sportEventRoundMatchGameIds.push(game.sportEventRoundMatchGameId);
           byEvent.set(game.sportEventId, event);
         }
-        return [...byEvent.values()].map((payload) => syncEventBoxScoresJob(this.deps.jobs, payload, options));
+        return { sportLeagueIds: [...new Set(games.map((game) => game.sportLeagueId))], jobs: [...byEvent.values()].map((payload) => syncEventBoxScoresJob(this.deps.jobs, payload, options)) };
       }
     }
   }

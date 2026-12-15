@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
 import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -548,6 +549,8 @@ describe('the Games that may be overdue (#2013)', () => {
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
       quietAfterMs: () => quietAfterMs,
       typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
+      loadExpectations: () => [],
+      documents: new PrismaProviderDocumentRepository(getAppPrisma()),
       providerHasPlayerStats: () => true,
       findings,
       now: () => now,

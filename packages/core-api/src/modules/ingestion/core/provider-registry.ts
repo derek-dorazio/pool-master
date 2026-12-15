@@ -7,7 +7,7 @@
  * would mask real configuration and ingestion defects.
  */
 
-import type { ProviderCode, SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { providerCodeOfSourceId, type ProviderCode, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from './provider-interface';
 
 /**
@@ -35,6 +35,8 @@ export class ProviderRegistry {
   private readonly providers = new Map<ProviderCode, SportDataProvider>();
   /** The same adapters by the id their feeds carry, for events and runs that name them by it. */
   private readonly bySource = new Map<string, SportDataProvider>();
+  /** Told of each lookup that found no adapter for a Provider code (`onMiss`). */
+  private missed: ((code: ProviderCode) => void) | undefined;
 
   /** Registers a Provider's running adapter, in place of any earlier one of the same code. */
   register(provider: SportDataProvider): void {
@@ -44,9 +46,29 @@ export class ProviderRegistry {
     this.bySource.set(provider.providerId, provider);
   }
 
+  /** Takes a Provider's adapter out, so no lookup answers it: its row was switched off or removed (#3282). */
+  unregister(code: ProviderCode): void {
+    const removed = this.providers.get(code);
+    if (removed === undefined) return;
+    this.providers.delete(code);
+    this.bySource.delete(removed.providerId);
+  }
+
+  /**
+   * Has `listener` told of each lookup that finds no adapter for a Provider code (#3282). The
+   * lookup still answers "not running here" at once; the provider wiring uses the miss to read the
+   * provider rows again, so a provider another task just made is running by the next lookup.
+   */
+  onMiss(listener: (code: ProviderCode) => void): void {
+    this.missed = listener;
+  }
+
   /** The running adapter of this Provider, or null when it is not running here. */
   byCode(code: ProviderCode): SportDataProvider | null {
-    return this.providers.get(code) ?? null;
+    const provider = this.providers.get(code);
+    if (provider !== undefined) return provider;
+    this.missed?.(code);
+    return null;
   }
 
   /**
@@ -54,7 +76,11 @@ export class ProviderRegistry {
    * runs name it; null for an id no Provider carries, or one not running here.
    */
   bySourceId(providerId: string): SportDataProvider | null {
-    return this.bySource.get(providerId) ?? null;
+    const provider = this.bySource.get(providerId);
+    if (provider !== undefined) return provider;
+    const code = providerCodeOfSourceId(providerId);
+    if (code !== undefined) this.missed?.(code);
+    return null;
   }
 
   /**

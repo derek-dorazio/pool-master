@@ -85,6 +85,7 @@ function buildService(overrides: {
   participants?: Parameters<typeof fakeParticipantRepo>[0];
   providers?: SportDataProviderLookup;
   seasons?: Partial<Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>>;
+  allowsTestData?: boolean;
   platformTierProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformScoringProfiles?: { exists: jest.Mock };
@@ -95,6 +96,7 @@ function buildService(overrides: {
 } = {}) {
   const deps = {
     now: () => new Date(),
+    allowsTestData: overrides.allowsTestData ?? true,
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
     sportLeagues: fakeSportLeagueRepo({
       findById: jest.fn().mockResolvedValue(sportLeague()),
@@ -621,6 +623,15 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
     const { service } = buildService({ sportLeagues: inSeason, seasons: { createTestSlot } });
     await expect(service.createTestSlot('sl-pga', input)).resolves.toBe(slot);
     expect(createTestSlot).toHaveBeenCalledWith({ ...input, sportLeagueId: 'sl-pga', sportLeagueSeasonId: 'season-2026' });
+  });
+
+  it('refuses with 403 TEST_DATA_NOT_ALLOWED where the environment allows no test data (#3282), reading no league and adding nothing', async () => {
+    const createTestSlot = jest.fn();
+    const findById = jest.fn();
+    const { service } = buildService({ sportLeagues: { findById }, seasons: { createTestSlot }, allowsTestData: false });
+    await expect(service.createTestSlot('sl-pga', input)).rejects.toMatchObject({ code: 'TEST_DATA_NOT_ALLOWED', statusCode: 403 });
+    expect(findById).not.toHaveBeenCalled();
+    expect(createTestSlot).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown league with 404 SPORT_LEAGUE_NOT_FOUND', async () => {

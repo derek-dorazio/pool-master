@@ -853,6 +853,7 @@ enum PrismaProviderSyncFindingKind {
   NEXT_SEASON_MISSING
   FEED_DISAGREES_WITH_OVERRIDE
   ADMIN_FILL_REPLACED
+  PROVIDER_LOAD_OVERDUE
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -5525,6 +5526,9 @@ enum PrismaProviderCode {
   /// Real data we curate from published sources for a league no licensed feed supplies, loaded as
   /// provider documents (#3282).
   POOLMASTER
+  /// Made-up data for trying the product out, loaded as provider documents (#3282). Its row is
+  /// made through the API only where the environment allows test data, never by migration.
+  TEST_DATA
 }
 
 /// What starts a provider's syncs (#3282). SCHEDULED: the sync tick queues each kind on its
@@ -5595,6 +5599,12 @@ model Provider {
   /// minutes, since the provider does not notify each hole. Null with the rest of the connection.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   webhookRoundPollMinutes Int?                    @map("webhook_round_poll_minutes")
+  /// Whether the provider names a league's slots, positions, conferences, divisions and seed
+  /// groups by our own keys and codes (#3282), so its mapping rows can be written from the
+  /// league's definitions (the identity mapping action) instead of from the provider's own list.
+  /// Independent of `syncStart`: a licensed feed that only pushes names its own.
+  /// Source: MIGRATION | ADMIN (the test data provider's creation). Write: ONCE.
+  namesOurKeys            Boolean                 @default(false) @map("names_our_keys")
   /// Whether its plan includes player box scores.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   hasPlayerStats          Boolean                 @default(false) @map("has_player_stats")
@@ -5661,10 +5671,11 @@ model ProviderLeague {
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 
-  provider     Provider                     @relation(fields: [providerId], references: [id], onDelete: Restrict)
-  sport        Sport                        @relation(fields: [sportId], references: [id], onDelete: Restrict)
-  sportLeagues SportLeagueProviderMapping[]
-  documents    ProviderDocument[]
+  provider         Provider                        @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  sport            Sport                           @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  sportLeagues     SportLeagueProviderMapping[]
+  documents        ProviderDocument[]
+  syncExpectations ProviderLeagueSyncExpectation[]
 
   @@unique([providerId, code])
   @@index([sportId])
@@ -5755,8 +5766,9 @@ model SportLeaguePositionProviderMapping {
   sportLeaguePositionId        String   @map("sport_league_position_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own code for the position, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own code for the position, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the position's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(50)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -5860,8 +5872,9 @@ model SportLeagueConferenceProviderMapping {
   conferenceId                 String   @map("conference_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own code for the conference, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own code for the conference, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the conference's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -5890,8 +5903,9 @@ model SportLeagueConferenceDivisionProviderMapping {
   divisionId                   String   @map("division_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own code for the division, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own code for the division, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the division's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -6267,8 +6281,9 @@ model SportLeagueCompetitionSeedGroupProviderMapping {
   seedGroupId                  String   @map("seed_group_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own value for the group, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own value for the group, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the group's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerValue                String   @map("provider_value") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -6433,7 +6448,8 @@ model SportLeagueCompetitionSlot {
 /// How one provider's games are matched to a slot definition (#2002, plan §1): inclusion only, so
 /// a provider value no row names is never synced. Keyed by the league's own provider mapping, so
 /// the slot and the provider league are always the same sport league's. Set by migration; slice 12
-/// adds NAME_PATTERN rows from findings. Database checks: `providerValue` is set exactly for
+/// adds NAME_PATTERN rows from findings, and the identity mapping action (#3282) adds a
+/// PROVIDER_CODE row holding the definition's own key for a provider that names our keys. Database checks: `providerValue` is set exactly for
 /// PROVIDER_CODE and NAME_PATTERN; `providerSeasonType` is set exactly for SEASON_PLACE, and
 /// `providerPlace` only for SEASON_PLACE.
 /// Definitive for: none, a provider mapping of SportLeagueCompetitionSlot.
@@ -6451,7 +6467,8 @@ model SportLeagueCompetitionSlotProviderMapping {
   /// tournament name (NAME_PATTERN). Null for SEASON_PLACE, which matches by its typed season type
   /// and place, for CALENDAR_WEEK, which matches by the global date rule, and for DATE_WINDOW and
   /// REST_OF_PHASE, which match by the Season slot's window.
-  /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
+  /// An identity mapping action's row is a PROVIDER_CODE holding the definition's own key (#3282).
+  /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN; identity mapping action). Write: ONCE.
   providerValue                String?                     @map("provider_value") @db.VarChar(200)
   /// A SEASON_PLACE mapping's season type (#2442): the part of its season the provider puts the
   /// slot's games in. The season types a league's mappings name are the only ones its games are
@@ -7083,6 +7100,31 @@ model SportLeagueSeasonCompetitionSlotGameProviderMapping {
   @@map("sport_league_season_competition_slot_game_provider_mappings")
 }
 
+/// How long a provider league may go between loads of one sync kind while a slot it feeds is in
+/// progress (#3282): past it the findings check raises PROVIDER_LOAD_OVERDUE on each league syncing
+/// from it, and the next load of the kind resolves it. A kind with no row has no expectation and
+/// is never overdue. Set by a root admin on the provider league, whose save replaces the league's
+/// rows as one set.
+/// Definitive for: the expected gap between a provider league's loads of a sync kind.
+model ProviderLeagueSyncExpectation {
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ProviderLeague). Write: ONCE.
+  providerLeagueId   String                 @map("provider_league_id") @db.Uuid
+  /// Source: ADMIN (Providers page). Write: ONCE.
+  syncKind           PrismaProviderSyncKind @map("sync_kind")
+  /// The longest gap between loads of the kind, in minutes; a CHECK holds it from a minute to
+  /// thirty days (`PROVIDER_LOAD_GAP_MINUTES_RANGE`).
+  /// Source: ADMIN (Providers page). Write: ONCE.
+  expectedGapMinutes Int                    @map("expected_gap_minutes")
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+
+  providerLeague ProviderLeague @relation(fields: [providerLeagueId], references: [id], onDelete: Cascade)
+
+  @@unique([providerLeagueId, syncKind], map: "provider_league_sync_expectations_league_kind_key")
+  @@map("provider_league_sync_expectations")
+}
+
 /// One document loaded for a provider league (#3282): what a provider whose reads return loaded
 /// documents answers for one sync kind and scope. The newest row of a provider league, kind and
 /// scope (by `loadedAt`, then `id`) is the provider's current answer; older rows are history. Every
@@ -7362,8 +7404,10 @@ model ProviderSyncFinding {
   /// ADMIN_FILL_REPLACED. Part of the subject; null for every kind that does not declare it.
   /// Source: FK (AdminOverride). Write: ONCE.
   adminOverrideId       String?                           @map("admin_override_id") @db.Uuid
-  /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
-  /// Source: SYSTEM (the sync that raises it). Write: ONCE.
+  /// The sync a SYNC_FAILED finding is about (#2092), and the sync kind a PROVIDER_LOAD_OVERDUE
+  /// finding's late document is of (#3282). Part of the subject; null for every other kind, and
+  /// never null for these two (CHECK provider_sync_findings_sync_kind_check).
+  /// Source: SYSTEM (the sync or the findings check that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
   /// The latest run that raised it (a SYNC_FAILED finding's failed run). Not part of the subject.
   /// Source: FK (ProviderSyncRun). Write: UPDATED.
