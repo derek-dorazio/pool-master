@@ -6,7 +6,7 @@ import { ErrorState, FormField, FormPage, Input, loadingText, QueryState, Select
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
-import { SYNC_FINDINGS_PATH } from './manage-navigation';
+import { FINDINGS_PATH } from './manage-navigation';
 import { syncFindingSubject } from './sync-finding-labels';
 import { useLeagueRosterQuery } from './use-sport-catalog';
 import { useMapSyncFindingParticipant, useSyncFindingQuery } from './use-sync-findings';
@@ -30,13 +30,13 @@ function MapParticipantForm({ finding }: { finding: ProviderSyncFindingDto }) {
   );
 
   const mapMutation = useMapSyncFindingParticipant(finding.id, {
-    onSuccess: () => void navigate(SYNC_FINDINGS_PATH),
+    onSuccess: () => void navigate(FINDINGS_PATH),
   });
   const providerName = finding.provider?.name ?? '';
 
   return (
     <FormPage
-      cancelTo={SYNC_FINDINGS_PATH}
+      cancelTo={FINDINGS_PATH}
       help={`Choose the participant of ${finding.sportLeague.name} this ${providerName} id is. Their synced results land from the next sync.`}
       meta={`${providerName} sent ${syncFindingSubject(finding) ?? ''} · ${finding.sportLeague.name}`}
       errorMessage={mapMutation.isError

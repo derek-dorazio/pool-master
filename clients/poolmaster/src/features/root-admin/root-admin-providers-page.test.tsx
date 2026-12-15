@@ -104,12 +104,12 @@ describe('RootAdminProvidersPage', () => {
     expect(await screen.findByTestId('root-admin-providers-counts')).toHaveTextContent('2 providers · 1 up');
   });
 
-  it('links Run event sync and Findings from the header, to their pages under Providers', async () => {
+  it('links Run event sync from the header, to its page under Providers, and no longer Findings, which is its own menu item', async () => {
     seed();
     renderPage();
 
     expect(await screen.findByTestId('root-admin-open-run-event-sync-page')).toHaveAttribute('href', '/manage/providers/run-event-sync');
-    expect(screen.getByTestId('root-admin-open-sync-findings-page')).toHaveAttribute('href', '/manage/providers/findings');
+    expect(screen.queryByTestId('root-admin-open-sync-findings-page')).not.toBeInTheDocument();
   });
 
   it('lists each provider with its status in a word, its request rate, sport leagues, error rate as a percent and rate-limited jobs of the last 24 hours, and no latency column', async () => {

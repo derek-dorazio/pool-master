@@ -6,16 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dateTimeLocalValueToIso, DEFAULT_DISPLAY_PREFERENCES, Toaster } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto, UpcomingStartsResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { RootAdminUpcomingStartsPage } from './root-admin-upcoming-starts-page';
+import { RootAdminStartingSoonPage } from './root-admin-starting-soon-page';
 import { sportLeagueFixture } from './sport-test-fixtures';
 import { upcomingGame, upcomingSlot } from './test/upcoming-starts-fixtures';
 
-// /manage/sports/upcoming-starts (#3067): every synced slot and Game starting soon, each slot
-// with its Games under it, the red lines pinned first, counts above the grid, and each line's
-// ⋯ offering exactly the actions the API lists, each wired to its route or dialog.
+// /manage/findings/starting-soon (#3067, #3308): Findings' Starting soon tab, once Upcoming starts.
+// Every synced slot and Game starting soon, each slot with its Games under it, the red lines
+// pinned first, counts above the grid, the next 2 or 7 days as the API reads them, and each
+// line's ⋯ offering exactly the actions the API lists, each wired to its route or dialog.
 
 const mocks = vi.hoisted(() => ({
   listUpcomingStarts: vi.fn(),
+  countProviderSyncFindings: vi.fn(),
   submitEventSync: vi.fn(),
   syncLeagueEvents: vi.fn(),
   enterGameKickoff: vi.fn(),
@@ -56,6 +58,7 @@ const FINAL_SLOT = upcomingSlot({ seasonSlotId: 'slot-final', watchState: 'FINAL
 
 const STARTS: UpcomingStartsResponse = {
   asOf: '2026-12-11T00:52:00.000Z',
+  horizon: 'NEXT_2_DAYS',
   window: { from: '2026-12-10T12:52:00.000Z', to: '2026-12-13T00:52:00.000Z' },
   slots: [SOON_SLOT, LATE_SLOT, FINAL_SLOT, BOWL],
 };
@@ -82,13 +85,13 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}</div>;
 }
 
-function renderPage() {
+function renderPage(entry = '/manage/findings/starting-soon') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/manage/sports/upcoming-starts']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route element={<RootAdminUpcomingStartsPage />} path="/manage/sports/upcoming-starts" />
+          <Route element={<RootAdminStartingSoonPage />} path="/manage/findings/starting-soon" />
           <Route element={<LocationProbe />} path="/manage/sports/:sport/events/:eventId" />
         </Routes>
         <Toaster />
@@ -114,6 +117,7 @@ async function menuItems(id: string): Promise<string[]> {
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listUpcomingStarts.mockResolvedValue({ data: STARTS });
+  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 4 } });
   mocks.submitEventSync.mockResolvedValue({ data: { syncRuns: [] } });
   mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
   mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
@@ -128,13 +132,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('RootAdminUpcomingStartsPage', () => {
-  it('titles the page Upcoming starts under the Sports tabs, and leads its grid with the line pinned, then its watch and findings', async () => {
+describe('RootAdminStartingSoonPage', () => {
+  it('sits on Findings as its Starting soon tab, titled for it, beside Open with the API\'s count of findings that need an action', async () => {
+    renderPage();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Starting soon' })).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-findings-tab-starting-soon')).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('4'));
+  });
+
+  it('reads the next 2 days by default, and the next 7 days once chosen, asking the API for that horizon and keeping it in the link', async () => {
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-late');
-    expect(screen.getByRole('heading', { level: 1, name: 'Upcoming starts' })).toBeInTheDocument();
-    const headers = within(screen.getByTestId('root-admin-upcoming-starts-table')).getAllByRole('columnheader')
+    expect(mocks.listUpcomingStarts).toHaveBeenLastCalledWith(expect.objectContaining({ query: { horizon: 'NEXT_2_DAYS' } }));
+    await userEvent.click(screen.getByTestId('root-admin-starting-soon-horizon-NEXT_7_DAYS'));
+
+    await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenLastCalledWith(expect.objectContaining({ query: { horizon: 'NEXT_7_DAYS' } })));
+  });
+
+  it('opens on the next 7 days when its link names them', async () => {
+    renderPage('/manage/findings/starting-soon?within=NEXT_7_DAYS');
+
+    await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledWith(expect.objectContaining({ query: { horizon: 'NEXT_7_DAYS' } })));
+    expect(mocks.listUpcomingStarts).not.toHaveBeenCalledWith(expect.objectContaining({ query: { horizon: 'NEXT_2_DAYS' } }));
+  });
+
+  it('leads its grid with the line pinned, then its watch and findings', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-late');
+    const headers = within(screen.getByTestId('root-admin-starting-soon-table')).getAllByRole('columnheader')
       .map((header) => header.textContent);
     expect(headers.slice(0, 3).map((text) => text.split(/\s/)[0])).toEqual(['Event', 'Watch', 'Findings']);
     expect(screen.getAllByRole('columnheader')[0]).toHaveClass('sticky', 'left-0');
@@ -144,7 +172,7 @@ describe('RootAdminUpcomingStartsPage', () => {
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-late');
-    const order = within(screen.getByTestId('root-admin-upcoming-starts-table')).getAllByRole('row')
+    const order = within(screen.getByTestId('root-admin-starting-soon-table')).getAllByRole('row')
       .map((tableRow) => tableRow.getAttribute('data-row-id')).filter((id) => id !== null);
     expect(order).toEqual(['slot-late', 'game-late', 'game-live', 'slot-bowl', 'game-day', 'game-entered', 'slot-soon', 'slot-final']);
   });
@@ -180,10 +208,10 @@ describe('RootAdminUpcomingStartsPage', () => {
   it('counts the lines in each alarm, within the hour and live above the grid', async () => {
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-upcoming-starts-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('1 not live after start');
-    expect(screen.getByTestId('root-admin-upcoming-starts-chip-START_MISSING')).toHaveTextContent('2 no start time');
-    expect(screen.getByTestId('root-admin-upcoming-starts-chip-STARTS_WITHIN_HOUR')).toHaveTextContent('1 within the hour');
-    expect(screen.getByTestId('root-admin-upcoming-starts-chip-LIVE')).toHaveTextContent('2 live');
+    expect(await screen.findByTestId('root-admin-starting-soon-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('1 not live after start');
+    expect(screen.getByTestId('root-admin-starting-soon-chip-START_MISSING')).toHaveTextContent('2 no start time');
+    expect(screen.getByTestId('root-admin-starting-soon-chip-STARTS_WITHIN_HOUR')).toHaveTextContent('1 within the hour');
+    expect(screen.getByTestId('root-admin-starting-soon-chip-LIVE')).toHaveTextContent('2 live');
   });
 
   it('offers on each line exactly the actions the API lists for it, in its order, and none on a line with none', async () => {
@@ -384,6 +412,6 @@ describe('RootAdminUpcomingStartsPage', () => {
     renderPage();
 
     expect(await screen.findByText('Nothing synced starts soon, and no start finding is open.')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-upcoming-starts-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('0 not live after start');
+    expect(screen.getByTestId('root-admin-starting-soon-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('0 not live after start');
   });
 });

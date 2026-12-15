@@ -17,6 +17,7 @@ import {
   StartWatchAction,
   StartWatchState,
   startWatchStateOf,
+  StartWatchHorizon,
   startWatchWindowOf,
   type SlotWatchActionFacts,
 } from '@poolmaster/shared/domain';
@@ -98,6 +99,11 @@ describe('gameNotStartedWindowOf', () => {
 describe('startWatchWindowOf', () => {
   it('lists starts from 12 hours ago to 48 hours ahead', () => {
     expect(startWatchWindowOf(NOW)).toEqual({ from: at(-12 * HOUR_MS), to: at(48 * HOUR_MS) });
+  });
+
+  it('lists starts from 12 hours ago to 2 days ahead for the next 2 days, and to 7 days ahead for the next 7 days', () => {
+    expect(startWatchWindowOf(NOW, StartWatchHorizon.NEXT_2_DAYS)).toEqual({ from: at(-12 * HOUR_MS), to: at(48 * HOUR_MS) });
+    expect(startWatchWindowOf(NOW, StartWatchHorizon.NEXT_7_DAYS)).toEqual({ from: at(-12 * HOUR_MS), to: at(7 * 24 * HOUR_MS) });
   });
 });
 
