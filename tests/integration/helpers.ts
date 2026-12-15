@@ -660,6 +660,9 @@ const TEST_APP_JOB_TYPES = [
   'FLAG_CROWNED_CUP_CORRECTION',
   'REFRESH_SEASON_COMPETITION_STATUS',
   'REFRESH_SEASON_PHASE_STATUS',
+  // Queued by no write since #3117: one left from before still runs, as the app's runner runs it.
+  'REFRESH_SLOT_STATUS',
+  'REFRESH_EVENT_STATUS',
   'SCORE_GAME_PLAYERS',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 

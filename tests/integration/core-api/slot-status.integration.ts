@@ -23,7 +23,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, integrationSlotTiebreakers } from '../helpers';
+import { drainBackgroundJobs, integrationBackgroundJobs, integrationLockTimes, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, integrationSlotTiebreakers } from '../helpers';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
@@ -703,6 +703,18 @@ describe('the status refresh jobs run twice (#2810)', () => {
 
       await expect(expectSecondRunWritesNothing(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ changedCount: 0 });
     });
+
+    it('a slot refresh still waiting from before a release derived in its own write (#3117) runs through the app\'s runner and moves the slot and event its Matches left behind', async () => {
+      const { event, matchIds, seasonSlotId } = await week(2);
+      await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
+      const { queue } = integrationBackgroundJobs();
+
+      await queue.enqueueAll([queue.request(BackgroundJobType.REFRESH_SLOT_STATUS, { sportEventId: event.id }, { dedupeKey: null })]);
+      await drainBackgroundJobs();
+
+      expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
+      expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+    });
   });
 
   describe('REFRESH_EVENT_STATUS job', () => {
@@ -713,6 +725,19 @@ describe('the status refresh jobs run twice (#2810)', () => {
       expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
 
       await expect(expectSecondRunWritesNothing(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ changedCount: 0 });
+    });
+
+    it('an event refresh still waiting from before a switch-on derived in its own write (#3117) runs through the app\'s runner and moves the event its slot left behind', async () => {
+      const { event, matchIds, seasonSlotId } = await week(2);
+      await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
+      await service().refreshSlots([event.id]);
+      expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
+      const { queue } = integrationBackgroundJobs();
+
+      await queue.enqueueAll([queue.request(BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: event.id }, { dedupeKey: null })]);
+      await drainBackgroundJobs();
+
+      expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
     });
   });
 });

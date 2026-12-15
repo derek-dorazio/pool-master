@@ -517,6 +517,19 @@ describe('the Season status refresh jobs run twice (#2810)', () => {
 
       await expect(expectSecondRunWritesNothing(() => statuses().refreshCompetition(fixture.playoffs))).resolves.toEqual({ changedCount: 0 });
     });
+    it('a competition refresh still waiting from before an unplayed week moved its competition itself (#3117) runs through the app\'s runner and moves the competition its slots left behind', async () => {
+      const fixture = await season();
+      const semi = await fixture.slot(SlotKind.SEMIFINAL);
+      await fixture.slot(SlotKind.FINAL);
+      await setSlot(semi, SeasonSlotStatus.COMPLETED);
+      expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.SCHEDULED);
+      const { queue } = integrationBackgroundJobs();
+
+      await queue.enqueueAll([queue.request(BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, { sportLeagueId: fixture.sportLeagueId, seasonCompetitionId: fixture.playoffs }, { dedupeKey: null })]);
+      await drainBackgroundJobs();
+
+      expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.IN_PROGRESS);
+    });
   });
 
   describe('REFRESH_SEASON_PHASE_STATUS job', () => {
