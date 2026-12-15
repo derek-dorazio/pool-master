@@ -276,7 +276,7 @@ describe('BracketSeatService', () => {
     expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: null, teamSetAt: null }]]);
   });
 
-  it('offers every Season team for a slot whose postseason has no event yet, and writes a root admin\'s seats with no finding', async () => {
+  it('offers every Season team on each seat of a slot whose postseason has no event yet, and writes a root admin\'s seats with no finding', async () => {
     const { service, written, raised, resolved } = harness({ seats: null, season: season(EMPTY, null) });
 
     expect(await service.seasonSlotSeats('SF')).toEqual({
@@ -285,7 +285,9 @@ describe('BracketSeatService', () => {
       sportEventId: null,
       groups: [{ id: 'LEAGUE', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
       teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),
-      seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', groupSetPerSeason: false, seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null })),
+      seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', groupSetPerSeason: false, seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null,
+        // A league-wide group's seat, every seat empty: each offers every Season team (#3295).
+        choices: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })) })),
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     });

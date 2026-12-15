@@ -19102,7 +19102,11 @@ export const zSeasonSlotSeatDto = z.object({
     seed: z.int().gte(1).lte(9007199254740991).nullable(),
     matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
     startingSideNumber: z.int().gte(1).lte(2).nullable(),
-    participantId: z.uuid().nullable()
+    participantId: z.uuid().nullable(),
+    choices: z.array(z.object({
+        participantId: z.uuid(),
+        name: z.string()
+    }))
 });
 
 /**
@@ -19131,7 +19135,11 @@ export const zSeasonSlotBracketSeatsDto = z.object({
         seed: z.int().gte(1).lte(9007199254740991).nullable(),
         matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
         startingSideNumber: z.int().gte(1).lte(2).nullable(),
-        participantId: z.uuid().nullable()
+        participantId: z.uuid().nullable(),
+        choices: z.array(z.object({
+            participantId: z.uuid(),
+            name: z.string()
+        }))
     })),
     playInLinks: z.array(z.object({
         matchNumber: z.int().gte(1).lte(9007199254740991),
@@ -19167,7 +19175,11 @@ export const zSeasonSlotBracketSeatsResponse = z.object({
             seed: z.int().gte(1).lte(9007199254740991).nullable(),
             matchNumber: z.int().gte(1).lte(9007199254740991).nullable(),
             startingSideNumber: z.int().gte(1).lte(2).nullable(),
-            participantId: z.uuid().nullable()
+            participantId: z.uuid().nullable(),
+            choices: z.array(z.object({
+                participantId: z.uuid(),
+                name: z.string()
+            }))
         })),
         playInLinks: z.array(z.object({
             matchNumber: z.int().gte(1).lte(9007199254740991),
