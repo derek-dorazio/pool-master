@@ -199,7 +199,8 @@ async function seedSettingsChanges(changes: number) {
 /**
  * A root admin, and a sport league with `jobs` background jobs on its Activity: half on the
  * league itself, each started by an admin of its own (#1861) and with the sync run it ran, and
- * half each on an event of its own, so every job's league and event names are read (#1887).
+ * half each on an event of its own and failed, so every job's league and event names are read
+ * (#1887) and every job is in the default view of what a root admin acts on (#3297).
  */
 async function seedLeagueActivity(jobs: number) {
   const prisma = getPrisma();
@@ -212,7 +213,7 @@ async function seedLeagueActivity(jobs: number) {
     const job = await prisma.backgroundJob.create({
       data: event === null
         ? { type: 'SYNC_LEAGUE_EVENTS', trigger: 'ADMIN', startedByUserId: (await createTestUser()).user.id, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, status: 'SUCCEEDED', completedAt: new Date(), result: { created: index } }
-        : { type: 'ACTIVATE_EVENT_CONTESTS', trigger: 'SYSTEM', payload: { sportEventId: event.id }, sportEventId: event.id },
+        : { type: 'ACTIVATE_EVENT_CONTESTS', trigger: 'SYSTEM', payload: { sportEventId: event.id }, sportEventId: event.id, status: 'FAILED', completedAt: new Date(), lastError: 'Down for a moment.' },
     });
     if (onLeague) {
       await prisma.providerSyncRun.create({
@@ -758,11 +759,20 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET a sport league\'s Activity: the same statements for 2 jobs, on the league and its events, as for 20, each with its sync runs, the admin who started it and its league and event names', async () => {
+  it('GET a sport league\'s Activity in its default view of what a root admin acts on: the same statements for 2 jobs, on the league and its events, as for 20, each with its sync runs, the admin who started it and its league and event names', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/activity/',
       seed: seedLeagueActivity,
       call: ({ sportLeague, rootAdmin }) => get(`/api/v1/activity/?sportLeagueId=${sportLeague.id}`, rootAdmin),
+      rowsShown: (response) => okBody(response, ActivityListResponseSchema).jobs.length,
+    });
+  });
+
+  it('GET every job of a sport league\'s Activity (view=ALL): the same statements for 2 jobs as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/activity/',
+      seed: seedLeagueActivity,
+      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/activity/?sportLeagueId=${sportLeague.id}&view=ALL`, rootAdmin),
       rowsShown: (response) => okBody(response, ActivityListResponseSchema).jobs.length,
     });
   });

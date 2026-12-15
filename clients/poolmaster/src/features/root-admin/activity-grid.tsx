@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { DataGrid, ErrorState, LoadingState } from '@/features/shared/ui';
+import { enumLabel } from '@poolmaster/shared/display-strings';
+import { ActivityViewOrder, explicitOrderValues, type ActivityView } from '@poolmaster/shared/domain';
+import { DataGrid, ErrorState, FilterPicker, LoadingState } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { activityColumns } from './activity-columns';
 import { ActivityJobDialog } from './activity-job-dialog';
@@ -12,13 +14,14 @@ type Opened = { jobId: string } | { syncRunId: string } | { retryJobId: string }
 
 /**
  * The one Activity grid (#1887): every background job in its window, one row each, sorted and
- * filtered from its headers, opening on the past day. The root admin Activity page shows it
+ * filtered from its headers, opening on the past day and on the API's default view (failures,
+ * syncs and jobs people started), with every job one pick away. The root admin Activity page shows it
  * unscoped; a sport league's and an event's Activity tabs show it scoped to theirs, with the
  * columns every row shares left out. A row's ⤢ opens the job's dialog. No paging: widening the
  * Started filter reads further back.
  */
 export function ActivityGrid({ activity }: { activity: ActivityState }) {
-  const { scope, query, onFiltersChange } = activity;
+  const { scope, query, onFiltersChange, setView } = activity;
   const [opened, setOpened] = useState<Opened>(null);
   // Keyed on what the scope is, not on the object, which a caller may build afresh each render.
   const scopeKind = scope === null ? 'all' : 'sportEventId' in scope ? 'event' : 'league';
@@ -26,7 +29,7 @@ export function ActivityGrid({ activity }: { activity: ActivityState }) {
     () => activityColumns({ showSportLeague: scopeKind === 'all', showEvent: scopeKind !== 'event' }),
     [scopeKind],
   );
-  const jobs = query.data ?? [];
+  const jobs = query.data?.jobs ?? [];
   const openJob = opened !== null && 'jobId' in opened ? jobs.find((job) => job.id === opened.jobId) : undefined;
   const retryJob = opened !== null && 'retryJobId' in opened ? jobs.find((job) => job.id === opened.retryJobId) : undefined;
 
@@ -41,6 +44,16 @@ export function ActivityGrid({ activity }: { activity: ActivityState }) {
         />
       ) : null}
       {query.isPending && query.fetchStatus === 'fetching' ? <LoadingState body="Loading activity..." size="inline" /> : null}
+      {query.data === undefined ? null : (
+        // The view the API answered: its default until the admin picks the other.
+        <FilterPicker
+          label="Jobs shown"
+          onChange={(value) => setView(value as ActivityView)}
+          options={explicitOrderValues(ActivityViewOrder).map((view) => ({ value: view, label: enumLabel('ActivityView', view) }))}
+          testId="activity-grid-view"
+          value={query.data.view}
+        />
+      )}
       <DataGrid
         columns={columns}
         data={jobs}

@@ -3,7 +3,7 @@
  * and the rest), filtered by kind, status, sport league and event. Root admin only.
  */
 import { z } from 'zod';
-import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobErrorType } from '@poolmaster/shared/domain';
+import { ActivityView, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobErrorType } from '@poolmaster/shared/domain';
 import { DateTimeSchema, JsonObjectSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { JobTriggerSchema } from './ingestion.dto';
 import { registerSchema } from './schema-registry';
@@ -53,10 +53,12 @@ export const ActivityListQuerySchema = z.object({
   sportEventId: z.uuid().optional(),
   from: DateTimeSchema.optional().describe('Earliest queue time to include. Defaults to 24 hours before `to`, or with a sportLeagueId or sportEventId, to 30 days before it: every job kept.'),
   to: DateTimeSchema.optional().describe('Latest queue time to include. Defaults to now.'),
+  view: z.enum(ActivityView).optional().describe('Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job.'),
 }).describe('Filters over Activity. A queue-time window bounds it; nothing pages it.');
 export type ActivityListQuery = z.infer<typeof ActivityListQuerySchema>;
 
 export const ActivityListResponseSchema = z.object({
+  view: z.enum(ActivityView).describe('The view this read answered: the one asked for, or ATTENTION when none was. The grid shows it as its current view.'),
   jobs: z.array(ActivityJobDtoSchema),
 }).describe('The jobs queued inside the window that match the filters, newest first.');
 export type ActivityListResponse = z.infer<typeof ActivityListResponseSchema>;
