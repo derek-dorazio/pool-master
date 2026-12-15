@@ -35222,7 +35222,7 @@ export interface components {
                          * @description Write effect for the normalized row.
                          * @enum {string}
                          */
-                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED" | "ENTRY_RELEASED";
+                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED";
                         /** @description Provider id associated with this row, when applicable. */
                         providerId?: string;
                         /** @description Provider external id associated with this row, when applicable. */

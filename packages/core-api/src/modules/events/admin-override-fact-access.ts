@@ -51,11 +51,11 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         const played = sidePeriodsOf(game, override);
         return { value: played.length === 0 ? null : played, resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
       },
-      write: async (override, periods) => {
+      write: async (override, periods, source) => {
         // The database pairs this fact with a side result (a CHECK), so an override of it with no side is a broken row.
         if (override.sideNumber === null) throw new Error(`Admin override ${override.id} of a side's period scores names no side of its Game.`);
         // The side's periods of play as a whole; its shoot-out is the result's own, and the write keeps it.
-        await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, override.sideNumber, periods ?? []);
+        await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, override.sideNumber, periods ?? [], source);
       },
       syncKinds: [ProviderSyncKind.SCORES],
     },

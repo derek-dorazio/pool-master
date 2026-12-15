@@ -3281,6 +3281,18 @@
       "key": "json:AdminOverride.keptAgainstFeedValue",
       "now": 1,
       "reason": "new column of #3281: a value envelope discriminated by the row's fact and read through one codec, allowed by the architecture ruling of 2026-12-15 on #3281"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TestDataFactSource",
+      "now": 7,
+      "reason": "retired by #3290: the test-event routes' temporary fact source, added by #3281 on the architecture ruling of 2026-12-15"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "testDataSourceOf",
+      "now": 6,
+      "reason": "retired by #3290: the one maker of TestDataFactSource"
     }
   ]
 }

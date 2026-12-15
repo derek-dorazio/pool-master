@@ -31,7 +31,6 @@ const DISPOSITION_TONES = {
   HELD: 'neutral',
   ENTRY_AGREED: 'neutral',
   ENTRY_REPLACED: 'warning',
-  ENTRY_RELEASED: 'warning',
 } as const satisfies Record<WriteDisposition, StatusBadgeProps['tone']>;
 
 /** One row a sync wrote (or left alone), with the JSON behind it. */

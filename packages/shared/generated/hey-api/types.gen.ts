@@ -42379,7 +42379,7 @@ export type ProviderSyncRunDetailDto = {
                 /**
                  * Write effect for the normalized row.
                  */
-                disposition: 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED' | 'ENTRY_RELEASED';
+                disposition: 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
                 /**
                  * Provider id associated with this row, when applicable.
                  */

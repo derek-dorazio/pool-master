@@ -3,13 +3,14 @@
 import { AutoWriteDecision } from '../../admin-overrides/decide-auto-write';
 
 /**
- * What a sync did with one row. The last four are about a value a root admin entered (#3281):
+ * What a sync did with one row. The last three are about a value a root admin entered (#3281):
  * HELD, the feed's differing value was kept out by a standing correction; ENTRY_REPLACED, the
  * feed's value replaced a fill; ENTRY_AGREED, the feed sent the admin's value and the override
- * closed; ENTRY_RELEASED, the feed's value was written after the admin removed their override.
+ * closed. The feed's write after an admin removed their override is a plain UPDATED: the sync
+ * meets no override there.
  * A record for the run's reader: nothing reads a disposition to decide anything.
  */
-export type SyncWriteDisposition = 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED' | 'ENTRY_RELEASED';
+export type SyncWriteDisposition = 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
 
 /** The change row of a value whose standing override an automatic write met, by what the write decided. */
 export const OVERRIDE_DISPOSITIONS = {
@@ -72,7 +73,6 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
         break;
       // The feed's value was written over the admin's.
       case 'ENTRY_REPLACED':
-      case 'ENTRY_RELEASED':
       case 'UPDATED':
         summary.updated += 1;
         break;

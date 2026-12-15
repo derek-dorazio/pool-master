@@ -371,7 +371,7 @@ describe('Provider game slate (#1728)', () => {
       ]);
     });
 
-    it('keeps the fill while the feed still sends the day only, run after run, raising nothing', async () => {
+    it('[run-twice] keeps the fill while the feed still sends the day only, run after run, raising nothing', async () => {
       const { untimed, sync, enter, overrides, overrideFindings, kickoff } = await untimedWeek();
       await enter(entered);
 
@@ -383,7 +383,7 @@ describe('Provider game slate (#1728)', () => {
       expect(await overrideFindings()).toEqual([]);
     });
 
-    it('takes the feed\'s different timed kickoff over the fill: the override closes carrying the admin\'s kickoff, ADMIN_FILL_REPLACED is raised once however often the sync runs, and a new entry is refused with 409 GAME_KICKOFF_FED', async () => {
+    it('[run-twice] takes the feed\'s different timed kickoff over the fill: the override closes carrying the admin\'s kickoff, ADMIN_FILL_REPLACED is raised once however often the sync runs, and a new entry is refused with 409 GAME_KICKOFF_FED', async () => {
       const { game, sync, enter, overrides, overrideFindings, kickoff } = await untimedWeek();
       await enter(entered);
 

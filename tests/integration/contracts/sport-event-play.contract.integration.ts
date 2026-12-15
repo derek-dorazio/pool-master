@@ -20,8 +20,9 @@ import {
   Sport,
   scoresDueSince,
   StartPrecision,
+  type EnterableFactsWrite,
 } from '@poolmaster/shared/domain';
-import { FED_FACTS } from '../../support/fed-facts';
+import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
@@ -196,7 +197,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
         await w.matches.update(semiOne, {
-          scheduled: { scheduledDate: at(8), scheduledDatePrecision: StartPrecision.DATE_TIME }, sides: [{ sideNumber: 2, sportEventParticipantId: rowOf('C') }], spread: -3.5, isNeutralSite: true,
+          kickoff: { scheduled: { scheduledDate: at(8), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE }, sides: [{ sideNumber: 2, sportEventParticipantId: rowOf('C') }], spread: -3.5, isNeutralSite: true,
           gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.AWAY }, { sideNumber: 2, homeAway: HomeAway.HOME }],
         }, new Date());
         const updated = await matchOf(w, event, semiOne);
@@ -248,8 +249,8 @@ describeRepositoryContract<SportEventsWorld>(
           sideFills: [], standings: [],
         });
         const period = (periodNumber: number, score: number) => ({ kind: PeriodKind.REGULAR, periodNumber, score });
-        await w.matches.saveGamePeriodScores({ sportEventRoundMatchId: semiOne, gameId, sides: [{ sideNumber: 1, periodScores: [period(1, 0), period(2, 1)] }, { sideNumber: 2, periodScores: [period(1, 1)] }] });
-        await w.matches.saveGamePeriodScores({ sportEventRoundMatchId: semiOne, gameId, sides: [{ sideNumber: 1, periodScores: [period(1, 0), period(2, 1)] }, { sideNumber: 2, periodScores: [period(1, 1), period(2, 0)] }] });
+        await w.matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: semiOne, gameId, sides: [{ sideNumber: 1, periodScores: [period(1, 0), period(2, 1)] }, { sideNumber: 2, periodScores: [period(1, 1)] }] });
+        await w.matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: semiOne, gameId, sides: [{ sideNumber: 1, periodScores: [period(1, 0), period(2, 1)] }, { sideNumber: 2, periodScores: [period(1, 1), period(2, 0)] }] });
         const periodsOf = (match: Awaited<ReturnType<typeof matchOf>>) => match.games[0].sideResults.map((each) => [...each.periodScores]
           .sort((left, right) => byText(left.kind, right.kind) || left.periodNumber - right.periodNumber)
           .map((each2) => `${each2.kind}${String(each2.periodNumber)}=${String(each2.score)}`));
@@ -304,7 +305,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
         const one = (await matchOf(w, event, semiOne)).games[0];
         const two = (await matchOf(w, event, semiTwo)).games[0];
-        const sync = (overrides: Partial<Parameters<SportEventsWorld['games']['applySync']>[0]>) => w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [], ...overrides });
+        const sync = (overrides: Partial<Extract<Parameters<SportEventsWorld['games']['applySync']>[0], { enterableFacts: EnterableFactsWrite }>>) => w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [], ...overrides });
         await sync({ mapped: [{ sportEventRoundMatchGameId: one.id, externalId: 'S-1' }] });
         const gameTwoId = randomUUID();
         await sync({

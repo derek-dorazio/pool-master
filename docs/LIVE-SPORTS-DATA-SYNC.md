@@ -1077,8 +1077,10 @@ the feed's:
 
 For a side's periods "a full value" is any period at all, so a fill of one quarter is replaced by
 the feed's first quarter for that side. The override's own moves are written in the same
-transaction as the fact (`applyAdminOverrideSyncEffects`), and each decision is a change row of the
-run (`HELD`, `ENTRY_AGREED`, `ENTRY_REPLACED`, `ENTRY_RELEASED`).
+transaction as the fact (`applyAdminOverrideSyncEffects`). The score sync's decisions on a side's
+periods are change rows of its run (`HELD`, `ENTRY_AGREED`, `ENTRY_REPLACED`); the game slate
+writes no change rows, so its kickoff decisions show as the override's own moves and its finding.
+After an admin removes their override the feed's next write is a plain `UPDATED`.
 
 A root admin's entry asks `decideAdminEntry`: the value the Game already has is refused (409
 `ADMIN_OVERRIDE_SAME_AS_FEED`), an entry over a standing override supersedes it, and a note is

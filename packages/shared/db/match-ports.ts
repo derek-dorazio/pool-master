@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, EnterableFactsWrite, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
 export interface MatchSideWrite {
@@ -68,8 +68,11 @@ export interface SportEventRoundMatchPatch {
   sides?: readonly MatchSideTeam[];
   /** Every one of the match's Games' neutral-site flag (#2047), so the match reads what was set. */
   isNeutralSite?: boolean;
-  /** Its kickoff and how precise it is (#3068), changed together: null clears both. */
-  scheduled?: { scheduledDate: Date; scheduledDatePrecision: StartPrecision } | null;
+  /**
+   * Its kickoff and how precise it is (#3068), changed together, null clearing both, and who
+   * writes it (#3281): a kickoff is a fact a root admin may also enter, so its write names its source.
+   */
+  kickoff?: { scheduled: { scheduledDate: Date; scheduledDatePrecision: StartPrecision } | null; source: FactSource };
   /** Side 1's spread (#720). */
   spread?: number | null;
   /** Where each side plays Game 1 (#2046): a provider listing the teams the other way round changes only this. */
@@ -202,8 +205,11 @@ export interface SportEventRoundMatchRepository {
   placeSides(matches: readonly { id: string; sides: readonly MatchSideTeam[] }[], at: Date, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** A result entered or cleared, the side it fills and the standings it leaves, all or none. */
   applyResult(apply: MatchResultApply): Promise<void>;
-  /** Writes one Game's period scores (#772, #2046), with any background jobs it causes in the same transaction. */
-  saveGamePeriodScores(write: GamePeriodScoresWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
+   * Writes one Game's period scores (#772, #2046) as `source`, who a write of a fact a root admin
+   * may also enter always names (#3281), with any background jobs it causes in the same transaction.
+   */
+  saveGamePeriodScores(write: GamePeriodScoresWrite & { source: FactSource }, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
 /** A Game with the one provider's id for it, when it has one (#2007). */
@@ -244,7 +250,7 @@ export interface SportEventRoundMatchGameScoreWrite {
  * ids it maps (a mapping moves to its new Game, taking the place of the Game's old id at the
  * provider), the Games it marks moved and each Game's score.
  */
-export interface SportEventRoundMatchGameSync {
+interface SportEventRoundMatchGameSyncBase {
   /** The event whose Games these are: its league's mapping of the provider holds the ids `mapped` writes (#2678). */
   sportEventId: string;
   /** The provider whose ids `mapped` writes; null for a root admin's test Game (#2031), which maps none. */
@@ -252,21 +258,34 @@ export interface SportEventRoundMatchGameSync {
   created: readonly SportEventRoundMatchGameCreate[];
   mapped: readonly { sportEventRoundMatchGameId: string; externalId: string }[];
   moved: readonly { id: string; movedToGameId: string }[];
-  /** A series' later Games whose kickoff the feed set or moved (#2773): each with its new one. */
-  rescheduled: readonly ({ id: string } & ({ scheduledDate: Date; scheduledDatePrecision: StartPrecision } | { scheduledDate: null; scheduledDatePrecision: null }))[];
   scores: readonly SportEventRoundMatchGameScoreWrite[];
+}
+
+/** A Game write's kickoffs and periods, the two facts a root admin may also enter (#3281), with who writes them. */
+interface SourcedGameFacts {
+  /** A series' later Games whose kickoff the write set or moved (#2773): each with its new one. */
+  rescheduled: readonly ({ id: string } & ({ scheduledDate: Date; scheduledDatePrecision: StartPrecision } | { scheduledDate: null; scheduledDatePrecision: null }))[];
   /**
    * Games whose periods of play the sync replaces (#2476), its shoot-out kept: each with every
    * period it now has, none to clear them. A Game left out keeps its periods.
    */
   periods: readonly GamePeriodScoresWrite[];
-  /**
-   * Who writes this command's kickoffs (`rescheduled`) and periods, both facts a root admin may
-   * also enter (#3281), and what the write does to their standing overrides, written with it.
-   * Null for a command that writes neither; a command that writes one and names no source is refused.
-   */
-  enterableFacts: EnterableFactsWrite | null;
+  /** Who writes these kickoffs and periods, when, and what the write does to their standing overrides, written with it. */
+  enterableFacts: EnterableFactsWrite;
 }
+
+/** A Game write that touches neither fact: it names no kickoff and no periods, so it names no source. */
+interface NoEnterableGameFacts {
+  rescheduled: readonly [];
+  periods: readonly [];
+  enterableFacts: null;
+}
+
+/**
+ * One Game write: what every one carries, and either the enterable facts with their source or
+ * none of them. A write of a kickoff or of periods that does not say who writes it does not compile.
+ */
+export type SportEventRoundMatchGameSync = SportEventRoundMatchGameSyncBase & (SourcedGameFacts | NoEnterableGameFacts);
 
 /**
  * Where a provider's game ids are looked up (#2678): the mapping of the provider by an event's

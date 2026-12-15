@@ -97,8 +97,8 @@ describe('a Game\'s kickoff, for the override actions', () => {
     await kickoff.write(override({ gameId: 'game-2', subjectId: 'game-2' }), { at: KICKOFF, precision: StartPrecision.DATE_TIME }, ADMIN, AT);
 
     expect(updateMatch.mock.calls).toEqual([
-      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { scheduledDate: null }],
-      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME }],
+      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { kickoff: { scheduled: null, source: ADMIN } }],
+      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } }],
     ]);
     expect(applySync.mock.calls.map(([sync]) => [sync.rescheduled, sync.enterableFacts])).toEqual([
       [[{ id: 'game-2', scheduledDate: null, scheduledDatePrecision: null }], { source: ADMIN, at: AT, overrideEffects: [] }],
@@ -134,7 +134,7 @@ describe('a side\'s period scores, for the override actions', () => {
     await periods.write(one, QUARTERS, ADMIN, AT);
     await periods.write(one, null, ADMIN, AT);
 
-    expect(saveSidePeriodScores.mock.calls).toEqual([[EVENT_ID, one.gameId, 1, QUARTERS], [EVENT_ID, one.gameId, 1, []]]);
+    expect(saveSidePeriodScores.mock.calls).toEqual([[EVENT_ID, one.gameId, 1, QUARTERS, ADMIN], [EVENT_ID, one.gameId, 1, [], ADMIN]]);
     await expect(periods.write(override(ofSide(null)), QUARTERS, ADMIN, AT)).rejects.toThrow(/override-1 of a side's period scores names no side/);
   });
 

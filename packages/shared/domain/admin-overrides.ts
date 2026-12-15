@@ -93,15 +93,27 @@ export type AdminOverrideSyncEffect =
  */
 export type FactSource =
   | { kind: 'FEED'; providerCode: ProviderCode }
-  | { kind: 'ADMIN'; userId: string; note: string };
+  | { kind: 'ADMIN'; userId: string; note: string }
+  | TestDataFactSource;
+
+/**
+ * A root admin writing a test event's fact through the test-event routes: an event with no feed
+ * and no overrides, so this source is never decided against one. A member of the writers'
+ * argument only: no contract value, nothing stored, no display word. Made only by
+ * `testDataSourceOf` (core-api `modules/events/test-data-source.ts`), which takes the answer of
+ * the test-event check. Temporary: deleted with its constructor by #3290, when test data arrives
+ * through the push provider and those routes go.
+ */
+export interface TestDataFactSource {
+  kind: 'TEST_DATA';
+  userId: string;
+}
 
 /**
  * The enterable facts one write command carries: who writes them, when, and what the write does
  * to the standing overrides of the values it reached. Only a feed's write has effects: an admin's
  * entry opens and closes overrides through the override repository in the same unit of work.
  */
-export interface EnterableFactsWrite {
-  source: FactSource;
-  at: Date;
-  overrideEffects: readonly AdminOverrideSyncEffect[];
-}
+export type EnterableFactsWrite =
+  | { source: Extract<FactSource, { kind: 'FEED' }>; at: Date; overrideEffects: readonly AdminOverrideSyncEffect[] }
+  | { source: Exclude<FactSource, { kind: 'FEED' }>; at: Date; overrideEffects: readonly [] };

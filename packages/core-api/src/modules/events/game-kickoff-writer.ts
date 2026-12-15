@@ -29,7 +29,7 @@ export async function writeAdminGameKickoff(
 ): Promise<void> {
   const { sportEventId, match, game } = target;
   if (game.gameNumber === 1) {
-    await deps.bracket.updateMatch(sportEventId, matchPlaceOf(match), kickoff === null ? { scheduledDate: null } : { scheduledDate: kickoff.at, scheduledDatePrecision: kickoff.precision });
+    await deps.bracket.updateMatch(sportEventId, matchPlaceOf(match), { kickoff: { scheduled: kickoff, source } });
     return;
   }
   const gamesChanged = combineJobsForWrite(await deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId }));

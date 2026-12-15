@@ -1193,7 +1193,6 @@ export class InMemorySportEvents {
           .map((game) => mapped(game, providerCode));
       },
       applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods, enterableFacts }) => {
-        if (enterableFacts === null && (rescheduled.length > 0 || periods.length > 0)) throw new Error('A Game sync that writes a kickoff or periods says who writes them.');
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
@@ -1228,7 +1227,7 @@ export class InMemorySportEvents {
           this.putGame(match, withSideScores(match, { ...game, ...values }, sides));
         }
         // Each Game's periods of play, with its score (#2476), as a period entry writes them.
-        for (const write of periods) await this.matchRepo().saveGamePeriodScores(write);
+        if (enterableFacts !== null) for (const write of periods) await this.matchRepo().saveGamePeriodScores({ ...write, source: enterableFacts.source });
       },
       recordProviderNotification: async (gameIds, receivedAt) => {
         for (const match of this.matchRows) {
@@ -1324,11 +1323,11 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, scheduled, ...patch }, _at, jobs) => {
+      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
         Object.assign(row, patch);
-        if (scheduled !== undefined) Object.assign(row, scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
+        if (kickoff !== undefined) Object.assign(row, kickoff.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
         setTeams(row, sides);
         if (spread !== undefined) row.sides = row.sides.map((side) => (side.sideNumber === 1 ? { ...side, spread } : side));
         row.games = row.games.map((game) => ({ ...game, isNeutralSite: isNeutralSite ?? game.isNeutralSite }));

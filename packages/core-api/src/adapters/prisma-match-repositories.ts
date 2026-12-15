@@ -28,7 +28,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateSideResult, updateSideResultsWhere } from './match-status';
-import type { BackgroundJobRequest, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { gameInPlayWhere } from './prisma-game-in-play';
@@ -174,9 +174,9 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ];
   }
 
-  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, scheduled }: SportEventRoundMatchPatch, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff: kickoffWrite }: SportEventRoundMatchPatch, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     // A kickoff and its precision change together (#3068).
-    const kickoff = scheduled === undefined ? {} : (scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
+    const kickoff = kickoffWrite === undefined ? {} : (kickoffWrite.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
     await this.prisma.$transaction([
       updateMatch(this.prisma, id, kickoff),
       ...sideTeamUpdates(this.prisma, id, sides, at),
@@ -192,7 +192,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ]);
   }
 
-  async saveGamePeriodScores({ sportEventRoundMatchId, gameId, sides }: GamePeriodScoresWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async saveGamePeriodScores({ sportEventRoundMatchId, gameId, sides }: GamePeriodScoresWrite & { source: FactSource }, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await writePeriodScores(tx, [{ sportEventRoundMatchId, gameId, sides }]);
       if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
@@ -488,8 +488,6 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
   async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods, enterableFacts }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const overrideEffects = enterableFacts?.overrideEffects ?? [];
     if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0 && overrideEffects.length === 0) return;
-    if (enterableFacts === null && (rescheduled.length > 0 || periods.length > 0)) throw new Error('A Game sync that writes a kickoff or periods says who writes them.');
-    if (enterableFacts?.source.kind === 'ADMIN' && overrideEffects.length > 0) throw new Error('Only a feed\'s write changes a standing override; an admin\'s entry opens and closes its own.');
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
     await this.prisma.$transaction(async (tx) => {
       // A Game a sync adds has not been played; its score, if any, moves it below.

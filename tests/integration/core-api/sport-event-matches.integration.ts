@@ -4,7 +4,7 @@ import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, Mat
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
-import { FED_FACTS } from '../../support/fed-facts';
+import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
 import { recordStatements, StatementVerb, statementsOn } from '../statement-log';
 import {
   PrismaSportEventRoundMatchGameRepository,
@@ -283,7 +283,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const final = expectDefined((await repos().matches.findBySportEvent(event.id)).find((match) => match.roundNumber === 2));
-    await repos().matches.saveGamePeriodScores({ sportEventRoundMatchId: final.id, gameId: gameOneOf(final).id, sides: regularPeriods([[2, 28, 30], [1, 10, 14]]) });
+    await repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: final.id, gameId: gameOneOf(final).id, sides: regularPeriods([[2, 28, 30], [1, 10, 14]]) });
 
     const read = expectDefined((await repos().matches.findBySportEvent(event.id)).find((match) => match.id === final.id));
 
@@ -296,7 +296,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.update(first.id, { scheduled: null, isNeutralSite: false }, new Date());
+    await repos().matches.update(first.id, { kickoff: { scheduled: null, source: FEED_SOURCE }, isNeutralSite: false }, new Date());
 
     const [edited] = await repos().matches.findBySportEvent(event.id);
     expect([edited.scheduledDate, matchIsNeutralSite(edited)]).toEqual([null, false]);
@@ -381,7 +381,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
-    const save = (periods: readonly [number, number, number][]) => repos().matches.saveGamePeriodScores({ sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods(periods) });
+    const save = (periods: readonly [number, number, number][]) => repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods(periods) });
 
     await save([[3, 7, 14], [1, 0, 7]]);
     await save([[3, 7, 14], [1, 3, 7]]);
@@ -400,7 +400,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const [first] = await repos().matches.findBySportEvent(event.id);
     await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] }), sideFills: [], standings: [] });
 
-    await repos().matches.saveGamePeriodScores({ sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 1, 0], [2, 0, 1]]) });
+    await repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 1, 0], [2, 0, 1]]) });
 
     const game = gameOneOf(expectDefined(await matchById(first.id)));
     expect([shootoutScoreOf(game, 1), shootoutScoreOf(game, 2)]).toEqual([3, 4]);
@@ -411,7 +411,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
-    const save = (periodNumber: number, score: number) => repos().matches.saveGamePeriodScores({
+    const save = (periodNumber: number, score: number) => repos().matches.saveGamePeriodScores({ source: FEED_SOURCE,
       sportEventRoundMatchId: first.id,
       gameId: gameOneOf(first).id,
       sides: [{ sideNumber: 1, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber, score }] }],
@@ -435,7 +435,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.saveGamePeriodScores({ sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 8, 10]]) }, [
+    await repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 8, 10]]) }, [
       { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: event.id }, start: { trigger: JobTrigger.SYSTEM } },
     ]);
 

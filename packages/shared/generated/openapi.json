@@ -98099,8 +98099,7 @@
                             "DELETED",
                             "HELD",
                             "ENTRY_REPLACED",
-                            "ENTRY_AGREED",
-                            "ENTRY_RELEASED"
+                            "ENTRY_AGREED"
                           ],
                           "description": "Write effect for the normalized row."
                         },

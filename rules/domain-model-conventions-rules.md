@@ -1063,7 +1063,9 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    system (which calculation). A write with no source does not compile. The source's kind is
    the enum `FactSource` (FEED and ADMIN since #3281; SYSTEM joins with the first enterable fact
    the system writes), and it is the one code the API sends wherever
-   it says where a value came from. An admin value's kind (FILL, CORRECTION) and its override's
+   it says where a value came from. Until test data arrives through the push provider, a root
+   admin's test-event routes write as a third member of the writers' argument, TEST_DATA: made
+   only from the answer of the test-event check, never sent by the API, stored or worded. An admin value's kind (FILL, CORRECTION) and its override's
    status are codes of their own, never folded into the source; the screen words all three
    (`ux-rules.md` §12 *League Pages and Commissioner Tools* item 18).
 2. **Each fact has one policy**, in one exhaustive table beside the writers, which is the one

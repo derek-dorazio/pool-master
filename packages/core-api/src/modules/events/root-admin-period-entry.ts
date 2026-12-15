@@ -8,6 +8,7 @@
  * side's periods as entered until the feed's whole set for it agrees or the admin removes the
  * override (`decideAutoWrite`). The final score is still the feed's.
  */
+import { testDataSourceOf } from './test-data-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { AdminOverrideFact, gameNumbered, isAtPlace, PeriodKind, type FactSource, type MatchPlace, type SportEventRoundMatch } from '@poolmaster/shared/domain';
@@ -54,12 +55,13 @@ export class RootAdminPeriodEntry {
   async record(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput, admin: { userId: string; note: string | null }): Promise<SportEventRoundMatch[]> {
     const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
     if (isTest === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    if (isTest) return this.deps.results.recordPeriodScore(sportEventId, place, periodNumber, input);
+    const testData = testDataSourceOf(isTest, admin.userId);
+    if (testData !== null) return this.deps.results.recordPeriodScore(sportEventId, place, periodNumber, input, testData);
     if (admin.note === null) throw new SportEventError('A period score entered on a synced game needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
     const source: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: admin.userId, note: admin.note };
 
     const before = periodsOfSides(await this.deps.matches.findBySportEvent(sportEventId), place);
-    const matches = await this.deps.results.recordPeriodScore(sportEventId, place, periodNumber, input);
+    const matches = await this.deps.results.recordPeriodScore(sportEventId, place, periodNumber, input, source);
     const after = periodsOfSides(matches, place);
     if (after.gameId === null) return matches;
     const at = this.deps.now();

@@ -38,6 +38,41 @@ function closeOnShut(onClose: () => void) {
   };
 }
 
+/** The kickoff a root admin already entered for the Game: who entered it and why, and its removal with what that would do. */
+function EnteredKickoff({ overrideId, testId }: { overrideId: string; testId: string }) {
+  const [isRemoving, setIsRemoving] = useState(false);
+  const entered = useAdminOverrideQuery(overrideId, true);
+  return (
+    <QueryState
+      error={extractErrorMessage(entered.error, { fallback: 'We could not load the kickoff entered.' })}
+      loading="Loading the kickoff entered..."
+      query={entered}
+      testId={`${testId}-entered`}
+    >
+      {(override) => (
+        <div className="space-y-2 rounded-lg border border-border p-3" data-testid={`${testId}-override`}>
+          <AdminOverrideBadges override={override} testId={`${testId}-override`} />
+          <Text data-testid={`${testId}-override-who`} tone="muted">
+            {override.enteredBy === null ? '' : `${override.enteredBy.displayName} · `}<DateDisplay value={override.enteredAt} />{` · “${override.note}”`}
+          </Text>
+          {override.actions.some((each) => each.action === ProviderSyncFindingAction.REMOVE_OVERRIDE) ? (
+            <Button data-testid={`${testId}-override-remove`} onClick={() => setIsRemoving(true)} size="sm" type="button" variant="secondary">
+              {enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.REMOVE_OVERRIDE)}
+            </Button>
+          ) : null}
+          <AdminOverrideConfirm
+            action={ProviderSyncFindingAction.REMOVE_OVERRIDE}
+            onClose={() => setIsRemoving(false)}
+            open={isRemoving}
+            overrideId={override.id}
+            testId={`${testId}-override-removal`}
+          />
+        </div>
+      )}
+    </QueryState>
+  );
+}
+
 /**
  * Enter kickoff (#3066) for a Game the feed sent no kickoff for, or its day only: typed in the
  * viewer's time zone, and held until the feed sends a kickoff with its time, which replaces it.
@@ -46,11 +81,8 @@ export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: 
   const preferences = useDisplayPreferences();
   const [value, setValue] = useState(() => toDateTimeLocalValue(game.kickoff, preferences.timeZone));
   const [note, setNote] = useState('');
-  const [isRemoving, setIsRemoving] = useState(false);
   const kickoff = dateTimeLocalValueToIso(value, preferences.timeZone);
   const testId = 'root-admin-upcoming-start-kickoff';
-  // The kickoff already entered, read for who entered it and why, and for what removing it would do.
-  const entered = useAdminOverrideQuery(game.kickoffOverrideId ?? '', game.kickoffOverrideId !== null);
   const mutation = useEnterGameKickoff({
     onSuccess: () => {
       showToast({ title: `Kickoff entered: ${name}`, tone: 'success' });
@@ -82,35 +114,7 @@ export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: 
       <FormField help="Kept with the entry, so anyone can see why it is not the feed's." label="Why you are entering it">
         <Textarea data-testid={`${testId}-note`} onChange={(event) => setNote(event.target.value)} rows={2} value={note} />
       </FormField>
-      {game.kickoffOverrideId === null ? null : (
-        <QueryState
-          error={extractErrorMessage(entered.error, { fallback: 'We could not load the kickoff entered.' })}
-          loading="Loading the kickoff entered..."
-          query={entered}
-          testId={`${testId}-entered`}
-        >
-          {(override) => (
-            <div className="space-y-2 rounded-lg border border-border p-3" data-testid={`${testId}-override`}>
-              <AdminOverrideBadges override={override} testId={`${testId}-override`} />
-              <Text data-testid={`${testId}-override-who`} tone="muted">
-                {override.enteredBy === null ? '' : `${override.enteredBy.displayName} · `}<DateDisplay value={override.enteredAt} />{` · “${override.note}”`}
-              </Text>
-              {override.actions.some((each) => each.action === ProviderSyncFindingAction.REMOVE_OVERRIDE) ? (
-                <Button data-testid={`${testId}-override-remove`} onClick={() => setIsRemoving(true)} size="sm" type="button" variant="secondary">
-                  {enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.REMOVE_OVERRIDE)}
-                </Button>
-              ) : null}
-              <AdminOverrideConfirm
-                action={ProviderSyncFindingAction.REMOVE_OVERRIDE}
-                onClose={() => setIsRemoving(false)}
-                open={isRemoving}
-                overrideId={override.id}
-                testId={`${testId}-override-removal`}
-              />
-            </div>
-          )}
-        </QueryState>
-      )}
+      {game.kickoffOverrideId === null ? null : <EnteredKickoff overrideId={game.kickoffOverrideId} testId={testId} />}
     </ConfirmDialog>
   );
 }

@@ -64,6 +64,8 @@ export interface StoredFactAccess {
   policy: AdminOverridePolicy;
   /** Whether two stored values of the override are the same value, by the fact's one equality. */
   equal(override: AdminOverrideRecord, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue): boolean;
+  /** A stored value of the override read and written again through the fact's codec: what one value column hands another. */
+  recoded(override: AdminOverrideRecord, stored: AdminOverrideStoredValue): AdminOverrideStoredValue;
   read(override: AdminOverrideRecord): Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
   write(override: AdminOverrideRecord, value: AdminOverrideStoredValue | null, source: AdminSource, at: Date): Promise<void>;
   syncKinds: readonly EventSyncKind[];
@@ -74,6 +76,7 @@ function storedFactAccess<Value>(policy: AdminOverrideFactPolicy<Value>, access:
   return {
     policy: policy.policy,
     equal: (override, a, b) => policy.equal(policy.fromStored(a, override.id), policy.fromStored(b, override.id)),
+    recoded: (override, stored) => policy.toStored(policy.fromStored(stored, override.id)),
     read: async (override) => {
       const { value, resettles } = await access.read(override);
       return { value: value === null ? null : policy.toStored(value), resettles };
@@ -238,7 +241,7 @@ export class AdminOverrideActions {
         resettles: await resettles(),
       }];
       if (!isFill && override.status === AdminOverrideStatus.OPEN && override.heldFeedValue !== null) {
-        consequences.push({ action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: override.heldFeedValue });
+        consequences.push({ action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: fact.recoded(override, override.heldFeedValue) });
       }
       return consequences;
     }

@@ -1106,7 +1106,7 @@ describe('period scores from the feed (#2476)', () => {
       expect(await overrides()).toEqual([]);
     });
 
-    it('fills periods the feed has not sent, then takes the feed\'s own set over the fill: the side that differed closes carrying the admin\'s periods and is flagged once, the side that agreed closes quietly', async () => {
+    it('[run-twice] fills periods the feed has not sent, then takes the feed\'s own set over the fill, the same set sent twice: the side that differed closes carrying the admin\'s periods and is flagged once, the side that agreed closes quietly', async () => {
       const { live, enter, pointsOf, overrides, overrideFindings } = await gameInPlay();
       expect((await enter(1, 9, 0)).statusCode).toBe(200);
       expect(await overrides()).toEqual([standing(AWAY_SIDE, 'FILL'), standing(HOME_SIDE, 'FILL')]);
@@ -1335,6 +1335,27 @@ describe('period scores from the feed (#2476)', () => {
         await expect(squaresOutcome(contestId)).resolves.toMatchObject({ status: ContestStatus.COMPLETED });
         expect(live).toMatchObject({ resettles: false });
         expect(consequenceOf(await read(admin, overrideId), ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ resettles: true });
+      });
+
+      it('raises the settled slot\'s correction for a root admin when an admin corrects a period score on a Game whose squares contest has settled, and raises nothing before the correction', async () => {
+        const { event, externalId, teamId, matches, enter, enterThreeQuarters } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
+        const contestId = await drawnSquaresOnGameOne(event.id, matches);
+        await enterThreeQuarters();
+        await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+        await drainBackgroundJobs();
+        const corrections = () => getPrisma().providerSyncFinding.findMany({
+          where: { sportEventId: event.id, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT },
+          select: { status: true, seasonSlotId: true },
+        });
+        const settled = [await squaresOutcome(contestId), await corrections()];
+
+        const corrected = await enter(1, 6, 0, 'The scoreboard had the first quarter wrong.');
+
+        expect(settled).toEqual([expect.objectContaining({ status: ContestStatus.COMPLETED }), []]);
+        expect(corrected.statusCode).toBe(200);
+        const [first] = await viewsOf(matches, event.id);
+        const gameOneSlot = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: expectDefined(first, 'the first match').id, gameNumber: 1 }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
+        expect(await corrections()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, seasonSlotId: gameOneSlot.eventSlot.sportLeagueSeasonCompetitionSlotId }]);
       });
 
       it('reads a held correction, its two actions each with its consequence, in a fixed set of statements: the override with who entered it, and its event\'s bracket once for both the value and whether a change settles again', async () => {

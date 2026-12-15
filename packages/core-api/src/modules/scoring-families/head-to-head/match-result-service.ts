@@ -44,6 +44,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   MatchEnding,
+  type FactSource,
   describeMatchPlace,
   isAtPlace,
   type MatchPlace,
@@ -435,7 +436,7 @@ export class MatchResultService {
    * side waits for its team; 409 MATCH_CANCELLED for a cancelled game; 422 MATCH_PERIOD_SCORE_INVALID
    * for a score below an earlier period's or above a later one's or the final score.
    */
-  async recordPeriodScore(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput): Promise<SportEventRoundMatch[]> {
+  async recordPeriodScore(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
     const { match, periods } = await this.requirePeriod(sportEventId, place, periodNumber);
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place, periodNumber }, 'Refused a period score for a game whose teams are not both known');
@@ -466,7 +467,7 @@ export class MatchResultService {
     const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
       ? decidedEvents(sportEventId, match.id, [write.gameId], now)
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
-    await this.deps.matches.saveGamePeriodScores(write, jobs.jobs);
+    await this.deps.matches.saveGamePeriodScores({ ...write, source }, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
     return this.deps.matches.findBySportEvent(sportEventId);
@@ -479,7 +480,7 @@ export class MatchResultService {
    * decided Game's periods change (a settled squares contest's box may move, #2019). The scores
    * are the caller's, already a set this Game held. 404 BRACKET_MATCH_NOT_FOUND for no such Game.
    */
-  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[]): Promise<void> {
+  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<void> {
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     if (match.status === MatchStatus.COMPLETED) {
@@ -488,7 +489,7 @@ export class MatchResultService {
     const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
       ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
-    await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }] }, jobs.jobs);
+    await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }], source }, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
   }

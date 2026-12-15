@@ -47,7 +47,7 @@ import type {
   SquaresGameChoicesResponse,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
-import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, StartPrecision, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapGolfRoundScorePreviewToDto,
   mapRaceResultPreviewToDto,
@@ -579,11 +579,12 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     updateEventBracketMatch: async (
       request: FastifyRequest<{ Params: { eventId: string } & MatchPlace; Body: UpdateSportEventRoundMatchRequest }>,
     ): Promise<SportEventRoundMatchResponse> => {
-      await sportEvents.requireTestEvent(request.params.eventId);
+      const source = await sportEvents.requireTestDataSource(request.params.eventId, rootAdminUserId(request));
       const { scheduledDate, ...edit } = request.body;
       const match = await bracket.updateMatch(request.params.eventId, matchPlaceOf(request.params), {
         ...edit,
-        ...(scheduledDate !== undefined && { scheduledDate: scheduledDate === null ? null : new Date(scheduledDate) }),
+        // A root admin's edit names a time of day.
+        ...(scheduledDate !== undefined && { kickoff: { scheduled: scheduledDate === null ? null : { at: new Date(scheduledDate), precision: StartPrecision.DATE_TIME }, source } }),
       });
       return { match: mapSportEventRoundMatchToDto(match) };
     },

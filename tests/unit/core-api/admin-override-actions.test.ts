@@ -162,6 +162,17 @@ describe('AdminOverrideActions', () => {
     }
   });
 
+  it('keeps a correction against the held value as the fact\'s codec writes it, and fails naming the override where the held value is not one of its fact', async () => {
+    const outOfOrder = setup(record({ heldFeedValue: quarters(3, 7).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })).reverse(), heldFeedValueAt: AT }), { periods: quarters(7) });
+    const notPeriods = setup(record({ heldFeedValue: { at: '2027-01-10T18:00:00.000Z', precision: 'DATE_TIME' }, heldFeedValueAt: AT }), { periods: quarters(7) });
+
+    await outOfOrder.actions.keep('override-1', { userId: 'admin-2', note: 'The league confirmed it.' });
+
+    expect(outOfOrder.calls[0]).toEqual(['keepOverFeed', 'override-1', stored(3, 7), 'The league confirmed it.']);
+    await expect(notPeriods.actions.keep('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toThrow('override-1');
+    expect(notPeriods.calls).toEqual([]);
+  });
+
   it('puts a replaced fill\'s value back as a new correction with the admin\'s note and resolves its finding, only while the finding is open, nothing stands on the value and it differs', async () => {
     const replaced = record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: stored(7, 3, 14) });
     const offered = setup(replaced, { periods: quarters(3), openFinding: true });

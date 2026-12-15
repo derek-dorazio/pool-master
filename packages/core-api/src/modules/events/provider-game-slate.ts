@@ -695,7 +695,7 @@ export class ProviderGameSlateService {
       const sidesSet = match.sides.every((side) => side.sportEventParticipantId !== null);
       const movesHomeAway = gameOne !== null && sidesSet && homeAway.some((side) => homeAwayOf(gameOne, side.sideNumber) !== side.homeAway);
       const patch = {
-        ...(movesKickoff && { scheduledDate: fedKickoff.at, scheduledDatePrecision: fedKickoff.precision }),
+        ...(movesKickoff && { kickoff: { scheduled: fedKickoff, source: { kind: 'FEED' as const, providerCode } } }),
         ...(movesHomeAway && { gameOneHomeAway: homeAway }),
       };
       if (Object.keys(patch).length === 0) continue;
