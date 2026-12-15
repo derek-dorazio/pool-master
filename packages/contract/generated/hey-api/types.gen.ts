@@ -5592,6 +5592,88 @@ export type ContestScoringBoundsDto = {
 };
 
 /**
+ * A contest's scoring definition with its settings: a participant-scored contest's, or a pick'em's. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings.
+ */
+export type ContestScoringRequest = {
+    scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+    /**
+     * To-par total settings: what an unplayed round scores against par.
+     */
+    settings: {
+        /**
+         * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+         */
+        unplayedRoundToPar: number;
+    };
+} | {
+    scoringDefinition: 'FINISH_POSITION_POINTS';
+    /**
+     * Finish-position points settings: what each place scores and the "did not finish" value.
+     */
+    settings: {
+        /**
+         * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+         */
+        places: Array<{
+            /**
+             * The finishing place, 1 the winner.
+             */
+            place: number;
+            /**
+             * What that place scores.
+             */
+            points: number;
+        }>;
+        /**
+         * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+         */
+        didNotFinishPoints: number;
+    };
+} | {
+    scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+    /**
+     * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+     */
+    settings: {
+        /**
+         * What a win in the contest's first covered round scores.
+         */
+        pointsPerWin: number;
+        /**
+         * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+         */
+        roundMultiplier: number;
+        /**
+         * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+         */
+        upsetBonusPerSeed: number;
+    };
+} | {
+    scoringDefinition: 'COMPOSITE_TOTAL';
+    /**
+     * Composite total settings: none. The contest's scoring profile weighs each stat.
+     */
+    settings: {
+        [key: string]: never;
+    };
+} | {
+    scoringDefinition: 'CORRECT_PICK';
+    /**
+     * Pick'em settings: what a correct pick scores and what it names.
+     */
+    settings: {
+        /**
+         * What a correct pick scores; in a confidence pool, times the pick's confidence.
+         */
+        pointsPerWin: number;
+        /**
+         * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+         */
+        pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+    };
+};
+
+/**
  * Finish-position points settings: what each place scores and the "did not finish" value.
  */
 export type FinishPositionPointsSettings = {

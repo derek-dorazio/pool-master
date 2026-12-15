@@ -1,7 +1,10 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ContestFormat, ContestStatus, formatContestTypeName, sportVocabulary } from '@poolmaster/contract';
-import { type ContestScoring, type ContestScoringRequest } from '@poolmaster/shared/domain';
+import type { ContestScoringDto, ContestScoringRequest,
+  ContestDto,
+  ContestManagementDetailDto,
+  SportEventDto } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
@@ -10,9 +13,6 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import {
   updateContestConfiguration,
-  type ContestDto,
-  type ContestManagementDetailDto,
-  type SportEventDto,
 } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -65,7 +65,7 @@ type EditContestFormValues = z.infer<typeof editContestFormSchema>;
 
 /** The rules and scoring settings Edit contest sends, or the first thing wrong with them. */
 type EditContestParse =
-  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null; draft: ContestScoring }
+  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null; draft: ContestScoringDto }
   | { configuration: null; error: string; scoring: null; draft: null };
 
 function FixedValue({ children, label }: { children: string; label: string }) {
