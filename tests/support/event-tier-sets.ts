@@ -7,8 +7,8 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { TierSetKind } from '@poolmaster/shared/domain';
-import { PrismaSportEventParticipantRepository, PrismaSportEventSlotTierRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { linkTestSlot } from './test-slots';
+import { adaptersOver } from './adapters-over';
 
 type Db = Parameters<typeof linkTestSlot>[0] & Pick<PrismaClient, 'sportEvent'>;
 
@@ -53,7 +53,7 @@ export interface TierByHand {
  * profile's (`createDefaultTiers`), never a fixture's own. Answers each tier's id by its key.
  */
 export async function defineTiersByHand(prisma: PrismaClient, slot: TierSetSlot, tiers: readonly TierByHand[]): Promise<Map<string, string>> {
-  await new PrismaSportEventSlotTierRepository(prisma).replace(slot.id, tiers);
+  await adaptersOver(prisma).sportEventSlotTiers.replace(slot.id, tiers);
   const rows = await prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId: slot.id, setKind: TierSetKind.FIELD }, select: { id: true, tierKey: true } });
   return new Map(rows.map((row) => [row.tierKey, row.id]));
 }
@@ -73,7 +73,7 @@ export interface ValuationByHand {
 export async function valueByHand(prisma: PrismaClient, slot: TierSetSlot, rows: readonly ValuationByHand[]): Promise<void> {
   const tiers = await prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId: slot.id, setKind: TierSetKind.FIELD }, select: { id: true, tierKey: true } });
   const tierIdOf = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
-  await new PrismaSportEventParticipantRepository(prisma).updateMany(rows.map((row) => {
+  await adaptersOver(prisma).sportEventParticipants.updateMany(rows.map((row) => {
     const tierId = row.tierKey === undefined ? undefined : tierIdOf.get(row.tierKey);
     if (row.tierKey !== undefined && tierId === undefined) throw new Error(`Slot ${slot.id} has no tier ${row.tierKey}.`);
     return {

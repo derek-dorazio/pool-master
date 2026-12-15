@@ -6,8 +6,8 @@
  * Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { CurrentSeasonRecompute } from '../../packages/core-api/src/modules/sport-catalog/current-season-recompute';
+import { adaptersOver } from './adapters-over';
 
 /**
  * Runs the current-Season recompute for one league on the middle day of `sportLeagueSeasonId`'s
@@ -15,7 +15,7 @@ import { CurrentSeasonRecompute } from '../../packages/core-api/src/modules/spor
  */
 export async function makeSeasonCurrent(prisma: PrismaClient, sportLeagueId: string, sportLeagueSeasonId: string): Promise<void> {
   const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { startsAt: true, endsAt: true } });
-  const repository = new PrismaSportLeagueSeasonRepository(prisma);
+  const repository = adaptersOver(prisma).sportLeagueSeasons;
   // The recompute over this league only: other suites' leagues keep theirs.
   const recompute = new CurrentSeasonRecompute({
     findCurrentSeasonFacts: async () => {
@@ -35,6 +35,6 @@ export async function makeSeasonCurrent(prisma: PrismaClient, sportLeagueId: str
  */
 export async function putBackCurrentSeasons(prisma: PrismaClient, originals: ReadonlyMap<string, string | null>): Promise<void> {
   for (const [sportLeagueId, currentSeasonId] of originals) {
-    await new PrismaSportLeagueSeasonRepository(prisma).setCurrentSeasons([{ sportLeagueId, currentSeasonId }]);
+    await adaptersOver(prisma).sportLeagueSeasons.setCurrentSeasons([{ sportLeagueId, currentSeasonId }]);
   }
 }

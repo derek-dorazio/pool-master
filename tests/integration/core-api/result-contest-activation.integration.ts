@@ -58,7 +58,7 @@ async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
 
 /** The app's Match result writer, its follow-up jobs written to the job table with the write. */
 function matchResults() {
-  return createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings());
+  return createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), () => new Date());
 }
 
 async function contestStatus(contestId: string) {

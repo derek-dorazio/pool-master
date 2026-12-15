@@ -8,7 +8,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { adminSlotStatusMoves, declaredStatusMove, SEASON_SLOT_STATUS_MOVES, type SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { PrismaSlotStatusRepository } from '../../packages/core-api/src/adapters/prisma-slot-status-repository';
+import { adaptersOver } from './adapters-over';
 
 /**
  * Sets each slot's status by hand, as `actorUserId` (a root admin), at `at`. Throws for a move a
@@ -21,7 +21,7 @@ export async function setSlotStatusByHand(
   actorUserId: string,
   at: Date = new Date(),
 ): Promise<void> {
-  const repository = new PrismaSlotStatusRepository(prisma);
+  const repository = adaptersOver(prisma).slotStatuses;
   const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...seasonSlotIds] } }, select: { id: true, status: true } });
   for (const slot of slots) {
     if (slot.status === toStatus) continue;
