@@ -1100,7 +1100,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
     providerIdentityMappingService: new ProviderIdentityMappingService({
       mappings: adapters.providerDefinitionMappings,
-      providerById: (providerId) => providerSettings.all().find((provider) => provider.id === providerId),
       findings: syncFindings,
       logger: app.log,
     }),

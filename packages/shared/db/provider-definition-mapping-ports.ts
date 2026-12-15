@@ -1,4 +1,4 @@
-import type { ProviderPlace } from '../domain';
+import type { ProviderCode, ProviderPlace } from '../domain';
 
 /**
  * A sport league's definitions a provider's values are mapped to (#3282), each with its own key or
@@ -7,8 +7,11 @@ import type { ProviderPlace } from '../domain';
 export interface LeagueMappingDefinitions {
   sportLeagueId: string;
   sportLeagueName: string;
-  /** The mapping the league syncs from; null for a league that syncs from none. */
-  selectedProviderMapping: { id: string; providerId: string; providerLeagueId: string } | null;
+  /**
+   * The mapping the league syncs from, with its provider league's provider as its row reads now
+   * (joined with the league, never from rows a task holds); null for a league that syncs from none.
+   */
+  selectedProviderMapping: { id: string; providerLeagueId: string; provider: { id: string; code: ProviderCode; name: string; namesOurKeys: boolean } } | null;
   /** Slot definitions, by key. */
   slots: readonly { id: string; key: string }[];
   /** Positions, by code. */
@@ -48,7 +51,7 @@ export interface ProviderDefinitionMappingRepository {
    * The league's definitions of each kind with the mapping it syncs from; null for no such league.
    *
    * Cases:
-   * - league-syncing: a league that syncs from a provider mapping
+   * - league-syncing: a league that syncs from a provider mapping, answered with its provider's name and whether it names our keys
    * - league-not-syncing: a league with no selected provider mapping
    * - league-unknown: no such league
    */
@@ -56,8 +59,10 @@ export interface ProviderDefinitionMappingRepository {
   /**
    * Adds the rows that are missing at the league's provider mapping and answers how many of each
    * kind it added. The tables' unique keys decide what is missing: a row whose value the mapping
-   * already holds, or (for a slot or a seed group) whose definition already has its row there, is
-   * left as it is and not counted. Writing the same rows again adds none.
+   * already holds, or (for a seed group only) whose definition already has its row there, is left
+   * as it is and not counted. A slot's rows are keyed by the value alone, so a slot definition that
+   * already has another row (a name pattern, say) still gains this one: a slot is matched by any
+   * of its rows. Writing the same rows again adds none.
    */
   addMissing(target: { sportLeagueId: string; sportLeagueProviderMappingId: string }, rows: ProviderDefinitionMappingRows): Promise<ProviderDefinitionMappingCounts>;
 }

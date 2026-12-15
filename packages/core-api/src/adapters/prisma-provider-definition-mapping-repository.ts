@@ -26,7 +26,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       select: {
         id: true,
         name: true,
-        selectedProviderMapping: { select: { id: true, providerLeagueId: true, providerLeague: { select: { providerId: true } } } },
+        selectedProviderMapping: { select: { id: true, providerLeagueId: true, providerLeague: { select: { provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } } } } },
         competitionSlots: { select: { id: true, key: true }, orderBy: { key: 'asc' } },
         positions: { select: { id: true, code: true }, orderBy: { code: 'asc' } },
         conferences: {
@@ -44,7 +44,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
     return {
       sportLeagueId: league.id,
       sportLeagueName: league.name,
-      selectedProviderMapping: mapping === null ? null : { id: mapping.id, providerId: mapping.providerLeague.providerId, providerLeagueId: mapping.providerLeagueId },
+      selectedProviderMapping: mapping === null ? null : { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider },
       slots: league.competitionSlots,
       positions: league.positions,
       conferences: league.conferences.map(({ id, code }) => ({ id, code })),

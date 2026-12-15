@@ -10,7 +10,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository } from '@poolmaster/shared/db';
-import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, providerSourceIdOf, SlotProviderMatchType, type IdentityMappedValueKind, type ProviderSettings } from '@poolmaster/shared/domain';
+import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, providerSourceIdOf, SlotProviderMatchType, type IdentityMappedValueKind } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 
 type ProviderIdentityMappingErrorCode = 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NAMES_ITS_OWN_VALUES';
@@ -33,8 +33,6 @@ class ProviderIdentityMappingError extends Error {
 
 export interface ProviderIdentityMappingServiceDeps {
   mappings: ProviderDefinitionMappingRepository;
-  /** The Provider row with this id, from the rows the task holds. */
-  providerById: (providerId: string) => ProviderSettings | undefined;
   findings: Pick<ProviderSyncFindingService, 'resolveValuesOfSource'>;
   logger?: FastifyBaseLogger;
 }
@@ -58,10 +56,11 @@ export class ProviderIdentityMappingService {
     if (mapping === null) {
       throw new ProviderIdentityMappingError(`${league.sportLeagueName} syncs from no provider, so there is nothing to map its definitions to.`, 'SPORT_LEAGUE_NOT_SYNCED');
     }
-    const provider = this.deps.providerById(mapping.providerId);
-    if (provider?.namesOurKeys !== true) {
+    // The provider is read with the league, so a provider another task made seconds ago is judged as its row reads.
+    const { provider } = mapping;
+    if (!provider.namesOurKeys) {
       throw new ProviderIdentityMappingError(
-        `${league.sportLeagueName} syncs from ${provider?.name ?? 'a provider'} whose slot, position, conference, division and seed group values are its own, so they cannot be written from the league's definitions.`,
+        `${league.sportLeagueName} syncs from ${provider.name} whose slot, position, conference, division and seed group values are its own, so they cannot be written from the league's definitions.`,
         'PROVIDER_NAMES_ITS_OWN_VALUES',
       );
     }

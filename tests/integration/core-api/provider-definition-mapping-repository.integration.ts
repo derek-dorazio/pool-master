@@ -69,15 +69,15 @@ const targetOf = (made: Definitions) => ({ sportLeagueId: made.league.id, sportL
 
 describe('PrismaProviderDefinitionMappingRepository', () => {
   describe('findDefinitions', () => {
-    it('[league-syncing] answers the league\'s definitions of each kind with the provider mapping it syncs from', async () => {
+    it('[league-syncing] answers the league\'s definitions of each kind with the provider mapping it syncs from, its provider\'s name and whether it names our keys, as its row reads now', async () => {
       const made = await leagueWithDefinitions();
-      const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+      const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true, name: true, namesOurKeys: true } });
       const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'pga', providerId: provider.id }, select: { id: true } });
 
       expect(await repository().findDefinitions(made.league.id)).toEqual({
         sportLeagueId: made.league.id,
         sportLeagueName: made.league.name,
-        selectedProviderMapping: { id: made.sportLeagueProviderMappingId, providerId: provider.id, providerLeagueId: providerLeague.id },
+        selectedProviderMapping: { id: made.sportLeagueProviderMappingId, providerLeagueId: providerLeague.id, provider },
         slots: [{ id: made.slot.id, key: made.slot.key }],
         positions: [made.position],
         conferences: [made.conference],

@@ -9,11 +9,15 @@ const MAPPING_ID = 'mapping-1';
 const KEYED = poolmasterTestProvider();
 const LICENSED = balldontlieTestProvider();
 
+function mappingAt(provider: ProviderSettings) {
+  return { id: MAPPING_ID, providerLeagueId: 'provider-league-1', provider: { id: provider.id, code: provider.code, name: provider.name, namesOurKeys: provider.namesOurKeys } };
+}
+
 function definitions(overrides: Partial<LeagueMappingDefinitions> = {}): LeagueMappingDefinitions {
   return {
     sportLeagueId: LEAGUE_ID,
     sportLeagueName: 'The Tour',
-    selectedProviderMapping: { id: MAPPING_ID, providerId: KEYED.id, providerLeagueId: 'provider-league-1' },
+    selectedProviderMapping: mappingAt(KEYED),
     slots: [{ id: 'slot-a', key: 'major-one' }, { id: 'slot-b', key: 'major-two' }],
     positions: [{ id: 'position-a', code: 'G' }],
     conferences: [{ id: 'conference-a', code: 'EAST' }],
@@ -49,14 +53,13 @@ function mappingsOver(league: () => LeagueMappingDefinitions | null) {
   return { repository, writes };
 }
 
-function setup({ league = () => definitions(), providers = [KEYED, LICENSED] }: { league?: () => LeagueMappingDefinitions | null; providers?: ProviderSettings[] } = {}) {
+function setup({ league = () => definitions() }: { league?: () => LeagueMappingDefinitions | null } = {}) {
   const { repository, writes } = mappingsOver(league);
   const addMissing = jest.spyOn(repository, 'addMissing');
   const resolveValuesOfSource = jest.fn((_source: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }) => Promise.resolve(input.providerValues.length));
   const logger = fakeLogger();
   const service = new ProviderIdentityMappingService({
     mappings: repository,
-    providerById: (id) => providers.find((provider) => provider.id === id),
     findings: { resolveValuesOfSource },
     logger,
   });
@@ -119,8 +122,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
   });
 
   it('refuses with 422 PROVIDER_NAMES_ITS_OWN_VALUES a league syncing from a provider whose values are its own, naming both, and writes nothing', async () => {
-    const mapping = { id: MAPPING_ID, providerId: LICENSED.id, providerLeagueId: 'provider-league-1' };
-    const { service, addMissing, resolveValuesOfSource } = setup({ league: () => definitions({ selectedProviderMapping: mapping }) });
+    const { service, addMissing, resolveValuesOfSource } = setup({ league: () => definitions({ selectedProviderMapping: mappingAt(LICENSED) }) });
 
     const refusal = service.apply(LEAGUE_ID);
 
@@ -128,13 +130,6 @@ describe('ProviderIdentityMappingService (#3282)', () => {
     await expect(refusal).rejects.toThrow('The Tour syncs from BALLDONTLIE');
     expect(addMissing).not.toHaveBeenCalled();
     expect(resolveValuesOfSource).not.toHaveBeenCalled();
-  });
-
-  it('refuses the same way a league whose provider this task holds no row for, rather than writing rows for a provider it cannot read', async () => {
-    const { service, addMissing } = setup({ providers: [] });
-
-    await expect(service.apply(LEAGUE_ID)).rejects.toMatchObject({ code: 'PROVIDER_NAMES_ITS_OWN_VALUES', statusCode: 422 });
-    expect(addMissing).not.toHaveBeenCalled();
   });
 
   it('refuses with 422 SPORT_LEAGUE_NOT_SYNCED a league that syncs from no provider, and writes nothing', async () => {
