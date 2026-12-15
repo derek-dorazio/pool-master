@@ -1,11 +1,12 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
-import { fetchInvitationPreview, getInvitationPreviewQueryKey } from './invitation-preview';
+import { useQuery } from '@tanstack/react-query';
+import { getInvitationPreviewOptions } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 
 /** A league invitation's preview by its code: the one read the join page and sign-in share. No code reads nothing. */
 export function useInvitationPreviewQuery(inviteCode: string | null | undefined) {
   return useQuery({
-    queryKey: getInvitationPreviewQueryKey(inviteCode ?? ''),
-    queryFn: inviteCode ? () => fetchInvitationPreview(inviteCode) : skipToken,
+    ...readWhenKnown(getInvitationPreviewOptions, inviteCode ? { path: { inviteCode } } : null),
+    select: (answer) => answer.invitation,
     retry: false,
   });
 }

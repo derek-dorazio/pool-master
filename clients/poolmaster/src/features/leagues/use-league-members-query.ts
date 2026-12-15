@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { listLeagueMembers, type LeagueMembershipDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listLeagueMembersOptions, listLeagueMembersQueryKey } from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+
+/** A league's member roster read: what a join, a leave, a role change or an owner change in the league makes stale. */
+export function leagueMemberReads(leagueId: string) {
+  return [readsOf(listLeagueMembersQueryKey, { path: { id: leagueId } })];
+}
 
 /**
  * A league's member roster, indexed by user (#202): League settings names the commissioners from
@@ -14,12 +19,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useLeagueMembersQuery(leagueId: string) {
   const query = useQuery({
-    queryKey: QueryKeys.leagues.members(leagueId),
-    queryFn: async (): Promise<LeagueMembershipDto[]> => {
-      const response = await listLeagueMembers({ path: { id: leagueId } });
-      return response.data.members;
-    },
-    enabled: Boolean(leagueId),
+    ...readWhenKnown(listLeagueMembersOptions, leagueId ? { path: { id: leagueId } } : null),
+    select: (answer) => answer.members,
     retry: false,
   });
 

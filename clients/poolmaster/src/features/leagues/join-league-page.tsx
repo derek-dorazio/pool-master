@@ -30,10 +30,10 @@ import {
 import { useInvitationPreviewQuery } from './use-invitation-preview-query';
 import { getTeamIconOption, TEAM_ICON_OPTIONS } from '@/features/teams/team-icon-catalog';
 import { TeamAvatar } from '@/features/teams/team-avatar';
-import { QueryKeys } from '@/lib/query-keys';
 import { teamReads } from '@/features/teams/use-league-squads-query';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { leagueListReads } from './use-leagues-query';
 
 export function JoinLeaguePage() {
   const { inviteCode = '' } = useParams<{ inviteCode: string }>();
@@ -139,7 +139,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
     },
     // The viewer joins the invitation's league with a team of their own.
     invalidates: ({ membership }) => [
-      QueryKeys.leagues.list,
+      ...leagueListReads(),
       ...teamReads(membership.leagueId),
     ],
     onError: (error) => {

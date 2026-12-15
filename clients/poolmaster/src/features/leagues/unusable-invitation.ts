@@ -1,9 +1,9 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { InvitationState } from '@poolmaster/shared/domain';
-import type { InvitationPreview } from './invitation-preview';
+import type { InvitationPreviewResponse } from '@/lib/api';
 
 // League and team-owner previews share this generated status union.
-type InvitationPreviewStatus = InvitationPreview['status'];
+type InvitationPreviewStatus = InvitationPreviewResponse['invitation']['status'];
 
 /** Why an invitation can't be used, as a status page's title and one line. */
 export type UnusableInvitation = {

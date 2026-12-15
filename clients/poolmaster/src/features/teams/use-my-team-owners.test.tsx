@@ -3,11 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { QueryKeys } from '@/lib/query-keys';
 import type { SquadDto } from '@/lib/api';
 import { useMyTeamOwners } from './use-my-team-owners';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
+import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
 const createSquadOwnerInvitationMock = vi.fn();
 const replaceSquadOwnerMock = vi.fn();
@@ -93,8 +94,8 @@ describe('useMyTeamOwners', () => {
     expect(result.current.coOwnerEmail).toBe('');
     expect(invalidatedKeys()).toEqual(
       expect.arrayContaining([
-        QueryKeys.leagues.detail('BIGDAWGS'),
-        QueryKeys.leagues.members('league-1'),
+        ...leagueContextReads('BIGDAWGS'),
+        ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
         ...teamOwnerInvitationReads('league-1'),
       ]),
@@ -121,8 +122,8 @@ describe('useMyTeamOwners', () => {
     expect(result.current.replaceEmail).toBe('');
     expect(invalidatedKeys()).toEqual(
       expect.arrayContaining([
-        QueryKeys.leagues.detail('BIGDAWGS'),
-        QueryKeys.leagues.members('league-1'),
+        ...leagueContextReads('BIGDAWGS'),
+        ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
       ]),
     );

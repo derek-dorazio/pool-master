@@ -24,11 +24,11 @@ import {
   rememberRecentLeagueCode,
 } from '@/features/leagues/league-routing';
 import { useTeamOwnerInvitationPreviewQuery } from './use-team-owner-invitation-preview-query';
-import { QueryKeys } from '@/lib/query-keys';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
 
 export function JoinTeamOwnerPage() {
   // Memoised: `child()` returns a new logger on every call, and the effects below depend on it,
@@ -126,7 +126,7 @@ export function JoinTeamOwnerPage() {
     },
     // The invitee joins the invitation's league and its team, and the invitation is accepted.
     invalidates: (invitation) => [
-      QueryKeys.leagues.list,
+      ...leagueListReads(),
       ...teamReads(invitation.leagueId),
       ...teamOwnerInvitationReads(invitation.leagueId),
     ],
