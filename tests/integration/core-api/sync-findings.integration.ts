@@ -1026,12 +1026,13 @@ describe('the failed sync finding (#2092)', () => {
     expect((await failedFindings()).map((row) => [row.syncKind, row.status])).toEqual([['FIELD', ProviderSyncFindingStatus.RESOLVED], ['SCORES', ProviderSyncFindingStatus.OPEN]]);
   });
 
-  it('refuses a failed sync finding with no sync kind, and a finding of another kind with one, as its check constraint says', async () => {
+  it('refuses a failed sync or overdue load finding with no sync kind, and a finding of another kind with one, as its check constraint says', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
     const data = { severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: league.id, providerId: provider.id, firstSeenAt: NOW, lastSeenAt: NOW, statusChangedAt: NOW };
 
     await expect(getPrisma().providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SYNC_FAILED } })).rejects.toThrow(/provider_sync_findings_sync_kind_check/);
     await expect(getPrisma().providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SEASON_MISSING, syncKind: 'FIELD' } })).rejects.toThrow(/provider_sync_findings_sync_kind_check/);
+    await expect(getPrisma().providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE } })).rejects.toThrow(/provider_sync_findings_sync_kind_check/);
   });
 });

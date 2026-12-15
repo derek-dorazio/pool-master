@@ -18799,7 +18799,8 @@
             "type": "string",
             "enum": [
               "BALLDONTLIE",
-              "POOLMASTER"
+              "POOLMASTER",
+              "TEST_DATA"
             ],
             "description": "The provider."
           },
@@ -18940,7 +18941,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "The provider."
               },
@@ -19268,7 +19270,8 @@
                       "type": "string",
                       "enum": [
                         "BALLDONTLIE",
-                        "POOLMASTER"
+                        "POOLMASTER",
+                        "TEST_DATA"
                       ],
                       "description": "The provider."
                     },
@@ -19634,7 +19637,8 @@
                     "type": "string",
                     "enum": [
                       "BALLDONTLIE",
-                      "POOLMASTER"
+                      "POOLMASTER",
+                      "TEST_DATA"
                     ],
                     "description": "The provider."
                   },
@@ -23628,7 +23632,8 @@
             "type": "string",
             "enum": [
               "BALLDONTLIE",
-              "POOLMASTER"
+              "POOLMASTER",
+              "TEST_DATA"
             ],
             "description": "The provider whose code it is."
           },
@@ -23684,7 +23689,8 @@
                   "type": "string",
                   "enum": [
                     "BALLDONTLIE",
-                    "POOLMASTER"
+                    "POOLMASTER",
+                    "TEST_DATA"
                   ],
                   "description": "The provider whose code it is."
                 },
@@ -23758,7 +23764,8 @@
                         "type": "string",
                         "enum": [
                           "BALLDONTLIE",
-                          "POOLMASTER"
+                          "POOLMASTER",
+                          "TEST_DATA"
                         ],
                         "description": "The provider whose code it is."
                       },
@@ -23813,7 +23820,8 @@
             "type": "string",
             "enum": [
               "BALLDONTLIE",
-              "POOLMASTER"
+              "POOLMASTER",
+              "TEST_DATA"
             ],
             "description": "The provider whose code it is."
           },
@@ -23873,7 +23881,8 @@
                   "type": "string",
                   "enum": [
                     "BALLDONTLIE",
-                    "POOLMASTER"
+                    "POOLMASTER",
+                    "TEST_DATA"
                   ],
                   "description": "The provider whose code it is."
                 },
@@ -23947,7 +23956,8 @@
                   "type": "string",
                   "enum": [
                     "BALLDONTLIE",
-                    "POOLMASTER"
+                    "POOLMASTER",
+                    "TEST_DATA"
                   ],
                   "description": "The provider whose code it is."
                 },
@@ -24011,7 +24021,8 @@
                         "type": "string",
                         "enum": [
                           "BALLDONTLIE",
-                          "POOLMASTER"
+                          "POOLMASTER",
+                          "TEST_DATA"
                         ],
                         "description": "The provider whose code it is."
                       },
@@ -24105,7 +24116,8 @@
                         "type": "string",
                         "enum": [
                           "BALLDONTLIE",
-                          "POOLMASTER"
+                          "POOLMASTER",
+                          "TEST_DATA"
                         ],
                         "description": "The provider whose code it is."
                       },
@@ -24169,7 +24181,8 @@
                               "type": "string",
                               "enum": [
                                 "BALLDONTLIE",
-                                "POOLMASTER"
+                                "POOLMASTER",
+                                "TEST_DATA"
                               ],
                               "description": "The provider whose code it is."
                             },
@@ -26140,6 +26153,60 @@
         ],
         "additionalProperties": false,
         "description": "The Season a root admin added (#1995)."
+      },
+      "ProviderIdentityMappingsResponse": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "object",
+            "properties": {
+              "slots": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Slot definition mapping rows added."
+              },
+              "positions": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Position mapping rows added."
+              },
+              "conferences": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Conference mapping rows added."
+              },
+              "divisions": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Division mapping rows added."
+              },
+              "seedGroups": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Seed group mapping rows added."
+              }
+            },
+            "required": [
+              "slots",
+              "positions",
+              "conferences",
+              "divisions",
+              "seedGroups"
+            ],
+            "additionalProperties": false,
+            "description": "How many provider mapping rows of each kind the call added. A definition that already had its row adds none, so a second call answers zeros."
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "additionalProperties": false,
+        "description": "What writing a league's identity mapping rows added."
       },
       "SportLeagueSeasonSlotResponse": {
         "type": "object",
@@ -28504,7 +28571,8 @@
             "type": "string",
             "enum": [
               "BALLDONTLIE",
-              "POOLMASTER"
+              "POOLMASTER",
+              "TEST_DATA"
             ],
             "description": "The provider that has this id for the event."
           },
@@ -28818,7 +28886,8 @@
                   "type": "string",
                   "enum": [
                     "BALLDONTLIE",
-                    "POOLMASTER"
+                    "POOLMASTER",
+                    "TEST_DATA"
                   ],
                   "description": "The provider that has this id for the event."
                 },
@@ -30491,7 +30560,8 @@
                         "type": "string",
                         "enum": [
                           "BALLDONTLIE",
-                          "POOLMASTER"
+                          "POOLMASTER",
+                          "TEST_DATA"
                         ],
                         "description": "The provider that has this id for the event."
                       },
@@ -32113,7 +32183,8 @@
                       "type": "string",
                       "enum": [
                         "BALLDONTLIE",
-                        "POOLMASTER"
+                        "POOLMASTER",
+                        "TEST_DATA"
                       ],
                       "description": "The provider that has this id for the event."
                     },
@@ -77072,6 +77143,7 @@
               "NEXT_SEASON_MISSING",
               "FEED_DISAGREES_WITH_OVERRIDE",
               "ADMIN_FILL_REPLACED",
+              "PROVIDER_LOAD_OVERDUE",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -77524,6 +77596,7 @@
               "enum": [
                 "MAP_PARTICIPANT",
                 "LINK_SLOT",
+                "WRITE_IDENTITY_MAPPINGS",
                 "COMPLETE_SLOT",
                 "RERUN_RATINGS",
                 "RESETTLE",
@@ -77797,6 +77870,7 @@
                     "NEXT_SEASON_MISSING",
                     "FEED_DISAGREES_WITH_OVERRIDE",
                     "ADMIN_FILL_REPLACED",
+                    "PROVIDER_LOAD_OVERDUE",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -78249,6 +78323,7 @@
                     "enum": [
                       "MAP_PARTICIPANT",
                       "LINK_SLOT",
+                      "WRITE_IDENTITY_MAPPINGS",
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
                       "RESETTLE",
@@ -78375,6 +78450,7 @@
                   "NEXT_SEASON_MISSING",
                   "FEED_DISAGREES_WITH_OVERRIDE",
                   "ADMIN_FILL_REPLACED",
+                  "PROVIDER_LOAD_OVERDUE",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -78827,6 +78903,7 @@
                   "enum": [
                     "MAP_PARTICIPANT",
                     "LINK_SLOT",
+                    "WRITE_IDENTITY_MAPPINGS",
                     "COMPLETE_SLOT",
                     "RERUN_RATINGS",
                     "RESETTLE",
@@ -79211,6 +79288,7 @@
                     "NEXT_SEASON_MISSING",
                     "FEED_DISAGREES_WITH_OVERRIDE",
                     "ADMIN_FILL_REPLACED",
+                    "PROVIDER_LOAD_OVERDUE",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -79663,6 +79741,7 @@
                     "enum": [
                       "MAP_PARTICIPANT",
                       "LINK_SLOT",
+                      "WRITE_IDENTITY_MAPPINGS",
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
                       "RESETTLE",
@@ -79895,6 +79974,7 @@
                         "NEXT_SEASON_MISSING",
                         "FEED_DISAGREES_WITH_OVERRIDE",
                         "ADMIN_FILL_REPLACED",
+                        "PROVIDER_LOAD_OVERDUE",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -80347,6 +80427,7 @@
                         "enum": [
                           "MAP_PARTICIPANT",
                           "LINK_SLOT",
+                          "WRITE_IDENTITY_MAPPINGS",
                           "COMPLETE_SLOT",
                           "RERUN_RATINGS",
                           "RESETTLE",
@@ -103425,6 +103506,38 @@
             "maximum": 720,
             "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
           },
+          "loadExpectations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "syncKind": {
+                  "type": "string",
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES"
+                  ],
+                  "description": "The sync kind whose loads are expected."
+                },
+                "expectedGapMinutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 43200,
+                  "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                }
+              },
+              "required": [
+                "syncKind",
+                "expectedGapMinutes"
+              ],
+              "additionalProperties": false,
+              "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+            },
+            "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+          },
           "isEnabled": {
             "type": "boolean",
             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -103439,6 +103552,7 @@
           "quietAfterMinutes",
           "typicalGameMinutes",
           "statCorrectionHours",
+          "loadExpectations",
           "isEnabled"
         ],
         "additionalProperties": false,
@@ -103456,7 +103570,8 @@
             "type": "string",
             "enum": [
               "BALLDONTLIE",
-              "POOLMASTER"
+              "POOLMASTER",
+              "TEST_DATA"
             ],
             "description": "Which provider the row is; it picks the adapter."
           },
@@ -103522,6 +103637,10 @@
           "hasPlayerStats": {
             "type": "boolean",
             "description": "Whether the provider plan includes player box scores."
+          },
+          "namesOurKeys": {
+            "type": "boolean",
+            "description": "Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions."
           },
           "isEnabled": {
             "type": "boolean",
@@ -103590,6 +103709,38 @@
                   "maximum": 720,
                   "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                 },
+                "loadExpectations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "syncKind": {
+                        "type": "string",
+                        "enum": [
+                          "EVENTS",
+                          "FIELD",
+                          "SCORES",
+                          "ROSTER",
+                          "BOX_SCORES"
+                        ],
+                        "description": "The sync kind whose loads are expected."
+                      },
+                      "expectedGapMinutes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 43200,
+                        "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                      }
+                    },
+                    "required": [
+                      "syncKind",
+                      "expectedGapMinutes"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                  },
+                  "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                },
                 "isEnabled": {
                   "type": "boolean",
                   "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -103604,6 +103755,7 @@
                 "quietAfterMinutes",
                 "typicalGameMinutes",
                 "statCorrectionHours",
+                "loadExpectations",
                 "isEnabled"
               ],
               "additionalProperties": false,
@@ -103621,6 +103773,7 @@
           "webhooksEnabled",
           "webhookSecretSet",
           "hasPlayerStats",
+          "namesOurKeys",
           "isEnabled",
           "leagues"
         ],
@@ -103713,7 +103866,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "Which provider the row is; it picks the adapter."
               },
@@ -103779,6 +103933,10 @@
               "hasPlayerStats": {
                 "type": "boolean",
                 "description": "Whether the provider plan includes player box scores."
+              },
+              "namesOurKeys": {
+                "type": "boolean",
+                "description": "Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions."
               },
               "isEnabled": {
                 "type": "boolean",
@@ -103847,6 +104005,38 @@
                       "maximum": 720,
                       "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                     },
+                    "loadExpectations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "syncKind": {
+                            "type": "string",
+                            "enum": [
+                              "EVENTS",
+                              "FIELD",
+                              "SCORES",
+                              "ROSTER",
+                              "BOX_SCORES"
+                            ],
+                            "description": "The sync kind whose loads are expected."
+                          },
+                          "expectedGapMinutes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 43200,
+                            "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                          }
+                        },
+                        "required": [
+                          "syncKind",
+                          "expectedGapMinutes"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                      },
+                      "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -103861,6 +104051,7 @@
                     "quietAfterMinutes",
                     "typicalGameMinutes",
                     "statCorrectionHours",
+                    "loadExpectations",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -103878,6 +104069,7 @@
               "webhooksEnabled",
               "webhookSecretSet",
               "hasPlayerStats",
+              "namesOurKeys",
               "isEnabled",
               "leagues"
             ],
@@ -103959,7 +104151,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "Which provider the row is; it picks the adapter."
               },
@@ -104025,6 +104218,10 @@
               "hasPlayerStats": {
                 "type": "boolean",
                 "description": "Whether the provider plan includes player box scores."
+              },
+              "namesOurKeys": {
+                "type": "boolean",
+                "description": "Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions."
               },
               "isEnabled": {
                 "type": "boolean",
@@ -104093,6 +104290,38 @@
                       "maximum": 720,
                       "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                     },
+                    "loadExpectations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "syncKind": {
+                            "type": "string",
+                            "enum": [
+                              "EVENTS",
+                              "FIELD",
+                              "SCORES",
+                              "ROSTER",
+                              "BOX_SCORES"
+                            ],
+                            "description": "The sync kind whose loads are expected."
+                          },
+                          "expectedGapMinutes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 43200,
+                            "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                          }
+                        },
+                        "required": [
+                          "syncKind",
+                          "expectedGapMinutes"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                      },
+                      "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -104107,6 +104336,7 @@
                     "quietAfterMinutes",
                     "typicalGameMinutes",
                     "statCorrectionHours",
+                    "loadExpectations",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -104124,6 +104354,7 @@
               "webhooksEnabled",
               "webhookSecretSet",
               "hasPlayerStats",
+              "namesOurKeys",
               "isEnabled",
               "leagues"
             ],
@@ -104154,6 +104385,39 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 720
+          },
+          "loadExpectations": {
+            "description": "The league's expected gaps between loads, replacing the ones it has as one set; an empty list removes them all. 422 PROVIDER_TAKES_NO_DOCUMENTS for a league of a provider the API calls over the network.",
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "syncKind": {
+                  "type": "string",
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES"
+                  ],
+                  "description": "The sync kind whose loads are expected."
+                },
+                "expectedGapMinutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 43200,
+                  "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                }
+              },
+              "required": [
+                "syncKind",
+                "expectedGapMinutes"
+              ],
+              "additionalProperties": false,
+              "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+            }
           },
           "isEnabled": {
             "type": "boolean"
@@ -104291,6 +104555,38 @@
                 "maximum": 720,
                 "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
               },
+              "loadExpectations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "syncKind": {
+                      "type": "string",
+                      "enum": [
+                        "EVENTS",
+                        "FIELD",
+                        "SCORES",
+                        "ROSTER",
+                        "BOX_SCORES"
+                      ],
+                      "description": "The sync kind whose loads are expected."
+                    },
+                    "expectedGapMinutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 43200,
+                      "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                    }
+                  },
+                  "required": [
+                    "syncKind",
+                    "expectedGapMinutes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                },
+                "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+              },
               "isEnabled": {
                 "type": "boolean",
                 "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -104305,6 +104601,7 @@
               "quietAfterMinutes",
               "typicalGameMinutes",
               "statCorrectionHours",
+              "loadExpectations",
               "isEnabled"
             ],
             "additionalProperties": false,
@@ -104316,6 +104613,21 @@
         ],
         "additionalProperties": false,
         "description": "A provider league as saved."
+      },
+      "ProviderCreatedResponse": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Provider row (ProviderSettingsDto.id)."
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "additionalProperties": false,
+        "description": "The provider row a create answered: the one made, or the one that was already there."
       },
       "ProviderSettingRangesDto": {
         "type": "object",
@@ -104411,13 +104723,37 @@
             ],
             "additionalProperties": false,
             "description": "A provider league's statCorrectionHours."
+          },
+          "loadGapMinutes": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The smallest value the API takes."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The largest value the API takes."
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes)."
           }
         },
         "required": [
           "requestsPerMinute",
           "pollMinutes",
           "leagueMinutes",
-          "statCorrectionHours"
+          "statCorrectionHours",
+          "loadGapMinutes"
         ],
         "additionalProperties": false,
         "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."
@@ -104513,7 +104849,8 @@
                       "type": "string",
                       "enum": [
                         "BALLDONTLIE",
-                        "POOLMASTER"
+                        "POOLMASTER",
+                        "TEST_DATA"
                       ],
                       "description": "Which provider the row is; it picks the adapter."
                     },
@@ -104579,6 +104916,10 @@
                     "hasPlayerStats": {
                       "type": "boolean",
                       "description": "Whether the provider plan includes player box scores."
+                    },
+                    "namesOurKeys": {
+                      "type": "boolean",
+                      "description": "Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions."
                     },
                     "isEnabled": {
                       "type": "boolean",
@@ -104647,6 +104988,38 @@
                             "maximum": 720,
                             "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                           },
+                          "loadExpectations": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "syncKind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EVENTS",
+                                    "FIELD",
+                                    "SCORES",
+                                    "ROSTER",
+                                    "BOX_SCORES"
+                                  ],
+                                  "description": "The sync kind whose loads are expected."
+                                },
+                                "expectedGapMinutes": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 43200,
+                                  "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                                }
+                              },
+                              "required": [
+                                "syncKind",
+                                "expectedGapMinutes"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                            },
+                            "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                          },
                           "isEnabled": {
                             "type": "boolean",
                             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -104661,6 +105034,7 @@
                           "quietAfterMinutes",
                           "typicalGameMinutes",
                           "statCorrectionHours",
+                          "loadExpectations",
                           "isEnabled"
                         ],
                         "additionalProperties": false,
@@ -104678,6 +105052,7 @@
                     "webhooksEnabled",
                     "webhookSecretSet",
                     "hasPlayerStats",
+                    "namesOurKeys",
                     "isEnabled",
                     "leagues"
                   ],
@@ -104795,13 +105170,37 @@
                 ],
                 "additionalProperties": false,
                 "description": "A provider league's statCorrectionHours."
+              },
+              "loadGapMinutes": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The smallest value the API takes."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The largest value the API takes."
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes)."
               }
             },
             "required": [
               "requestsPerMinute",
               "pollMinutes",
               "leagueMinutes",
-              "statCorrectionHours"
+              "statCorrectionHours",
+              "loadGapMinutes"
             ],
             "additionalProperties": false,
             "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."
@@ -110174,6 +110573,7 @@
                           "NEXT_SEASON_MISSING",
                           "FEED_DISAGREES_WITH_OVERRIDE",
                           "ADMIN_FILL_REPLACED",
+                          "PROVIDER_LOAD_OVERDUE",
                           "PERIOD_SCORES_DISAGREE",
                           "CUP_CHANGED_AFTER_CROWNING",
                           "CUP_WAITING_ON_CONTEST",
@@ -110397,6 +110797,7 @@
                                 "NEXT_SEASON_MISSING",
                                 "FEED_DISAGREES_WITH_OVERRIDE",
                                 "ADMIN_FILL_REPLACED",
+                                "PROVIDER_LOAD_OVERDUE",
                                 "PERIOD_SCORES_DISAGREE",
                                 "CUP_CHANGED_AFTER_CROWNING",
                                 "CUP_WAITING_ON_CONTEST",
@@ -110914,7 +111315,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "The provider the document is loaded for."
               },
@@ -111546,7 +111948,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "The provider the document is loaded for."
               },
@@ -112567,7 +112970,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "The provider the document is loaded for."
               },
@@ -112975,7 +113379,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "The provider the document is loaded for."
               },
@@ -113047,7 +113452,8 @@
                             "type": "string",
                             "enum": [
                               "BALLDONTLIE",
-                              "POOLMASTER"
+                              "POOLMASTER",
+                              "TEST_DATA"
                             ]
                           },
                           "externalId": {
@@ -113105,7 +113511,8 @@
                 "type": "string",
                 "enum": [
                   "BALLDONTLIE",
-                  "POOLMASTER"
+                  "POOLMASTER",
+                  "TEST_DATA"
                 ],
                 "description": "The provider the document is loaded for."
               },
@@ -131217,6 +131624,96 @@
         }
       }
     },
+    "/api/v1/sport-leagues/{sportLeagueId}/provider-identity-mappings": {
+      "post": {
+        "operationId": "writeSportLeagueProviderIdentityMappings",
+        "summary": "Write a league's identity mapping rows",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none at the provider league it syncs from. Each row's provider value is the definition's own key or code, which is how that provider's documents name it. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED, DIVISION_UNMAPPED and SEED_GROUP_UNMAPPED findings about the values now mapped; those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "What writing a league's identity mapping rows added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderIdentityMappingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/provider-ids": {
       "post": {
         "operationId": "addSportLeagueSeasonProviderId",
@@ -134453,7 +134950,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. loadExpectations, when given, replaces the league's expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind's newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -134535,6 +135032,75 @@
             }
           },
           "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingestion/provider-settings/test-data": {
+      "post": {
+        "operationId": "createTestDataProvider",
+        "summary": "Make the test data provider",
+        "tags": [
+          "Ingestion"
+        ],
+        "description": "Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. The provider is never called over the network, syncs when a document is loaded, and names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes. The task that takes the request serves it at once, and every other task within a minute. Its leagues are added with createProviderLeague. 403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "The provider row a create answered: the one made, or the one that was already there.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderCreatedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

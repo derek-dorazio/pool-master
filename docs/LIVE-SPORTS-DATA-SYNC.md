@@ -244,6 +244,70 @@ answer would. And a read with **no** document for its scope is not an empty answ
 A stored document is validated again when it is read, and one stored in an older shape version
 fails its read naming the document, so it is loaded again in the current shape.
 
+**The values a document names things by.** `Provider.namesOurKeys` says whether a provider names a
+league's slot definitions, positions, conferences, divisions and seed groups by our own keys and
+codes. The provider of loaded documents does; a licensed feed names its own, whichever way its
+syncs start. For a provider that does, the mapping rows are written from the league's definitions:
+`POST /api/v1/sport-leagues/{sportLeagueId}/provider-identity-mappings`
+(`writeSportLeagueProviderIdentityMappings`, root admin) writes, at the provider mapping the league
+syncs from, the row of each definition that has none, whose provider value is the definition's own
+key or code (a slot's row is a `PROVIDER_CODE` place holding its key), and answers how many rows of
+each kind it added. It only adds what is missing, so a second call answers zeros, and it is run
+again whenever a definition is added. The same write resolves the open `SLOT_VALUE_UNMAPPED`,
+`CONFERENCE_UNMAPPED`, `DIVISION_UNMAPPED` and `SEED_GROUP_UNMAPPED` findings about the values now
+mapped, and those findings offer it as their action (`WRITE_IDENTITY_MAPPINGS`) for such a
+provider. 422 `SPORT_LEAGUE_NOT_SYNCED` for a league that syncs from no provider, 422
+`PROVIDER_NAMES_ITS_OWN_VALUES` for a league syncing from a provider that names its own. The rows
+go through `ProviderDefinitionMappingRepository`, the one writer of those tables outside
+migrations. A seed group's row is unique per provider mapping and value, so two competitions of one
+league that share a group code get one row. Scored formats and session types are not written by
+this action.
+
+**Setting up a league that syncs from loaded documents.** Each step is a root admin's call to the
+API; nothing is written to the database directly.
+
+| Step | Call |
+|---|---|
+| The provider league | `createProviderLeague` |
+| Turn the sport league's sync on with it | `updateSportLeague` with `syncProviderLeagueId` |
+| Each Season's id at the provider | `addSportLeagueSeasonProviderId` |
+| The mapping rows of its slot definitions, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings`, again after a definition is added |
+| The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` |
+| Its events, fields and scores | `loadProviderDocument`, an `EVENTS` document first |
+
+**Expected gaps and an overdue load.** A provider league may hold an expected gap between loads
+for a sync kind (`ProviderLeagueDto.loadExpectations`, 1 minute to 30 days,
+`settingRanges.loadGapMinutes`), saved with the league's other settings as one set that replaces
+the last (`updateProviderLeague`; 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider's
+league). The provider's findings check (`ProviderFindingsCheck.checkOverdueLoads`) raises a
+`PROVIDER_LOAD_OVERDUE` warning for a league and sync kind when the league has a Game in play and
+no document of that kind has been loaded for the gap, counted from when play got under way or from
+the last load when that is later. A load of the kind resolves the finding in the same write, and
+the check resolves it when the league is no longer in play or the gap is removed. A league with no
+expected gap is never overdue. Play is under way from its Games' start times, so a Game with no
+start time does not count, as for the quiet live scores finding.
+
+**The test data provider.** `ProviderCode.TEST_DATA` is a second provider of loaded documents, for
+made-up data: the same adapter, started on load, naming our keys. No migration seeds it. A root
+admin makes its row with `POST /api/v1/ingestion/provider-settings/test-data`
+(`createTestDataProvider`), which takes no body, makes the row once and answers its id however
+often it is called. Whether an environment allows test data is `allowsTestData`
+(`core/config.ts`), one answer for each named environment: development, test, CI and QA do, staging
+and production do not, and the environment variable is required, so a deployed task with it unset
+does not start. Where test data is not allowed, making the row, loading a document for the
+provider and creating a test slot each answer 403 `TEST_DATA_NOT_ALLOWED` and write nothing.
+
+**Provider rows that change while a task runs.** The registry holds exactly the adapters of the
+enabled Provider rows the task holds, built in one place (`registerConfiguredProviders`): as the
+task starts, and again each time the rows change (the minute's read, a save the task took, a
+re-read after a miss). A provider made or switched on is served without a restart, and one switched
+off stops being answered. A request that names a provider or a provider league reads the rows once
+more before it answers that it is unknown (`lookingAgain`): a load, and a sync being turned on.
+The job runner does the same for a job that names a provider before its handler runs
+(`providerRowsHeld`, which reads nothing for a row the task already holds), so a job queued on one
+task for a provider just made there runs on another task that has not read the row yet. The sync
+tick reads the registry as it stands and skips a provider it does not hold until its next tick.
+
 ### Rate limit and retries
 
 Every provider request goes through one `ProviderCallPolicy` per provider

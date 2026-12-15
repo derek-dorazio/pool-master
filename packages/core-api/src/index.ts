@@ -106,6 +106,9 @@ export function buildApp(options: BuildAppOptions = {}) {
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
     handlers: jobHandlers,
+    // A job for a provider another task made seconds ago: the rows are read once more before it
+    // runs, and the provider wiring registers its adapter from them (#3282). A held row reads nothing.
+    providerRowsHeld: (providerId) => providerSettings.holdingProvider(providerId),
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,
   });

@@ -393,6 +393,7 @@ function toBackgroundJob(row: BackgroundJobRow, startedBy?: StartedByRow | null)
     lastError: row.lastError ?? undefined,
     sportLeagueId: row.sportLeagueId ?? undefined,
     sportEventId: row.sportEventId ?? undefined,
+    providerId: row.providerId ?? undefined,
     result: (row.result ?? undefined) as BackgroundJobResult | undefined,
     trigger: row.trigger,
     startedBy: startedBy ?? undefined,

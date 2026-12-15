@@ -109,7 +109,7 @@ export function periodsThatDiffer(a: readonly SidePeriodScore[], b: readonly Sid
  * less putting a replaced fill's value back where the override's fact is one an admin may only
  * fill in, since the feed now states it.
  */
-export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'adminOverride'>): ProviderSyncFindingAction[] {
+export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider' | 'adminOverride'>): ProviderSyncFindingAction[] {
   const actions = providerSyncFindingActions(finding);
   if (finding.adminOverride === null || ADMIN_OVERRIDE_FACT_POLICIES[finding.adminOverride.fact].policy === AdminOverridePolicy.CORRECT) return actions;
   return actions.filter((action) => action !== ProviderSyncFindingAction.PUT_VALUE_BACK);

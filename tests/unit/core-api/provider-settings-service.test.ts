@@ -1,4 +1,4 @@
-import { ProviderCode, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
@@ -12,6 +12,13 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
   return {
     findAll: () => Promise.resolve(rows),
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
+    createIfMissing: (provider) => {
+      const existing = rows.find((row) => row.code === provider.code);
+      if (existing !== undefined) return Promise.resolve(existing);
+      const made: ProviderSettings = { ...provider, id: `provider-${provider.code}`, connection: null, webhooksEnabled: false, hasPlayerStats: false, isEnabled: true, leagues: [] };
+      rows = [...rows, made];
+      return Promise.resolve(made);
+    },
     findIdsByCodes: (codes) => Promise.resolve(new Map(rows.filter((row) => codes.includes(row.code)).map((row) => [row.code, row.id]))),
     update: (id, updates) => {
       const row = rows.find((each) => each.id === id);
@@ -25,7 +32,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       const row = rows.find((each) => each.id === providerId);
       if (row === undefined) return Promise.reject(new Error('The service reads the provider before it adds a league'));
       if (row.leagues.some((each) => each.code === league.code)) return Promise.resolve('CODE_TAKEN' as const);
-      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, isEnabled: true };
+      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true };
       rows = rows.map((each) => (each.id === providerId ? { ...each, leagues: [...each.leagues, saved] } : each));
       return Promise.resolve(saved);
     },
@@ -33,20 +40,20 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       const row = rows.find((each) => each.id === providerId);
       const league = row?.leagues.find((each) => each.id === leagueId);
       if (row === undefined || league === undefined) return Promise.resolve(null);
-      const saved = { ...league, ...updates };
+      const saved: ProviderLeagueSettings = { ...league, ...updates };
       rows = rows.map((each) => (each.id === providerId ? { ...each, leagues: each.leagues.map((one) => (one.id === leagueId ? saved : one)) } : each));
       return Promise.resolve(saved);
     },
   };
 }
 
-async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })] }: { secret?: string; rows?: ProviderSettings[] } = {}) {
+async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })], allowsTestData = true }: { secret?: string; rows?: ProviderSettings[]; allowsTestData?: boolean } = {}) {
   const repository = rowsRepository(rows);
   const store = new ProviderSettingsStore(repository);
   await store.load();
   const logger = fakeLogger();
   const webhooks = new ProviderWebhookSwitch(store, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
-  return { service: new ProviderSettingsService({ repository, store, webhooks, logger }), store, logger };
+  return { service: new ProviderSettingsService({ repository, store, webhooks, allowsTestData, logger }), store, logger, repository };
 }
 
 const PROVIDER_ID = balldontlieTestProvider().id;
@@ -101,6 +108,36 @@ describe('ProviderSettingsService (#1997)', () => {
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
+  describe('a provider league\'s expected gaps between loads (#3282)', () => {
+    const TOUR = { ...BALLDONTLIE_TEST_LEAGUES[0], id: '00000000-0000-4000-8000-00000000aa01', providerId: poolmasterTestProvider().id, code: 'tour' };
+    const EXPECTATIONS = [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }];
+
+    it('saves them on a league of a provider whose reads return loaded documents, and this task holds them at once', async () => {
+      const { service, store } = await setup({ rows: [poolmasterTestProvider({ leagues: [TOUR] })] });
+
+      const saved = await service.updateLeague(TOUR.providerId, TOUR.id, { loadExpectations: EXPECTATIONS });
+
+      expect(saved.loadExpectations).toEqual(EXPECTATIONS);
+      expect(store.findLeague(TOUR.id)?.league.loadExpectations).toEqual(EXPECTATIONS);
+    });
+
+    it('refuses them with 422 PROVIDER_TAKES_NO_DOCUMENTS on a league of a provider the API calls, naming the provider and saving nothing', async () => {
+      const { service, store } = await setup();
+      const mlb = BALLDONTLIE_TEST_LEAGUES.find((league) => league.code === 'mlb');
+
+      await expect(service.updateLeague(PROVIDER_ID, mlb?.id ?? '', { typicalGameMinutes: 200, loadExpectations: EXPECTATIONS }))
+        .rejects.toMatchObject({ code: 'PROVIDER_TAKES_NO_DOCUMENTS', statusCode: 422, message: 'BALLDONTLIE is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.' });
+      expect(store.findLeague(mlb?.id ?? '')?.league).toMatchObject({ typicalGameMinutes: mlb?.typicalGameMinutes, loadExpectations: [] });
+    });
+
+    it('takes an empty list for any league: there is nothing to refuse in having no expectation', async () => {
+      const { service } = await setup();
+      const mlb = BALLDONTLIE_TEST_LEAGUES.find((league) => league.code === 'mlb');
+
+      await expect(service.updateLeague(PROVIDER_ID, mlb?.id ?? '', { loadExpectations: [] })).resolves.toMatchObject({ loadExpectations: [] });
+    });
+  });
+
   describe('a provider that is never called (#3282)', () => {
     const POOLMASTER_ID = poolmasterTestProvider().id;
     const NEW_LEAGUE = { code: 'tour', name: 'Harbor Tour', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 };
@@ -148,6 +185,38 @@ describe('ProviderSettingsService (#1997)', () => {
       const { service } = await setup({ rows: [poolmasterTestProvider()] });
 
       await expect(service.createLeague('00000000-0000-4000-8000-000000000000', NEW_LEAGUE)).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+    });
+  });
+
+  describe('the test data provider (#3282)', () => {
+    it('makes the TEST_DATA row where there is none, answers its id, and this task holds it at once as a provider that names our keys and syncs on load', async () => {
+      const { service, store } = await setup();
+
+      const made = await service.createTestDataProvider();
+
+      const held = store.byCode(ProviderCode.TEST_DATA);
+      expect(made).toEqual({ providerId: held?.id });
+      expect(held).toMatchObject({ code: ProviderCode.TEST_DATA, namesOurKeys: true, syncStart: ProviderSyncStart.ON_LOAD, isEnabled: true });
+    });
+
+    it('[run-twice] answers the same row the second time and holds one TEST_DATA provider', async () => {
+      const { service, store } = await setup();
+      const first = await service.createTestDataProvider();
+
+      const second = await service.createTestDataProvider();
+
+      expect(second).toEqual(first);
+      expect(store.all().filter((provider) => provider.code === ProviderCode.TEST_DATA)).toHaveLength(1);
+    });
+
+    it('refuses with 403 TEST_DATA_NOT_ALLOWED where the environment allows no test data, writes no row and logs the refusal', async () => {
+      const { service, store, repository, logger } = await setup({ allowsTestData: false });
+
+      await expect(service.createTestDataProvider()).rejects.toMatchObject({ code: 'TEST_DATA_NOT_ALLOWED', statusCode: 403 });
+
+      expect(store.byCode(ProviderCode.TEST_DATA)).toBeUndefined();
+      expect((await repository.findAll()).map((row) => row.code)).not.toContain(ProviderCode.TEST_DATA);
+      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providerSettings.testDataRefused' }), expect.any(String));
     });
   });
 });

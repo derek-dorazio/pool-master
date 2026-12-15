@@ -3,7 +3,7 @@ import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingesti
 import {
   buildProvidersFromRows,
   registerConfiguredProviders,
-  type ProviderRows,
+  type RefreshedProviderRows,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import type { ProviderSettings } from '../../../packages/shared/domain';
 import { providerByCode } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
@@ -14,12 +14,40 @@ import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 /** A local run. `NODE_ENV` is what a bundler or Jest might set; it must not matter. */
 const LOCAL = { POOLMASTER_ENVIRONMENT: 'development' } as const;
 
-function rowsOf(providers: readonly ProviderSettings[]): ProviderRows {
+/** Rows that never change: no listener is ever told, and a missed provider reads nothing again. */
+function rowsOf(providers: readonly ProviderSettings[]): RefreshedProviderRows {
   return {
     all: () => providers,
     byCode: (code) => providerByCode(providers, code),
     enabledLeagues: (code) => providerByCode(providers, code)?.leagues.filter((league) => league.isEnabled) ?? [],
     lookingAgain: lookingOnce,
+    onRowsChanged: () => undefined,
+    rereadAfterMissedProvider: () => undefined,
+  };
+}
+
+/** Rows a test changes while the "task" runs: `change` holds new rows and tells the listener, as the store does after a read. */
+function changingRows(initial: readonly ProviderSettings[]) {
+  let held = initial;
+  let listener: (() => void) | undefined;
+  const reread = jest.fn();
+  const rows: RefreshedProviderRows = {
+    all: () => held,
+    byCode: (code) => providerByCode(held, code),
+    enabledLeagues: (code) => providerByCode(held, code)?.leagues.filter((league) => league.isEnabled) ?? [],
+    lookingAgain: lookingOnce,
+    onRowsChanged: (told) => {
+      listener = told;
+    },
+    rereadAfterMissedProvider: reread,
+  };
+  return {
+    rows,
+    reread,
+    change: (next: readonly ProviderSettings[]) => {
+      held = next;
+      listener?.();
+    },
   };
 }
 
@@ -155,6 +183,145 @@ describe('provider bindings', () => {
       registerConfiguredProviders(registry, rowsOf([balldontlieTestProvider({ isEnabled: false }), poolmasterTestProvider()]), NO_DOCUMENTS, { NODE_ENV: 'production', POOLMASTER_ENVIRONMENT: 'qa' });
 
       expect(registry.all().map((provider) => provider.providerCode)).toEqual([ProviderCode.POOLMASTER]);
+    });
+  });
+
+  describe('provider rows that change while the task runs (#3282)', () => {
+    it('runs a provider whose row is made after the start, with no restart', () => {
+      const registry = new ProviderRegistry();
+      const { rows, change } = changingRows([balldontlieTestProvider()]);
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' });
+      expect(registry.byCode(ProviderCode.POOLMASTER)).toBeNull();
+
+      change([balldontlieTestProvider(), poolmasterTestProvider()]);
+
+      expect(registry.byCode(ProviderCode.POOLMASTER)?.providerId).toBe('poolmaster');
+    });
+
+    it('keeps the adapter a provider already has when the rows change around it, rather than building a second', () => {
+      const registry = new ProviderRegistry();
+      const { rows, change } = changingRows([balldontlieTestProvider()]);
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' });
+      const running = registry.byCode(ProviderCode.BALLDONTLIE);
+
+      change([balldontlieTestProvider(), poolmasterTestProvider()]);
+
+      expect(registry.byCode(ProviderCode.BALLDONTLIE)).toBe(running);
+    });
+
+    it('stops answering a provider whose row is switched off, by its code and by its feed id, and leaves the others running', () => {
+      const registry = new ProviderRegistry();
+      const { rows, change } = changingRows([balldontlieTestProvider(), poolmasterTestProvider()]);
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' });
+
+      change([balldontlieTestProvider(), poolmasterTestProvider({ isEnabled: false })]);
+
+      expect(registry.byCode(ProviderCode.POOLMASTER)).toBeNull();
+      expect(registry.bySourceId('poolmaster')).toBeNull();
+      expect(registry.all().map((provider) => provider.providerCode)).toEqual([ProviderCode.BALLDONTLIE]);
+    });
+
+    it('builds a provider afresh when its row is switched off and then on again', () => {
+      const registry = new ProviderRegistry();
+      const { rows, change } = changingRows([poolmasterTestProvider()]);
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, LOCAL);
+      const first = registry.byCode(ProviderCode.POOLMASTER);
+
+      change([poolmasterTestProvider({ isEnabled: false })]);
+      change([poolmasterTestProvider()]);
+
+      const second = registry.byCode(ProviderCode.POOLMASTER);
+      expect(second).not.toBeNull();
+      expect(second).not.toBe(first);
+    });
+
+    it('logs a late provider that cannot be built with its code and keeps the task and its other providers running', () => {
+      const logger = fakeLogger();
+      const registry = new ProviderRegistry();
+      const { rows, change } = changingRows([poolmasterTestProvider()]);
+      const failingLate = jest.fn<ReturnType<typeof buildProvidersFromRows>, Parameters<typeof buildProvidersFromRows>>((givenRows, ...rest) => {
+        if (givenRows.all().some((row) => row.code === ProviderCode.BALLDONTLIE)) throw new Error('no adapter for this row');
+        return buildProvidersFromRows(givenRows, ...rest);
+      });
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, LOCAL, logger, failingLate);
+
+      expect(() => change([poolmasterTestProvider(), balldontlieTestProvider()])).not.toThrow();
+
+      expect(registry.all().map((provider) => provider.providerCode)).toEqual([ProviderCode.POOLMASTER]);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'ingestion.providers.lateBuildFailed', providerCodes: [ProviderCode.BALLDONTLIE], error: 'no adapter for this row' }),
+        expect.any(String),
+      );
+    });
+
+    it('does not ask again for a late provider that failed to build until its row is switched off and on', () => {
+      const registry = new ProviderRegistry();
+      const { rows, change } = changingRows([poolmasterTestProvider()]);
+      const factory = jest.fn<ReturnType<typeof buildProvidersFromRows>, Parameters<typeof buildProvidersFromRows>>((givenRows, ...rest) => {
+        if (givenRows.all().some((row) => row.code === ProviderCode.BALLDONTLIE)) throw new Error('no adapter for this row');
+        return buildProvidersFromRows(givenRows, ...rest);
+      });
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, LOCAL, fakeLogger(), factory);
+      change([poolmasterTestProvider(), balldontlieTestProvider()]);
+      const callsAfterFailure = factory.mock.calls.length;
+
+      change([poolmasterTestProvider(), balldontlieTestProvider()]);
+
+      expect(factory.mock.calls.length).toBe(callsAfterFailure);
+    });
+
+    it('still stops the start when a row\'s adapter cannot be built as the task starts', () => {
+      const { rows } = changingRows([poolmasterTestProvider()]);
+
+      expect(() =>
+        registerConfiguredProviders(new ProviderRegistry(), rows, NO_DOCUMENTS, LOCAL, undefined, () => {
+          throw new Error('no adapter for this row');
+        }),
+      ).toThrow('no adapter for this row');
+    });
+
+    it('has the rows read again when a lookup names a provider no row is held for, and answers not running at once', () => {
+      const registry = new ProviderRegistry();
+      const { rows, reread } = changingRows([balldontlieTestProvider()]);
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' });
+
+      expect(registry.byCode(ProviderCode.POOLMASTER)).toBeNull();
+      expect(registry.bySourceId('poolmaster')).toBeNull();
+
+      expect(reread.mock.calls).toEqual([[ProviderCode.POOLMASTER], [ProviderCode.POOLMASTER]]);
+    });
+
+    it('reads nothing again for a provider whose row is held but switched off or missing its key: there is nothing new to learn', () => {
+      const registry = new ProviderRegistry();
+      const { rows, reread } = changingRows([balldontlieTestProvider(), poolmasterTestProvider({ isEnabled: false })]);
+      registerConfiguredProviders(registry, rows, NO_DOCUMENTS, LOCAL);
+
+      expect(registry.byCode(ProviderCode.POOLMASTER)).toBeNull();
+      expect(registry.byCode(ProviderCode.BALLDONTLIE)).toBeNull();
+
+      expect(reread).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the registry', () => {
+    it('answers a feed id no Provider carries with null and tells no one of a miss', () => {
+      const registry = new ProviderRegistry();
+      const missed = jest.fn();
+      registry.onMiss(missed);
+
+      expect(registry.bySourceId('no-such-feed')).toBeNull();
+
+      expect(missed).not.toHaveBeenCalled();
+    });
+
+    it('unregisters a code it does not hold without effect', () => {
+      const registry = new ProviderRegistry();
+      const running = fakeSportDataProvider({ providerId: 'feed-a' });
+      registry.register(running);
+
+      registry.unregister(ProviderCode.POOLMASTER);
+
+      expect(registry.all()).toEqual([running]);
     });
   });
 

@@ -52,6 +52,13 @@ export interface ProviderDocumentGameTarget extends ProviderDocumentEventTarget 
   sportEventRoundMatchGameId: string;
 }
 
+/** When a provider league's newest document of a sync kind was loaded. */
+export interface ProviderDocumentLoadTime {
+  providerLeagueId: string;
+  syncKind: ProviderSyncKind;
+  loadedAt: Date;
+}
+
 export interface ProviderDocumentRepository {
   /** Stores a loaded document as the newest of its scope, with the sync jobs its load starts, in one write. */
   store(write: ProviderDocumentWrite, jobs: readonly BackgroundJobRequest[]): Promise<{ id: string }>;
@@ -64,6 +71,12 @@ export interface ProviderDocumentRepository {
    * - event-scope: the newest document of an event-scoped kind (field, scores, box scores) for the event read id
    */
   findNewest(providerLeagueIds: readonly string[], scope: ProviderDocumentScope): Promise<StoredProviderDocument | null>;
+  /**
+   * When the newest document of each sync kind was loaded for each of these provider leagues
+   * (#3282), whatever Season or event it is for; a league and kind with no document is left out.
+   * One grouped read.
+   */
+  findNewestLoadTimes(providerLeagueIds: readonly string[]): Promise<ProviderDocumentLoadTime[]>;
   /**
    * The Seasons the provider league names `providerSeasonId`, of leagues whose selected provider
    * mapping is to it: what a Season-scoped document's load syncs. Empty when no syncing league has
