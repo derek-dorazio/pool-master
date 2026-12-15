@@ -5,10 +5,9 @@
  * policy is the only retry layer.
  *
  * - Pacing: each task holds itself to `requestsPerMinute / maxTasks`, the provider's limit shared
- *   evenly by the most tasks that run background work at once. The limit is read for each request
- *   from the provider's settings in memory (its Provider row, #1997), so an edit takes effect without
- *   a restart and no request waits on a database read; the jobs one task runs at once share its one
- *   pace.
+ *   evenly by the most tasks that run background work at once. The limit comes with each request,
+ *   from the Provider row the work that makes it just read (#1997, #3383), so an edit takes effect
+ *   at the next piece of work without a restart; the jobs one task runs at once share its one pace.
  * - Retry: a 429, a 5xx or no answer is tried again, up to three more times. A 429 that names a
  *   Retry-After within the longest wait is honoured; otherwise the wait backs off exponentially,
  *   with jitter, up to that cap.
@@ -87,8 +86,6 @@ export class ProviderRateLimitedError extends Error implements ClassifiedJobErro
 export interface ProviderCallPolicyOptions {
   /** The provider, for the refusal's message. */
   providerId: string;
-  /** The provider plan's limit, shared by every task: a number, or read for each request. */
-  requestsPerMinute: number | (() => number);
   /** The most tasks that run background work at once (config), each taking an even share. */
   maxTasks: number;
   /** The clock the pacing and the breaker's deferrals read (#3082); the wait, injectable so it is testable without real time. */
@@ -149,9 +146,12 @@ const exponentialBackoff = (): IBackoffFactory<unknown> => new ExponentialBackof
   generator: halfJitterGenerator,
 });
 
-/** One provider's pacing, retries and breaker. Built once per provider client, so it is shared by every job on the task. */
+/**
+ * One provider's pacing, retries and breaker. Built once per Provider code as the task starts, so
+ * it is shared by every job on the task. It holds no number of the Provider's row (#3383): each
+ * call brings the row's limit, as the work that makes the call just read it.
+ */
 export class ProviderCallPolicy {
-  private readonly requestsPerMinute: () => number;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
   /** When the next request may start; requests reserve their slot in call order. */
@@ -161,13 +161,10 @@ export class ProviderCallPolicy {
   private readonly policy;
 
   constructor(private readonly options: ProviderCallPolicyOptions) {
-    const { requestsPerMinute, maxTasks } = options;
+    const { maxTasks } = options;
     if (!Number.isInteger(maxTasks) || maxTasks < 1) {
       throw new Error(`The background task pool's maximum task count must be a whole number of at least 1, not ${String(maxTasks)}.`);
     }
-    this.requestsPerMinute = typeof requestsPerMinute === 'function' ? requestsPerMinute : () => requestsPerMinute;
-    // A bad limit is refused at construction, not at the first request.
-    this.intervalOf(this.requestsPerMinute());
     this.now = () => options.now().getTime();
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
 
@@ -188,24 +185,28 @@ export class ProviderCallPolicy {
     this.policy = wrap(retries, breaker);
   }
 
-  /** The gap this task keeps between the starts of two requests to the provider. */
-  get intervalMs(): number {
-    return this.intervalOf(this.requestsPerMinute());
-  }
-
-  /** The gap at this limit, shared by the tasks; a limit that is not a whole number of at least 1 is refused. */
-  private intervalOf(requestsPerMinute: number): number {
+  /**
+   * The gap this task keeps between the starts of two requests to the provider at this limit, the
+   * provider plan's requests a minute shared by the tasks; a limit that is not a whole number of at
+   * least 1 is refused.
+   */
+  intervalMs(requestsPerMinute: number): number {
     if (!Number.isInteger(requestsPerMinute) || requestsPerMinute < 1) {
       throw new Error(`${this.options.providerId} requestsPerMinute must be a whole number of at least 1, not ${String(requestsPerMinute)}.`);
     }
     return Math.ceil((60_000 * this.options.maxTasks) / requestsPerMinute);
   }
 
-  /** Runs one provider request under the pacing, retries and breaker. `attempt` is tried once each time. */
-  async execute<T>(attempt: () => Promise<T>): Promise<T> {
+  /**
+   * Runs one provider request under the pacing, retries and breaker, paced to `requestsPerMinute`,
+   * the Provider row's limit as the caller read it. `attempt` is tried once each time. A bad limit
+   * is refused before anything is tried.
+   */
+  async execute<T>(attempt: () => Promise<T>, requestsPerMinute: number): Promise<T> {
+    const intervalMs = this.intervalMs(requestsPerMinute);
     try {
       const answer = await this.policy.execute(async () => {
-        await this.takeSlot();
+        await this.takeSlot(intervalMs);
         return attempt();
       });
       this.options.rateLimits?.answered();
@@ -237,10 +238,10 @@ export class ProviderCallPolicy {
   }
 
   /** Waits for the next free slot under this task's share of the limit, then holds it. */
-  private async takeSlot(): Promise<void> {
+  private async takeSlot(intervalMs: number): Promise<void> {
     const now = this.now();
     const startAt = Math.max(now, this.nextSlotAt);
-    this.nextSlotAt = startAt + this.intervalMs;
+    this.nextSlotAt = startAt + intervalMs;
     if (startAt > now) {
       await this.sleep(startAt - now);
     }

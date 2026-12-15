@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderSeasonNotNamedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
-import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { BALLDONTLIE_TEST_LEAGUES, balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 
 /**
  * The one adapter path (#2182, 10h.3b), over every BALLDONTLIE league the Provider rows seed: a
@@ -18,9 +18,7 @@ const fetchCalls = jest.fn<typeof fetch>(() => Promise.reject(new Error('the ada
 function adapter(): BalldontlieAdapter {
   return new BalldontlieAdapter({
     now: () => new Date(),
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: 'test-api-key',
-    leagues: BALLDONTLIE_TEST_LEAGUES,
   });
 }
 
@@ -38,7 +36,7 @@ describe('the BALLDONTLIE adapter reads every league by one path', () => {
   });
 
   it.each(LEAGUES)('refuses the %s schedule for no Season, naming the league, and asks the vendor nothing', async (_code, league) => {
-    const read = adapter().getUpcomingEvents(league.sport, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeagueCode: league.code, seasonTypes: [] });
+    const read = adapter().getUpcomingEvents(league.sport, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeague: balldontlieLeague(league.code), seasonTypes: [] });
 
     await expect(read).rejects.toBeInstanceOf(ProviderSeasonNotNamedError);
     await expect(read).rejects.toThrow(`BALLDONTLIE reads ${league.name}'s schedule by Season`);

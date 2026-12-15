@@ -18,7 +18,7 @@ import { ProviderDocumentSchema, type ProviderDocumentWire } from '@poolmaster/s
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { ProviderDocumentService, requireCurrentShapeVersion } from '../../../packages/core-api/src/modules/ingestion/provider-document-service';
 import { buildSportEvent } from '../../factories';
-import { balldontlieTestProvider, POOLMASTER_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { balldontlieTestProvider, POOLMASTER_TEST_PROVIDER_ID, providerRowOf } from '../../support/balldontlie-provider-rows';
 import {
   boxScoresDocumentWire,
   DOCUMENT_LEAGUE_CODE,
@@ -71,12 +71,15 @@ function setup({
   providers = [POOLMASTER] as ProviderSettings[], events = [] as SportEvent[], seasons = [] as { sportLeagueId: string; sportLeagueSeasonId: string }[], games = [] as ProviderDocumentGameTarget[],
   /** Whether a FIELD document is loaded for the id an event-scoped document names. */
   fieldLoaded = true,
-  /** The rows another task has saved, which this task holds only after reading its rows again. */
-  providersAfterReread = undefined as ProviderSettings[] | undefined,
   allowsTestData = true,
 } = {}) {
-  let held = providers;
-  const reread = jest.fn(() => { held = providersAfterReread ?? providers; });
+  // The rows as the load's own reads find them (#3383): a league by its provider's and its own code, a provider by its code.
+  const findByCode = jest.fn((code: ProviderCode) => Promise.resolve(providers.find((provider) => provider.code === code) ?? null));
+  const findLeagueByCode = jest.fn((code: ProviderCode, leagueCode: string) => {
+    const provider = providers.find((each) => each.code === code);
+    const league = provider?.leagues.find((each) => each.code === leagueCode);
+    return Promise.resolve(provider === undefined || league === undefined ? null : { provider: providerRowOf(provider), league });
+  });
   const stored: { write: ProviderDocumentWrite; jobs: readonly BackgroundJobRequest[] }[] = [];
   const wake = jest.fn();
   const queue = new BackgroundJobQueue({
@@ -95,15 +98,7 @@ function setup({
   };
   const resolveLoadOverdueOfLoad = jest.fn((_providerId: string, _load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }) => Promise.resolve(0));
   const service = new ProviderDocumentService({
-    providers: {
-      byCode: (code) => held.find((provider) => provider.code === code),
-      lookingAgain: (look) => {
-        const found = look();
-        if (found !== undefined) return Promise.resolve(found);
-        reread();
-        return Promise.resolve(look());
-      },
-    },
+    providers: { findByCode, findLeagueByCode },
     documents,
     sportEvents: { findByIds: jest.fn().mockResolvedValue(events) },
     jobs: queue,
@@ -112,7 +107,7 @@ function setup({
     now: () => NOW,
   });
   const load = (wire: ProviderDocumentWire) => service.load(ProviderDocumentSchema.decode(wire), ADMIN);
-  return { load, stored, documents, wake, reread, resolveLoadOverdueOfLoad };
+  return { load, stored, documents, wake, findByCode, findLeagueByCode, resolveLoadOverdueOfLoad };
 }
 
 describe('ProviderDocumentService.load', () => {
@@ -206,16 +201,17 @@ describe('ProviderDocumentService.load', () => {
     ]);
   });
 
-  it('loads a document for a league another task added seconds ago: the rows are read once more before the league is called unknown, and a league still unknown costs that one read', async () => {
+  it('reads the league with its provider once for a load, and the provider alone only to say which of the two is missing', async () => {
     const seasons = [{ sportLeagueId: randomUUID(), sportLeagueSeasonId: randomUUID() }];
-    const added = setup({ providers: [{ ...POOLMASTER, leagues: [] }], providersAfterReread: [POOLMASTER], seasons });
+    const found = setup({ seasons });
     const unknown = setup({ providers: [{ ...POOLMASTER, leagues: [] }] });
 
-    await expect(added.load(eventsDocumentWire())).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1 });
+    await expect(found.load(eventsDocumentWire())).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1 });
     await expect(unknown.load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_LEAGUE_NOT_FOUND' });
 
-    expect(added.reread).toHaveBeenCalledTimes(1);
-    expect(unknown.reread).toHaveBeenCalledTimes(1);
+    expect(found.findLeagueByCode).toHaveBeenCalledTimes(1);
+    expect(found.findByCode).not.toHaveBeenCalled();
+    expect(unknown.findByCode).toHaveBeenCalledTimes(1);
   });
 
   it('takes game scores once a FIELD document is loaded under the same id, and scores that are not by game with none', async () => {

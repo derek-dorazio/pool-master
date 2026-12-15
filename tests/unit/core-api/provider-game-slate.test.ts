@@ -15,7 +15,7 @@ import { SportEventRoundService } from '../../../packages/core-api/src/modules/e
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
-import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg } from '../../support/provider-places';
 import { dateOnly, timed } from '../../support/timed-starts';
@@ -62,7 +62,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   if (neutralSite) store.neutralSiteSlots.add(store.eventSlotOf(event.id).id);
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })));
   // The week's games name their place by the provider's code, which its Season slot maps (#2442).
-  store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [], slotPlaces: [{ seasonSlotId: store.eventSlotOf(event.id).id, place: reg(11) }] });
+  store.feedScopes.set(event.id, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [], slotPlaces: [{ seasonSlotId: store.eventSlotOf(event.id).id, place: reg(11) }] });
   const field = Object.fromEntries(TEAMS.map((name) => {
     const team = store.addParticipant(sport.id, name, { participantType: 'TEAM' });
     void store.mappingRepo().bind({ participantId: team.id, sportLeagueId: team.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: `team-${name}`, participantType: 'TEAM', mappedAt: KICKOFF });
@@ -161,7 +161,7 @@ describe('ProviderGameSlateService', () => {
   it('places a game the feed names no place for in the calendar-week slot whose week holds its start, and leaves out one starting outside the week (a rating window\'s week event)', async () => {
     const { service, event, field, store, matchesNow } = setup();
     const week = { weekNumber: 3, startsAt: new Date(KICKOFF.getTime() - 24 * HOUR), endsAt: new Date(KICKOFF.getTime() + 6 * 24 * HOUR) };
-    store.feedScopes.set(event.id, { providerLeagueCode: 'nba', providerSeasonId: '2026', eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, seasonTypes: [], slotPlaces: [], windows: [], weeks: [{ seasonSlotId: store.eventSlotOf(event.id).id, week }] });
+    store.feedScopes.set(event.id, { providerLeague: balldontlieLeague('nba'), providerSeasonId: '2026', eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, seasonTypes: [], slotPlaces: [], windows: [], weeks: [{ seasonSlotId: store.eventSlotOf(event.id).id, week }] });
     const unplaced = (id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame => ({ ...game(id, home, away, hoursAfterKickoff), slotPlace: undefined });
 
     await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [unplaced('g1', 'Bears', 'Lions', 0), unplaced('g2', 'Packers', 'Vikings', 7 * 24)] }))
@@ -173,7 +173,7 @@ describe('ProviderGameSlateService', () => {
   it('loads no game the feed marks as the postseason with no round into a week event, even one starting inside its week, and still loads the week\'s own games (#3214)', async () => {
     const { service, event, field, store, matchesNow } = setup();
     const week = { weekNumber: 26, startsAt: new Date(KICKOFF.getTime() - 24 * HOUR), endsAt: new Date(KICKOFF.getTime() + 6 * 24 * HOUR) };
-    store.feedScopes.set(event.id, { providerLeagueCode: 'nba', providerSeasonId: '2026', eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, seasonTypes: [], slotPlaces: [], windows: [], weeks: [{ seasonSlotId: store.eventSlotOf(event.id).id, week }] });
+    store.feedScopes.set(event.id, { providerLeague: balldontlieLeague('nba'), providerSeasonId: '2026', eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, seasonTypes: [], slotPlaces: [], windows: [], weeks: [{ seasonSlotId: store.eventSlotOf(event.id).id, week }] });
     const regularGame = { ...game('g1', 'Bears', 'Lions', 0), slotPlace: undefined };
     const playoffSeries = { ...game('g2', 'Packers', 'Vikings', 48), slotPlace: post() };
 
@@ -566,7 +566,7 @@ describe('ProviderGameSlateService', () => {
       store.neutralSiteSlots.add(slots[2]);
       void store.addRounds(event.id, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: roundDefault(roundNumber) })), (roundNumber) => slots[slotIndexOfRound(roundNumber)]);
       // Each round's games name it by the provider's code, which its Season slot maps (#2442).
-      store.feedScopes.set(event.id, { providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [], slotPlaces: slots.map((seasonSlotId, index) => ({ seasonSlotId, place: post(index + 1) })) });
+      store.feedScopes.set(event.id, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [], slotPlaces: slots.map((seasonSlotId, index) => ({ seasonSlotId, place: post(index + 1) })) });
       const field = new Map(SEEDS.map((seed) => {
         const participant = store.addParticipant(sport.id, `Seed ${seed}`, { participantType: 'TEAM' });
         void store.mappingRepo().bind({ participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: team(seed), participantType: 'TEAM', mappedAt: KICKOFF });
@@ -834,7 +834,7 @@ describe('ProviderGameSlateService', () => {
     it('places each coded game in the round of the slot its code maps to, never by a round the feed counts, and leaves out a game whose code maps no slot', async () => {
       const { sync, sides, rowOf, store, event, slots, playWildCard } = playoffSetup();
       store.feedScopes.set(event.id, {
-        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [],
+        providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [],
         slotPlaces: [{ seasonSlotId: slots[0], place: post(1) }, { seasonSlotId: slots[1], place: post(2) }, { seasonSlotId: slots[2], place: post(5) }],
       });
       // A coded game as the feed sends it: its code, and the round the feed counted, which is ignored.
@@ -857,7 +857,7 @@ describe('ProviderGameSlateService', () => {
       // The first slot plays rounds 1 and 2 here, so its code names no one round.
       const { sync, sides, store, event, slots, playWildCard } = playoffSetup({ slotIndexOfRound: (roundNumber) => (roundNumber === 3 ? 2 : 0) });
       store.feedScopes.set(event.id, {
-        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [],
+        providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [], seasonTypes: [],
         slotPlaces: [{ seasonSlotId: slots[0], place: post(2) }],
       });
       const coded = (game: ProviderScheduledGame, slotPlace: ProviderPlace): ProviderScheduledGame => ({ ...game, slotPlace });
@@ -921,7 +921,7 @@ describe('ProviderGameSlateService', () => {
       const slots = store.addRoundSlots(event.id, kinds.map((slotKind) => ({ slotKind })));
       void store.addRounds(event.id, kinds.map((_kind, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })), (roundNumber) => slots[roundNumber - 1]);
       store.feedScopes.set(event.id, {
-        providerLeagueCode: 'worldcup', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [], weeks: [],
+        providerLeague: balldontlieLeague('worldcup'), providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, seasonTypes: [], weeks: [],
         dateWindow: { span: { startsAt: windowOf(1).startsAt, endsAt: windowOf(3).endsAt } },
         windows: [1, 2, 3].map((matchday) => ({ seasonSlotId: slots[matchday - 1], window: windowOf(matchday) })),
         slotPlaces: [{ seasonSlotId: slots[3], place: post(2) }],

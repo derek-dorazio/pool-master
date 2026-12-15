@@ -4,16 +4,10 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { BackgroundJobType, ParticipantType, ProviderSyncFindingReason, type BackgroundJobStatus, type SportLeagueProviderMapping, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
-import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
+import { BackgroundJobType, ParticipantType, ProviderSyncFindingReason, type BackgroundJobStatus, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
-import { SELECTED_MAPPING_SELECT } from './prisma-sync-provider';
+import { FEED_MAPPING_SELECT, toFeedMapping } from './prisma-sync-provider';
 import type { RepositoryClient } from '../core/repository-client';
-
-function expectMapping(mapping: SportLeagueProviderMapping | null): SportLeagueProviderMapping {
-  if (mapping === null) throw new Error('A provider league mapping read as none');
-  return mapping;
-}
 
 /** The rows of `from` whose subject has none at `to`. */
 function lacking<T>(fromRows: readonly T[], toRows: readonly T[], subjectOf: (row: T) => string): T[] {
@@ -51,11 +45,11 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   private async findMappingWhere(where: Prisma.SportLeagueProviderMappingWhereInput): Promise<RemapProviderMapping | null> {
     const row = await this.prisma.sportLeagueProviderMapping.findFirst({
       where,
-      select: { ...SELECTED_MAPPING_SELECT, sportLeagueId: true, sportLeague: { select: { name: true, timeZone: true, sport: { select: { sport: true } } } } },
+      select: { ...FEED_MAPPING_SELECT, sportLeagueId: true, sportLeague: { select: { name: true, timeZone: true, sport: { select: { sport: true } } } } },
     });
     if (row === null) return null;
     return {
-      ...expectMapping(toSelectedProviderMapping(row)),
+      ...toFeedMapping(row),
       sportLeagueId: row.sportLeagueId,
       sportLeague: { name: row.sportLeague.name, sport: row.sportLeague.sport.sport, timeZone: row.sportLeague.timeZone },
     };

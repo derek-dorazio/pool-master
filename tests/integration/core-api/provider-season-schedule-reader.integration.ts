@@ -15,6 +15,7 @@ import { post, reg } from '../../support/provider-places';
 import { syncSlotsFor } from '../../support/sync-slots';
 import { sportPlay } from '../../support/sport-play';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { seededBalldontlieLeague } from '../../support/balldontlie-provider-rows';
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -55,7 +56,7 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
     const sportLeagueId = await syncedLeague();
 
     await expect(reader().listPlayoffSeeds(sportLeagueId, '2026')).resolves.toEqual(seeds);
-    expect(provider.getPlayoffSeeds).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerSeasonId: '2026' });
+    expect(provider.getPlayoffSeeds).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
     await expect(reader().listPlayoffSeeds(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -65,7 +66,7 @@ describe('ProviderSeasonScheduleReader.listRegularSeasonGames', () => {
     const sportLeagueId = await syncedLeague();
 
     await expect(reader().listRegularSeasonGames(sportLeagueId, '2026', SPAN)).resolves.toEqual(games);
-    expect(provider.getRegularSeasonGames).toHaveBeenLastCalledWith(Sport.BASKETBALL, SPAN, { providerLeagueCode: 'nba', providerSeasonId: '2026' });
+    expect(provider.getRegularSeasonGames).toHaveBeenLastCalledWith(Sport.BASKETBALL, SPAN, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
     await expect(reader().listRegularSeasonGames(randomUUID(), '2026', SPAN)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -75,7 +76,7 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
     const sportLeagueId = await syncedLeague();
 
     await expect(reader().listSeasonRoster(sportLeagueId, '2026')).resolves.toEqual(roster);
-    expect(provider.getRoster).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerSeasonId: '2026' });
+    expect(provider.getRoster).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
     await expect(reader().listSeasonRoster(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -85,7 +86,7 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
     const sportLeagueId = await syncedLeague();
 
     await expect(reader().listBoxScores(sportLeagueId, 'e-1', ['g-1'])).resolves.toEqual(boxScores);
-    expect(provider.getBoxScores).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', eventReadId: 'e-1', providerGameIds: ['g-1'] });
+    expect(provider.getBoxScores).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), eventReadId: 'e-1', providerGameIds: ['g-1'] });
     await expect(reader().listBoxScores(randomUUID(), 'e-1', ['g-1'])).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });

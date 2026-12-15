@@ -34,10 +34,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { EventGrouping, ProviderSeasonType, seasonPlace, Sport, type ProviderEventScope } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderSeasonType, ProviderSyncStart, ProviderWebhookEventSet, seasonPlace, Sport, type ProviderEventScope, type ProviderLeagueWithProvider } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { z } from 'zod';
-import { BalldontlieClient, BalldontlieContractError, balldontliePaginationSchema } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
+import { BalldontlieCalls, BalldontlieContractError, balldontliePaginationSchema } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { ProviderPayloadRecorder } from '../src/modules/ingestion/adapters/provider-payload-recorder';
 import { countLiveScoreUpdates } from '../src/modules/ingestion/core/live-score-count';
 import { errorMessageWithCause } from '../src/core/error-message';
@@ -112,6 +112,46 @@ const BALLDONTLIE_CONTRACT_CHECK_LEAGUES = [
   { code: 'worldcup', sport: Sport.SOCCER, name: 'FIFA World Cup' },
 ] as const;
 
+/**
+ * A league as the adapter is handed it on every read: its row with its provider's (#3383). The
+ * check has no database, so it states the rows a read needs: the league's code, sport and name,
+ * and the connection named on the command line.
+ */
+function providerLeagueOf(league: { code: string; sport: Sport; name: string }): ProviderLeagueWithProvider {
+  return {
+    provider: {
+      id: 'balldontlie-contract-check',
+      code: ProviderCode.BALLDONTLIE,
+      name: 'BALLDONTLIE',
+      syncStart: ProviderSyncStart.SCHEDULED,
+      connection: { baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']), webhookPollMinutes: 1, webhookRoundPollMinutes: 1 },
+      webhooksEnabled: false,
+      hasPlayerStats: true,
+      namesOurKeys: false,
+      isEnabled: true,
+    },
+    league: {
+      id: league.code,
+      providerId: 'balldontlie-contract-check',
+      code: league.code,
+      name: league.name,
+      sport: league.sport,
+      webhookEventSet: ProviderWebhookEventSet.NONE,
+      quietAfterMinutes: 1,
+      typicalGameMinutes: 1,
+      statCorrectionHours: 1,
+      isEnabled: true,
+    },
+  };
+}
+
+/** The league with this code among those the check reads; a code naming none is refused. */
+function checkLeagueOf(code: string): ProviderLeagueWithProvider {
+  const league = BALLDONTLIE_CONTRACT_CHECK_LEAGUES.find((each) => each.code === code);
+  if (league === undefined) throw new Error(`The check reads no league with the code "${code}".`);
+  return providerLeagueOf(league);
+}
+
 /** Every season type, which the check asks for where none is named. */
 const ALL_SEASON_TYPES = Object.values(ProviderSeasonType);
 
@@ -123,10 +163,10 @@ function seasonTypeOf(value: string): ProviderSeasonType {
 }
 
 /** The feed scope a sync of an event hands the adapter, for a league, a season and its slots' places in one season type. */
-function feedScope(providerLeagueCode: string, providerSeasonId: string | null, seasonType: ProviderSeasonType | null, places: readonly number[]): ProviderEventScope {
+function feedScope(providerLeague: ProviderLeagueWithProvider, providerSeasonId: string | null, seasonType: ProviderSeasonType | null, places: readonly number[]): ProviderEventScope {
   const slotPlaces = seasonType === null ? [] : (places.length === 0 ? [null] : places).map((place) => ({ seasonSlotId: String(place), place: seasonPlace(seasonType, place) }));
   return {
-    providerLeagueCode,
+    providerLeague,
     providerSeasonId,
     slotPlaces,
     seasonTypes: seasonType === null ? ALL_SEASON_TYPES : [seasonType],
@@ -139,29 +179,23 @@ function feedScope(providerLeagueCode: string, providerSeasonId: string | null, 
 }
 
 async function checkLiveApi(apiKey: string): Promise<boolean> {
-  const adapter = new BalldontlieAdapter({
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']) }),
-    apiKey,
-    // Every league the adapter reads, as the seeded Provider rows list them.
-    leagues: BALLDONTLIE_CONTRACT_CHECK_LEAGUES,
-    now: systemClock,
-  });
+  const adapter = new BalldontlieAdapter({ apiKey, now: systemClock });
   const season = values.season;
   // One events read and one participants read per league, by its code (#2005) and the season named.
   const checks: Array<[string, () => Promise<string>]> = season === undefined ? [] : BALLDONTLIE_CONTRACT_CHECK_LEAGUES.flatMap((league): Array<[string, () => Promise<string>]> => [
     [
       `${league.name} events of season ${season}`,
-      async () => `${String((await adapter.getUpcomingEvents(league.sport, undefined, { providerLeagueCode: league.code, providerSeasonId: season, seasonTypes: ALL_SEASON_TYPES })).length)} events`,
+      async () => `${String((await adapter.getUpcomingEvents(league.sport, undefined, { providerLeague: providerLeagueOf(league), providerSeasonId: season, seasonTypes: ALL_SEASON_TYPES })).length)} events`,
     ],
     [
       `${league.name} participants of season ${season}`,
-      async () => `${String((await adapter.getLeagueParticipants(league.sport, { providerLeagueCode: league.code, providerSeasonId: season })).length)} participants`,
+      async () => `${String((await adapter.getLeagueParticipants(league.sport, { providerLeague: providerLeagueOf(league), providerSeasonId: season })).length)} participants`,
     ],
   ]);
   const tournamentId = values.tournament;
   if (tournamentId) {
     // A tournament is read by the vendor's own id, under its league (10h.3b).
-    const scope = feedScope('pga', null, null, []);
+    const scope = feedScope(checkLeagueOf('pga'), null, null, []);
     checks.push(
       [`tournament ${tournamentId} field`, async () => `${String((await adapter.getEventDetails(tournamentId, scope))?.participants.length ?? 'no tournament')} golfers`],
       [`tournament ${tournamentId} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(tournamentId, scope)))} round updates`],
@@ -172,7 +206,7 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
   if (gameLeague !== undefined && season !== undefined) {
     // A game league's event is read by its Season and, where its slots have places, by those (#2182).
     const seasonType = values['season-type'] === undefined ? null : seasonTypeOf(values['season-type']);
-    const scope = feedScope(gameLeague, season, seasonType, values.places?.split(',').map(Number) ?? []);
+    const scope = feedScope(checkLeagueOf(gameLeague), season, seasonType, values.places?.split(',').map(Number) ?? []);
     const name = `${gameLeague} season ${season}`;
     checks.push(
       [`${name} teams`, async () => `${String((await adapter.getEventDetails(season, scope))?.participants.length ?? 'no games')} teams`],
@@ -205,13 +239,12 @@ function valueAt(row: unknown, path: string): unknown {
 
 /** Prints each distinct combination of the fields across every page of one endpoint, with its row count. */
 async function printDistinct(apiKey: string, path: string, query: string | undefined, fields: readonly string[]): Promise<void> {
-  const client = new BalldontlieClient({
+  const client = new BalldontlieCalls({
     providerId: 'balldontlie-contract-check',
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']) }),
     apiKey,
     payloads: new ProviderPayloadRecorder('balldontlie.contractCheck', systemClock),
     now: systemClock,
-  });
+  }).clientFor({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']) });
   const params = new Map<string, string[]>();
   for (const pair of query?.split(',') ?? []) {
     const at = pair.indexOf('=');

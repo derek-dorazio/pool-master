@@ -6,7 +6,7 @@
  */
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { bracketFromSeats, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
+import { bracketFromSeats, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingStatus, SlotKind, Sport, type ProviderLeagueWithProvider } from '@poolmaster/shared/domain';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
@@ -38,7 +38,7 @@ const FIFA_FEEDERS: ReadonlyMap<number, readonly [number, number]> = new Map([
 ]);
 
 let providerSeeds: { externalId: string; seed: number; groupValue: string | null }[] = [];
-const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeagueCode: string; providerSeasonId: string }) => Promise.resolve(providerSeeds));
+const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeague: ProviderLeagueWithProvider; providerSeasonId: string }) => Promise.resolve(providerSeeds));
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -263,6 +263,6 @@ describe('a root admin\'s load of the World Cup\'s seeds (10h.3a)', () => {
     providerSeeds = providerSeeds.filter((seed) => seed.groupValue === 'A');
     await load(slot.id, await createTestUser({ isRootAdmin: true }));
     expect(await prisma.providerSyncFinding.count({ where: { sportLeagueId: WORLD_CUP, kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, status: ProviderSyncFindingStatus.OPEN } })).toBe(0);
-    expect(getPlayoffSeeds).toHaveBeenCalledWith(Sport.SOCCER, { providerLeagueCode: 'worldcup', providerSeasonId: '2026' });
+    expect(getPlayoffSeeds).toHaveBeenCalledWith(Sport.SOCCER, { providerLeague: expect.objectContaining({ league: expect.objectContaining({ code: 'worldcup', isEnabled: true }), provider: expect.objectContaining({ code: 'BALLDONTLIE', isEnabled: true }) }), providerSeasonId: '2026' });
   });
 });
