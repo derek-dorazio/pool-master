@@ -1271,7 +1271,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
         },
         settledOf: (...args) => {
           asked.push(args);
-          return Promise.resolve(settled ? [{ id: 'season-slot-1', status: SeasonSlotStatus.COMPLETED }] : []);
+          return Promise.resolve(settled ? [{ seasonSlotId: 'season-slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }] : []);
         },
       },
     });
