@@ -11,6 +11,13 @@ export default defineConfig({
     '@hey-api/sdk',
     // One TanStack query options object and one query key per read. Web only: this package's
     // build leaves the folder out, so the API never loads React's query library.
-    { name: '@tanstack/react-query', mutationOptions: false, infiniteQueryOptions: false },
+    {
+      name: '@tanstack/react-query',
+      mutationOptions: false,
+      infiniteQueryOptions: false,
+      // A POST the API declares changes nothing (`x-changes-nothing`, from the route's
+      // `changesNothing`) is a read whose question is a body: it gets query options too (#3274).
+      $hooks: { operations: { isQuery: (operation) => (operation['x-changes-nothing'] === true ? true : undefined) } },
+    },
   ],
 });

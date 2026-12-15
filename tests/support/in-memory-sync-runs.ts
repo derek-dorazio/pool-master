@@ -11,19 +11,22 @@ import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun
 import { mockFn } from './mock-fn';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs } from './in-memory-background-jobs';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
+import type { SeededSyncRun } from './sync-run-fixtures';
 
 export type InMemorySyncRuns = jest.Mocked<ProviderSyncRunRepository> & {
   /** Every run, in the order written. */
   rows: ProviderSyncRun[];
   /** The job table `createWithJob` writes to. */
   jobs: InMemoryBackgroundJobs;
+  /** Writes a run in any status, as a test's setup, without going through `create` or `update`. */
+  seed(input: SeededSyncRun): Promise<ProviderSyncRun>;
 };
 
 export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgroundJobs()): InMemorySyncRuns {
   const rows: ProviderSyncRun[] = [];
   // A run is keyed to its Provider row by code (#2040); with no event or league table its eventId
   // and sport (read through its sport league, #2042) stay null.
-  const toRun = ({ providerCode, ...input }: Parameters<ProviderSyncRunRepository['create']>[0]): ProviderSyncRun => ({
+  const toRun = ({ providerCode, ...input }: SeededSyncRun): ProviderSyncRun => ({
     id: randomUUID(),
     ...input,
     providerId: TEST_PROVIDER_ROWS[providerCode].id,
@@ -35,6 +38,11 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
   return {
     rows,
     jobs,
+    seed: (input) => {
+      const run = toRun(input);
+      rows.push(run);
+      return Promise.resolve({ ...run });
+    },
     create: mockFn<ProviderSyncRunRepository['create']>((input) => {
       const run = toRun(input);
       rows.push(run);
@@ -50,8 +58,10 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
     update: mockFn<ProviderSyncRunRepository['update']>((id, update) => {
       const row = rows.find((candidate) => candidate.id === id);
       if (!row) return Promise.reject(new Error(`No sync run ${id}`));
+      // Guarded as the adapter is: a run no longer in a status the move starts from is left alone.
+      if (!(update.move.from as readonly string[]).includes(row.status)) return Promise.resolve(false);
       Object.assign(row, {
-        status: update.status,
+        status: update.move.to,
         outcomeCode: update.outcomeCode,
         errorMessage: update.errorMessage,
         stats: update.stats,
@@ -61,7 +71,7 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
         ...(update.completedAt !== undefined && { completedAt: update.completedAt }),
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),
       });
-      return Promise.resolve();
+      return Promise.resolve(true);
     }),
     failInterrupted: mockFn<ProviderSyncRunRepository['failInterrupted']>((ids, failure) => {
       const failed = rows.filter((row) => ids.includes(row.id) && (row.status === ProviderSyncRunStatus.SUBMITTED || row.status === ProviderSyncRunStatus.IN_PROGRESS));
