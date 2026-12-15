@@ -113,8 +113,8 @@ export interface SportLeagueUses {
  * settings (`ProviderLeagueSettings`) and its provider's (`ProviderSettings`), each a column of
  * those rows read with the league, never a default for a row the task has not seen.
  */
-export type ProviderLeaguePace = Pick<ProviderLeagueSettings, 'webhookEventSet' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations'>
-  & { provider: Pick<ProviderSettings, 'syncStart' | 'hasPlayerStats'> };
+export type ProviderLeaguePace = Pick<ProviderLeagueSettings, 'isEnabled' | 'webhookEventSet' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations'>
+  & { provider: Pick<ProviderSettings, 'isEnabled' | 'syncStart' | 'hasPlayerStats'> };
 
 /** A sport league a provider's sync creates the events of, with its selected provider league's pace. */
 export interface EventSyncedLeague extends SportLeague {

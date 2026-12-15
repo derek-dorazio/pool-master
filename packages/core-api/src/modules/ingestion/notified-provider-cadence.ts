@@ -6,25 +6,23 @@
  * the Providers page. Each league's own pace is read with the league (#3384).
  */
 
-import { ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderCode, providerSourceIdOf } from '@poolmaster/shared/domain';
 import type { NotifiedProviderCadence } from './sync-tick';
-import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
 /**
- * The cadence for the providers whose webhooks are on, or undefined when none is. Only
- * BALLDONTLIE sends webhooks, so its row sets the pace.
+ * The cadence for the providers whose webhooks are on, read from their rows now, or undefined
+ * when none is. Only BALLDONTLIE sends webhooks, so its row sets the pace.
  */
-export function notifiedProviderCadenceOf(
-  store: Pick<ProviderSettingsStore, 'byCode'>,
-  webhooks: Pick<ProviderWebhookSwitch, 'onProviderIds'>,
-): NotifiedProviderCadence | undefined {
-  const providerIds = webhooks.onProviderIds();
-  const provider = store.byCode(ProviderCode.BALLDONTLIE);
+export async function notifiedProviderCadenceOf(
+  webhooks: Pick<ProviderWebhookSwitch, 'onProviders'>,
+): Promise<NotifiedProviderCadence | undefined> {
+  const on = await webhooks.onProviders();
+  const provider = on.find(({ code }) => code === ProviderCode.BALLDONTLIE);
   // Webhooks are on only for a provider with a connection (a CHECK on its row), whose pace this is.
-  if (providerIds.length === 0 || provider === undefined || provider.connection === null) return undefined;
+  if (provider === undefined || provider.connection === null) return undefined;
   return {
-    providerIds,
+    providerIds: on.map(({ code }) => providerSourceIdOf(code)),
     pollIntervalMs: provider.connection.webhookPollMinutes * 60_000,
     roundPollIntervalMs: provider.connection.webhookRoundPollMinutes * 60_000,
   };

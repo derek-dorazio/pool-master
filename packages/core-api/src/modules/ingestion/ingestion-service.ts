@@ -13,6 +13,7 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 import type {
   BackgroundJobRepository,
   BackgroundJobScopeCount,
+  ProviderSettingsRepository,
   ProviderSyncRunRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -39,7 +40,6 @@ import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
 import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
-import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
 /** The window the provider list counts rate-limited jobs over (#1881). */
@@ -66,8 +66,8 @@ export interface ProviderSummary {
   syncedSportLeagueCount: number;
   /** Its jobs that ended on its rate limit, or wait to retry after it, in the last 24 hours (#1881). */
   rateLimitedJobsLast24h: number;
-  /** Its Provider row and leagues, with whether its signing secret is set; null for a provider running without a row. */
-  settings: (ProviderSettings & { webhookSecretSet: boolean }) | null;
+  /** Its Provider row and leagues, with whether its signing secret is set. */
+  settings: ProviderSettings & { webhookSecretSet: boolean };
 }
 
 export interface ProviderManualSyncSubmissionResult {
@@ -153,7 +153,7 @@ export interface IngestionServiceDependencies {
   /** The synced sport leagues, counted per provider on the provider list. */
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
   /** The Provider rows (#1997). */
-  providerSettings: Pick<ProviderSettingsStore, 'all'>;
+  providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Whether each provider's webhooks are on, and its secret set. */
   webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   /** Background jobs that hit a provider's rate limit, counted per provider on the provider list. */
@@ -175,7 +175,7 @@ export class IngestionService {
   private readonly sportEvents: SportEventRepository;
   private readonly syncRuns: ProviderSyncRunRepository;
   private readonly sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  private readonly providerSettings: Pick<ProviderSettingsStore, 'all'>;
+  private readonly providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   private readonly webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   private readonly jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;
   private readonly now: Clock;
@@ -208,14 +208,9 @@ export class IngestionService {
    * no route calls a provider live.
    */
   async listProviders(): Promise<ProviderSummary[]> {
-    const providers = this.registry.all();
-    const rows = this.providerSettings.all();
-    // Each provider's name, by id: its Provider row's where it has one, else its adapter's.
-    const providerNames = new Map([
-      ...providers.map((provider) => [provider.providerId, provider.providerName] as const),
-      ...rows.map((row) => [providerSourceIdOf(row.code), row.name] as const),
-    ]);
-    const providerIds = [...providerNames.keys()];
+    // Each provider is listed from its row, read now (#3383); an adapter built without a row is not a provider here.
+    const rows = await this.providerSettings.findAll();
+    const providerIds = rows.map((row) => providerSourceIdOf(row.code));
     const [eventSummaries, syncedLeagues, rateLimited, runCounts] = await Promise.all([
       this.sportEvents.summarizeByProviders(providerIds),
       this.sportLeagues.findEventSynced(),
@@ -231,24 +226,23 @@ export class IngestionService {
       leagueProviders.set(league.id, providerId);
     }
     const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
-    const rowsById = new Map(rows.map((row) => [providerSourceIdOf(row.code), row]));
-    const summaries = [...providerNames].map(([providerId, providerName]): ProviderSummary => {
+    const summaries = rows.map((row): ProviderSummary => {
+      const providerId = providerSourceIdOf(row.code);
       const provider = this.registry.bySourceId(providerId);
-      const row = rowsById.get(providerId);
-      const health = providerHealthOfRuns(row === undefined ? undefined : runCountsByProvider.get(row.id));
+      const health = providerHealthOfRuns(runCountsByProvider.get(row.id));
       const events = eventSummaries.get(providerId);
       return {
         providerId,
-        providerName,
+        providerName: row.name,
         status: health.status,
         errorRate: health.errorRate,
         lastEventAt: events?.lastChangedAt ?? null,
         activeEventCount: events?.activeEventCount ?? 0,
-        requestsPerMinute: row?.connection?.requestsPerMinute ?? provider?.requestsPerMinute ?? null,
-        webhooksEnabled: row !== undefined && this.webhooks.isOn(row),
+        requestsPerMinute: row.connection?.requestsPerMinute ?? provider?.requestsPerMinute ?? null,
+        webhooksEnabled: this.webhooks.isOn(row),
         syncedSportLeagueCount: syncedLeagueCounts.get(providerId) ?? 0,
         rateLimitedJobsLast24h: rateLimitedCounts.get(providerId) ?? 0,
-        settings: row === undefined ? null : { ...row, webhookSecretSet: this.webhooks.isSecretSet(row.code) },
+        settings: { ...row, webhookSecretSet: this.webhooks.isSecretSet(row.code) },
       };
     });
     return summaries.sort((a, b) => a.providerName.localeCompare(b.providerName));

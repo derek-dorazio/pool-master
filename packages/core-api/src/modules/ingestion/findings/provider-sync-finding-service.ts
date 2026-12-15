@@ -7,7 +7,7 @@
 import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   compareByEnumOrder,
@@ -32,7 +32,6 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ParticipantService } from '../../participants/service';
-import { providerByCode } from '../provider-settings-store';
 import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
@@ -71,8 +70,8 @@ export interface FindingsNeedingAction {
 
 export interface ProviderSyncFindingServiceDeps {
   repository: ProviderSyncFindingRepository;
-  /** The Provider rows, in memory (ProviderSettingsStore). */
-  providers: { all(): readonly ProviderSettings[] };
+  /** The Provider rows, read for each question (#3383). */
+  providers: Pick<ProviderSettingsRepository, 'findAll' | 'findIdsByCodes'>;
   /** Mapping a participant from a finding goes through the participants' own bind. */
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
   /** "Link to existing" reads and adds a league's NAME_PATTERN mappings (#2011). */
@@ -182,7 +181,7 @@ export class ProviderSyncFindingService {
   /** `raiseOfSource`, answering how many findings opened (#2921). */
   async raiseOfSourceCounted(providerSourceId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<number> {
     if (raises.length === 0) return 0;
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) {
       this.deps.logger?.warn(
         { action: 'ingestion.syncFinding.withoutProvider', providerId: providerSourceId, kinds: [...new Set(raises.map((raise) => raise.kind))], count: raises.length },
@@ -204,7 +203,7 @@ export class ProviderSyncFindingService {
     participants: readonly UnmappedFeedParticipant[];
   }): Promise<void> {
     if (input.participants.length === 0) return;
-    const provider = this.providerOfSourceId(input.providerSourceId);
+    const provider = await this.providerOfSourceId(input.providerSourceId);
     if (provider === undefined) {
       this.deps.logger?.warn(
         { action: 'ingestion.syncFinding.unmappedWithoutProvider', providerId: input.providerSourceId, sportLeagueId: input.sportLeagueId, count: input.participants.length },
@@ -294,7 +293,7 @@ export class ProviderSyncFindingService {
    */
   async checkEventOfSource(input: Omit<Parameters<ProviderSyncFindingService['checkEvent']>[0], 'providerId'> & { providerSourceId: string }): Promise<void> {
     const { providerSourceId, ...check } = input;
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return;
     await this.checkEvent({ ...check, providerId: provider.id });
   }
@@ -312,7 +311,7 @@ export class ProviderSyncFindingService {
     providerSourceId: string;
     found: ReadonlyArray<{ externalId: string; name: string | null }>;
   }): Promise<void> {
-    const provider = this.providerOfSourceId(input.providerSourceId);
+    const provider = await this.providerOfSourceId(input.providerSourceId);
     if (provider === undefined) return;
     const subject = { kind: input.kind, sportLeagueId: input.sportLeagueId, sportEventId: input.sportEventId, providerId: provider.id };
     await this.deps.repository.resolveOpenOfEventAtProviderExceptValues({ ...subject, exceptProviderValues: input.found.map((participant) => participant.externalId) }, this.now());
@@ -336,7 +335,7 @@ export class ProviderSyncFindingService {
     isMissingSecret: (provider: ProviderSettings) => boolean;
   }): Promise<void> {
     const raises: ProviderSyncFindingRaise[] = [];
-    const resolves = this.deps.providers.all().map((provider) => {
+    const resolves = (await this.deps.providers.findAll()).map((provider) => {
       if (!input.isMissingSecret(provider)) return { providerId: provider.id };
       const syncedIds = input.syncedLeagues.filter((league) => league.selectedProviderMapping?.providerCode === provider.code).map((league) => league.id);
       for (const sportLeagueId of syncedIds) {
@@ -495,42 +494,42 @@ export class ProviderSyncFindingService {
 
   /** Every one the league's sync raised against the Provider, on any event or none. */
   async resolveOfLeagueOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfLeagueAtProvider({ ...input, providerId: provider.id }, this.now());
   }
 
   /** Those last raised before `lastSeenBefore`: a whole-league check that raised again everything it still found (#2537). */
   async resolveOfLeagueOfSourceNotSeenSince(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; lastSeenBefore: Date }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfLeagueAtProvider({ ...input, providerId: provider.id }, this.now());
   }
 
   /** Those about one of `providerValues`, on any event or none. */
   async resolveValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfLeagueValues({ ...input, providerId: provider.id }, this.now());
   }
 
   /** Those about no event and one of `providerValues` (a Season's own findings, a placed conference code). */
   async resolveValuesWithoutEventOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfLeagueWithoutEventValues({ ...input, providerId: provider.id }, this.now());
   }
 
   /** Every one but those about one of `exceptProviderValues`, on any event or none: the subjects the sync still finds. */
   async resolveOfSourceExceptValues(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptProviderValues: readonly string[] }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfLeagueExceptValues({ ...input, providerId: provider.id }, this.now());
   }
 
   /** Those naming one of `seasonSlotIds` (#2909): the slots the check now passes. */
   async resolveSlotsOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; seasonSlotIds: readonly string[] }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfLeagueSlots({ ...input, providerId: provider.id }, this.now());
   }
@@ -540,7 +539,7 @@ export class ProviderSyncFindingService {
     providerSourceId: string,
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValue: string; exceptSeasonSlotIds: readonly string[] },
   ): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfSeasonValueExceptSlots({ ...input, providerId: provider.id }, this.now());
   }
@@ -550,7 +549,7 @@ export class ProviderSyncFindingService {
     providerSourceId: string,
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportLeagueSeasonId: string; exceptProviderValues: readonly string[] },
   ): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfSeasonEventsExceptValues({ ...input, providerId: provider.id }, this.now());
   }
@@ -562,7 +561,7 @@ export class ProviderSyncFindingService {
    * run that still holds. One raise for the batch; none for no flag or a source with no Provider row.
    */
   async raiseOverrideFlags(providerSourceId: string, input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined || input.flags.length === 0) return;
     await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
       kind: OVERRIDE_FLAG_KINDS[flag],
@@ -605,7 +604,7 @@ export class ProviderSyncFindingService {
    * provider values resolve (#2476): the subjects a sync found fixed. Returns how many did.
    */
   async resolveOfEventValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerValues: readonly string[] }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined || input.providerValues.length === 0) return 0;
     return this.deps.repository.resolveOpenOfEventValues({ ...input, providerId: provider.id }, this.now());
   }
@@ -620,7 +619,7 @@ export class ProviderSyncFindingService {
     providerSourceId: string,
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; subjects: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }> },
   ): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined || input.subjects.length === 0) return 0;
     return this.deps.repository.resolveOpenMovedSubjects(
       { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: provider.id, subjects: input.subjects },
@@ -634,7 +633,7 @@ export class ProviderSyncFindingService {
    * None opens. Returns how many changed.
    */
   async escalateOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[]; severity: ProviderSyncFindingSeverity }): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined || input.providerValues.length === 0) return 0;
     return this.deps.repository.escalateOpenOfLeagueValues(
       { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: provider.id, providerValues: input.providerValues },
@@ -654,7 +653,7 @@ export class ProviderSyncFindingService {
     providerSourceId: string,
     heldGameIds: readonly string[],
   ): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfProviderExceptValues({ kind, providerId: provider.id, exceptProviderValues: heldGameIds }, this.now());
   }
@@ -666,7 +665,7 @@ export class ProviderSyncFindingService {
    * of the Provider resolves, in one statement, since its slot no longer holds it. Returns how many did.
    */
   async resolveSlotFindingsNoLongerHeld(kind: SlotFindingKind, providerSourceId: string, heldSeasonSlotIds: readonly string[]): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfProviderExceptSlots({ kind, providerId: provider.id, exceptSeasonSlotIds: heldSeasonSlotIds }, this.now());
   }
@@ -677,7 +676,7 @@ export class ProviderSyncFindingService {
    * Provider resolves, in one statement, since its league no longer holds it. Returns how many did.
    */
   async resolveLeagueFindingsNoLongerHeld(kind: LeagueFindingKind, providerSourceId: string, heldSportLeagueIds: readonly string[]): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfProviders({ kind, providers: [{ providerId: provider.id, exceptSportLeagueIds: heldSportLeagueIds }] }, this.now());
   }
@@ -688,7 +687,7 @@ export class ProviderSyncFindingService {
    * Provider resolves, in one statement. Returns how many did.
    */
   async resolveLoadOverdueNoLongerHeld(providerSourceId: string, held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]): Promise<number> {
-    const provider = this.providerOfSourceId(providerSourceId);
+    const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfProviderExceptLeagueSyncKinds({ kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider.id, except: held }, this.now());
   }
@@ -908,9 +907,12 @@ export class ProviderSyncFindingService {
     return { providerId: finding.provider.id, externalId: finding.providerValue };
   }
 
-  private providerOfSourceId(providerSourceId: string): ProviderSettings | undefined {
+  /** The Provider row of a feed's source id, read now (#3383); undefined for a feed with no row. */
+  private async providerOfSourceId(providerSourceId: string): Promise<{ id: string } | undefined> {
     const code = providerCodeOfSourceId(providerSourceId);
-    return code === undefined ? undefined : providerByCode(this.deps.providers.all(), code);
+    if (code === undefined) return undefined;
+    const id = (await this.deps.providers.findIdsByCodes([code])).get(code);
+    return id === undefined ? undefined : { id };
   }
 }
 

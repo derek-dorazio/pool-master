@@ -51,7 +51,7 @@ function league(overrides: Partial<SportLeague> & { selectedProviderMapping?: Sp
 }
 
 /** A league whose provider's plan has no player stats. */
-const NO_STATS = { provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } };
+const NO_STATS = { provider: { isEnabled: true, syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } };
 
 function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}): LiveEventView {
   return {

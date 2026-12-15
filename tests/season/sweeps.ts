@@ -24,6 +24,7 @@ import { fakeLogger } from '../support/fake-logger';
 import { SEASON_DATABASE_URL } from './harness';
 import { runnableSweep } from '../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../support/unit-of-work';
+import { providerRowsReading } from '../support/provider-rows-reading';
 
 /** Throws unless the sweep ran here and finished: LockedSweep logs a skip or a failure and returns. */
 function requireRan(logger: ReturnType<typeof fakeLogger>, label: string): void {
@@ -71,7 +72,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const providerRows = await adapters.providerSettings.findAll();
     const findings = buildProviderSyncFindingService(adapters, {
       domainEvents: testDomainEvents({ queue: jobs }),
-      providers: { all: () => providerRows },
+      providers: providerRowsReading(providerRows),
       participants: buildParticipantService(adapters, { domainEvents: testDomainEvents({ queue: jobs }), now: () => new Date() }),
       jobs,
       now: () => at,

@@ -89,7 +89,7 @@ export interface SyncTickOptions {
   registry: Pick<ProviderRegistry, 'all'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** Read each tick, so a change to a Provider row takes effect (#1997); undefined while no provider sends webhooks. */
-  notifiedProviderCadence: () => NotifiedProviderCadence | undefined;
+  notifiedProviderCadence: () => Promise<NotifiedProviderCadence | undefined>;
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
   jobLock: JobLock;
@@ -287,7 +287,7 @@ export class SyncTick {
   private async scoresJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
     const live = await this.options.dueWork.findLiveEvents({ leagues, now });
     const lastRunAt = await this.latestEventJobs(ProviderSyncKind.SCORES, live.map((event) => event.sportEventId), now);
-    const cadence = this.options.notifiedProviderCadence();
+    const cadence = await this.options.notifiedProviderCadence();
     const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
     return live.flatMap((event) => {
       const league = leaguesById.get(event.sportLeagueId);

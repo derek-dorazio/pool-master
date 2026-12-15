@@ -42436,7 +42436,7 @@ export type ProviderSummaryDto = {
      */
     rateLimitedJobsLast24h: number;
     /**
-     * The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row.
+     * The provider's row and leagues, which the Providers page edits. Every provider listed has its row.
      */
     settings: {
         /**
@@ -42550,7 +42550,7 @@ export type ProviderSummaryDto = {
              */
             isEnabled: boolean;
         }>;
-    } | null;
+    };
 };
 
 /**
@@ -42930,7 +42930,7 @@ export type ProviderListResponse = {
          */
         rateLimitedJobsLast24h: number;
         /**
-         * The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row.
+         * The provider's row and leagues, which the Providers page edits. Every provider listed has its row.
          */
         settings: {
             /**
@@ -43044,7 +43044,7 @@ export type ProviderListResponse = {
                  */
                 isEnabled: boolean;
             }>;
-        } | null;
+        };
     }>;
     /**
      * The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself.

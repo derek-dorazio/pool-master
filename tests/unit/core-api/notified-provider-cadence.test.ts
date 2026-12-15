@@ -1,14 +1,12 @@
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf } from '../../../packages/core-api/src/modules/ingestion/notified-provider-cadence';
-import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 async function cadenceFor(provider: ProviderSettings, secret: string | undefined) {
-  const store = new ProviderSettingsStore({ findAll: () => Promise.resolve([provider]) });
-  await store.load();
-  const webhooks = new ProviderWebhookSwitch(store, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
-  return notifiedProviderCadenceOf(store, webhooks);
+  const webhooks = new ProviderWebhookSwitch(providerRowsReading([provider]), secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
+  return notifiedProviderCadenceOf(webhooks);
 }
 
 describe('the live-score pace for providers that send webhook notifications (#1499, #1997)', () => {
@@ -27,5 +25,15 @@ describe('the live-score pace for providers that send webhook notifications (#14
       pollIntervalMs: 10 * 60_000,
       roundPollIntervalMs: 3 * 60_000,
     }));
+  });
+
+  it('paces from the row as it is read at each tick, so a poll changed on another server is used at the next tick (#3383)', async () => {
+    let row = balldontlieTestProvider({}, { webhookPollMinutes: 10 });
+    const webhooks = new ProviderWebhookSwitch({ findAll: () => Promise.resolve([row]), findEnabled: () => Promise.resolve([row]) }, { [ProviderCode.BALLDONTLIE]: 'whsec_x' });
+    expect((await notifiedProviderCadenceOf(webhooks))?.pollIntervalMs).toBe(10 * 60_000);
+
+    row = balldontlieTestProvider({}, { webhookPollMinutes: 4 });
+
+    expect((await notifiedProviderCadenceOf(webhooks))?.pollIntervalMs).toBe(4 * 60_000);
   });
 });

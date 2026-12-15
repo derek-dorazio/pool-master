@@ -47,6 +47,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { eventsReadBy } from '../../support/event-read-id';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -480,7 +481,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   const boxScores = new GameBoxScoreSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
+    providers: providerRowsReading([balldontlieTestProvider({ hasPlayerStats: true })]),
     sportEvents: eventsReadBy('2026'),
     boxScoreSource: { listBoxScores: async (_sportLeagueId, _eventReadId, providerGameIds) => lines(providerGameIds) },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),

@@ -54,7 +54,7 @@ async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled
   const store = new ProviderSettingsStore(repository);
   await store.load();
   const logger = fakeLogger();
-  const webhooks = new ProviderWebhookSwitch(store, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
+  const webhooks = new ProviderWebhookSwitch(repository, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
   return { service: new ProviderSettingsService({ repository, store, webhooks, allowsTestData, logger }), store, logger, repository };
 }
 

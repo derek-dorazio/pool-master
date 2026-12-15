@@ -97,16 +97,16 @@ export function ProviderDialog({
   const testId = 'root-admin-provider-dialog';
   const settings = provider.settings;
   const [mode, setMode] = useState<'view' | 'edit'>('view');
-  const current = settings === null ? null : valuesOf(settings);
-  const isCalled = settings !== null && settings.connection !== null;
+  const current = valuesOf(settings);
+  const isCalled = settings.connection !== null;
   const settingsSchema = useMemo(() => settingsSchemaOf(ranges, isCalled), [ranges, isCalled]);
   const form = useForm<SettingsValues>({
     resolver: zodResolver(settingsSchema),
-    ...(current !== null && { defaultValues: current }),
+    defaultValues: current,
     mode: 'onChange',
   });
   const updateMutation = useUpdateProviderSettings({
-    providerId: settings?.id ?? '',
+    providerId: settings.id,
     onSuccess: () => {
       showToast({ title: `Saved ${provider.providerName}'s settings`, tone: 'success' });
       form.reset(form.getValues());
@@ -122,22 +122,20 @@ export function ProviderDialog({
     { id: 'sport-leagues', label: 'Sport leagues', value: provider.syncedSportLeagueCount },
     { id: 'rate', label: 'Requests a minute', value: requestsPerMinuteText(provider), testId: `${testId}-rate` },
     { id: 'webhooks', label: 'Webhooks', value: webhooksText(provider), testId: `${testId}-webhooks` },
-    ...(settings === null ? [] : [
-      { id: 'enabled', label: 'Status setting', value: settings.isEnabled ? 'On' : 'Off', testId: `${testId}-enabled` },
-      { id: 'sync-start', label: 'Syncs start', value: enumLabel('ProviderSyncStart', settings.syncStart), testId: `${testId}-sync-start` },
-      ...(settings.connection === null
-        ? [{ id: 'base-url', label: 'Base URL', value: 'Not called', testId: `${testId}-base-url` }]
-        : [
-          { id: 'base-url', label: 'Base URL', value: settings.connection.baseUrl, testId: `${testId}-base-url` },
-          { id: 'poll', label: 'Webhook safety-net poll', value: minutes(settings.connection.webhookPollMinutes), testId: `${testId}-poll` },
-          { id: 'round-poll', label: 'Webhook poll during a round', value: minutes(settings.connection.webhookRoundPollMinutes), testId: `${testId}-round-poll` },
-        ]),
-      { id: 'player-stats', label: 'Player stats', value: settings.hasPlayerStats ? 'In its plan' : 'Not in its plan', testId: `${testId}-player-stats` },
-    ]),
+    { id: 'enabled', label: 'Status setting', value: settings.isEnabled ? 'On' : 'Off', testId: `${testId}-enabled` },
+    { id: 'sync-start', label: 'Syncs start', value: enumLabel('ProviderSyncStart', settings.syncStart), testId: `${testId}-sync-start` },
+    ...(settings.connection === null
+      ? [{ id: 'base-url', label: 'Base URL', value: 'Not called', testId: `${testId}-base-url` }]
+      : [
+        { id: 'base-url', label: 'Base URL', value: settings.connection.baseUrl, testId: `${testId}-base-url` },
+        { id: 'poll', label: 'Webhook safety-net poll', value: minutes(settings.connection.webhookPollMinutes), testId: `${testId}-poll` },
+        { id: 'round-poll', label: 'Webhook poll during a round', value: minutes(settings.connection.webhookRoundPollMinutes), testId: `${testId}-round-poll` },
+      ]),
+    { id: 'player-stats', label: 'Player stats', value: settings.hasPlayerStats ? 'In its plan' : 'Not in its plan', testId: `${testId}-player-stats` },
   ];
 
   const cancelEdit = () => {
-    if (current !== null) form.reset(current);
+    form.reset(current);
     updateMutation.reset();
     setMode('view');
   };
@@ -146,11 +144,9 @@ export function ProviderDialog({
     <span className="inline-flex items-center gap-2">
       {mode === 'view' ? provider.providerName : `${provider.providerName} · Edit`}
       <HelpTip label={`About ${provider.providerName}`} testId={`${testId}-help`}>
-        {settings === null
-          ? 'This provider is set up outside the Provider table, so its settings are not edited here.'
-          : isCalled
-            ? 'Its API key and webhook secret stay in Secrets Manager. The base URL, rate and polls reach every server within a minute; switching it on or off takes effect when the servers next start.'
-            : 'This provider is never called: its syncs read the documents loaded for it. Switching it on or off takes effect when the servers next start.'}
+        {isCalled
+          ? 'Its API key and webhook secret stay in Secrets Manager. Every server reads these settings for each sync, so a change takes effect at the next one.'
+          : 'This provider is never called: its syncs read the documents loaded for it. Every server reads these settings for each sync, so a change takes effect at the next one.'}
       </HelpTip>
     </span>
   );
@@ -166,9 +162,9 @@ export function ProviderDialog({
       mode={mode}
       onCancel={onClose}
       onCancelEdit={cancelEdit}
-      {...(settings !== null && { onEdit: () => setMode('edit') })}
+      onEdit={() => setMode('edit')}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      onSave={() => void form.handleSubmit((values) => current !== null && updateMutation.mutate(changesOf(values, current)))()}
+      onSave={() => void form.handleSubmit((values) => updateMutation.mutate(changesOf(values, current)))()}
       open
       pendingLabel="Saving..."
       saveLabel="Save settings"

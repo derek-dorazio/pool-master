@@ -40,7 +40,6 @@ import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderRateLimitWatch } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
-import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -54,6 +53,7 @@ import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition'
 import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -553,7 +553,7 @@ describe('the startup webhook check', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
@@ -581,7 +581,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
@@ -604,9 +604,8 @@ describe('the rate-limit finding', () => {
     const league = await golfLeague();
     await syncLeagueTo(getPrisma(), league.id, 'pga');
     const provider = await balldontlie();
-    const providers = new ProviderSettingsStore(new PrismaProviderSettingsRepository(getPrisma()));
-    await providers.load();
-    const pgaQuietMinutes = providers.enabledLeagues(ProviderCode.BALLDONTLIE).find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;
+    const providers = new PrismaProviderSettingsRepository(getPrisma());
+    const pgaQuietMinutes = (await providers.findByCode(ProviderCode.BALLDONTLIE))?.leagues.find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;
     let clock = NOW.getTime();
     const watch = new ProviderRateLimitWatch({
       findings: new ProviderSyncFindingService({
@@ -922,7 +921,7 @@ describe('the failed sync finding (#2092)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
-      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
@@ -974,7 +973,7 @@ describe('the failed sync finding (#2092)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
-      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,

@@ -116,7 +116,8 @@ const EVENT_SYNCED_INCLUDE = {
       providerLeague: {
         select: {
           ...SELECTED_MAPPING_SELECT.providerLeague.select,
-          provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, syncStart: true, hasPlayerStats: true } },
+          provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, isEnabled: true, syncStart: true, hasPlayerStats: true } },
+          isEnabled: true,
           webhookEventSet: true,
           quietAfterMinutes: true,
           typicalGameMinutes: true,
@@ -134,17 +135,18 @@ function toEventSyncedLeague(row: EventSyncedLeagueRow): EventSyncedLeague[] {
   const league = toSportLeague(row);
   const mapping = row.selectedProviderMapping;
   if (league.selectedProviderMapping === null || mapping === null) return [];
-  const { webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours, syncExpectations, provider } = mapping.providerLeague;
+  const { isEnabled, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours, syncExpectations, provider } = mapping.providerLeague;
   return [{
     ...league,
     selectedProviderMapping: league.selectedProviderMapping,
     providerLeaguePace: {
+      isEnabled,
       webhookEventSet,
       quietAfterMinutes,
       typicalGameMinutes,
       statCorrectionHours,
       loadExpectations: syncExpectations,
-      provider: { syncStart: provider.syncStart, hasPlayerStats: provider.hasPlayerStats },
+      provider: { isEnabled: provider.isEnabled, syncStart: provider.syncStart, hasPlayerStats: provider.hasPlayerStats },
     },
   }];
 }

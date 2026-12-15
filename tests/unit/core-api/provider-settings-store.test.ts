@@ -1,6 +1,5 @@
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import { PROVIDER_SETTINGS_REFRESH_MS, ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
-import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
 
@@ -150,30 +149,7 @@ describe('ProviderSettingsStore (#1997)', () => {
   });
 });
 
-describe('ProviderWebhookSwitch (#1997)', () => {
-  async function switchFor(provider: ProviderSettings, secret?: string) {
-    const store = storeOf(() => Promise.resolve([provider]));
-    await store.load();
-    return new ProviderWebhookSwitch(store, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
-  }
-
-  it('is on only while the row is enabled, its webhooks switched on and its secret set', async () => {
-    expect((await switchFor(balldontlieTestProvider(), 'whsec')).onProviderIds()).toEqual(['balldontlie']);
-    expect((await switchFor(balldontlieTestProvider(), 'whsec')).activeSecret(ProviderCode.BALLDONTLIE)).toBe('whsec');
-    expect((await switchFor(balldontlieTestProvider())).onProviderIds()).toEqual([]);
-    expect((await switchFor(balldontlieTestProvider({ webhooksEnabled: false }), 'whsec')).activeSecret(ProviderCode.BALLDONTLIE)).toBeUndefined();
-    expect((await switchFor(balldontlieTestProvider({ isEnabled: false }), 'whsec')).onProviderIds()).toEqual([]);
-  });
-
-  it('logs an error for a provider whose webhooks are switched on without its secret, and nothing once it is set', async () => {
-    const logger = fakeLogger();
-    (await switchFor(balldontlieTestProvider())).warnFlagsWithoutSecret(logger);
-    (await switchFor(balldontlieTestProvider(), 'whsec')).warnFlagsWithoutSecret(logger);
-
-    expect(logger.error).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providerWebhooks.secretMissing', providerCode: ProviderCode.BALLDONTLIE }), expect.any(String));
-  });
-
+describe('ProviderSettingsStore.lookingAgain', () => {
   it('lookingAgain finds what the rows held have at once, reads the rows once more for what they lack, and answers undefined after that one read when it is still missing', async () => {
     // Two tasks' stores over the same rows: the first adds a league, the second has not read it yet.
     const added = { ...BALLDONTLIE_TEST_LEAGUES[0], id: 'league-added', code: 'added' };

@@ -271,7 +271,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The providers come from their rows (#1997): read, and their adapters registered, when the app is ready.
   const registry = edges.providerRegistry;
   const providerSettings = new ProviderSettingsStore(adapters.providerSettings, app.log);
-  const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
+  const providerWebhooks = new ProviderWebhookSwitch(adapters.providerSettings, edges.providerWebhookSecrets);
   const providers = providerLookupOf(providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
   const testDataAllowed = allowsTestData(readAppEnv(edges.env));
@@ -321,7 +321,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindings = buildProviderSyncFindingService(adapters, {
     now,
-    providers: providerSettings,
+    providers: adapters.providerSettings,
     participants: participantService,
     jobs: backgroundJobs,
     domainEvents,
@@ -356,7 +356,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerRateLimits = new ProviderRateLimitWatch({
     now: now,
     findings: syncFindings,
-    providers: providerSettings,
+    providers: adapters.providerSettings,
     syncedLeagues: () => adapters.sportLeagues.findEventSynced(),
     logger: app.log,
   });
@@ -808,7 +808,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     now: now,
     sportLeagues: adapters.sportLeagues,
     sportEvents: adapters.sportEvents,
-    providers: providerSettings,
+    providers: adapters.providerSettings,
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
     findings: syncFindings,
@@ -830,7 +830,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     jobs: backgroundJobs,
     registry,
     schedule: ingestionConfigService,
-    notifiedProviderCadence: () => notifiedProviderCadenceOf(providerSettings, providerWebhooks),
+    notifiedProviderCadence: () => notifiedProviderCadenceOf(providerWebhooks),
     jobLock,
     sweeps: lockedSweeps,
     logger: app.log,
@@ -861,7 +861,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     syncRuns: adapters.providerSyncRuns,
     sportLeagues: adapters.sportLeagues,
-    providerSettings,
+    providerSettings: adapters.providerSettings,
     webhooks: providerWebhooks,
     jobHistory: adapters.backgroundJobs,
     syncRunLedger: providerSyncRunLedger,
@@ -1152,7 +1152,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       logger: app.log,
     }),
     webhooks: providerWebhooks,
-    providerSettings,
+    providers: adapters.providerSettings,
   });
   app.register(emailEventsModule, {
     prefix: '/api/v1/email',

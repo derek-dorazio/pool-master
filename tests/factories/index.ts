@@ -157,12 +157,13 @@ export function buildSportLeague(overrides: Partial<SportLeague> = {}): SportLea
 /** A provider league's pace as its row holds it (#3384): a game's quiet window and length, webhooks on, a clock-started provider with stats. */
 export function buildProviderLeaguePace(overrides: Partial<ProviderLeaguePace> = {}): ProviderLeaguePace {
   return {
+    isEnabled: true,
     webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS,
     quietAfterMinutes: 20,
     typicalGameMinutes: 180,
     statCorrectionHours: 120,
     loadExpectations: [],
-    provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: true },
+    provider: { isEnabled: true, syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: true },
     ...overrides,
   };
 }

@@ -48,6 +48,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -419,7 +420,7 @@ describe('one sync tick', () => {
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      notifiedProviderCadence: () => undefined,
+      notifiedProviderCadence: () => Promise.resolve(undefined),
       jobLock: heldHere(),
       now: () => NOW,
     }));
@@ -558,7 +559,7 @@ describe('the Games that may be overdue (#2013)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
-      providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => now,
@@ -572,7 +573,7 @@ describe('the Games that may be overdue (#2013)', () => {
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      notifiedProviderCadence: () => undefined,
+      notifiedProviderCadence: () => Promise.resolve(undefined),
       jobLock: heldHere(),
       now: () => now,
     }));

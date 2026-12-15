@@ -101,7 +101,7 @@ export const ProviderSummaryDtoSchema = z.object({
     'Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. '
     + 'A job belongs to the provider syncing its sport league, or the provider its event is linked to.',
   ),
-  settings: ProviderSettingsDtoSchema.nullable().describe('The provider\'s row and leagues, which the Providers page edits; null for a provider running without a Provider row.'),
+  settings: ProviderSettingsDtoSchema.describe('The provider\'s row and leagues, which the Providers page edits. Every provider listed has its row.'),
 }).describe('A sports-data provider with its health from its sync runs, and its settings.');
 export type ProviderSummaryDto = z.infer<typeof ProviderSummaryDtoSchema>;
 

@@ -6,6 +6,7 @@ import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingesti
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { eventsReadBy } from '../../support/event-read-id';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 /**
  * A league's box score read (#2026): a league must be on a provider plan with player stats, or it
@@ -49,7 +50,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     now: () => new Date(),
     sportLeagues: { findById: () => Promise.resolve(league) },
     sportEvents: eventsReadBy('2026'),
-    providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: options.hasPlayerStats ?? true })] },
+    providers: providerRowsReading([balldontlieTestProvider({ hasPlayerStats: options.hasPlayerStats ?? true })]),
     // The jobs a change queues are the writer's own test's subject.
     domainEvents: { collect: () => Promise.resolve({ jobs: [], queued: () => undefined }) },
     boxScoreSource: {

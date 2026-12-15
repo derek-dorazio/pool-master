@@ -55,7 +55,7 @@ export function toProviderSummaryDto(provider: ProviderSummary): ProviderSummary
     webhooksEnabled: provider.webhooksEnabled,
     syncedSportLeagueCount: provider.syncedSportLeagueCount,
     rateLimitedJobsLast24h: provider.rateLimitedJobsLast24h,
-    settings: provider.settings === null ? null : toProviderSettingsDto(provider.settings, provider.settings.webhookSecretSet),
+    settings: toProviderSettingsDto(provider.settings, provider.settings.webhookSecretSet),
   };
 }
 

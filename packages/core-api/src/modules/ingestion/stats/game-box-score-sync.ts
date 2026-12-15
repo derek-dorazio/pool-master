@@ -12,21 +12,20 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, ProviderSettingsRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSettings } from '@poolmaster/shared/domain';
+import { eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import { providerByCode } from '../provider-settings-store';
 import { GamePlayerStatWriter, type GamePlayerStatWriteCounts, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
 
 export interface GameBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
-  /** The Provider rows, in memory (ProviderSettingsStore): whose plan has player stats. */
-  providers: { all(): readonly ProviderSettings[] };
+  /** The Provider row, read for each sync (#3383): whose plan has player stats. */
+  providers: Pick<ProviderSettingsRepository, 'findByCode'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
@@ -64,7 +63,7 @@ export class GameBoxScoreSync {
     const mapping = sportLeague.selectedProviderMapping;
     if (mapping === null) throw new GameBoxScoreSyncError(`No provider syncs ${sportLeague.name}, so it has no box scores.`);
 
-    const provider = providerByCode(this.options.providers.all(), mapping.providerCode);
+    const provider = await this.options.providers.findByCode(mapping.providerCode);
     if (provider?.hasPlayerStats !== true) {
       await this.raisePlanHasNoStats(mapping.providerId, sportLeagueId);
       return { planHasStats: false };

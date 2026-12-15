@@ -39,6 +39,7 @@ import { RunAgainLater } from '../../../packages/core-api/src/modules/background
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { rowLocksOver } from '../../support/lock-code';
 import { eventsReadBy } from '../../support/event-read-id';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 /** The event the box score reads are asked for, and the id it is read by: the box scores are the subject, not the event. */
 const EVENT_ID = '3d0b6a52-7c1e-4f48-9a2b-5e6f7a8b9c0d';
@@ -121,7 +122,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     sportEvents: eventsReadBy(EVENT_READ_ID),
-    providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
+    providers: providerRowsReading([balldontlieTestProvider({ hasPlayerStats: true })]),
     boxScoreSource: { listBoxScores: async () => lines() },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     findings,
@@ -379,7 +380,7 @@ describe('a provider plan with no player stats (#2686)', () => {
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
       sportEvents: eventsReadBy(EVENT_READ_ID),
-      providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
+      providers: providerRowsReading([balldontlieTestProvider({ hasPlayerStats: true })]),
       // The provider answers 401 for a plan without the league's stats, which the reader reports as a refusal.
       boxScoreSource: {
         listBoxScores: async () => {
@@ -880,7 +881,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
         now: () => new Date(),
         sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
         sportEvents: eventsReadBy(EVENT_READ_ID),
-        providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
+        providers: providerRowsReading([balldontlieTestProvider({ hasPlayerStats: true })]),
         boxScoreSource: { listBoxScores: async () => lines() },
         stats: new PrismaGamePlayerStatRepository(appPrisma, rowLocksOver(appPrisma)),
         findings,

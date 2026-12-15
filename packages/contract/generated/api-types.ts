@@ -35294,7 +35294,7 @@ export interface components {
             syncedSportLeagueCount: number;
             /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
             rateLimitedJobsLast24h: number;
-            /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
+            /** @description The provider's row and leagues, which the Providers page edits. Every provider listed has its row. */
             settings: {
                 /**
                  * Format: uuid
@@ -35377,7 +35377,7 @@ export interface components {
                     /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
                     isEnabled: boolean;
                 }[];
-            } | null;
+            };
         };
         /** @description Changes to a provider's settings; omitted fields are left alone. */
         UpdateProviderRequest: {
@@ -35634,7 +35634,7 @@ export interface components {
                 syncedSportLeagueCount: number;
                 /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
                 rateLimitedJobsLast24h: number;
-                /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
+                /** @description The provider's row and leagues, which the Providers page edits. Every provider listed has its row. */
                 settings: {
                     /**
                      * Format: uuid
@@ -35717,7 +35717,7 @@ export interface components {
                         /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
                         isEnabled: boolean;
                     }[];
-                } | null;
+                };
             }[];
             /** @description The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself. */
             settingRanges: {

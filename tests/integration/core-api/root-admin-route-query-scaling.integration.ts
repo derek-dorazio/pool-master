@@ -901,23 +901,26 @@ describe('fixed-length root admin lists cost the same statements every time', ()
     });
   });
 
-  it('GET the providers: one row per registered provider, with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its selected mapping, its provider league and the provider one read each, #1997, #3366), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
+  it('GET the providers: one row per Provider row, read with the request (an adapter registered with no row is not listed, #3383), with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its selected mapping, its provider league and the provider one read each, #1997, #3366), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await seedRateLimitedJobs();
     await expectFixedQueries({
       route: 'GET /api/v1/ingestion/providers',
-      fixedBy: 'the providers registered at startup',
+      fixedBy: 'the Provider rows',
       call: () => get('/api/v1/ingestion/providers', rootAdmin),
       rowsShown: (response) => {
         const { providers } = okBody(response, ProviderListResponseSchema);
-        expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [providerSourceIdOf(ProviderCode.POOLMASTER), 0], [tennisProvider.providerId, 0]]);
+        expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [providerSourceIdOf(ProviderCode.POOLMASTER), 0]]);
         return providers.length;
       },
       // The events' links read each event's provider ids, its slots and whether each is a test slot,
       // Season, league and its sync provider's mapping: one read each for all of them (#2004); the
       // provider league and provider are one read each, in both the leagues' read and the events'
       // (#3366). Its events are counted through the leagues it syncs, with no read of its row (#2614).
-      statements: 16,
+      // The Provider rows are read with the request (#3383): the rows, their leagues, the leagues'
+      // sports and their load expectations, one read each; the synced leagues' read carries each
+      // provider league's load expectations, one more (#3384).
+      statements: 21,
     });
   });
 });

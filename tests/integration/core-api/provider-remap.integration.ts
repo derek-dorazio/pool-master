@@ -42,6 +42,7 @@ import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgrou
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
 import { rowLocksOver } from '../../support/lock-code';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
 const leagueIds: string[] = [];
@@ -101,7 +102,7 @@ function findingsService() {
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(prisma),
-    providers: { all: () => [{ ...provider, leagues: [] }] },
+    providers: providerRowsReading([{ ...provider, leagues: [] }]),
     participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     now: () => NOW,

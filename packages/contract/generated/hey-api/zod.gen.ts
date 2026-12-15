@@ -28403,7 +28403,7 @@ export const zProviderSummaryDto = z.object({
             })),
             isEnabled: z.boolean()
         }))
-    }).nullable()
+    })
 });
 
 /**
@@ -28684,7 +28684,7 @@ export const zProviderListResponse = z.object({
                 })),
                 isEnabled: z.boolean()
             }))
-        }).nullable()
+        })
     })),
     settingRanges: z.object({
         requestsPerMinute: z.object({

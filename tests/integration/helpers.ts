@@ -78,7 +78,7 @@ import {
 } from '../../packages/core-api/src/modules/email';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { ProviderCode, SeasonCompetitionStatus, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createEntryReceipts, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
 import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
@@ -114,7 +114,7 @@ import { type PredictionService } from '../../packages/core-api/src/modules/sele
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
 import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
-import type { EmailChangeTransaction, UserRepository } from '@poolmaster/shared/db';
+import type { EmailChangeTransaction, ProviderSettingsRepository, UserRepository } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
 import { type ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -522,9 +522,11 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
   const adapters = integrationAdapters(prisma);
   const store = new ProviderSettingsStore(adapters.providerSettings);
   await store.load();
-  const webhooks = new ProviderWebhookSwitch(store, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
+  const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
   return {
     store,
+    /** The Provider table's reads, as the services that read rows each time are given them (#3383). */
+    rows: adapters.providerSettings,
     webhooks,
     providers: providerLookupOf(store, registry),
     settingsService: buildProviderSettingsService(adapters, { store, webhooks, allowsTestData: true }),
@@ -532,18 +534,15 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
   };
 }
 
-/**
- * The sync findings service (#1999) as index.ts builds it, over the Provider rows the store holds;
- * by default a fresh read of them, as a live-score write's tests pass it.
- */
 /** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
 export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
   return new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 }
 
+/** The sync findings service (#1999) as index.ts builds it, reading the Provider rows when it raises; a test may pass rows of its own. */
 export function integrationSyncFindings(
   prisma: PrismaClient = getAppPrisma(),
-  providers: { all(): readonly ProviderSettings[] } = sharedProviderSettings ?? { all: () => [] },
+  providers: Pick<ProviderSettingsRepository, 'findAll' | 'findIdsByCodes'> = integrationAdapters(prisma).providerSettings,
   /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
   now?: () => Date,
 ): ProviderSyncFindingService {

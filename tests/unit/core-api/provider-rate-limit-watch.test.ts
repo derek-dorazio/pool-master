@@ -10,7 +10,7 @@ import {
   PROVIDER_RATE_LIMITED_WARNING_AFTER_MS,
   ProviderRateLimitWatch,
 } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
-import { buildProviderMapping, buildSportLeague } from '../../factories';
+import { buildEventSyncedLeague, buildProviderMapping } from '../../factories';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
 
@@ -22,9 +22,17 @@ const providerLeague = (code: string): ProviderLeagueSettings => {
   return league;
 };
 const NFL = providerLeague('nfl'); // quiet after 90 minutes
+/** A copy of the NFL's provider league a test changes between reads. */
+const NFL_NOW: ProviderLeagueSettings = { ...NFL };
 const PGA = providerLeague('pga'); // quiet after 360 minutes
 
-function watch(options: { enabled?: ProviderLeagueSettings[]; hasRow?: boolean; leagueRead?: () => Promise<void> } = {}) {
+/** A league synced from one of BALLDONTLIE's provider leagues, with that league's quiet threshold and switch. */
+const syncedFrom = (sportLeagueId: string, league: ProviderLeagueSettings) => buildEventSyncedLeague(
+  { id: sportLeagueId, selectedProviderMapping: buildProviderMapping({ providerLeagueId: league.id, providerRowId: PROVIDER.id }) },
+  { quietAfterMinutes: league.quietAfterMinutes, isEnabled: league.isEnabled },
+);
+
+function watch(options: { leagues?: ProviderLeagueSettings[]; hasRow?: boolean; leagueRead?: () => Promise<void> } = {}) {
   let clock = 0;
   const raised: { providerId: string; leagues: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }[] }[] = [];
   const resolved: string[] = [];
@@ -44,17 +52,13 @@ function watch(options: { enabled?: ProviderLeagueSettings[]; hasRow?: boolean; 
       resolveProviderRateLimited: async (providerId) => { resolved.push(providerId); return 1; },
     },
     providers: {
-      byCode: () => (options.hasRow === false ? undefined : PROVIDER),
-      enabledLeagues: () => options.enabled ?? [NFL, PGA],
+      findIdsByCodes: () => Promise.resolve(new Map(options.hasRow === false ? [] : [[ProviderCode.BALLDONTLIE, PROVIDER.id]])),
     },
     syncedLeagues: async () => {
       leagueReads += 1;
       await options.leagueRead?.();
-      return [
-        buildSportLeague({ id: 'nfl', selectedProviderMapping: buildProviderMapping({ providerLeagueId: NFL.id }) }),
-        buildSportLeague({ id: 'pga', selectedProviderMapping: buildProviderMapping({ providerLeagueId: PGA.id }) }),
-        buildSportLeague({ id: 'unsynced', selectedProviderMapping: null }),
-      ];
+      if (options.hasRow === false) return [];
+      return (options.leagues ?? [NFL, PGA]).map((league) => syncedFrom(league.code, league));
     },
     now: () => new Date(clock),
     logger,
@@ -73,15 +77,16 @@ function watch(options: { enabled?: ProviderLeagueSettings[]; hasRow?: boolean; 
 }
 
 describe('ProviderRateLimitWatch', () => {
-  it('raises nothing, and reads no leagues, while the streak is shorter than a quarter of an hour', async () => {
+  it('reads no leagues while the streak is shorter than a minute, and raises nothing while it is shorter than a quarter of an hour', async () => {
     const w = watch();
 
     await w.refusedAt(0);
+    await w.refusedAt(0.9);
+    expect(w.leagueReads()).toBe(0);
     await w.refusedAt(14);
 
     expect(PROVIDER_RATE_LIMITED_WARNING_AFTER_MS).toBe(15 * MINUTE);
     expect(w.raised).toEqual([]);
-    expect(w.leagueReads()).toBe(0);
   });
 
   it('raises a WARNING on each league the Provider syncs once every call has been turned away for a quarter of an hour', async () => {
@@ -96,16 +101,30 @@ describe('ProviderRateLimitWatch', () => {
     }]);
   });
 
-  it('raises each league again only when its severity changes, and reads the leagues only past a new threshold', async () => {
+  it('raises each league again only when its severity changes, and reads the leagues at most once a minute (#3383)', async () => {
     const w = watch();
 
     await w.refusedAt(0);
     await w.refusedAt(15);
+    await w.refusedAt(15.5);
+    await w.refusedAt(15.9);
     await w.refusedAt(40);
     await w.refusedAt(89);
 
     expect(w.raised).toHaveLength(1);
-    expect(w.leagueReads()).toBe(1);
+    expect(w.leagueReads()).toBe(3);
+  });
+
+  it('reads each league\'s quiet threshold as it is at the read, so a threshold changed on another server counts within a minute (#3383)', async () => {
+    let nflQuiet = 90;
+    const w = watch({ leagueRead: () => { NFL_NOW.quietAfterMinutes = nflQuiet; return Promise.resolve(); }, leagues: [NFL_NOW] });
+
+    await w.refusedAt(0);
+    await w.refusedAt(15);
+    nflQuiet = 20;
+    await w.refusedAt(20);
+
+    expect(w.raised.at(-1)).toEqual({ providerId: PROVIDER.id, leagues: [{ sportLeagueId: 'nfl', severity: ProviderSyncFindingSeverity.ERROR }] });
   });
 
   it('escalates a league to ERROR at its own quiet threshold, the NFL at 90 minutes and golf at 360', async () => {
@@ -123,7 +142,7 @@ describe('ProviderRateLimitWatch', () => {
   });
 
   it('raises an ERROR straight away for a league whose quiet threshold is shorter than a quarter of an hour', async () => {
-    const w = watch({ enabled: [{ ...NFL, quietAfterMinutes: 10 }] });
+    const w = watch({ leagues: [{ ...NFL, quietAfterMinutes: 10 }] });
 
     await w.refusedAt(0);
     await w.refusedAt(10);
@@ -132,7 +151,7 @@ describe('ProviderRateLimitWatch', () => {
   });
 
   it('leaves out a league whose Provider league is switched off', async () => {
-    const w = watch({ enabled: [PGA] });
+    const w = watch({ leagues: [{ ...NFL, isEnabled: false }, PGA] });
 
     await w.refusedAt(0);
     await w.refusedAt(15);

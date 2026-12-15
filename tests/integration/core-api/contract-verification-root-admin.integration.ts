@@ -327,7 +327,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    providerSettings: providerRows.store,
+    providerSettings: providerRows.rows,
     webhooks: providerRows.webhooks,
     jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
     jobs: backgroundJobs.queue,
@@ -339,12 +339,12 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
-    seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.store)),
+    seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.rows)),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.store)),
+    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows)),
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
-    findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
+    findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
   });
   backgroundJobs.runWith({
     SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
@@ -373,7 +373,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       remap: new PrismaProviderRemapRepository(getAppPrisma()),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       schedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
-      findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
+      findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
       jobs: backgroundJobs.queue,
     }),
     activity,
@@ -1955,9 +1955,9 @@ describe('Contract verification (root admin)', () => {
       try {
         const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/providers', headers: rootAdmin.headers });
         expect(listRes.statusCode).toBe(200);
-        const listed = ProviderListResponseSchema.parse(listRes.json()).providers.find((summary) => summary.settings?.code === 'BALLDONTLIE');
+        const listed = ProviderListResponseSchema.parse(listRes.json()).providers.find((summary) => summary.settings.code === 'BALLDONTLIE');
         expect(listed?.settings).toMatchObject({ id: before.id, name: 'BALLDONTLIE', webhookSecretSet: true });
-        expect(listed?.settings?.leagues.map((league) => league.code)).toContain('mlb');
+        expect(listed?.settings.leagues.map((league) => league.code)).toContain('mlb');
         // A Provider has no priority (#2073): neither its listed settings nor the page's ranges carry one.
         const listedBody = listRes.json<{ providers: Array<{ settings: Record<string, unknown> | null }>; settingRanges: Record<string, unknown> }>();
         expect(listedBody.providers.find((summary) => summary.settings?.['code'] === 'BALLDONTLIE')?.settings).not.toHaveProperty('priority');

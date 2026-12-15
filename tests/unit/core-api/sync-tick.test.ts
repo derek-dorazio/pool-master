@@ -112,7 +112,7 @@ function tickOf(options: {
       ...(options.onLoadProviders ?? []).map((providerCode) => fakeSportDataProvider({ providerId: providerCode.toLowerCase(), providerCode })),
     ),
     schedule: { getConfig: async () => options.schedule ?? SCHEDULE },
-    notifiedProviderCadence: () => options.cadence,
+    notifiedProviderCadence: () => Promise.resolve(options.cadence),
     jobLock: options.lock === 'elsewhere' ? heldElsewhere() : heldHere(),
     now: () => now,
     logger,
@@ -158,7 +158,7 @@ describe('SyncTick', () => {
     const scheduled = league();
     const loaded = league(
       { selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.POOLMASTER, providerId: 'poolmaster' }) },
-      { provider: { syncStart: ProviderSyncStart.ON_LOAD, hasPlayerStats: false } },
+      { provider: { isEnabled: true, syncStart: ProviderSyncStart.ON_LOAD, hasPlayerStats: false } },
     );
     const live = liveEvent(loaded.id);
     const { tick, queued, jobs } = tickOf({
@@ -235,7 +235,7 @@ describe('SyncTick', () => {
   });
 
   it('queues no box score job for a league offering a contest that picks players on a plan without stats, and raises nothing itself (its finding is the findings check\'s)', async () => {
-    const nfl = league({}, { provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } });
+    const nfl = league({}, { provider: { isEnabled: true, syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } });
     const { tick, jobs, dueWork } = tickOf({
       leagues: [nfl], playerPick: [nfl.id],
       boxScoreGames: [{ sportLeagueId: nfl.id, sportEventId: randomUUID(), sportEventRoundMatchGameId: randomUUID() }],
