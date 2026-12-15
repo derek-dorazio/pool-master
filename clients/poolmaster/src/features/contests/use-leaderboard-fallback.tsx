@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { isApiErrorCode } from '@poolmaster/contract';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactElement } from 'react';

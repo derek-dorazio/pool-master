@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { PlanFeature } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { PlanFeature } from '@poolmaster/contract';
 import { Trophy } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router';
 import type { SquadDto } from '@/lib/api';

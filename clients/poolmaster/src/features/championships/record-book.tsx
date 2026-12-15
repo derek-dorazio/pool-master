@@ -1,4 +1,4 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { RecordDto } from '@/lib/api';
 import { ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import { describeHeldRecord, describeRecordStand, recordsHeldBy } from './record-book-view';

@@ -1,4 +1,4 @@
-import { Sport } from '@poolmaster/shared/domain';
+import { Sport } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import {
   MANAGE_LANDING_PATH,

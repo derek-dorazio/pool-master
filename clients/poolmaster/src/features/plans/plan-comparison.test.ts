@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
+import { PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import { buildPlanComparison } from './plan-comparison';
 import { buildPlanEntitlements, buildPlanFeatureGroups } from './test/fixtures';
 

@@ -1,14 +1,8 @@
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import {
-  displayString,
-  hasDisplayString,
-  type DisplayStringKey,
-  type DisplayStringValues,
-  type ErrorContext,
-} from '@poolmaster/shared/display-strings';
+import { displayString, hasDisplayString, type DisplayStringKey, type DisplayStringValues, type ErrorContext } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
 import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
-import { type ErrorEnvelope } from '@poolmaster/shared/dto';
+import type { ErrorEnvelope } from '@/lib/api';
 
 /**
  * Shared user-facing error-message extraction for SDK / mutation responses. The words for an API

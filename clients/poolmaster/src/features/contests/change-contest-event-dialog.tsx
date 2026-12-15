@@ -1,5 +1,5 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestOpening } from '@poolmaster/shared/domain';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { ContestOpening } from '@poolmaster/contract';
 import { useEffect, useMemo, useState } from 'react';
 import { setContestCoverage, type ContestOfferingDto, type SportEventDto } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';

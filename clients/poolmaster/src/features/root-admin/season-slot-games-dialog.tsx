@@ -1,6 +1,6 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { setSeasonSlotGames, type SeasonSlotGamesDto, type SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
 import { Checkbox, Chip, FormModal, HelpTip, LinkButton, QueryState, StatusBadge, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';

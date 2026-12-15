@@ -1,5 +1,5 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
-import type { EmailTemplateKey } from '@poolmaster/shared/domain';
+import type { EmailTemplateKey } from '@poolmaster/contract';
 import {
   getSystemEmailLatestSendOptions,
   getSystemEmailLatestSendQueryKey,

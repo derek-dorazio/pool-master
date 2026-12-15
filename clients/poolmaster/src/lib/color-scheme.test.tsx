@@ -1,4 +1,4 @@
-import { ColorScheme } from '@poolmaster/shared/domain';
+import { ColorScheme } from '@poolmaster/contract';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../../index.html?raw';

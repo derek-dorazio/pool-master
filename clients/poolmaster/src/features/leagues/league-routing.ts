@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ContestStatus } from '@poolmaster/contract';
 import type { ContestDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 

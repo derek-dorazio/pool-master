@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { RecordType } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { RecordType } from '@poolmaster/contract';
 import type { RecordDto, RecordHolderDto, RecordStandDto } from '@/lib/api';
 import { joinNames } from './cup-view';
 

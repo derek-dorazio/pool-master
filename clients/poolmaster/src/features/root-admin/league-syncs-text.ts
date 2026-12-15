@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { SportLeagueSyncMode } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { SportLeagueSyncMode } from '@poolmaster/contract';
 import { formatDateTimeDisplay, type DisplayPreferences } from '@/features/shared/ui';
 import type { SportLeagueSyncDto } from '@/lib/api';
 import { syncRunOutcomeText } from './sync-run-outcome-text';

@@ -1,5 +1,5 @@
-import { displayString, type DisplayStringValues, sportWord } from '@poolmaster/shared/display-strings';
-import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/shared/domain';
+import { displayString, type DisplayStringValues, sportWord } from '@poolmaster/contract/display-strings';
+import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
 

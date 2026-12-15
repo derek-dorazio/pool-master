@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Sport } from '@poolmaster/shared/domain';
+import { Sport } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import { sportPlay } from '@/test/sport-play';
 import {

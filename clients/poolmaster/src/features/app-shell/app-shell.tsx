@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect } from "react";
 import {
   Link,
@@ -19,7 +19,7 @@ import { buildLeagueAdminPath } from "@/features/leagues/league-routing";
 import { LeagueMenuBar } from "@/features/leagues/league-menu-bar";
 import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
 import { LeagueSelector } from "./league-selector";
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/shared/domain";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/contract";
 import { PHONE_TAP_TARGET, StatusBadge, Text } from "@/features/shared/ui";
 import { isAtOrUnder } from '@/lib/route-paths';
 

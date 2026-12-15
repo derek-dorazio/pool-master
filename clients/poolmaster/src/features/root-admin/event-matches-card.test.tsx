@@ -1,4 +1,4 @@
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

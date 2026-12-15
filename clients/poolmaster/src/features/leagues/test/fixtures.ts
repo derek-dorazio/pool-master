@@ -1,4 +1,4 @@
-import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, TeamIconKey } from '@poolmaster/shared/domain';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, TeamIconKey } from '@poolmaster/contract';
 import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 

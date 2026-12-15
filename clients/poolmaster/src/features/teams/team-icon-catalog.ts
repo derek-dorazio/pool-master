@@ -1,6 +1,6 @@
-import type { TeamIconKey } from '@poolmaster/shared/domain';
-import { TeamIconKey as TeamIconKeyEnum } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import type { TeamIconKey } from '@poolmaster/contract';
+import { TeamIconKey as TeamIconKeyEnum } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 
 export const teamIconSpriteHref = new URL(
   '../../assets/images/team-icons.svg',

@@ -1,4 +1,4 @@
-import { LeaguePlan } from '@poolmaster/shared/domain';
+import { LeaguePlan } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { CustomerLeagueDto } from '@/lib/api';
 import { customerLeagueChange, customerLeagueFormValues } from './customer-league-edit';

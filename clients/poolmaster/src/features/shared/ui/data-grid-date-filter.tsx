@@ -1,4 +1,4 @@
-import { displayString } from "@poolmaster/shared/display-strings";
+import { displayString } from "@poolmaster/contract/display-strings";
 import { useState } from "react";
 import { cn } from "./class-names";
 import type { ColumnFilterProps } from "./data-grid-column-filter";

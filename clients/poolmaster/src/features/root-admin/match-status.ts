@@ -1,4 +1,4 @@
-import { MatchStatus } from '@poolmaster/shared/domain';
+import { MatchStatus } from '@poolmaster/contract';
 
 export const MATCH_STATUS_TONE: Record<MatchStatus, 'neutral' | 'active' | 'final' | 'warning'> = {
   [MatchStatus.SCHEDULED]: 'neutral',

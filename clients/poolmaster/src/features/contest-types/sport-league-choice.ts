@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router';
-import type { Sport } from '@poolmaster/shared/domain';
+import type { Sport } from '@poolmaster/contract';
 
 /** A sport league as the switch offers it: its name, and its URL segment, its name in the page's link. */
 export interface FilterableLeague {

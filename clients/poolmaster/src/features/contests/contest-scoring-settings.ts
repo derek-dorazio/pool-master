@@ -1,16 +1,9 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
-import { displayString } from '@poolmaster/shared/display-strings';
-import {
-  ScoringDefinition,
-  describeKnockoutRoundPoints,
-  type ContestScoring,
-  type ContestScoringRequest,
-  type GamePickBasis,
-  type ParticipantScoringDefinitionId,
-  type SportVocabulary,
-} from '@poolmaster/shared/domain';
-import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ScoringDefinition, describeKnockoutRoundPoints, type GamePickBasis, type SportVocabulary } from '@poolmaster/contract';
+import { type ContestScoring, type ContestScoringRequest } from '@poolmaster/shared/domain';
+import type { ParticipantScoringDefinitionId, ContestScoringBoundsDto } from '@/lib/api';
 import type { ReactElement } from 'react';
 import { z } from 'zod';
 import { CorrectPickPointsFields, FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';

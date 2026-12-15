@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ChoiceChips, Heading, SectionBody, SectionCard } from '@/features/shared/ui';
 import { sportLeagueChoiceSearch, type FilterableSport } from './sport-league-choice';
 

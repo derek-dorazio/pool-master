@@ -1,4 +1,4 @@
-import type { ProviderSyncKind } from '@poolmaster/shared/domain';
+import type { ProviderSyncKind } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
 import { Button, DataGrid, QueryState, SectionCard, Text } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';

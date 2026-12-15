@@ -1,5 +1,5 @@
-import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
-import { AutoReleaseCheckOutcome, SportEventStatus, SportLeagueIssueType } from '@poolmaster/shared/domain';
+import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
+import { AutoReleaseCheckOutcome, SportEventStatus, SportLeagueIssueType } from '@poolmaster/contract';
 import { useState } from 'react';
 import { Outlet, useLocation, useParams } from 'react-router';
 import {

@@ -1,4 +1,4 @@
-import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { useState } from 'react';
 import { autoAssignEventSlotTiers, type SportEventOverviewDto } from '@/lib/api';
 import {

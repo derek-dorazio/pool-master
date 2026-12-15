@@ -1,8 +1,8 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { UserStatus } from '@poolmaster/shared/domain';
+import { UserStatus } from '@poolmaster/contract';
 import { deleteUser, disableUser, enableUser, type UserDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/features/auth/auth-context';

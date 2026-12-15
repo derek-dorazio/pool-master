@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 /**
  * The time zones a member picks from (#1041): the US zones first, by their everyday names, then
  * every other zone the browser knows.

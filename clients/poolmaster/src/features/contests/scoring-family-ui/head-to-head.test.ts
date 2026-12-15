@@ -1,6 +1,6 @@
 import { sportPlay } from '@/test/sport-play';
 import { describe, expect, it } from 'vitest';
-import { ScoringFamily, Sport } from '@poolmaster/shared/domain';
+import { ScoringFamily, Sport } from '@poolmaster/contract';
 import type {
   ContestEntryStandingDto,
   ContestLeaderboardResponse,

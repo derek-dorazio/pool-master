@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquaresBoardResponse, SquaresBoxDto } from '@/lib/api';
 import {
   BoardBand,

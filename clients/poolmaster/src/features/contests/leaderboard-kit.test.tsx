@@ -3,7 +3,7 @@ import { fireEvent, render, renderHook, screen, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import type { ColumnDef } from '@tanstack/react-table';
 import { MemoryRouter } from 'react-router';
-import { ContestFormat, ContestStatus } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { buildContest } from './test/contest-admin-fixtures';
 import { ApiError } from '@/lib/errors';

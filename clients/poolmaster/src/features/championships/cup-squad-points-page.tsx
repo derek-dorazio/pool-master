@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
-import { PlanFeature } from '@poolmaster/shared/domain';
+import { PlanFeature } from '@poolmaster/contract';
 import { buildLeagueContestPath, buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
 import {
   Breadcrumbs,

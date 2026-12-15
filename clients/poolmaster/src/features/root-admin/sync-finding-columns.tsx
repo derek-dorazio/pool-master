@@ -1,13 +1,6 @@
-import { enumLabel, eventNameLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, eventNameLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import {
-  ProviderSyncFindingKindOrder,
-  ProviderSyncFindingSeverityOrder,
-  ProviderSyncFindingStatus,
-  ProviderSyncFindingStatusOrder,
-  type ProviderSyncFindingKind,
-  type ProviderSyncFindingSeverity,
-} from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKindOrder, ProviderSyncFindingSeverityOrder, ProviderSyncFindingStatus, ProviderSyncFindingStatusOrder, type ProviderSyncFindingKind, type ProviderSyncFindingSeverity } from '@poolmaster/contract';
 import { StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { sportLeagueFilterOptions } from './sport-league-filter-options';

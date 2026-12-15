@@ -1,7 +1,7 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { PRODUCT_NAME } from '@poolmaster/shared/domain';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 import type { LeaguePayment, UserPayment } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';

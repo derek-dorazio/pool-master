@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { SportLeagueDto } from '@/lib/api';
 import { QueryState, Text } from '@/features/shared/ui';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';

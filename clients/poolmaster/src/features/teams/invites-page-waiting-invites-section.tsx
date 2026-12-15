@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
-import { InviteType } from '@poolmaster/shared/domain';
+import { InviteType } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
 import type { LeagueInvitationDto, LeagueMembershipDto } from '@/lib/api';
 import {

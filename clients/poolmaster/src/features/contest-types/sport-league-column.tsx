@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ChoiceList, type ChoiceListItem } from '@/features/shared/ui';
 import { sportLeagueChoiceSearch, type FilterableSport, type SportLeagueChoice } from './sport-league-choice';
 

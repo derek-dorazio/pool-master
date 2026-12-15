@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { RecordType } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { RecordType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { describeHeldRecord, describeRecordStand } from './record-book-view';
 

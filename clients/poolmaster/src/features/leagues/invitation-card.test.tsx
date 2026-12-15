@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { InvitationCard } from './invitation-card';
 

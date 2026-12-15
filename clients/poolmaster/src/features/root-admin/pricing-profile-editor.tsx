@@ -1,7 +1,7 @@
 import { zPlatformPricingProfileWriteRequest } from '@poolmaster/contract/sdk/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
-import { explicitOrderValues, FieldOrderBasisOrder, formatDollars } from '@poolmaster/shared/domain';
+import { explicitOrderValues, FieldOrderBasisOrder, formatDollars } from '@poolmaster/contract';
 import { createPlatformPricingProfile, type PlatformPricingProfileDto, type PlatformPricingProfileWriteRequest } from '@/lib/api';
 import { FormField, Input, useMutationActionWorkflow } from '@/features/shared/ui';
 import { numberFieldErrors } from '@/lib/number-field-errors';

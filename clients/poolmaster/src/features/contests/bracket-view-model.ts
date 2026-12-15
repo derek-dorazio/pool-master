@@ -5,7 +5,7 @@
  * right half, mirrored, the second, fourth…, so each half meets its neighbour in the semifinal
  * the bracket lists first. Everything is derived from the game-pick read; nothing is stored.
  */
-import { MatchStatus, PickOutcome } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome } from '@poolmaster/contract';
 import type { TeamLineMark } from '@/features/shared/ui';
 import { bracketTeamOf, buildBracketRounds, describeOpenSide, isFinalGame, pickedHolderId, type BracketGame, type BracketRound, type BracketTeam } from './bracket-layout';
 

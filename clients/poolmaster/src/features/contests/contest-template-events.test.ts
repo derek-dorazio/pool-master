@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 import type { SportEventDto } from '@/lib/api';
 import { contestEventsForTemplate } from './contest-template-events';
 import { buildSportEvent, openingsBeforeStart, openingsUnderWay, templateSlotFixture } from './test/contest-admin-fixtures';

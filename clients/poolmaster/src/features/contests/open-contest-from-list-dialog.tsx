@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto } from '@/lib/api';
 import { CheckList, ErrorState, LoadingState, refetchFailed } from '@/features/shared/ui';
 import { eventOfFirstSlot } from './contest-events';

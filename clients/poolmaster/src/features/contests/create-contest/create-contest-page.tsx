@@ -1,12 +1,9 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import type { CreateContestRequest } from '@poolmaster/shared/dto';
-import {
-  ContestType,
-  sportVocabulary,
-} from '@poolmaster/shared/domain';
+import type { CreateContestRequest } from '@/lib/api';
+import { ContestType, sportVocabulary } from '@poolmaster/contract';
 import { createContest } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';

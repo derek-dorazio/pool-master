@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { LeaguePlan } from '@poolmaster/shared/domain';
-import { enumLabel, enumLine, displayString } from '@poolmaster/shared/display-strings';
+import type { LeaguePlan } from '@poolmaster/contract';
+import { enumLabel, enumLine, displayString } from '@poolmaster/contract/display-strings';
 import type { LeaguePlanListResponse, PlanFeatureGroupDto } from '@/lib/api';
 import { describeExpansionPrices } from '@/features/billing/billing-format';
 import { Heading, Tile, useDisplayPreferences } from '@/features/shared/ui';

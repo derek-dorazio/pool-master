@@ -1,5 +1,5 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
-import { ProviderSyncKind, type StartWatchHorizon } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, type StartWatchHorizon } from '@poolmaster/contract';
 import { enterGameKickoff, listUpcomingStartsOptions, listUpcomingStartsQueryKey, submitEventSync, syncLeagueEvents } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { leagueSyncReads } from './use-sport-league-page';

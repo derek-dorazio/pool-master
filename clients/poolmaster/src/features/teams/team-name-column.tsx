@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { buildLeagueTeamHomePath } from '@/features/leagues/league-routing';
 import type { TeamDirectoryRow } from './team-directory';

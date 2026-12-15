@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ActivityViewOrder, explicitOrderValues, type ActivityView } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ActivityViewOrder, explicitOrderValues, type ActivityView } from '@poolmaster/contract';
 import { DataGrid, ErrorState, FilterPicker, LoadingState } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { activityColumns } from './activity-columns';

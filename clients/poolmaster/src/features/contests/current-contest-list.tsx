@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto, ContestEntryPlaceDto } from '@/lib/api';
 import { buildLeagueAdminContestPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {

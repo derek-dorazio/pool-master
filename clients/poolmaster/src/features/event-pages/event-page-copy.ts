@@ -1,5 +1,5 @@
-import { displayString, sportWord } from '@poolmaster/shared/display-strings';
-import { formatContestTypeName, type EventPageAddress } from '@poolmaster/shared/domain';
+import { displayString, sportWord } from '@poolmaster/contract/display-strings';
+import { formatContestTypeName, type EventPageAddress } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { daysUntil } from '@/features/shared/ui';
 

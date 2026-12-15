@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { SectionCard, SectionEmpty } from '@/features/shared/ui';
 
 /** A squares contest's board while it is still being set up (#1768): nothing to show until it opens. */

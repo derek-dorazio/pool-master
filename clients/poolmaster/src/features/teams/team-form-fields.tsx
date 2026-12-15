@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { UseFormReturn } from 'react-hook-form';
 import { FormField, IconPalette, Input, Text } from '@/features/shared/ui';
 import type { TeamFormValues } from './team-form-schema';

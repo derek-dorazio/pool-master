@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanFeature } from '@poolmaster/contract';
 import { buildPlanHighlights } from './plan-highlights';
 import { buildPlanEntitlements, buildPlanFeatureGroups } from './test/fixtures';
 

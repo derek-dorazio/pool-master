@@ -1,4 +1,4 @@
-import { Sport, alphabeticalOrder, explicitOrder } from "@poolmaster/shared/domain";
+import { Sport, alphabeticalOrder, explicitOrder } from "@poolmaster/contract";
 
 /** The sports' display order as the API gives it (SportDto.displayOrder). */
 const SPORT_DISPLAY_ORDER = explicitOrder<string>({ FOOTBALL: 0, BASKETBALL: 1, BASEBALL: 2, HOCKEY: 3, SOCCER: 4, GOLF: 5, AUTO_RACING: 6, TENNIS: 7, HORSE_RACING: 8, CYCLING: 9, RUNNING: 10 });

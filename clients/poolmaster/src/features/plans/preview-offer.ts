@@ -1,4 +1,4 @@
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { LeaguePlanListResponse } from '@/lib/api';
 import { formatNumber } from '@/features/shared/ui';
 

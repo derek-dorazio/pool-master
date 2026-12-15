@@ -1,4 +1,4 @@
-import { ProviderHealthStatus } from '@poolmaster/shared/domain';
+import { ProviderHealthStatus } from '@poolmaster/contract';
 import type { ChipProps } from '@/features/shared/ui';
 import type { ProviderSummaryDto } from '@/lib/api';
 import { plural } from '@/lib/plural';

@@ -1,11 +1,11 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateLeagueDetailsRequest } from '@poolmaster/contract/sdk/schemas';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { LeagueIconKey } from '@poolmaster/shared/domain';
+import { LeagueIconKey } from '@poolmaster/contract';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { updateLeagueDetails, type LeagueDto } from '@/lib/api';
 import {

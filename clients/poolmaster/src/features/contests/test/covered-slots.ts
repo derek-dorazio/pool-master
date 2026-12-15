@@ -1,4 +1,4 @@
-import { ParticipantType, SlotKind, SportEventStatus } from '@poolmaster/shared/domain';
+import { ParticipantType, SlotKind, SportEventStatus } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 
 type ContestEvents = { sportEvents: readonly ContestDto['sportEvents'][number][] };

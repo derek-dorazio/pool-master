@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
-import { PRODUCT_NAME } from '../../packages/contract/brand';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 
 /** The browser tab reads the product name from the shared constant, like every other screen. */
 const PRODUCT_NAME_TOKEN = '__PRODUCT_NAME__';

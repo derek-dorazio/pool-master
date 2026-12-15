@@ -1,7 +1,7 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { StatusBadge, Text } from '@/features/shared/ui';
-import { FieldValueSetByOrder, type FieldValueSetBy, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { FieldValueSetByOrder, type FieldValueSetBy, SportEventParticipantStatus } from '@poolmaster/contract';
 import type { EventFieldColumnsShown, EventFieldRow } from './event-field-rows';
 
 const columnHelper = createColumnHelper<EventFieldRow>();
