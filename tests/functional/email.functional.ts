@@ -26,7 +26,7 @@ import {
   type RegisteredUserContext,
   setEventSlotsStatus,
 } from './builders';
-import { awaitSentMailTo, linksIn, sentMailTo, sentMailWithSubject } from './mail';
+import { awaitEmailMessagesFinal, awaitSentMailTo, linksIn, sentMailTo, sentMailWithSubject } from './mail';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getSdkClient } from './setup';
 import { FUNCTIONAL_APP_BASE_URL } from './state';
 import { freshEventEdition } from '../support/event-edition';
@@ -118,13 +118,9 @@ async function inviteAndJoin(
 
 /** The league's pending invites' email statuses, once none is still queued or being sent. */
 async function inviteEmailStatusesOnceSettled(commissioner: RegisteredUserContext, leagueId: string): Promise<unknown[]> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const listed = await listLeagueInvitations({ client: commissioner.client, path: { id: leagueId } });
-    const statuses = listed.data.invitations.map((invitation) => invitation.emailStatus);
-    if (!statuses.some((status) => status === 'QUEUED' || status === 'SENDING') || Date.now() >= deadline) return statuses;
-    await new Promise((resolve) => { setTimeout(resolve, 100); });
-  }
+  await awaitEmailMessagesFinal(`League ${leagueId}'s invite emails`, { invitation: { leagueId } });
+  const listed = await listLeagueInvitations({ client: commissioner.client, path: { id: leagueId } });
+  return listed.data.invitations.map((invitation) => invitation.emailStatus);
 }
 
 /**
