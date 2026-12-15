@@ -21,6 +21,7 @@ import {
   EMPTY_CONTEST_RULES,
   defaultCountedScoresFor,
   parseContestRules,
+  tieredRosterSizeFor,
   toContestRulesValues,
   type ContestRulesBounds,
 } from '../contest-rules-form';
@@ -475,7 +476,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
 
   // The sentence members read about the contest: its rules, how picks score, and its entries.
   const memberRules = parsedRules.configuration && parsedScoring?.draft
-    ? membersWillSeeRules(parsedRules.configuration, parsedScoring, { participant, salaryCap, tierCount })
+    ? membersWillSeeRules(parsedRules.configuration, parsedScoring, {
+      participant,
+      salaryCap,
+      // The roster the typed picks per tier make, as the API's choices for the event say.
+      tiers: { tierCount, rosterSize: tieredRosterSizeFor(values.picksPerTier, rulesBounds.tieredRosterChoices) },
+    })
     : null;
 
   return {

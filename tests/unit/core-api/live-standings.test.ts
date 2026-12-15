@@ -687,6 +687,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         })),
         currentWeekPicks: [],
       })),
+      currentWeekGames: [],
     };
   }
 

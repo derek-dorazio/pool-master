@@ -6,9 +6,7 @@
  * id (#2004): there is no manual linking of an event to a provider event.
  */
 
-import type { PrismaClient } from '@prisma/client';
-import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '../../adapters/prisma-sport-catalog-repositories';
-import { readMappedSeasonTypes, readSeasonDateWindow } from '../../adapters/prisma-slot-provider-place';
+import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -47,7 +45,7 @@ export interface ProviderEventDetailSummary {
 
 export class ProviderSeasonScheduleReader {
   constructor(
-    private readonly prisma: PrismaClient,
+    private readonly sportLeagues: Pick<SportLeagueRepository, 'findFeedSource' | 'findSeasonSlateScope'>,
     private readonly providerRegistry: ProviderRegistry = new ProviderRegistry(),
   ) {}
 
@@ -65,23 +63,14 @@ export class ProviderSeasonScheduleReader {
     sportLeagueId: string,
     providerSeasonId: string,
   ): Promise<Array<ProviderEventDetailSummary & { externalId: string }>> {
-    const sportLeague = await this.prisma.sportLeague.findUnique({
-      where: { id: sportLeagueId },
-      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
-    });
-    if (!sportLeague) {
-      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    }
-    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague);
     const providerLeagueCode = mapping.providerLeagueCode;
     // Only the season types the league's slot mappings name are asked for (#2442), and games no
     // place names only in the Season's date windows (#2155).
-    const [seasonTypes, dateWindow] = await Promise.all([
-      readMappedSeasonTypes(this.prisma, mapping.id),
-      readSeasonDateWindow(this.prisma, mapping.id, providerSeasonId),
-    ]);
+    const { seasonTypes, dateWindow } = await this.sportLeagues.findSeasonSlateScope(mapping.id, providerSeasonId);
 
-    const events = await provider.getUpcomingEvents(sportLeague.sport.sport, undefined, { providerLeagueCode, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
+    const events = await provider.getUpcomingEvents(sportLeague.sport, undefined, { providerLeagueCode, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
     return events
       .filter((event) => event.providerLeagueCode === providerLeagueCode)
       .map((event) => ({
@@ -104,16 +93,10 @@ export class ProviderSeasonScheduleReader {
    * names, asked for by the provider's own id for the Season. Errors as `listSeasonEvents`.
    */
   async listSeasonRoster(sportLeagueId: string, providerSeasonId: string): Promise<ProviderRosterPlayer[]> {
-    const sportLeague = await this.prisma.sportLeague.findUnique({
-      where: { id: sportLeagueId },
-      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
-    });
-    if (!sportLeague) {
-      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    }
-    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague);
     if (provider.getRoster === undefined) return [];
-    return provider.getRoster(sportLeague.sport.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getRoster(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -123,16 +106,10 @@ export class ProviderSeasonScheduleReader {
    * that reads no regular season. Errors as `listSeasonEvents`.
    */
   async listRegularSeasonGames(sportLeagueId: string, providerSeasonId: string, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
-    const sportLeague = await this.prisma.sportLeague.findUnique({
-      where: { id: sportLeagueId },
-      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
-    });
-    if (!sportLeague) {
-      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    }
-    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague);
     if (provider.getRegularSeasonGames === undefined) return [];
-    return provider.getRegularSeasonGames(sportLeague.sport.sport, span, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getRegularSeasonGames(sportLeague.sport, span, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -163,17 +140,11 @@ export class ProviderSeasonScheduleReader {
    * whose participants are not teams, or whose provider reads no team list. Errors as `listSeasonEvents`.
    */
   async listLeagueTeams(sportLeagueId: string): Promise<ProviderParticipant[]> {
-    const sportLeague = await this.prisma.sportLeague.findUnique({
-      where: { id: sportLeagueId },
-      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
-    });
-    if (!sportLeague) {
-      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    }
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
     if (sportLeague.participantType !== ParticipantType.TEAM) return [];
-    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
+    const { provider, mapping } = this.providerFor(sportLeague);
     if (provider.getLeagueParticipants === undefined) return [];
-    return provider.getLeagueParticipants(sportLeague.sport.sport, { providerLeagueCode: mapping.providerLeagueCode }).catch(asScheduleError);
+    return provider.getLeagueParticipants(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode }).catch(asScheduleError);
   }
 
   /**
@@ -182,16 +153,10 @@ export class ProviderSeasonScheduleReader {
    * admin loads the Season's seats. None from a provider that reads no seeds. Errors as `listSeasonEvents`.
    */
   async listPlayoffSeeds(sportLeagueId: string, providerSeasonId: string): Promise<ProviderPlayoffSeed[]> {
-    const sportLeague = await this.prisma.sportLeague.findUnique({
-      where: { id: sportLeagueId },
-      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
-    });
-    if (!sportLeague) {
-      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    }
-    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague);
     if (provider.getPlayoffSeeds === undefined) return [];
-    return provider.getPlayoffSeeds(sportLeague.sport.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getPlayoffSeeds(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -199,16 +164,19 @@ export class ProviderSeasonScheduleReader {
    * mapping names, asked for by the provider's own ids for the games. Errors as `listSeasonEvents`.
    */
   async listBoxScores(sportLeagueId: string, providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]> {
-    const sportLeague = await this.prisma.sportLeague.findUnique({
-      where: { id: sportLeagueId },
-      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
-    });
-    if (!sportLeague) {
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague);
+    if (provider.getBoxScores === undefined) return [];
+    return provider.getBoxScores(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerGameIds }).catch(asScheduleError);
+  }
+
+  /** The league as a sync reads its provider; 404 SPORT_LEAGUE_NOT_FOUND when there is none. */
+  private async feedSourceOf(sportLeagueId: string): Promise<SportLeagueFeedSource> {
+    const sportLeague = await this.sportLeagues.findFeedSource(sportLeagueId);
+    if (sportLeague === null) {
       throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
-    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
-    if (provider.getBoxScores === undefined) return [];
-    return provider.getBoxScores(sportLeague.sport.sport, { providerLeagueCode: mapping.providerLeagueCode, providerGameIds }).catch(asScheduleError);
+    return sportLeague;
   }
 
   /** The league's provider, through its selected mapping (#2073), as this reader's error. */

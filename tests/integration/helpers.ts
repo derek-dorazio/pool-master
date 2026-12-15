@@ -336,7 +336,7 @@ export function integrationOfferings(prisma: PrismaClient = getAppPrisma()) {
 
 /** The event field writes a field service makes (#2026), as index.ts gives them. */
 export function integrationPlayerFieldRows(domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>, prisma: PrismaClient = getAppPrisma()) {
-  return (input: Parameters<typeof writePlayerFieldRows>[1]) => writePlayerFieldRows(prisma, input, domainEvents);
+  return (input: Parameters<typeof writePlayerFieldRows>[1]) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents);
 }
 
 /** The services the events routes are given, as index.ts builds them (#3004). */
@@ -348,7 +348,7 @@ export function integrationEventsModuleServices(
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhookProviderIds: wiring.webhookProviderIds }),
-    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(prisma, wiring.providerRegistry) }),
+    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents }),
   };
 }
@@ -490,7 +490,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(prisma), (input) => writePlayerFieldRows(prisma, input, domainEvents), integrationEventFieldCache);
+  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache);
 }
 
 /**
@@ -518,7 +518,7 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
  */
 /** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
 export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
-  return new IngestionPersistence(prisma, testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+  return new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 }
 
 export function integrationSyncFindings(

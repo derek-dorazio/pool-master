@@ -22,17 +22,17 @@ import { PLAYOFF_ROUND_SLOTS, weekSlot } from './round-slots';
 type Game = GamePicksResponse['games'][number];
 type Team = NonNullable<Game['sides'][number]['team']>;
 
-function team(key: string, name: string): Team {
-  return { sportEventParticipantId: `sep-${key}`, participantId: `participant-${key}`, name, seedNumber: null };
+function team(key: string, name: string, shortName: string): Team & { shortName: string } {
+  return { sportEventParticipantId: `sep-${key}`, participantId: `participant-${key}`, name, shortName, seedNumber: null };
 }
 
 export const NFL_TEAMS = {
-  bills: team('bills', 'Bills'),
-  chiefs: team('chiefs', 'Chiefs'),
-  cowboys: team('cowboys', 'Cowboys'),
-  eagles: team('eagles', 'Eagles'),
-  bears: team('bears', 'Bears'),
-  packers: team('packers', 'Packers'),
+  bills: team('bills', 'Bills', 'BUF'),
+  chiefs: team('chiefs', 'Chiefs', 'KC'),
+  cowboys: team('cowboys', 'Cowboys', 'DAL'),
+  eagles: team('eagles', 'Eagles', 'PHI'),
+  bears: team('bears', 'Bears', 'CHI'),
+  packers: team('packers', 'Packers', 'GB'),
 } as const;
 
 /** Far enough ahead that "has not kicked off" holds whatever day the suite runs. */
@@ -47,6 +47,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
     slot: weekSlot(2),
     isFinal: false,
     kickoff,
+    kickoffScheduled: true,
     status: 'SCHEDULED',
     isNeutralSite: false,
     seedGroupId: null,
@@ -257,6 +258,7 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
       },
     ],
     currentWeekId: 'slot-week-2',
+    currentWeekGames: week2BoardGamesFixture(),
     ...overrides,
   };
 }
@@ -416,10 +418,6 @@ export function playoffSurvivorLeaderboardFixture(): SurvivorLeaderboardResponse
 }
 
 /** The short names the teams go by on the leaderboard, as the field carries them. */
-const SHORT_NAMES: Readonly<Record<keyof typeof NFL_TEAMS, string>> = {
-  bills: 'BUF', chiefs: 'KC', cowboys: 'DAL', eagles: 'PHI', bears: 'CHI', packers: 'GB',
-};
-
 /** A week's field as the event's field read returns it: every team, by its short name too. */
 export function pickEmEventFieldFixture(sportEventId: string): SportEventParticipantDto[] {
   return (Object.keys(NFL_TEAMS) as Array<keyof typeof NFL_TEAMS>).map((key) => ({
@@ -435,7 +433,7 @@ export function pickEmEventFieldFixture(sportEventId: string): SportEventPartici
       sportLeagueId: 'league-nfl',
       ranking: null,
       name: NFL_TEAMS[key].name,
-      shortName: SHORT_NAMES[key],
+      shortName: NFL_TEAMS[key].shortName,
       participantType: 'TEAM',
       status: 'ACTIVE',
       externalIds: {},
@@ -474,5 +472,38 @@ export function week2EventGamesFixture(overrides: Partial<Record<1 | 2 | 3, Home
     eventGame(3, '2099-09-22T00:15:00.000Z', NFL_TEAMS.bears, NFL_TEAMS.packers),
     eventGame(1, WEEK_2_START, NFL_TEAMS.bills, NFL_TEAMS.chiefs),
     eventGame(2, '2099-09-20T20:25:00.000Z', NFL_TEAMS.cowboys, NFL_TEAMS.eagles),
+  ];
+}
+
+type BoardGame = PickEmLeaderboardResponse['currentWeekGames'][number];
+
+/** A board game's two sides, away team on side 1 and home team on side 2, with the home team's result. */
+function boardSides(away: Team, home: Team, result: { homeScore: number; awayScore: number } | null): BoardGame['sides'] {
+  const outcome = (won: boolean) => (result === null ? 'PENDING' : won ? 'WON' : 'LOST');
+  const homeWon = result !== null && result.homeScore > result.awayScore;
+  return [
+    { sideNumber: 1, homeAway: 'AWAY', team: away, score: result?.awayScore ?? null, outcome: outcome(result !== null && !homeWon) },
+    { sideNumber: 2, homeAway: 'HOME', team: home, score: result?.homeScore ?? null, outcome: outcome(homeWon) },
+  ];
+}
+
+/**
+ * Week 2's games as the board sends them (#3140), in kickoff order: the Chiefs beat the Bills and
+ * the Eagles the Cowboys on Sunday; the Bears at the Packers on Monday night is still to come.
+ * `overrides` are applied by game number.
+ */
+export function week2BoardGamesFixture(overrides: Partial<Record<1 | 2 | 3, Partial<BoardGame>>> = {}): BoardGame[] {
+  const boardGame = (matchNumber: 1 | 2 | 3, kickoff: string, sides: BoardGame['sides'], status: BoardGame['status']): BoardGame => ({
+    sportEventRoundMatchId: `week2-game-${String(matchNumber)}`,
+    kickoff,
+    kickoffScheduled: true,
+    status,
+    sides,
+    ...overrides[matchNumber],
+  });
+  return [
+    boardGame(1, WEEK_2_START, boardSides(NFL_TEAMS.bills, NFL_TEAMS.chiefs, { homeScore: 27, awayScore: 20 }), 'COMPLETED'),
+    boardGame(2, '2099-09-20T20:25:00.000Z', boardSides(NFL_TEAMS.cowboys, NFL_TEAMS.eagles, { homeScore: 31, awayScore: 17 }), 'COMPLETED'),
+    boardGame(3, '2099-09-22T00:15:00.000Z', boardSides(NFL_TEAMS.bears, NFL_TEAMS.packers, null), 'SCHEDULED'),
   ];
 }

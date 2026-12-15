@@ -24,6 +24,8 @@ import type {
   LeagueRole,
   Participant,
   ParticipantProviderMapping,
+  ParticipantStatus,
+  ParticipantType,
   Sport,
   Squad,
   SquadMembership,
@@ -709,6 +711,51 @@ export interface ParticipantRepository {
    * counted under the lock: 0 means they were deleted. Null when no such participant exists.
    */
   deleteUnlessOnAField(id: string): Promise<number | null>;
+  /**
+   * What a provider's feed says of participants it already maps (#1183, #1865): each changed
+   * participant's values written, and every listed mapping seen at `seenAt`, in one statement for
+   * the mappings. In the caller's unit of work.
+   */
+  refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void>;
+  /**
+   * The participants a provider's feed names for the first time in a sport league (#1850): each
+   * created with its chosen id and its mapping to the Provider row, seen at `seenAt`, with the new
+   * mappings' follow-up `jobs` (#2069). In the caller's unit of work.
+   */
+  addFedParticipants(add: FedParticipantsAdd, jobs: readonly BackgroundJobRequest[]): Promise<void>;
+}
+
+/** The participant columns a provider's feed sets; a status only where the feed states one (#2356). */
+export interface FedParticipantValues {
+  name: string;
+  firstName: string | null;
+  lastName: string | null;
+  nationality: string | null;
+  abbreviation: string | null;
+  status?: ParticipantStatus;
+}
+
+/** `ParticipantRepository.refreshFedParticipants`'s write. */
+export interface FedParticipantsRefresh {
+  changed: ReadonlyArray<{ participantId: string; values: FedParticipantValues }>;
+  seenMappingIds: readonly string[];
+  seenAt: Date;
+}
+
+/** `ParticipantRepository.addFedParticipants`'s write. */
+export interface FedParticipantsAdd {
+  sportLeague: { id: string; participantType: ParticipantType };
+  participants: ReadonlyArray<{ participantId: string; providerRowId: string; externalId: string; values: FedParticipantValues }>;
+  seenAt: Date;
+}
+
+/** A sport league's mapping of a feed participant, with the participant's stored feed columns (`findFedMappings`). */
+export interface FedParticipantMapping {
+  id: string;
+  participantId: string;
+  providerCode: ProviderCode;
+  externalId: string;
+  participant: Required<Pick<FedParticipantValues, 'status'>> & Omit<FedParticipantValues, 'status'>;
 }
 
 /**
@@ -743,6 +790,12 @@ export interface ParticipantProviderMappingRepository {
    * (#2069), are written in the same transaction.
    */
   bind(mapping: Omit<ParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt' | 'providerName'>, jobs?: readonly BackgroundJobRequest[]): Promise<ParticipantProviderMapping | null>;
+  /**
+   * The sport league's mappings of these feed ids, by the Provider code that names each (#2040),
+   * of the league's participant type only (a team league's rostered players carry feed ids too,
+   * #2025), each with its participant's feed columns, in one read.
+   */
+  findFedMappings(sportLeague: { id: string; participantType: ParticipantType }, externalIdsByCode: ReadonlyMap<ProviderCode, readonly string[]>): Promise<FedParticipantMapping[]>;
 }
 
 // --- Contest ---

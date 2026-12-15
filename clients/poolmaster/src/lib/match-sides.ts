@@ -20,18 +20,21 @@ export function teamOn(match: MatchSides, sideNumber: number): string | null {
   return sideOn(match, sideNumber)?.sportEventParticipantId ?? null;
 }
 
+/** A side as any match read carries it: its number and how it came out. */
+type DecidedSide = Pick<SportEventRoundMatchSideDto, 'sideNumber' | 'outcome'>;
+
 /** The side playing against the given one. */
-export function opposingSide(match: MatchSides, sideNumber: number): SportEventRoundMatchSideDto | undefined {
+export function opposingSide<Side extends DecidedSide>(match: { sides: readonly Side[] }, sideNumber: number): Side | undefined {
   return match.sides.find((side) => side.sideNumber !== sideNumber);
 }
 
 /** The side whose outcome is WON, or undefined while undecided and for a game left level. */
-export function winningSide(match: MatchSides): SportEventRoundMatchSideDto | undefined {
+export function winningSide<Side extends DecidedSide>(match: { sides: readonly Side[] }): Side | undefined {
   return match.sides.find((side) => side.outcome === MatchSideOutcome.WON);
 }
 
 /** Whether a decided game ended level: both sides TIED. */
-export function isTied(match: MatchSides): boolean {
+export function isTied(match: { sides: readonly DecidedSide[] }): boolean {
   return match.sides.length > 0 && match.sides.every((side) => side.outcome === MatchSideOutcome.TIED);
 }
 

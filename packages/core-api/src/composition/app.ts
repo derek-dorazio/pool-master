@@ -271,7 +271,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
   const providers = providerLookupOf(providerSettings, registry);
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
-  const seasonSchedule = new ProviderSeasonScheduleReader(prisma, registry);
+  const seasonSchedule = new ProviderSeasonScheduleReader(adapters.sportLeagues, registry);
   const webhookProviderIds = () => providerWebhooks.onProviderIds();
   const appSettings = new AppSettingsService({
     repository: adapters.platformRuntimeConfig,
@@ -457,11 +457,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(prisma, input, domainEvents), eventFieldCache);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache);
   const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
-  const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, now, app.log, eventFieldCache, cdn, syncFindings);
+  const ingestionPersistence = new IngestionPersistence(adapters, domainEvents, now, app.log, eventFieldCache, cdn, syncFindings);
   const { jobLock } = edges;
   const eventLifecycleScheduler = new EventLifecycleScheduler({
     now: now,
@@ -704,7 +704,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       }, 'Ingested live scores (typed LiveScoreResult)');
       return publishLiveScoreUpdate(result, { sportEventId }, {
         now: now,
-        prisma,
         ports: adapters,
         providerId,
         domainEvents,

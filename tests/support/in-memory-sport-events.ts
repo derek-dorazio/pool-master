@@ -639,12 +639,16 @@ export class InMemorySportEvents {
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
       update: unexercised('SportLeagueRepository.update'),
       deleteUnlessUsed: async () => { throw new Error('not used'); },
+      findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),
+      findSeasonSlateScope: unexercised('SportLeagueRepository.findSeasonSlateScope'),
     };
   }
 
   participantRepo(): ParticipantRepository {
     return {
       findById: unexercised('ParticipantRepository.findById'),
+      refreshFedParticipants: unexercised('ParticipantRepository.refreshFedParticipants'),
+      addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       search: async () => [...this.participants],
       // Best rank first, unranked last by name, as the adapter orders them.
@@ -670,6 +674,7 @@ export class InMemorySportEvents {
   mappingRepo(): ParticipantProviderMappingRepository {
     return {
       findByParticipant: unexercised('ParticipantProviderMappingRepository.findByParticipant'),
+      findFedMappings: unexercised('ParticipantProviderMappingRepository.findFedMappings'),
       findByParticipantIds: async (participantIds) => this.mappings.filter((row) => participantIds.includes(row.participantId)),
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
@@ -695,6 +700,8 @@ export class InMemorySportEvents {
       findById: async (id) => this.events.find((row) => row.id === id) ?? null,
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
       findLinks: unexercised('SportEventRepository.findLinks'),
+      findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
+      findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
       findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
       deleteProviderRefs: async (providerId, sportEventIds) => {
         this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row
@@ -907,6 +914,12 @@ export class InMemorySportEvents {
     return {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),
+      findRowLinks: unexercised('SportEventParticipantRepository.findRowLinks'),
+      writePlayerRows: unexercised('SportEventParticipantRepository.writePlayerRows'),
+      findTeamRows: unexercised('SportEventParticipantRepository.findTeamRows'),
+      findTeamRowsWithFeedIds: unexercised('SportEventParticipantRepository.findTeamRowsWithFeedIds'),
+      findRowsOfParticipants: unexercised('SportEventParticipantRepository.findRowsOfParticipants'),
+      writeFedField: unexercised('SportEventParticipantRepository.writeFedField'),
       findBySportEvent: async (sportEventId) => bySeed(sportEventId),
       // The store holds team and golfer rows only, never a player row (#2025).
       findPlayersBySportEvent: async () => [],

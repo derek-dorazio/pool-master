@@ -290,6 +290,8 @@ describe('SDK Functional: Contests and Entries', () => {
       tierNumber: 1,
     });
     expect(echoedTiers.reduce((total, tier) => total + tier.assignments.length, 0)).toBe(80);
+    // The contest's tiers are its event's six, and its roster one pick from each (the default golf template).
+    expect(configurationResponse.data.contest).toMatchObject({ tierCount: 6, rosterSize: 6 });
 
     // #117 — a draft takes no entries until the commissioner opens it to the league.
     const draftEntryResponse = await enterContest({

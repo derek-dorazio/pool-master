@@ -13,6 +13,8 @@ import type {
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeLogger } from '../../support/fake-logger';
 import { asPrismaClient } from '../../support/prisma-double';
+import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
@@ -21,6 +23,9 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
 import { timed } from '../../support/timed-starts';
+
+/** The ports the persistence writes through, built over a Prisma double as the composition root builds them (#3004). */
+const portsOver = (prisma: object) => buildAdapters(asPrismaClient(prisma), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
 
 function buildInProgressEvent(): SportEvent {
   return {
@@ -123,7 +128,7 @@ function fieldSyncPrisma(options: {
       createManyAndReturn: options.createField ?? jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]),
     },
     // The league offers no Clutch Card, so a draft event's field gets no player rows (#2025).
-    contestConfigTemplate: { findFirst: jest.fn().mockResolvedValue(null) },
+    contestConfigTemplate: { findMany: jest.fn().mockResolvedValue([]) },
     backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
     $transaction: jest.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
   };
@@ -176,7 +181,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger());
+    const persistence = new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger());
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -234,7 +239,7 @@ describe('IngestionPersistence', () => {
         id: 'sport-event-1',
         status,
         // A HEAD_TO_HEAD slot, so the event plays matches and a release locks its seeds (#2008).
-        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] } } }],
+        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] }, placedGames: [] } }],
         sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.BASKETBALL } } },
       },
       fieldRow: {
@@ -245,7 +250,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger());
+    const persistence = new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger());
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -277,7 +282,7 @@ describe('IngestionPersistence', () => {
       linkedEvent: {
         id: 'sport-event-1',
         status: 'DRAFT',
-        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] } } }],
+        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] }, placedGames: [] } }],
         sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.BASKETBALL } } },
       },
       fieldRow: {
@@ -288,7 +293,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger());
+    const persistence = new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger());
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -332,7 +337,7 @@ describe('IngestionPersistence', () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(await readsAfresh(fieldCache)).toBe(true);
     });
@@ -341,7 +346,7 @@ describe('IngestionPersistence', () => {
       const cdn = new RecordingCdnInvalidator();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger(), undefined, cdn).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), undefined, cdn).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
     });
@@ -361,7 +366,7 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      await new IngestionPersistence(asPrismaClient(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      await new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).toHaveBeenCalled();
       expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
@@ -379,7 +384,7 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      await new IngestionPersistence(asPrismaClient(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      await new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).not.toHaveBeenCalled();
       expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
@@ -389,7 +394,7 @@ describe('IngestionPersistence', () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockRejectedValue(new Error('connection reset')));
 
-      await expect(new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
+      await expect(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
         .rejects.toThrow('connection reset');
 
       expect(await readsAfresh(fieldCache)).toBe(true);
@@ -443,7 +448,7 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), domainEvents, () => new Date(), fakeLogger());
+    const persistence = new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger());
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -476,7 +481,7 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), domainEvents, () => new Date(), fakeLogger());
+    const persistence = new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger());
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -506,7 +511,7 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), domainEvents, () => new Date(), fakeLogger());
+    const persistence = new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger());
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -567,7 +572,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
   async function sync(prisma: ReturnType<typeof unmappedPrisma>, participants: ProviderParticipant[]) {
     const logger = fakeLogger();
-    await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
+    await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
     const [{ data: mappings }] = expectDefined(prisma.participantProviderMapping.createMany.mock.calls[0]);
     return { mappings, logger };
   }
@@ -632,7 +637,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates no participant for a feed event no event is linked to, there being no sport league for them to belong to', async () => {
     const prisma = unmappedPrisma([], false);
 
-    const result = await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger())
+    const result = await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger())
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('bdl-1', 'Scottie Scheffler')] }, JOB_SCOPE);
 
     expect(result.value.participantsPersisted).toBe(0);
@@ -661,7 +666,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     const prisma = unmappedPrisma();
     const logger = fakeLogger();
 
-    const result = await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), logger)
+    const result = await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger)
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), providerId: 'no-such-feed', participants: [golfer('x-1', 'Tom Kim', 'no-such-feed')] }, JOB_SCOPE);
 
     expect(result.value.sportEventParticipantsPersisted).toBe(0);
@@ -672,7 +677,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates no participant for a feed whose provider has no Provider row, since its mappings could be keyed to none', async () => {
     const prisma = unmappedPrisma();
 
-    await expect(new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), fakeLogger())
+    await expect(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger())
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', 'mock-contest-feed')] }, JOB_SCOPE))
       .rejects.toThrow('mock-contest-feed has no Provider row');
     expect(prisma.participant.createMany).not.toHaveBeenCalled();
@@ -711,7 +716,7 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
   }
 
   const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (_source: string, _input: unknown) => 0) }) =>
-    new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+    new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');
