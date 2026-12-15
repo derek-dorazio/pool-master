@@ -513,13 +513,14 @@ export class SportEventService {
       },
       rounds: dailyRoundSchedule(rounds, dates.startDate),
     }], slots));
-    await this.deps.derivations.afterWrite(summary.event.id, [EventWrite.EVENT_CREATED]);
+    const derived = await this.deps.derivations.afterWrite(summary.event.id, [EventWrite.EVENT_CREATED]);
 
     this.deps.logger?.info(
       { sportEventId: summary.event.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId: found.sportLeagueSeasonId, seasonSlotIds: slots.map((slot) => slot.id), rounds },
       'Created test sport event',
     );
-    return summary;
+    // Its slots' locks, worked out by the derivation, as a read now gives them.
+    return derived.locks === 0 ? summary : onlyOne(await this.withSlotsNow([summary]));
   }
 
   /**
@@ -769,9 +770,8 @@ export class SportEventService {
     // A slate's events are found by Season and slot, so an id one still holds at this provider (an
     // older slate's or a week's) names nothing and goes (#2338).
     if (slateEvents.size > 0) await this.deps.sportEvents.deleteProviderRefs(input.providerId, [...slateEvents.keys()]);
-    // The new events' slots as they now stand, with the dates just written: one read for them all.
-    const slotsByEvent = written.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(written.map(({ event }) => event.id));
-    const created = written.map((summary) => ({ ...summary, slots: slotsByEvent.get(summary.event.id) ?? [] }));
+    // The new events' slots as they now stand, with the dates and locks just written.
+    const created = await this.withSlotsNow(written);
     // A window this import confirmed no longer needs its dates.
     const windowSlots = slots.filter((slot) => slot.placedByWindow);
     const slotsNeedingDates = windowSlots.length === 0 ? null : windowSlots.map((slot) => ({
@@ -1379,6 +1379,27 @@ export class SportEventService {
           emptyTierNumbers: tiers.map((tier) => tier.tierNumber),
           contestCount: 0,
         },
+      };
+    });
+  }
+
+  /**
+   * New events' summaries with their slots as they stand after the write's derivation (#3117): one
+   * read of the events' Season slots, whose locks the tier-set slots carry too, as a read of the
+   * summary gives them.
+   */
+  private async withSlotsNow(summaries: readonly SportEventAdminSummary[]): Promise<SportEventAdminSummary[]> {
+    if (summaries.length === 0) return [];
+    const slotsByEvent = await this.deps.sportEvents.findSlots(summaries.map(({ event }) => event.id));
+    return summaries.map((summary) => {
+      const slots = slotsByEvent.get(summary.event.id) ?? [];
+      const locksAt = new Map(slots.map((slot) => [slot.id, slot.locksAt]));
+      const withLock = (slot: SportEventTierSlot): SportEventTierSlot => ({ ...slot, locksAt: locksAt.get(slot.seasonSlotId) ?? slot.locksAt });
+      return {
+        ...summary,
+        slots,
+        tierSetSlot: summary.tierSetSlot === null ? null : withLock(summary.tierSetSlot),
+        tierSets: summary.tierSets.map((set) => ({ ...set, slot: withLock(set.slot) })),
       };
     });
   }
