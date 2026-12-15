@@ -1,7 +1,6 @@
 /**
  * Prisma adapter for the EventPageRepository port (#1007).
  */
-import type { PrismaClient } from '@prisma/client';
 import type { EventPageRepository } from '@poolmaster/shared/db';
 import {
   hasSeasonSlotStarted,
@@ -16,6 +15,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplate, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { RepositoryClient } from '../core/repository-client';
 
 /**
  * A page's sport is its sport league's (#2414), and its address reads that sport's and that
@@ -66,7 +66,7 @@ function byDateUndatedLast(left: Date | null, right: Date | null): number {
 }
 
 export class PrismaEventPageRepository implements EventPageRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByUrlSegments(lookup: EventPageLookup): Promise<EventPage | null> {
     // The page segment is unique site-wide (#2414); the sport segment, and the sport league's

@@ -7,7 +7,9 @@
 import { expect } from '@jest/globals';
 import type { LightMyRequestResponse } from 'fastify';
 import type { AuthResponse, ErrorEnvelope, UserResponse } from '@poolmaster/shared/dto';
+import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import {
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -21,6 +23,7 @@ import {
 import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import { type UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { emailServiceInto } from '../../support/email-service';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -126,14 +129,14 @@ describe('what a member may do with their own status', () => {
  * committed: the member's request read the account, then another request changed it.
  */
 function serviceReadingBefore(heldUserId: string, meanwhile: () => Promise<unknown>): UserService {
-  const users = new PrismaUserRepository(getAppPrisma());
+  const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const findById = users.findById.bind(users);
   let held = false;
   users.findById = async (id) => {
     const row = await findById(id);
     if (id === heldUserId && !held) {
       held = true;
-      await meanwhile();
+      await outsideUnitOfWork(meanwhile);
     }
     return row;
   };
@@ -158,7 +161,7 @@ describe('a member\'s own move that read the account before a root admin suspend
     const member = await createTestUser();
     const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'SUSPENDED'));
 
-    await expect(service.disableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id))
+    await expect(asWriteRoute(() => service.disableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id)))
       .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
 
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');

@@ -22,6 +22,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { rowLocksOver } from '../../support/lock-code';
 
 const LEAGUE_CODE = `INVMAIL${Date.now().toString(36).toUpperCase()}`;
 
@@ -54,10 +55,10 @@ function invitationService(invitationEmails: InvitationEmailTransaction): Invita
   const prisma = getAppPrisma();
   return new InvitationService({ now: () => new Date(),
     invitations: new PrismaLeagueInvitationRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    leagues: new PrismaLeagueRepository(prisma),
-    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache),
-    users: new PrismaUserRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
+    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     contests: { findOpenByLeague: async () => [] },
     memberJoined: { tellJoined: async () => undefined },
     squadMemberships: new PrismaSquadMembershipRepository(prisma),

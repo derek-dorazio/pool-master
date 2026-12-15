@@ -4,10 +4,10 @@
  * leads on, rather than joining every side result to its slot's definition.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
 import { FIELD_MATCH_WHERE } from './season-slot-select';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
-type Db = PrismaClient | Prisma.TransactionClient;
+type Db = RepositoryClient | RepositoryTransactionClient;
 
 /**
  * The ids of the events' FIELD matches, in one statement. An event with none (every head-to-head

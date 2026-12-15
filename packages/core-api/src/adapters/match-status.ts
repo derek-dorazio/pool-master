@@ -8,9 +8,10 @@
  * the ids it wrote.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { MatchEnding, MatchStatus, MatchStatusMove } from '@poolmaster/shared/domain';
 import type { WithoutStatus } from './without-status';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** A Match row to create: its status is always named, never left to the schema default. */
 export type MatchCreateRow = Prisma.SportEventRoundMatchCreateManyInput & { status: MatchStatus };
@@ -22,12 +23,12 @@ export type GameCreateRow = Prisma.SportEventRoundMatchGameCreateManyInput & { s
  * Creates the Matches, each in the status its row names. Answers the unsent statement, so an
  * array-form transaction can hold it beside the bracket's other inserts.
  */
-export function createMatches(db: PrismaClient | Prisma.TransactionClient, rows: readonly MatchCreateRow[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function createMatches(db: RepositoryClient | RepositoryTransactionClient, rows: readonly MatchCreateRow[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatch.createMany({ data: [...rows] });
 }
 
 /** Creates the Games, each in the status its row names, as `createMatches` does Matches. */
-export function createGames(db: PrismaClient | Prisma.TransactionClient, rows: readonly GameCreateRow[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function createGames(db: RepositoryClient | RepositoryTransactionClient, rows: readonly GameCreateRow[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatchGame.createMany({ data: [...rows] });
 }
 
@@ -40,7 +41,7 @@ function writtenFrom(move: MatchStatusMove): MatchStatus[] {
  * Moves these Matches, each still in a status the move starts from (or already in its `to`), with
  * how a result ended when one is written in the same statement. Left out, the ending is left as it is.
  */
-export async function moveMatchStatus(tx: Prisma.TransactionClient, matchIds: readonly string[], move: MatchStatusMove, ending?: MatchEnding): Promise<string[]> {
+export async function moveMatchStatus(tx: RepositoryTransactionClient, matchIds: readonly string[], move: MatchStatusMove, ending?: MatchEnding): Promise<string[]> {
   if (matchIds.length === 0) return [];
   const rows = await tx.sportEventRoundMatch.updateManyAndReturn({
     where: { id: { in: [...matchIds] }, status: { in: writtenFrom(move) } },
@@ -54,7 +55,7 @@ export async function moveMatchStatus(tx: Prisma.TransactionClient, matchIds: re
  * Moves every Match the filter matches (a whole event's field rounds), read in the same statement,
  * each still in a status the move starts from (or already in its `to`).
  */
-export async function moveMatchesWhere(tx: Prisma.TransactionClient, where: Prisma.SportEventRoundMatchWhereInput, move: MatchStatusMove): Promise<string[]> {
+export async function moveMatchesWhere(tx: RepositoryTransactionClient, where: Prisma.SportEventRoundMatchWhereInput, move: MatchStatusMove): Promise<string[]> {
   const rows = await tx.sportEventRoundMatch.updateManyAndReturn({
     where: { AND: [where, { status: { in: writtenFrom(move) } }] },
     data: { status: move.to },
@@ -68,7 +69,7 @@ export async function moveMatchesWhere(tx: Prisma.TransactionClient, where: Pris
  * their completion time: when a COMPLETED result was written, null for any other (#1889). Left
  * out, the completion time is left as it is.
  */
-export async function moveGameStatus(tx: Prisma.TransactionClient, gameIds: readonly string[], move: MatchStatusMove, completedAt?: Date | null): Promise<string[]> {
+export async function moveGameStatus(tx: RepositoryTransactionClient, gameIds: readonly string[], move: MatchStatusMove, completedAt?: Date | null): Promise<string[]> {
   if (gameIds.length === 0) return [];
   const rows = await tx.sportEventRoundMatchGame.updateManyAndReturn({
     where: { id: { in: [...gameIds] }, status: { in: writtenFrom(move) } },
@@ -79,7 +80,7 @@ export async function moveGameStatus(tx: Prisma.TransactionClient, gameIds: read
 }
 
 /** Moves every Game the filter matches, read in the same statement, as `moveMatchesWhere` does Matches; their completion time is left as it is. */
-export async function moveGamesWhere(tx: Prisma.TransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, move: MatchStatusMove): Promise<string[]> {
+export async function moveGamesWhere(tx: RepositoryTransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, move: MatchStatusMove): Promise<string[]> {
   const rows = await tx.sportEventRoundMatchGame.updateManyAndReturn({
     where: { AND: [where, { status: { in: writtenFrom(move) } }] },
     data: { status: move.to },
@@ -95,22 +96,22 @@ export type MatchColumns = WithoutStatus<Prisma.SportEventRoundMatchUncheckedUpd
 export type GameColumns = WithoutStatus<Prisma.SportEventRoundMatchGameUncheckedUpdateManyInput>;
 
 /** Writes one Match's other columns; answers the unsent statement, for an array-form transaction. */
-export function updateMatch(db: PrismaClient | Prisma.TransactionClient, id: string, data: MatchColumns): Prisma.PrismaPromise<{ id: string }> {
+export function updateMatch(db: RepositoryClient | RepositoryTransactionClient, id: string, data: MatchColumns): Prisma.PrismaPromise<{ id: string }> {
   return db.sportEventRoundMatch.update({ where: { id }, data, select: { id: true } });
 }
 
 /** Writes the other columns of the Matches the caller's filter picks; answers the unsent statement. */
-export function updateMatchesWhere(db: PrismaClient | Prisma.TransactionClient, where: Prisma.SportEventRoundMatchWhereInput, data: MatchColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function updateMatchesWhere(db: RepositoryClient | RepositoryTransactionClient, where: Prisma.SportEventRoundMatchWhereInput, data: MatchColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatch.updateMany({ where, data });
 }
 
 /** Writes one Game's other columns; answers the unsent statement. */
-export function updateGame(db: PrismaClient | Prisma.TransactionClient, id: string, data: GameColumns): Prisma.PrismaPromise<{ id: string }> {
+export function updateGame(db: RepositoryClient | RepositoryTransactionClient, id: string, data: GameColumns): Prisma.PrismaPromise<{ id: string }> {
   return db.sportEventRoundMatchGame.update({ where: { id }, data, select: { id: true } });
 }
 
 /** Writes the other columns of the Games the caller's filter picks; answers the unsent statement. */
-export function updateGamesWhere(db: PrismaClient | Prisma.TransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, data: GameColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function updateGamesWhere(db: RepositoryClient | RepositoryTransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, data: GameColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatchGame.updateMany({ where, data });
 }
 
@@ -122,7 +123,7 @@ export function updateGamesWhere(db: PrismaClient | Prisma.TransactionClient, wh
 
 /** Creates the side results; answers the unsent statement. */
 export function createSideResults(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   rows: readonly Prisma.SportEventRoundMatchGameSideResultCreateManyInput[],
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatchGameSideResult.createMany({ data: [...rows] });
@@ -130,7 +131,7 @@ export function createSideResults(
 
 /** Creates the side results and answers them as `select` picks them; answers the unsent statement. */
 export function createSideResultsAndReturn<S extends Prisma.SportEventRoundMatchGameSideResultSelect>(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   rows: readonly Prisma.SportEventRoundMatchGameSideResultCreateManyInput[],
   select: S,
 ) {
@@ -139,7 +140,7 @@ export function createSideResultsAndReturn<S extends Prisma.SportEventRoundMatch
 
 /** Writes one side result's columns; answers the unsent statement. */
 export function updateSideResult(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   id: string,
   data: Prisma.SportEventRoundMatchGameSideResultUncheckedUpdateManyInput,
 ): Prisma.PrismaPromise<{ id: string }> {
@@ -148,7 +149,7 @@ export function updateSideResult(
 
 /** Writes the columns of the side results the caller's filter picks; answers the unsent statement. */
 export function updateSideResultsWhere(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   where: Prisma.SportEventRoundMatchGameSideResultWhereInput,
   data: Prisma.SportEventRoundMatchGameSideResultUncheckedUpdateManyInput,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {

@@ -3,7 +3,6 @@
  * settled total every scoring family stores on the one row (#695).
  */
 
-import type { PrismaClient } from '@prisma/client';
 import { ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type {
   ContestEntrySlotStandingRepository,
@@ -15,9 +14,10 @@ import type {
   ContestWinner,
 } from '@poolmaster/shared/db';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaContestEntryStandingRepository implements ContestEntryStandingRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByContest(contestId: string): Promise<ContestEntryStandingResult[]> {
     const rows = await this.prisma.contestEntryStanding.findMany({
@@ -73,7 +73,7 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
 
 /** Prisma adapter for the per-slot entry standing (#713, #2016), the same columns narrowed to a covered slot. */
 export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlotStandingRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   findByContest(contestId: string): Promise<ContestEntrySlotStandingResult[]> {
     return this.findByContests([contestId]);

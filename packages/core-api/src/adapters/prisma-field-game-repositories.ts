@@ -6,7 +6,7 @@
  * sees a result without the place it gives the competitor in the event.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo } from '@poolmaster/shared/domain';
@@ -16,8 +16,9 @@ import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { readFieldMatchIds } from './field-match-read';
 import { FIELD_MATCH_WHERE } from './season-slot-select';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
-type Tx = Prisma.TransactionClient;
+type Tx = RepositoryTransactionClient;
 
 /** A round's FIELD Match as a write needs it: its Game 1 and the sides already in it. */
 interface FieldMatch {
@@ -28,7 +29,7 @@ interface FieldMatch {
 }
 
 export class PrismaFieldGameRepository implements FieldGameRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   /** Remembered for the request (#2371): a round's upload reads them for its preview and again for its write. Every result write forgets them. */
   async findResults(sportEventId: string): Promise<FieldSideResult[]> {

@@ -25,6 +25,7 @@ import {
   cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests,
 } from '../helpers';
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -62,10 +63,10 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     const findings = integrationSyncFindings(appPrisma);
     const sync = new LeagueRosterSync({
       now: () => new Date(),
-      sportLeagues: new PrismaSportLeagueRepository(appPrisma),
+      sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
       rosterSource: { listSeasonRoster: async () => roster },
-      rosters: new PrismaSportLeagueRosterRepository(appPrisma),
+      rosters: new PrismaSportLeagueRosterRepository(appPrisma, rowLocksOver(appPrisma)),
       findings,
       runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
       domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue }),

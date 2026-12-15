@@ -8,6 +8,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
+import type { RepositoryTransactionClient } from '../core/repository-client';
 
 type StandingColumns = Pick<
   Prisma.SportEventParticipantStandingUncheckedCreateInput,
@@ -25,7 +26,7 @@ export interface StandingRewrite {
  * Runs inside the caller's transaction: three statements at most, whatever the number of rows.
  * Answers each field row's standing as written, in the order first named.
  */
-export async function rewriteStandings(tx: Prisma.TransactionClient, rewrites: readonly StandingRewrite[]): Promise<StandingRow[]> {
+export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[]): Promise<StandingRow[]> {
   // A row changed twice keeps the later change, as two upserts in a row would leave it.
   const rewriteById = new Map<string, StandingRewrite>();
   for (const rewrite of rewrites) {

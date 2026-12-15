@@ -53,6 +53,7 @@ import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { copiedRulesConfigurationId, newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
+import { rowLocksOver } from '../../support/lock-code';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
 /** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
@@ -619,7 +620,7 @@ const SOCCER_COMPETITIONS = [
 describe('Seeded soccer competitions and their knockout templates', () => {
   it('seeds the ten soccer competitions, read back through the sport league repository, the leagues that name their knockout rounds naming them on their slots', async () => {
     const soccer = await getPrisma().sport.findUniqueOrThrow({ where: { sport: Sport.SOCCER } });
-    const leagues = await new PrismaSportLeagueRepository(getAppPrisma()).findAll({ sportId: soccer.id });
+    const leagues = await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findAll({ sportId: soccer.id });
     expect(leagues.map((league) => league.name)).toEqual([
       'Copa América', 'FIFA Women\'s World Cup', 'FIFA World Cup', 'MLS', 'NCAA Men\'s Soccer', 'NCAA Women\'s Soccer', 'NWSL',
       'Premier League', 'UEFA Champions League', 'UEFA European Championship',
@@ -745,7 +746,7 @@ const TENNIS_ROUND_VALUES = [1, 2, 4, 8, 16, 32, 64];
 describe('Seeded tennis tours and their knockout templates', () => {
   it('seeds the ATP, the WTA and the NCAA singles championships on tennis\'s tiers, the NCAA\'s six rounds as knockout slots named by kind', async () => {
     const tennis = await getPrisma().sport.findUniqueOrThrow({ where: { sport: Sport.TENNIS } });
-    const leagues = await new PrismaSportLeagueRepository(getAppPrisma()).findAll({ sportId: tennis.id });
+    const leagues = await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findAll({ sportId: tennis.id });
     expect(new Set(leagues.map((league) => league.participantType))).toEqual(new Set(['INDIVIDUAL']));
     const platformTierProfileCodes = new Map((await getPrisma().platformTierProfile.findMany()).map((profile) => [profile.id, profile.code]));
     expect(leagues.map((league) => [league.name, platformTierProfileCodes.get(league.platformTierProfileId)])).toEqual([
@@ -1208,7 +1209,7 @@ describe('Every seeded contest template, whatever its sport', () => {
  * it, so the test finds its row by that name, then reads it as the app does, by id.
  */
 function seededLeagueReader(sportId: string) {
-  const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma());
+  const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   return async (name: string) => {
     const { id } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { sportId_name: { sportId, name } }, select: { id: true } });
     return sportLeagues.findById(id);

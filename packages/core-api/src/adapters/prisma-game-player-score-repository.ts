@@ -4,18 +4,19 @@
  * (`sport_event_round_match_game_player_scores`).
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type BackgroundJobRequest, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { updateGamesWhere } from './match-status';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** A contest still running names its composite: it has not gone final. */
 const SCORING_CONTEST_STATUSES = UNFINISHED_CONTEST_STATUSES;
 
 export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findCompositeTotals(input: { contestId: string; sportEventId: string; participantIds: readonly string[] }): Promise<CompositeTotal[]> {
     if (input.participantIds.length === 0) return [];

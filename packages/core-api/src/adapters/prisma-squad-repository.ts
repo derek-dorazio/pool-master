@@ -1,11 +1,12 @@
-import type { Prisma, PrismaClient, Squad as PrismaSquad } from '@prisma/client';
+import type { Prisma, Squad as PrismaSquad } from '@prisma/client';
 import type { SquadDetails, SquadDetailsEdit, SquadRepository } from '@poolmaster/shared/db';
 import type { Squad } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
 import { mapToUser } from './prisma-user-repository';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import { lockContestRows } from './contest-row-lock';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** A team created or renamed at the same moment as another of its name names the name it lost (#2869, #3131). */
 const SQUAD_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'name'], key: UniqueKey.SQUAD_NAME }];
@@ -37,7 +38,7 @@ function squadDetailsInclude(leagueMembership: Prisma.LeagueMembershipWhereInput
 type SquadDetailsRow = Prisma.SquadGetPayload<{ include: ReturnType<typeof squadDetailsInclude> }>;
 
 export class PrismaSquadRepository implements SquadRepository {
-  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
+  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient, private readonly locks: RowLocks) {}
 
   /** Remembered for the request (#1355): the gate, the service and the reply each ask for the team. */
   async findById(id: string): Promise<Squad | null> {
@@ -103,7 +104,7 @@ export class PrismaSquadRepository implements SquadRepository {
 
   async lockEnteredContests(squadId: string): Promise<void> {
     const entries = await this.prisma.contestEntry.findMany({ where: { squadId }, select: { contestId: true } });
-    await lockContestRows(this.prisma, entries.map((entry) => entry.contestId));
+    await this.locks.contests(entries.map((entry) => entry.contestId));
   }
 
   async deleteSquadCascade(squadId: string): Promise<void> {

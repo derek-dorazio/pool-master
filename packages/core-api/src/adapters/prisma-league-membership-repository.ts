@@ -2,21 +2,24 @@
  * Prisma adapter for LeagueMembershipRepository port.
  */
 
-import type { LeagueMembership as PrismaLeagueMembership, Prisma, PrismaClient } from '@prisma/client';
+import type { LeagueMembership as PrismaLeagueMembership, Prisma } from '@prisma/client';
 import type { LeagueMembershipRepository, MembershipReadOptions } from '@poolmaster/shared/db';
 import type { LeagueMembership, LeagueMembershipStatusMove } from '@poolmaster/shared/domain';
 import { LEAGUE_MEMBERSHIP_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgettingReads, isRootClient, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** A join that lost to the same person's join sent at the same moment names the membership (#2869). */
 const LEAGUE_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'user_id'], key: UniqueKey.LEAGUE_MEMBERSHIP }];
 
 export class PrismaLeagueMembershipRepository implements LeagueMembershipRepository {
   constructor(
-    private readonly prisma: PrismaClient | Prisma.TransactionClient,
+    private readonly prisma: RepositoryClient | RepositoryTransactionClient,
     private readonly cache: LeagueMembershipCache,
+    private readonly locks: RowLocks,
   ) {}
 
   async findByLeague(leagueId: string): Promise<LeagueMembership[]> {
@@ -28,9 +31,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
   }
 
   async lockLeague(leagueId: string): Promise<void> {
-    // FOR NO KEY UPDATE, not FOR UPDATE: it leaves rows that reference the league free to be written.
-    // poolmaster-allow-raw-sql: a row lock (SELECT … FOR NO KEY UPDATE): Prisma has no row locks
-    await this.prisma.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR NO KEY UPDATE`;
+    await this.locks.leagueForMembership(leagueId);
   }
 
   async findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]> {

@@ -3,7 +3,7 @@
  * sport league names one of. A handful of rows each, so every read is the whole table or one row.
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
   PlatformPricingProfileRepository,
   PlatformPricingProfileWrite,
@@ -13,6 +13,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TierProfileType, type FieldOrderBasis, type PlatformPricingProfile, type PlatformTierProfile } from '@poolmaster/shared/domain';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** A profile's sources in list order, and a tier profile's ranges by tier: every read loads them with the profile. */
 const SOURCES_IN_ORDER = { orderBy: { orderIndex: 'asc' }, select: { basis: true } } as const;
@@ -113,7 +114,7 @@ async function unlessTaken<T>(write: () => Promise<T>): Promise<T | ProfileTaken
 }
 
 export class PrismaPlatformTierProfileRepository implements PlatformTierProfileRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findAll(): Promise<PlatformTierProfile[]> {
     return (await this.prisma.platformTierProfile.findMany({ orderBy: { name: 'asc' }, include: TIER_PROFILE_INCLUDE })).map(toPlatformTierProfile);
@@ -155,7 +156,7 @@ export class PrismaPlatformTierProfileRepository implements PlatformTierProfileR
 }
 
 export class PrismaPlatformPricingProfileRepository implements PlatformPricingProfileRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findAll(): Promise<PlatformPricingProfile[]> {
     return (await this.prisma.platformPricingProfile.findMany({ orderBy: { name: 'asc' }, include: PRICING_PROFILE_INCLUDE })).map(toPlatformPricingProfile);

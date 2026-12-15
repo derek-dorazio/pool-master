@@ -9,7 +9,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import type {
   GameIdScope,
@@ -33,6 +33,7 @@ import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './seaso
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** What a Game is read with (#2046): each side's result, with the side's number and its period scores in order. */
 export const GAME_SIDE_RESULTS_INCLUDE = {
@@ -55,13 +56,13 @@ export const MATCH_INCLUDE = {
   games: { include: GAME_SIDE_RESULTS_INCLUDE, orderBy: { gameNumber: 'asc' } },
 } satisfies Prisma.SportEventRoundMatchInclude;
 
-type Db = Prisma.TransactionClient | PrismaClient;
+type Db = RepositoryTransactionClient | RepositoryClient;
 
 /** The statuses a match takes a live status from: unplayed or under way, never one with a result in. */
 const LIVE_FROM: readonly MatchStatus[] = [...UNPLAYED_MATCH_STATUSES, MatchStatus.IN_PROGRESS];
 
 export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatchRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByGameId(gameId: string): Promise<SportEventRoundMatch | null> {
     const row = await this.prisma.sportEventRoundMatch.findFirst({ where: { games: { some: { id: gameId } } }, include: MATCH_INCLUDE });
@@ -296,7 +297,7 @@ interface GameSideScores {
  * most one insert, however many Games, so a sync's batch costs the same reads for 2 games as 20.
  */
 async function sideResultsOf(
-  db: Prisma.TransactionClient,
+  db: RepositoryTransactionClient,
   games: readonly { sportEventRoundMatchId: string; gameId: string; sideNumbers: readonly number[] }[],
 ): Promise<Map<string, Map<number, string>>> {
   const gameIds = games.map((game) => game.gameId);
@@ -334,7 +335,7 @@ function requireResult(results: ReadonlyMap<string, ReadonlyMap<number, string>>
  * side whose periods a root admin holds, #3281): one read of the side results, one delete and one insert for the batch. The
  * one path for an admin's period entry and a provider's periods alike.
  */
-async function writePeriodScores(db: Prisma.TransactionClient, writes: readonly GamePeriodScoresWrite[]): Promise<void> {
+async function writePeriodScores(db: RepositoryTransactionClient, writes: readonly GamePeriodScoresWrite[]): Promise<void> {
   if (writes.length === 0) return;
   const results = await sideResultsOf(db, writes.map(({ sportEventRoundMatchId, gameId, sides }) => ({ sportEventRoundMatchId, gameId, sideNumbers: sides.map((side) => side.sideNumber) })));
   await db.sportEventRoundMatchGameSideResultPeriodScore.deleteMany({
@@ -350,7 +351,7 @@ async function writePeriodScores(db: Prisma.TransactionClient, writes: readonly 
  * Writes each side's score in each Game, where it played when given, and its shoot-out, or none:
  * one read, one update per side result and a fixed number of shoot-out writes for the batch.
  */
-async function writeSideScores(db: Prisma.TransactionClient, games: readonly GameSideScores[]): Promise<void> {
+async function writeSideScores(db: RepositoryTransactionClient, games: readonly GameSideScores[]): Promise<void> {
   if (games.length === 0) return;
   const results = await sideResultsOf(db, games.map(({ sportEventRoundMatchId, gameId, scores }) => ({ sportEventRoundMatchId, gameId, sideNumbers: scores.map((each) => each.sideNumber) })));
   const rows = games.flatMap(({ gameId, scores }) => scores.map((score) => ({ ...score, resultId: requireResult(results, gameId, score.sideNumber) })));
@@ -441,7 +442,7 @@ function toProviderMappedGame({ providerMappings, ...game }: Prisma.SportEventRo
  * by (`leagueMappingsOf`): its selected mapping, or its one mapping of the provider while it
  * selects none. Throws where that is not a mapping of the provider, or is not one.
  */
-async function eventLeagueMappingOf(tx: Prisma.TransactionClient, sportEventId: string, providerCode: ProviderCode): Promise<{ sportLeagueId: string; sportLeagueProviderMappingId: string }> {
+async function eventLeagueMappingOf(tx: RepositoryTransactionClient, sportEventId: string, providerCode: ProviderCode): Promise<{ sportLeagueId: string; sportLeagueProviderMappingId: string }> {
   const { sportLeagueId } = await tx.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
   const mappings = await tx.sportLeagueProviderMapping.findMany({ where: { sportLeagueId, ...leagueMappingsOf(providerCode) }, select: { id: true } });
   const mapping = mappings.length === 1 ? mappings.at(0) : undefined;
@@ -452,7 +453,7 @@ async function eventLeagueMappingOf(tx: Prisma.TransactionClient, sportEventId: 
 }
 
 export class PrismaSportEventRoundMatchGameRepository implements SportEventRoundMatchGameRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findSideResultIds(gameId: string): Promise<{ sideNumber: number; id: string }[]> {
     const rows = await this.prisma.sportEventRoundMatchGameSideResult.findMany({

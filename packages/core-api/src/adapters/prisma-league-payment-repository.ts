@@ -1,10 +1,10 @@
-import type { PrismaClient } from '@prisma/client';
 import type { LeaguePaymentRecord, LeaguePaymentRepository, PayerPaymentRecord } from '@poolmaster/shared/db';
 import type { LeaguePaymentKind } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** A league's payment history, and a user's payments across leagues (#987). */
 export class PrismaLeaguePaymentRepository implements LeaguePaymentRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async listForLeague(leagueId: string): Promise<LeaguePaymentRecord[]> {
     const rows = await this.prisma.leaguePayment.findMany({

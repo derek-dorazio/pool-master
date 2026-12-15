@@ -3,12 +3,13 @@
  * a SLOT_NAME_UNMATCHED finding offers, and the pattern it adds. Definitions are set by migration;
  * only their patterns are added here.
  */
-import { Prisma, PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
+import { Prisma, PrismaSlotProviderMatchType } from '@prisma/client';
 import type { SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaSlotNamePatternRepository implements SlotNamePatternRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findChoices(sportLeagueId: string, providerId: string): Promise<SlotNamePatternChoices | null> {
     // The mapping the league's sync reads, and only when it is the finding's Provider's: a league

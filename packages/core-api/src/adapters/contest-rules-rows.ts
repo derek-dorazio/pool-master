@@ -10,6 +10,7 @@ import {
   type ContestRules,
   type PickEmMode,
 } from '@poolmaster/shared/domain';
+import type { RepositoryTransactionClient } from '../core/repository-client';
 
 /** What every rules configuration read joins: the settings row of each shape (only its type's is present). */
 export const RULES_CONFIGURATION_INCLUDE = {
@@ -121,7 +122,7 @@ export function rulesConfigurationCreate(rules: ContestRules): RulesSettingsCrea
  * Replaces a configuration's rules in place (#2120): its settings row goes and the new one is
  * written. The rules keep their contest type, which the owner fixes. Run inside the caller's transaction.
  */
-export async function replaceRules(tx: Prisma.TransactionClient, configurationId: string, rules: ContestRules): Promise<void> {
+export async function replaceRules(tx: RepositoryTransactionClient, configurationId: string, rules: ContestRules): Promise<void> {
   // The type never changes, so only that type's settings row can be there.
   const where = { configurationId };
   switch (rules.contestType) {

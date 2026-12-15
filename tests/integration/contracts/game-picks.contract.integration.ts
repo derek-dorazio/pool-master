@@ -46,6 +46,7 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
+import { rowLocksOver } from '../../support/lock-code';
 
 interface Week {
   sportEventId: string;
@@ -92,8 +93,8 @@ function entryOf(contest: Contest, entryId: string): Entry {
 async function postgresWorld(): Promise<PicksWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = new PrismaContestRepository(app);
-  const entries = new PrismaContestEntryRepository(app);
+  const contests = new PrismaContestRepository(app, rowLocksOver(app));
+  const entries = new PrismaContestEntryRepository(app, rowLocksOver(app));
   const matchRepo = new PrismaSportEventRoundMatchRepository(app);
   const field = new PrismaSportEventParticipantRepository(app);
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.

@@ -18,6 +18,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -110,7 +111,7 @@ describe('PUT /events/:eventId/games/:gameId/box-score', () => {
     await playerPickTemplate(prisma, league.id);
     const suffix = randomUUID().slice(0, 8);
     const pool = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `CLUTCH${suffix.toUpperCase()}`, name: `Clutch ${suffix}` } });
-    await createContestRow(prisma, new PrismaContestRepository(prisma), { leagueId: pool.id, sportEventIds: [event.id], name: `Clutch ${suffix}`, status: ContestStatus.COMPLETED, contestType: ContestType.CLUTCH_CARD });
+    await createContestRow(prisma, new PrismaContestRepository(prisma, rowLocksOver(prisma)), { leagueId: pool.id, sportEventIds: [event.id], name: `Clutch ${suffix}`, status: ContestStatus.COMPLETED, contestType: ContestType.CLUTCH_CARD });
 
     const corrected = await putBoxScore(event.id, game.id, { lines: [line(maye.id, patriots.id, 52)] }, rootAdmin);
 

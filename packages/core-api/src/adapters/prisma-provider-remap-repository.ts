@@ -2,12 +2,13 @@
  * Prisma adapter for ProviderRemapRepository (#2032, slice 28): what a provider switch reads of a
  * sport league's provider-keyed rows.
  */
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobType, ParticipantType, ProviderSyncFindingReason, type BackgroundJobStatus, type SportLeagueProviderMapping, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { catalogProviderLeague } from './provider-catalog';
+import type { RepositoryClient } from '../core/repository-client';
 
 function expectMapping(mapping: SportLeagueProviderMapping | null): SportLeagueProviderMapping {
   if (mapping === null) throw new Error('A provider league mapping read as none');
@@ -21,7 +22,7 @@ function lacking<T>(fromRows: readonly T[], toRows: readonly T[], subjectOf: (ro
 }
 
 export class PrismaProviderRemapRepository implements ProviderRemapRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null> {
     return this.findMappingWhere({ id: mappingId, sportLeagueId });
