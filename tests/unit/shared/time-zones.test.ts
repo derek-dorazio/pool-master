@@ -1,4 +1,5 @@
-import { DEFAULT_DISPLAY_LOCALE, displayTimeZoneOf, englishLocaleFor } from '@poolmaster/shared/domain';
+import { englishLocaleFor } from '@poolmaster/contract';
+import { DEFAULT_DISPLAY_LOCALE, displayTimeZoneOf } from '@poolmaster/shared/domain';
 
 describe('englishLocaleFor: the locale a member\'s dates are written in', () => {
   it('writes a member\'s dates in English with their region\'s day order and clock, whatever their language', () => {
@@ -18,10 +19,16 @@ describe('englishLocaleFor: the locale a member\'s dates are written in', () => 
   });
 
   it('writes en-US for a locale with no region, none at all, or one that is not a language tag', () => {
-    expect(englishLocaleFor('de')).toBe(DEFAULT_DISPLAY_LOCALE);
-    expect(englishLocaleFor(null)).toBe(DEFAULT_DISPLAY_LOCALE);
-    expect(englishLocaleFor(undefined)).toBe(DEFAULT_DISPLAY_LOCALE);
-    expect(englishLocaleFor('not a locale!')).toBe(DEFAULT_DISPLAY_LOCALE);
+    expect(englishLocaleFor('de')).toBe('en-US');
+    expect(englishLocaleFor(null)).toBe('en-US');
+    expect(englishLocaleFor(undefined)).toBe('en-US');
+    expect(englishLocaleFor('not a locale!')).toBe('en-US');
+  });
+});
+
+describe('DEFAULT_DISPLAY_LOCALE: the locale of a member with no locale saved', () => {
+  it('is US English, the locale englishLocaleFor gives when there is no locale', () => {
+    expect(DEFAULT_DISPLAY_LOCALE).toBe('en-US');
   });
 });
 

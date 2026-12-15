@@ -61,6 +61,9 @@ describe('SDK Functional: Account Lifecycle', () => {
       body: { timezone: 'Europe/Berlin', locale: 'de-DE' },
     });
     expect(germanResponse.data.user).toMatchObject({ displayTimeZone: 'Europe/Berlin', displayLocale: 'en-DE' });
+    // The session user's own read answers the same, as the web reads it on load.
+    const germanMe = await getUser({ client: cookieClient, path: { userId: 'me' } });
+    expect(germanMe.data.user).toMatchObject({ displayTimeZone: 'Europe/Berlin', displayLocale: 'en-DE' });
 
     const preferencesResponse = await updateUserPreferences({
       client: cookieClient,

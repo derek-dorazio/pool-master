@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { englishLocaleFor } from "@poolmaster/contract";
 import { DateDisplay, DateTimeField } from "./date-time";
 import type { UserDto } from "@/lib/api";
 import {
@@ -100,10 +101,28 @@ describe("pool-master-3lo.18: shared DateTimeField and DateDisplay primitives", 
     expect(formatDateTimeDisplay("not-a-date", EASTERN_PREFERENCES, "Unknown")).toBe("Unknown");
   });
 
-  it("shows a visitor who is not signed in their browser's own zone and locale", () => {
+  it("shows a visitor who is not signed in their browser's own zone, with dates worded in English for the browser's region", () => {
     const browser = Intl.DateTimeFormat().resolvedOptions();
 
-    expect(displayPreferencesOf(null)).toEqual({ timeZone: browser.timeZone, locale: browser.locale, hour12: undefined });
+    expect(displayPreferencesOf(null)).toEqual({ timeZone: browser.timeZone, locale: englishLocaleFor(browser.locale), hour12: undefined });
+  });
+
+  it("writes a signed-out German visitor's dates with English month words in German day order, exactly as a signed-in member in Berlin sees them", () => {
+    const realOptions = Intl.DateTimeFormat().resolvedOptions();
+    const resolvedOptions = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValueOnce({ ...realOptions, locale: "de-DE", timeZone: "Europe/Berlin" });
+    const visitor = displayPreferencesOf(null);
+    resolvedOptions.mockRestore();
+    const member = displayPreferencesOf({ ...user, displayTimeZone: "Europe/Berlin", displayLocale: englishLocaleFor("de-DE") });
+
+    expect(visitor).toEqual({ timeZone: "Europe/Berlin", locale: "en-DE", hour12: undefined });
+    expect(formatDateTimeDisplay("2026-04-09T11:40:00.000Z", visitor)).toBe(formatDateTimeDisplay("2026-04-09T11:40:00.000Z", member));
+    render(
+      <DisplayPreferencesContext.Provider value={visitor}>
+        <DateDisplay value="2026-04-09T11:40:00.000Z" />
+      </DisplayPreferencesContext.Provider>,
+    );
+    expect(screen.getByText("9 Apr 2026, 13:40 CEST")).toBeInTheDocument();
   });
 
   it("formats in the member's locale and clock", () => {

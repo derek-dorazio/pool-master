@@ -9,9 +9,11 @@
  *
  * Every date is shown in the member's own time zone, locale and clock (#1041): the zone and
  * locale the API works out for their account (#3347), and their clock or the locale's own. A
- * visitor who isn't signed in sees the browser's own zone and locale. Components read them with
+ * visitor who isn't signed in sees the browser's own zone, and dates worded in English for the
+ * browser's region by the same function the API uses (`englishLocaleFor`). Components read them with
  * `useDisplayPreferences`.
  */
+import { englishLocaleFor } from "@poolmaster/contract";
 import { TimeFormat } from "@poolmaster/shared/domain";
 import type { UserDto } from "@/lib/api";
 
@@ -24,10 +26,13 @@ export type DisplayPreferences = {
   hour12: boolean | undefined;
 };
 
-/** What a visitor who isn't signed in sees: the browser's own zone and locale, and the locale's clock. */
+/**
+ * What a visitor who isn't signed in sees: the browser's own zone, English in the browser's region
+ * (as the API words a member's dates), and that locale's clock.
+ */
 export function browserDisplayPreferences(): DisplayPreferences {
   const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
-  return { timeZone, locale, hour12: undefined };
+  return { timeZone, locale: englishLocaleFor(locale), hour12: undefined };
 }
 
 /**
