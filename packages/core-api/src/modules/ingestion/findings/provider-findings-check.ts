@@ -37,9 +37,10 @@
  * - NEXT_SEASON_MISSING (#3303): a league whose Seasons still to end all end within the platform's
  *   next-Season lead (`isNextSeasonNeeded`), the same for every league, fed or pushed. Adding its
  *   next Season resolves it in that write, and this check resolves the rest.
- * - PROVIDER_LOAD_OVERDUE (#3282): a league with an event in play whose provider league expects a
- *   load of a sync kind every so often (`ProviderLeagueSettings.loadExpectations`), once play has
- *   been under way, and no document of the kind loaded, for longer than the expected gap
+ * - PROVIDER_LOAD_OVERDUE (#3282): a league with a Season slot in progress, by the slot's own dates
+ *   (#3385), whose provider league expects a load of a sync kind every so often
+ *   (`ProviderLeagueSettings.loadExpectations`), and no document of the kind loaded, since the slot
+ *   started, for longer than the expected gap
  *   (`isQuietFor`). One finding per league and sync kind. The next load of the kind resolves it in
  *   the load's own unit of work, and this check resolves the rest.
  *
@@ -90,7 +91,7 @@ import type { ProviderSyncFindingService, SlotFindingKind } from './provider-syn
 
 export interface ProviderFindingsCheckOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
+  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** A provider league's (`providerLeagues.id`) quiet window: its Provider row's `quietAfterMinutes`. Zero says never. */
@@ -184,7 +185,7 @@ export class ProviderFindingsCheck {
       { providerId, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.slotsNotSettledFailed', message: 'Could not raise or resolve the covered slots finished and not settled', check: () => this.checkSlotsNotSettled(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.nextSeasonsFailed', message: 'Could not raise or resolve the leagues needing their next Season', check: () => this.checkNextSeasons(providerId, leagues, config, now) },
-      { providerId, action: 'ingestion.syncFinding.overdueLoadsFailed', message: 'Could not raise or resolve the loads overdue while an event is in play', check: () => this.checkOverdueLoads(providerId, leagues, now) },
+      { providerId, action: 'ingestion.syncFinding.overdueLoadsFailed', message: 'Could not raise or resolve the loads overdue while a Season slot is in progress', check: () => this.checkOverdueLoads(providerId, leagues, now) },
     ];
     if (config.SCORES.enabled) {
       checks.push({ providerId, action: 'ingestion.syncFinding.quietLiveScoresFailed', message: 'Could not raise No live scores for the quiet events in play', check: () => this.raiseQuietLiveScores(providerId, leagues, now) });
@@ -375,11 +376,12 @@ export class ProviderFindingsCheck {
   }
 
   /**
-   * The loads overdue at `now` (#3282): for each league whose provider league expects loads and
-   * which has an event in play, each sync kind with no document loaded for longer than its gap
-   * since play got under way. Leagues with no expectation read nothing. The provider's other
-   * PROVIDER_LOAD_OVERDUE findings resolve: the league is no longer in play, the expectation is
-   * gone, or the document was loaded.
+   * The loads overdue at `now` (#3282, #3385): for each league whose provider league expects loads
+   * and which has a Season slot in progress (judged by the slot's own dates, so a league whose
+   * Games carry no start time counts too), each sync kind with no document loaded for longer than
+   * its gap since the earliest of those slots started. Leagues with no expectation read nothing.
+   * The provider's other PROVIDER_LOAD_OVERDUE findings resolve: no slot of the league is in
+   * progress, the expectation is gone, or the document was loaded.
    */
   private async checkOverdueLoads(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const expecting = leagues.flatMap((league) => {
@@ -388,16 +390,16 @@ export class ProviderFindingsCheck {
     });
     const held: { sportLeagueId: string; syncKind: ProviderSyncKind }[] = [];
     if (expecting.length > 0) {
-      const [live, loads] = await Promise.all([
-        this.options.dueWork.findLiveEvents({ leagues: expecting.map(({ league }) => league), now }),
+      const [inProgress, loads] = await Promise.all([
+        this.options.dueWork.findLeaguesWithSlotInProgress({ leagues: expecting.map(({ league }) => league), now }),
         this.options.documents.findNewestLoadTimes([...new Set(expecting.map(({ league }) => league.providerLeagueId))]),
       ]);
-      const liveByLeague = groupBy(live, (event) => event.sportLeagueId);
+      const inProgressSince = new Map(inProgress.map((slot) => [slot.sportLeagueId, slot.inProgressSince]));
       const loadsByProviderLeague = groupBy(loads, (load) => load.providerLeagueId);
       for (const { league, expectations } of expecting) {
-        // When play got under way in the league: the earliest of its events in play.
-        const underwaySince = playUnderwaySince((liveByLeague.get(league.sportLeagueId) ?? []).flatMap((event) => event.games));
-        if (underwaySince === null) continue;
+        // Since when a slot of the league has been in progress: the earliest start of those that are.
+        const underwaySince = inProgressSince.get(league.sportLeagueId);
+        if (underwaySince === undefined) continue;
         const loadedAt = new Map((loadsByProviderLeague.get(league.providerLeagueId) ?? []).map((load) => [load.syncKind, load.loadedAt]));
         for (const { syncKind, expectedGapMinutes } of expectations) {
           if (isQuietFor({ playUnderwaySince: underwaySince, lastHeardAt: loadedAt.get(syncKind) ?? null, quietAfterMs: expectedGapMinutes * 60_000, now })) {

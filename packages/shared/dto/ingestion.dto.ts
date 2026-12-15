@@ -45,7 +45,7 @@ const StatCorrectionHoursSchema = z.number().int().min(PROVIDER_STAT_CORRECTION_
 const ProviderLoadExpectationDtoSchema = z.object({
   syncKind: z.enum(ProviderSyncKind).describe('The sync kind whose loads are expected.'),
   expectedGapMinutes: z.number().int().min(PROVIDER_LOAD_GAP_MINUTES_RANGE.min).max(PROVIDER_LOAD_GAP_MINUTES_RANGE.max)
-    .describe('The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.'),
+    .describe('The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot\'s own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.'),
 }).describe('The expected gap between a provider league\'s loads of one sync kind (#3282).');
 
 const ProviderLoadExpectationsSchema = z.array(ProviderLoadExpectationDtoSchema).max(Object.values(ProviderSyncKind).length)
