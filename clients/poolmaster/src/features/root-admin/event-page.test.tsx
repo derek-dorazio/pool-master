@@ -212,7 +212,7 @@ function renderEventPage(path: string, {
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [leagueOverview(synced ? { providerId: 'balldontlie' } : {})] } });
   listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PGA.platformTierProfileId, name: 'Six tiers', tiers: [], sportLeagueCount: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }] } });
   listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-  listActivityMock.mockResolvedValue({ data: { jobs: [] } });
+  listActivityMock.mockResolvedValue({ data: { view: 'ATTENTION', jobs: [] } });
   listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
   listEventRoundsMock.mockResolvedValue({ data: { rounds: [] } });
   // Out of tier order, as a read may answer: the ⚙ lists them by tier number.
@@ -337,7 +337,7 @@ describe('Event page header and tabs', () => {
   it('counts the event\'s failed jobs on the Activity tab and shows its jobs there, read for the event alone', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/activity');
     listActivityMock.mockResolvedValue({
-      data: { jobs: [job(), job({ id: '00000000-0000-4000-8000-00000000a002', status: 'FAILED', errorType: 'RATE_LIMITED', lastError: '429', completedAt: null })] },
+      data: { view: 'ATTENTION', jobs: [job(), job({ id: '00000000-0000-4000-8000-00000000a002', status: 'FAILED', errorType: 'RATE_LIMITED', lastError: '429', completedAt: null })] },
     });
 
     expect(await screen.findByTestId('activity-job-00000000-0000-4000-8000-00000000a001', {}, { timeout: 5_000 })).toBeInTheDocument();

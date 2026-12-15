@@ -4383,7 +4383,7 @@ export interface paths {
         };
         /**
          * List background jobs for the Activity grid
-         * @description Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. By default (`view` ATTENTION) it answers only what a root admin acts on: any FAILED job, every sync, and every job a person started; `view=ALL` answers every job. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listActivity"];
         put?: never;
@@ -35442,7 +35442,7 @@ export interface components {
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
              */
-            kind: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "OTHER";
+            kind: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "LEADERBOARD" | "STATUS" | "CHAMPIONSHIP" | "PLAYERS" | "DRAW" | "PICKS";
             /**
              * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
              * @enum {string}
@@ -35551,9 +35551,19 @@ export interface components {
              * @description Latest queue time to include. Defaults to now.
              */
             to?: string;
+            /**
+             * @description Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job.
+             * @enum {string}
+             */
+            view?: "ATTENTION" | "ALL";
         };
         /** @description The jobs queued inside the window that match the filters, newest first. */
         ActivityListResponse: {
+            /**
+             * @description The view this read answered: the one asked for, or ATTENTION when none was. The grid shows it as its current view.
+             * @enum {string}
+             */
+            view: "ATTENTION" | "ALL";
             jobs: {
                 /** Format: uuid */
                 id: string;
@@ -35566,7 +35576,7 @@ export interface components {
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
                  */
-                kind: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "OTHER";
+                kind: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "LEADERBOARD" | "STATUS" | "CHAMPIONSHIP" | "PLAYERS" | "DRAW" | "PICKS";
                 /**
                  * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
                  * @enum {string}
@@ -35672,7 +35682,7 @@ export interface components {
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
                  */
-                kind: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "OTHER";
+                kind: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "LEADERBOARD" | "STATUS" | "CHAMPIONSHIP" | "PLAYERS" | "DRAW" | "PICKS";
                 /**
                  * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
                  * @enum {string}
@@ -53098,6 +53108,8 @@ export interface operations {
                 from?: string;
                 /** @description Latest queue time to include. Defaults to now. */
                 to?: string;
+                /** @description Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job. */
+                view?: "ATTENTION" | "ALL";
             };
             header?: never;
             path?: never;
