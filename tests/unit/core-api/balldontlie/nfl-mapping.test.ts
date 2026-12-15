@@ -88,7 +88,6 @@ describe('NFL teams', () => {
       name: 'Detroit Lions',
       abbreviation: 'DET',
       conference: { providerCode: 'NFC', divisionProviderCode: 'NORTH' },
-      metadata: {},
     });
   });
 

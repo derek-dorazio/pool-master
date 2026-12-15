@@ -217,7 +217,6 @@ export function toPlayoffsTeamParticipant(sport: Sport, team: PlayoffTeam): Prov
     name: team.name,
     ...(team.abbreviation === undefined ? {} : { abbreviation: team.abbreviation }),
     ...(team.conference === undefined ? {} : { conference: team.conference }),
-    metadata: {},
   };
 }
 

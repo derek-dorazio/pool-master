@@ -110,7 +110,6 @@ describe('BALLDONTLIE PGA field to participants', () => {
       lastName: 'Scheffler',
       nationality: 'USA',
       ranking: 1,
-      metadata: { competitorId: 5103 },
     });
   });
 
@@ -138,7 +137,7 @@ describe('BALLDONTLIE PGA field to participants', () => {
 
   it('maps a tour golfer with whether they are active and their world ranking', () => {
     const player = { id: 901, first_name: 'Retired', last_name: 'Golfer', display_name: 'Retired Golfer', country: null, country_code: null, owgr: null, active: false };
-    expect(toTourParticipant(player, Sport.GOLF)).toMatchObject({ externalId: '901', name: 'Retired Golfer', status: 'WITHDRAWN', ranking: undefined, metadata: {} });
+    expect(toTourParticipant(player, Sport.GOLF)).toMatchObject({ externalId: '901', name: 'Retired Golfer', status: 'WITHDRAWN', ranking: undefined });
     expect(toTourParticipant({ ...player, owgr: 12, active: true }, Sport.GOLF)).toMatchObject({ status: 'ACTIVE', ranking: 12 });
   });
 

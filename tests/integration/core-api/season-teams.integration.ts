@@ -105,7 +105,6 @@ function feedTeam(externalId: string, conference?: string, division?: string): P
     name: `Team ${externalId}`,
     status: SportEventParticipantStatus.ACTIVE,
     ...(conference === undefined ? {} : { conference: division === undefined ? { providerCode: conference } : { providerCode: conference, divisionProviderCode: division } }),
-    metadata: {},
   };
 }
 

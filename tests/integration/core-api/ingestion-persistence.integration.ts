@@ -1,4 +1,5 @@
 import { ownEventName } from '../../support/provider-own-event';
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import {
@@ -96,7 +97,7 @@ describe('IngestionPersistence', () => {
       name: `Rebuild ${externalId}`,
       startDate: new Date('2026-04-15T12:00:00.000Z'),
       providerSlots: [],
-      participants: [{ externalId: golferId, providerId: 'balldontlie', sport: Sport.GOLF, name: `Golfer ${golferId}`, status: SportEventParticipantStatus.ACTIVE, ranking: 3, metadata: {} }],
+      participants: [{ externalId: golferId, providerId: 'balldontlie', sport: Sport.GOLF, name: `Golfer ${golferId}`, status: SportEventParticipantStatus.ACTIVE, ranking: 3 }],
     };
     await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId, name: ownEventName(detail), startDate: detail.startDate });
     return detail;
@@ -223,7 +224,6 @@ describe('IngestionPersistence', () => {
           firstName: 'Ingestion',
           lastName: 'One',
           status: SportEventParticipantStatus.ACTIVE,
-          metadata: { scoreToPar: -4, madeCut: true },
         },
       ],
     };
@@ -279,7 +279,6 @@ describe('IngestionPersistence', () => {
       name,
       status: SportEventParticipantStatus.ACTIVE,
       ...(ranking === undefined ? {} : { ranking }),
-      metadata: {},
     });
     const detail: SportEventDetail = {
       externalId: 'integration-ranked-field',
@@ -318,7 +317,6 @@ describe('IngestionPersistence', () => {
       name: `Golfer ${externalId}`,
       status: SportEventParticipantStatus.ACTIVE,
       ...(ranking === undefined ? {} : { ranking }),
-      metadata: {},
     };
   }
 
@@ -467,7 +465,7 @@ describe('IngestionPersistence', () => {
       const games = [game('stale-bowl', TEAMS[0], TEAMS[1]), ...cfpGames];
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
-      const findings = integrationSyncFindings(getAppPrisma(), { all: () => [{ ...provider, leagues: [] }] });
+      const findings = integrationSyncFindings(getAppPrisma(), { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] });
       const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
       const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
       await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
@@ -710,7 +708,6 @@ describe('IngestionPersistence', () => {
       status: SportEventParticipantStatus.ACTIVE,
       seed: 3,
       odds: { toWin: 8.5, eventExternalId: oddsSourceEventId },
-      metadata: {},
     });
     const detail = rankedFieldDetail('integration-odds-field', [
       golfer('ingestion-odds-1', 'integration-odds-field'),
@@ -826,11 +823,11 @@ describe('IngestionPersistence', () => {
   });
 
   // #1853 — a participant belongs to one sport league: the one of the event the sync fields them
-  // in, whatever tour the feed names, so the league's roster holds every player its events field.
-  it('creates every participant the feed brings in the synced event\'s sport league, in one insert, whatever tour the feed names', async () => {
+  // in, so the league's roster holds every player its events field.
+  it('creates every participant the feed brings in the synced event\'s sport league, in one insert', async () => {
     const prisma = getPrisma();
-    const golfer = (externalId: string, tour: string) => ({ ...rankedGolfer(externalId), name: `League ${externalId}`, metadata: { tour } });
-    const detail = rankedFieldDetail('integration-event-league', [golfer('ingestion-league-a', 'pga'), golfer('ingestion-league-b', 'NO-SUCH-LEAGUE')]);
+    const golfer = (externalId: string) => ({ ...rankedGolfer(externalId), name: `League ${externalId}` });
+    const detail = rankedFieldDetail('integration-event-league', [golfer('ingestion-league-a'), golfer('ingestion-league-b')]);
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: ownEventName(detail), startDate: detail.startDate });
     const { sportLeagueId } = event;
 

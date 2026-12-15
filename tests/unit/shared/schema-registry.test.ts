@@ -16,9 +16,10 @@ describe('#192: named OpenAPI component registry', () => {
   let registerSchema: Registry['registerSchema'];
   let registeredSchemas: Registry['registeredSchemas'];
   let schemaRef: Registry['schemaRef'];
+  let registerWireSchema: Registry['registerWireSchema'];
   beforeEach(() => {
     jest.isolateModules(() => {
-      ({ registerSchema, registeredSchemas, schemaRef } = jest.requireActual<Registry>('../../../packages/shared/dto/schema-registry'));
+      ({ registerSchema, registerWireSchema, registeredSchemas, schemaRef } = jest.requireActual<Registry>('../../../packages/shared/dto/schema-registry'));
     });
   });
 
@@ -33,9 +34,16 @@ describe('#192: named OpenAPI component registry', () => {
     registerSchema('A', a);
     registerSchema('B', b);
     expect(registeredSchemas()).toEqual([
-      { name: 'A', schema: a },
-      { name: 'B', schema: b },
+      { name: 'A', schema: a, side: 'ONLY' },
+      { name: 'B', schema: b, side: 'ONLY' },
     ]);
+  });
+
+  it('rule: a schema registered for its wire side is published with that side, and the same name on the other side is refused', () => {
+    const wire = z.object({ at: z.string() });
+    expect(registerWireSchema('Wire', wire)).toBe(wire);
+    expect(registeredSchemas()).toEqual([{ name: 'Wire', schema: wire, side: 'WIRE' }]);
+    expect(() => registerSchema('Wire', wire)).toThrow('Duplicate OpenAPI component name "Wire"');
   });
 
   it('rule: re-registering the SAME schema under one name is a no-op', () => {

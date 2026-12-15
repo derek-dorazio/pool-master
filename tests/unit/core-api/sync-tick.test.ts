@@ -80,6 +80,8 @@ function tickOf(options: {
   boxScoreGames?: BoxScoreGameView[];
   /** The provider codes whose plans have no player stats: by default none. */
   noStatsProviders?: string[];
+  /** The providers whose syncs start on a load, not on the clock. */
+  onLoadProviders?: ProviderCode[];
 }) {
   let now = NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
@@ -107,7 +109,10 @@ function tickOf(options: {
     dueWork,
     jobHistory: jobs,
     jobs: queue,
-    registry: registryWith(options.running === false ? null : fakeSportDataProvider()),
+    registry: registryWith(
+      options.running === false ? null : fakeSportDataProvider(),
+      ...(options.onLoadProviders ?? []).map((providerCode) => fakeSportDataProvider({ providerId: providerCode.toLowerCase(), providerCode })),
+    ),
     schedule: { getConfig: async () => options.schedule ?? SCHEDULE },
     notifiedProviderCadence: () => options.cadence,
     // Each provider league's own quiet window: a golf round's is hours, a game's minutes.
@@ -115,6 +120,7 @@ function tickOf(options: {
     leagueSendsNotifications: (providerLeagueId) => providerLeagueId !== SCHEDULE_ONLY_PROVIDER_LEAGUE,
     statCorrectionHours: (providerLeagueId) => (providerLeagueId === UNKNOWN_PROVIDER_LEAGUE ? undefined : STAT_CORRECTION_HOURS),
     providerHasPlayerStats: (providerCode) => !(options.noStatsProviders ?? []).includes(providerCode),
+    providerSyncsOnSchedule: (providerCode) => !(options.onLoadProviders ?? []).includes(providerCode),
     jobLock: options.lock === 'elsewhere' ? heldElsewhere() : heldHere(),
     now: () => now,
     logger,
@@ -154,6 +160,27 @@ describe('SyncTick', () => {
       { type: BackgroundJobType.SYNC_EVENT_FIELD, sportLeagueId: undefined, sportEventId: fieldEvent },
       { type: BackgroundJobType.SYNC_EVENT_SCORES, sportLeagueId: undefined, sportEventId: live.sportEventId },
     ]));
+  });
+
+  it('queues no sync by the clock for a league of a provider whose syncs start on a load, only that provider\'s findings check, and still syncs the other leagues', async () => {
+    const scheduled = league();
+    const loaded = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.POOLMASTER, providerId: 'poolmaster' }) });
+    const live = liveEvent(loaded.id);
+    const { tick, queued, jobs } = tickOf({
+      leagues: [scheduled, loaded],
+      slots: [{ sportLeagueId: loaded.id, startsAt: at(minutes(60)), sportEventId: randomUUID() }],
+      live: [live],
+      rostered: [loaded.id],
+      onLoadProviders: [ProviderCode.POOLMASTER],
+    });
+
+    await tick.tick();
+
+    expect(queued()).toEqual([{ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: scheduled.id, sportEventId: undefined }]);
+    expect(jobs.rows.filter((row) => row.type === BackgroundJobType.CHECK_PROVIDER_FINDINGS).map((row) => row.payload)).toEqual([
+      { providerCode: ProviderCode.BALLDONTLIE },
+      { providerCode: ProviderCode.POOLMASTER },
+    ]);
   });
 
   it('queues the roster sync of each league with a roster, and none for a league without one', async () => {

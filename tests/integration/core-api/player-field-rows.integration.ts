@@ -236,7 +236,7 @@ describe('the player rows write', () => {
 describe('a draft\'s field sync writes its players', () => {
   /** A team as the feed sends it. */
   const feedTeam = (externalId: string): ProviderParticipant => ({
-    externalId, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Feed Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {},
+    externalId, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Feed Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE,
   });
 
   it('writes the rostered players of the feed\'s teams after their team rows, and only for a draft', async () => {

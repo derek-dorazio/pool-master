@@ -54,7 +54,6 @@ function linkedRow(overrides: Record<string, unknown> & { sport?: Sport } = {}) 
     releaseAt: new Date('2026-05-01T20:00:00.000Z'),
     fieldLocksAt: new Date('2026-05-02T19:00:00.000Z'),
     providerSlots: [],
-    metadata: {},
     // The event's sport league, which the sync's new participants belong to (#1853).
     sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport } } },
     ...rest,
@@ -149,7 +148,6 @@ describe('IngestionPersistence', () => {
           ranking: 7,
           seed: 1,
           odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' },
-          metadata: {},
         },
       ],
     };
@@ -229,7 +227,6 @@ describe('IngestionPersistence', () => {
         // A new ranking makes the row change either way, so the seed it is written with shows.
         ranking: 5,
         seed: 1,
-        metadata: {},
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -273,7 +270,6 @@ describe('IngestionPersistence', () => {
         status: SportEventParticipantStatus.ACTIVE,
         // A new ranking makes the row change, so the seed it is written with shows.
         ranking: 5,
-        metadata: {},
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -308,7 +304,7 @@ describe('IngestionPersistence', () => {
     const NOW = new Date('2026-10-28T20:00:00.000Z');
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
-      participants: [{ externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1, metadata: {} }],
+      participants: [{ externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1 }],
     };
 
     function syncedEvent(createField: jest.Mock) {
@@ -415,7 +411,6 @@ describe('IngestionPersistence', () => {
           ranking: 7,
           seed: 1,
           odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' },
-          metadata: {},
         },
       ],
     };
@@ -469,7 +464,7 @@ describe('IngestionPersistence', () => {
       externalId: 'golf-open-2026',
       participants: [{
         externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
-        seed: 1, odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' }, metadata: {},
+        seed: 1, odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' },
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -499,7 +494,7 @@ describe('IngestionPersistence', () => {
       externalId: 'golf-open-2026',
       participants: [{
         externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
-        seed: 1, metadata: {},
+        seed: 1,
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -533,12 +528,12 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   const EVENT_LEAGUE = { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } };
 
   function golfer(externalId: string, name: string, providerId = 'balldontlie'): ProviderParticipant {
-    return { externalId, providerId, sport: Sport.GOLF, name, status: SportEventParticipantStatus.ACTIVE, metadata: {} };
+    return { externalId, providerId, sport: Sport.GOLF, name, status: SportEventParticipantStatus.ACTIVE };
   }
 
-  /** A college basketball team as a provider sends it, naming its league by match keyword. */
-  function collegeTeam(externalId: string, name: string, tour: string): ProviderParticipant {
-    return { externalId, providerId: 'balldontlie', sport: Sport.BASKETBALL, name, status: SportEventParticipantStatus.ACTIVE, metadata: { tour } };
+  /** A college basketball team as a provider sends it. */
+  function collegeTeam(externalId: string, name: string): ProviderParticipant {
+    return { externalId, providerId: 'balldontlie', sport: Sport.BASKETBALL, name, status: SportEventParticipantStatus.ACTIVE };
   }
 
   function unmappedPrisma(siteParticipants: SiteParticipant[] = [], linked = true) {
@@ -607,17 +602,17 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('reads the feed ids\' mappings within the synced event\'s sport league only, and no participant by name', async () => {
     const prisma = unmappedPrisma([{ id: 'site-scheffler', sportLeagueId: EVENT_LEAGUE.id, name: 'Scottie Scheffler' }]);
 
-    await sync(prisma, [golfer('bdl-1', 'Scottie Scheffler'), collegeTeam('ncaab-team-150', 'Duke Blue Devils', 'NCAAM')]);
+    await sync(prisma, [golfer('bdl-1', 'Scottie Scheffler'), collegeTeam('ncaab-team-150', 'Duke Blue Devils')]);
 
     expect(prisma.participant.findMany).not.toHaveBeenCalled();
     expect(prisma.participantProviderMapping.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.participantProviderMapping.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ sportLeagueId: EVENT_LEAGUE.id }) }));
   });
 
-  it('creates every participant in the synced event\'s sport league, of its sport\'s kind, whatever tour the feed names, reading no league by keyword', async () => {
+  it('creates every participant in the synced event\'s sport league, of its sport\'s kind, reading no league by keyword', async () => {
     const prisma = unmappedPrisma();
 
-    await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils', 'NCAAM'), collegeTeam('ncaaw-team-150', 'Duke Blue Devils', 'NCAAW')]);
+    await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils'), collegeTeam('ncaaw-team-150', 'Duke Blue Devils')]);
 
     expect(createdRows(prisma).map((row) => [row.sportLeagueId, row.participantType])).toEqual([[EVENT_LEAGUE.id, 'INDIVIDUAL'], [EVENT_LEAGUE.id, 'INDIVIDUAL']]);
     expect(prisma.sportLeague.findMany).not.toHaveBeenCalled();
@@ -626,7 +621,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates each of two teams the feed sends under one name, one per feed id, and holds neither aside', async () => {
     const prisma = unmappedPrisma([{ id: 'site-duke', sportLeagueId: EVENT_LEAGUE.id, name: 'Duke Blue Devils' }]);
 
-    const { mappings } = await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils', 'NCAAM'), collegeTeam('ncaab-team-999', 'Duke Blue Devils', 'NCAAM')]);
+    const { mappings } = await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils'), collegeTeam('ncaab-team-999', 'Duke Blue Devils')]);
 
     expect(createdNames(prisma)).toEqual(['Duke Blue Devils', 'Duke Blue Devils']);
     const [first, second] = createdIds(prisma);
@@ -693,7 +688,6 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       name: `Team ${externalId}`,
       status: SportEventParticipantStatus.ACTIVE,
       ...(conference === undefined ? {} : { conference: { providerCode: conference } }),
-      metadata: {},
     };
   }
 

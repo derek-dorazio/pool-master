@@ -133,7 +133,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     await providerSettings.load();
     providerSettings.start();
     bootPhasesMs.settingsLoaded = Math.round(performance.now());
-    registerConfiguredProviders(registry, providerSettings, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+    registerConfiguredProviders(registry, providerSettings, adapters.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
     providerWebhooks.warnFlagsWithoutSecret(app.log);
 
     // An API-only task (#1186) serves requests and leaves everything below to the worker.

@@ -10,17 +10,19 @@ import { makeSeasonCurrent } from './current-season';
 export const SYNCED_PROVIDER_ID = providerSourceIdOf(ProviderCode.BALLDONTLIE);
 
 /**
- * Turns a test sport league's event sync on (#1997): maps it to one of the BALLDONTLIE provider
- * leagues the migration seeds (by its code, `pga`) and selects that mapping, as the league
- * settings Save does. Returns the mapping's id.
+ * Turns a test sport league's event sync on (#1997): maps it to a provider league by its code (one
+ * of the BALLDONTLIE leagues the migration seeds, `pga`, unless `providerCode` names another
+ * provider) and selects that mapping, as the league settings Save does. Returns the mapping's id.
  */
 export async function syncLeagueTo(
   prisma: Pick<PrismaClient, 'providerLeague' | 'sportLeagueProviderMapping' | 'sportLeague'>,
   sportLeagueId: string,
   providerLeagueCode: string,
+  /** The provider whose league it is: BALLDONTLIE's unless a test made a league of another provider. */
+  providerCode: ProviderCode = ProviderCode.BALLDONTLIE,
 ): Promise<string> {
   const providerLeague = await prisma.providerLeague.findFirstOrThrow({
-    where: { code: providerLeagueCode, provider: { code: ProviderCode.BALLDONTLIE } },
+    where: { code: providerLeagueCode, provider: { code: providerCode } },
     select: { id: true },
   });
   const mapping = await prisma.sportLeagueProviderMapping.create({

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -25,14 +25,14 @@ describe('PrismaProviderSettingsRepository', () => {
   it('answers NOT_FOUND for an update of a provider id no row has, and null when reading one', async () => {
     const missing = randomUUID();
 
-    await expect(repository().update(missing, { requestsPerMinute: 10 })).resolves.toBe('NOT_FOUND');
+    await expect(repository().update(missing, { connection: { requestsPerMinute: 10 } })).resolves.toBe('NOT_FOUND');
     await expect(repository().findById(missing)).resolves.toBeNull();
   });
 
   it('passes on a refusal it does not own unchanged, such as a rate the CHECK constraint refuses', async () => {
     const provider = await seededProvider();
 
-    await expect(repository().update(provider.id, { requestsPerMinute: 0 })).rejects.toThrow();
+    await expect(repository().update(provider.id, { connection: { requestsPerMinute: 0 } })).rejects.toThrow();
     await expect(seededProvider()).resolves.toMatchObject({ requestsPerMinute: provider.requestsPerMinute });
   });
 
@@ -68,6 +68,24 @@ describe('PrismaProviderSettingsRepository', () => {
       expect(await getPrisma().providerLeague.findMany({ where: { id: { in: others.map((each) => each.id) } }, orderBy: { code: 'asc' } })).toEqual(others);
     } finally {
       await repository().updateLeague(provider.id, league.id, { typicalGameMinutes: league.typicalGameMinutes });
+    }
+  });
+
+  it('createLeague adds an enabled league that sends no webhook events to the provider, answers CODE_TAKEN for a code the provider already has, and adds none then', async () => {
+    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER } });
+    const code = `repo-${randomUUID().slice(0, 12)}`;
+    const league = { code, name: 'Repository League', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 };
+
+    try {
+      const added = await repository().createLeague(provider.id, league);
+      const again = await repository().createLeague(provider.id, { ...league, name: 'Second' });
+
+      expect(added).toMatchObject({ ...league, isEnabled: true, webhookEventSet: 'NONE' });
+      expect(again).toBe('CODE_TAKEN');
+      expect(await getPrisma().providerLeague.findMany({ where: { providerId: provider.id, code }, select: { name: true } })).toEqual([{ name: 'Repository League' }]);
+      expect((await repository().findById(provider.id))?.leagues.map((each) => each.code)).toContain(code);
+    } finally {
+      await getPrisma().providerLeague.deleteMany({ where: { providerId: provider.id, code } });
     }
   });
 });

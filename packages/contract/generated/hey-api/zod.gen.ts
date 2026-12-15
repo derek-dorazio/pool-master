@@ -6593,7 +6593,7 @@ export const zSportLeagueProviderMappingDto = z.object({
     providerLeagueId: z.uuid(),
     providerLeagueCode: z.string(),
     providerLeagueName: z.string(),
-    providerCode: z.enum(['BALLDONTLIE']),
+    providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
     providerName: z.string(),
     providerId: z.string()
 });
@@ -6640,7 +6640,7 @@ export const zSportLeagueDto = z.object({
         providerLeagueId: z.uuid(),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string(),
-        providerCode: z.enum(['BALLDONTLIE']),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
         providerName: z.string(),
         providerId: z.string()
     }).nullable(),
@@ -6730,7 +6730,7 @@ export const zSportLeagueListResponse = z.object({
             providerLeagueId: z.uuid(),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string(),
-            providerCode: z.enum(['BALLDONTLIE']),
+            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             providerName: z.string(),
             providerId: z.string()
         }).nullable(),
@@ -6828,7 +6828,7 @@ export const zSportLeagueResponse = z.object({
             providerLeagueId: z.uuid(),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string(),
-            providerCode: z.enum(['BALLDONTLIE']),
+            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             providerName: z.string(),
             providerId: z.string()
         }).nullable(),
@@ -7797,7 +7797,7 @@ export const zSportLeagueParticipantOverviewListResponse = z.object({
  */
 export const zSportLeaguePositionProviderCodeDto = z.object({
     providerCode: z.string(),
-    provider: z.enum(['BALLDONTLIE']),
+    provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
     providerLeagueCode: z.string(),
     providerLeagueName: z.string()
 });
@@ -7812,7 +7812,7 @@ export const zSportLeaguePositionDto = z.object({
     isFieldEligible: z.boolean(),
     providerCodes: z.array(z.object({
         providerCode: z.string(),
-        provider: z.enum(['BALLDONTLIE']),
+        provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string()
     }))
@@ -7829,7 +7829,7 @@ export const zSportLeaguePositionListResponse = z.object({
         isFieldEligible: z.boolean(),
         providerCodes: z.array(z.object({
             providerCode: z.string(),
-            provider: z.enum(['BALLDONTLIE']),
+            provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string()
         }))
@@ -7841,7 +7841,7 @@ export const zSportLeaguePositionListResponse = z.object({
  */
 export const zSportLeagueConferenceProviderCodeDto = z.object({
     providerCode: z.string(),
-    provider: z.enum(['BALLDONTLIE']),
+    provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
     providerLeagueCode: z.string(),
     providerLeagueName: z.string()
 });
@@ -7857,7 +7857,7 @@ export const zSportLeagueConferenceDivisionDto = z.object({
     displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
     providerCodes: z.array(z.object({
         providerCode: z.string(),
-        provider: z.enum(['BALLDONTLIE']),
+        provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string()
     }))
@@ -7874,7 +7874,7 @@ export const zSportLeagueConferenceDto = z.object({
     displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
     providerCodes: z.array(z.object({
         providerCode: z.string(),
-        provider: z.enum(['BALLDONTLIE']),
+        provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
         providerLeagueCode: z.string(),
         providerLeagueName: z.string()
     })),
@@ -7886,7 +7886,7 @@ export const zSportLeagueConferenceDto = z.object({
         displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
         providerCodes: z.array(z.object({
             providerCode: z.string(),
-            provider: z.enum(['BALLDONTLIE']),
+            provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string()
         }))
@@ -7905,7 +7905,7 @@ export const zSportLeagueConferenceListResponse = z.object({
         displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
         providerCodes: z.array(z.object({
             providerCode: z.string(),
-            provider: z.enum(['BALLDONTLIE']),
+            provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             providerLeagueCode: z.string(),
             providerLeagueName: z.string()
         })),
@@ -7917,7 +7917,7 @@ export const zSportLeagueConferenceListResponse = z.object({
             displayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
             providerCodes: z.array(z.object({
                 providerCode: z.string(),
-                provider: z.enum(['BALLDONTLIE']),
+                provider: z.enum(['BALLDONTLIE', 'POOLMASTER']),
                 providerLeagueCode: z.string(),
                 providerLeagueName: z.string()
             }))
@@ -9125,7 +9125,7 @@ export const zSportEventAutoReleaseCheckDto = z.object({
  * The provider's id for an event, written by the events sync when it created the event from the provider's schedule. (Admin-only: operational detail no member surface reads.)
  */
 export const zSportEventProviderMappingDto = z.object({
-    providerCode: z.enum(['BALLDONTLIE']),
+    providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
     providerName: z.string(),
     externalId: z.string()
 });
@@ -9180,7 +9180,7 @@ export const zSportEventTierSetDto = z.object({
 export const zSportEventDto = z.object({
     id: z.uuid(),
     providerMappings: z.array(z.object({
-        providerCode: z.enum(['BALLDONTLIE']),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
         providerName: z.string(),
         externalId: z.string()
     })),
@@ -9574,7 +9574,7 @@ export const zSportEventListResponse = z.object({
     events: z.array(z.object({
         id: z.uuid(),
         providerMappings: z.array(z.object({
-            providerCode: z.enum(['BALLDONTLIE']),
+            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             providerName: z.string(),
             externalId: z.string()
         })),
@@ -9940,7 +9940,7 @@ export const zSportEventResponse = z.object({
     event: z.object({
         id: z.uuid(),
         providerMappings: z.array(z.object({
-            providerCode: z.enum(['BALLDONTLIE']),
+            providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             providerName: z.string(),
             externalId: z.string()
         })),
@@ -28098,14 +28098,17 @@ export const zProviderLeagueDto = z.object({
  */
 export const zProviderSettingsDto = z.object({
     id: z.uuid(),
-    code: z.enum(['BALLDONTLIE']),
+    code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
     name: z.string(),
-    baseUrl: z.url(),
-    requestsPerMinute: z.int().gte(1).lte(6000),
+    syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+    connection: z.object({
+        baseUrl: z.url(),
+        requestsPerMinute: z.int().gte(1).lte(6000),
+        webhookPollMinutes: z.int().gte(1).lte(240),
+        webhookRoundPollMinutes: z.int().gte(1).lte(240)
+    }).nullable(),
     webhooksEnabled: z.boolean(),
     webhookSecretSet: z.boolean(),
-    webhookPollMinutes: z.int().gte(1).lte(240),
-    webhookRoundPollMinutes: z.int().gte(1).lte(240),
     hasPlayerStats: z.boolean(),
     isEnabled: z.boolean(),
     leagues: z.array(z.object({
@@ -28158,14 +28161,17 @@ export const zProviderSummaryDto = z.object({
     rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
     settings: z.object({
         id: z.uuid(),
-        code: z.enum(['BALLDONTLIE']),
+        code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
         name: z.string(),
-        baseUrl: z.url(),
-        requestsPerMinute: z.int().gte(1).lte(6000),
+        syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+        connection: z.object({
+            baseUrl: z.url(),
+            requestsPerMinute: z.int().gte(1).lte(6000),
+            webhookPollMinutes: z.int().gte(1).lte(240),
+            webhookRoundPollMinutes: z.int().gte(1).lte(240)
+        }).nullable(),
         webhooksEnabled: z.boolean(),
         webhookSecretSet: z.boolean(),
-        webhookPollMinutes: z.int().gte(1).lte(240),
-        webhookRoundPollMinutes: z.int().gte(1).lte(240),
         hasPlayerStats: z.boolean(),
         isEnabled: z.boolean(),
         leagues: z.array(z.object({
@@ -28203,11 +28209,13 @@ export const zProviderSummaryDto = z.object({
  * Changes to a provider's settings; omitted fields are left alone.
  */
 export const zUpdateProviderRequest = z.object({
-    baseUrl: z.url().optional(),
-    requestsPerMinute: z.int().gte(1).lte(6000).optional(),
+    connection: z.object({
+        baseUrl: z.url().optional(),
+        requestsPerMinute: z.int().gte(1).lte(6000).optional(),
+        webhookPollMinutes: z.int().gte(1).lte(240).optional(),
+        webhookRoundPollMinutes: z.int().gte(1).lte(240).optional()
+    }).optional(),
     webhooksEnabled: z.boolean().optional(),
-    webhookPollMinutes: z.int().gte(1).lte(240).optional(),
-    webhookRoundPollMinutes: z.int().gte(1).lte(240).optional(),
     hasPlayerStats: z.boolean().optional(),
     isEnabled: z.boolean().optional()
 });
@@ -28218,14 +28226,17 @@ export const zUpdateProviderRequest = z.object({
 export const zProviderSettingsResponse = z.object({
     provider: z.object({
         id: z.uuid(),
-        code: z.enum(['BALLDONTLIE']),
+        code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
         name: z.string(),
-        baseUrl: z.url(),
-        requestsPerMinute: z.int().gte(1).lte(6000),
+        syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+        connection: z.object({
+            baseUrl: z.url(),
+            requestsPerMinute: z.int().gte(1).lte(6000),
+            webhookPollMinutes: z.int().gte(1).lte(240),
+            webhookRoundPollMinutes: z.int().gte(1).lte(240)
+        }).nullable(),
         webhooksEnabled: z.boolean(),
         webhookSecretSet: z.boolean(),
-        webhookPollMinutes: z.int().gte(1).lte(240),
-        webhookRoundPollMinutes: z.int().gte(1).lte(240),
         hasPlayerStats: z.boolean(),
         isEnabled: z.boolean(),
         leagues: z.array(z.object({
@@ -28267,6 +28278,30 @@ export const zUpdateProviderLeagueRequest = z.object({
     typicalGameMinutes: z.int().gte(1).lte(1440).optional(),
     statCorrectionHours: z.int().gte(1).lte(720).optional(),
     isEnabled: z.boolean().optional()
+});
+
+/**
+ * A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events.
+ */
+export const zCreateProviderLeagueRequest = z.object({
+    code: z.string().min(1).max(50),
+    name: z.string().min(1).max(100),
+    sport: z.enum([
+        'GOLF',
+        'HORSE_RACING',
+        'AUTO_RACING',
+        'CYCLING',
+        'RUNNING',
+        'BASKETBALL',
+        'FOOTBALL',
+        'HOCKEY',
+        'BASEBALL',
+        'SOCCER',
+        'TENNIS'
+    ]),
+    quietAfterMinutes: z.int().gte(1).lte(1440),
+    typicalGameMinutes: z.int().gte(1).lte(1440),
+    statCorrectionHours: z.int().gte(1).lte(720)
 });
 
 /**
@@ -28346,14 +28381,17 @@ export const zProviderListResponse = z.object({
         rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
         settings: z.object({
             id: z.uuid(),
-            code: z.enum(['BALLDONTLIE']),
+            code: z.enum(['BALLDONTLIE', 'POOLMASTER']),
             name: z.string(),
-            baseUrl: z.url(),
-            requestsPerMinute: z.int().gte(1).lte(6000),
+            syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+            connection: z.object({
+                baseUrl: z.url(),
+                requestsPerMinute: z.int().gte(1).lte(6000),
+                webhookPollMinutes: z.int().gte(1).lte(240),
+                webhookRoundPollMinutes: z.int().gte(1).lte(240)
+            }).nullable(),
             webhooksEnabled: z.boolean(),
             webhookSecretSet: z.boolean(),
-            webhookPollMinutes: z.int().gte(1).lte(240),
-            webhookRoundPollMinutes: z.int().gte(1).lte(240),
             hasPlayerStats: z.boolean(),
             isEnabled: z.boolean(),
             leagues: z.array(z.object({
@@ -30133,6 +30171,497 @@ export const zCustomerUserListResponse = z.object({
     }))
 });
 
+/**
+ * A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.
+ */
+export const zProviderDocument = z.union([
+    z.object({
+        kind: z.enum(['EVENTS']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        providerSeasonId: z.string().min(1).max(64),
+        events: z.array(z.union([z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime(),
+                    teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                    gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
+                })),
+                teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['EVENT']),
+                name: z.string().min(1)
+            }), z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime(),
+                    teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                    gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
+                })),
+                teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['SEASON_SLATE']),
+                name: z.unknown().optional()
+            })])),
+        leagueParticipants: z.array(z.object({
+            externalId: z.string().min(1).max(255),
+            name: z.string().min(1),
+            firstName: z.string().optional(),
+            lastName: z.string().optional(),
+            nationality: z.string().optional(),
+            abbreviation: z.string().optional(),
+            status: z.enum([
+                'ACTIVE',
+                'WITHDRAWN',
+                'ELIMINATED',
+                'DISQUALIFIED'
+            ]).optional(),
+            ranking: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+            seed: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+            odds: z.object({
+                toWin: z.number(),
+                eventExternalId: z.string().min(1).max(255)
+            }).optional(),
+            conference: z.object({
+                providerCode: z.string().min(1),
+                divisionProviderCode: z.string().min(1).optional()
+            }).optional()
+        })).optional(),
+        regularSeasonGames: z.array(z.object({
+            providerGameId: z.string().min(1).max(255),
+            startsAt: z.iso.datetime(),
+            completed: z.boolean(),
+            teams: z.tuple([z.string().min(1).max(255), z.string().min(1).max(255)]).readonly()
+        })).optional()
+    }),
+    z.object({
+        kind: z.enum(['FIELD']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        eventReadId: z.string().min(1).max(255),
+        event: z.union([
+            z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime(),
+                    teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                    gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
+                })),
+                teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['EVENT']),
+                name: z.string().min(1),
+                participants: z.array(z.object({
+                    externalId: z.string().min(1).max(255),
+                    name: z.string().min(1),
+                    firstName: z.string().optional(),
+                    lastName: z.string().optional(),
+                    nationality: z.string().optional(),
+                    abbreviation: z.string().optional(),
+                    status: z.enum([
+                        'ACTIVE',
+                        'WITHDRAWN',
+                        'ELIMINATED',
+                        'DISQUALIFIED'
+                    ]).optional(),
+                    ranking: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    seed: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    odds: z.object({
+                        toWin: z.number(),
+                        eventExternalId: z.string().min(1).max(255)
+                    }).optional(),
+                    conference: z.object({
+                        providerCode: z.string().min(1),
+                        divisionProviderCode: z.string().min(1).optional()
+                    }).optional()
+                })),
+                games: z.array(z.object({
+                    games: z.array(z.object({
+                        providerGameId: z.string().min(1).max(255),
+                        gameNumber: z.int().gte(1).lte(9007199254740991),
+                        startsAt: z.object({
+                            at: z.iso.datetime(),
+                            precision: z.enum(['DATE', 'DATE_TIME'])
+                        }).optional()
+                    })).min(1),
+                    slotPlace: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).optional(),
+                    teams: z.object({
+                        homeExternalId: z.string().min(1).max(255),
+                        awayExternalId: z.string().min(1).max(255)
+                    }).nullable(),
+                    scheduledAt: z.object({
+                        at: z.iso.datetime(),
+                        precision: z.enum(['DATE', 'DATE_TIME'])
+                    }).nullable()
+                })).optional()
+            }),
+            z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime(),
+                    teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                    gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
+                })),
+                teams: z.array(z.string().min(1).max(255)).readonly().optional(),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['SEASON_SLATE']),
+                name: z.unknown().optional(),
+                participants: z.array(z.object({
+                    externalId: z.string().min(1).max(255),
+                    name: z.string().min(1),
+                    firstName: z.string().optional(),
+                    lastName: z.string().optional(),
+                    nationality: z.string().optional(),
+                    abbreviation: z.string().optional(),
+                    status: z.enum([
+                        'ACTIVE',
+                        'WITHDRAWN',
+                        'ELIMINATED',
+                        'DISQUALIFIED'
+                    ]).optional(),
+                    ranking: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    seed: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    odds: z.object({
+                        toWin: z.number(),
+                        eventExternalId: z.string().min(1).max(255)
+                    }).optional(),
+                    conference: z.object({
+                        providerCode: z.string().min(1),
+                        divisionProviderCode: z.string().min(1).optional()
+                    }).optional()
+                })),
+                games: z.array(z.object({
+                    games: z.array(z.object({
+                        providerGameId: z.string().min(1).max(255),
+                        gameNumber: z.int().gte(1).lte(9007199254740991),
+                        startsAt: z.object({
+                            at: z.iso.datetime(),
+                            precision: z.enum(['DATE', 'DATE_TIME'])
+                        }).optional()
+                    })).min(1),
+                    slotPlace: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).optional(),
+                    teams: z.object({
+                        homeExternalId: z.string().min(1).max(255),
+                        awayExternalId: z.string().min(1).max(255)
+                    }).nullable(),
+                    scheduledAt: z.object({
+                        at: z.iso.datetime(),
+                        precision: z.enum(['DATE', 'DATE_TIME'])
+                    }).nullable()
+                })).optional()
+            })
+        ])
+    }),
+    z.object({
+        kind: z.enum(['SCORES']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        eventReadId: z.string().min(1).max(255),
+        scores: z.union([
+            z.object({
+                category: z.enum(['GOLF']),
+                externalEventId: z.string().min(1),
+                rounds: z.array(z.object({
+                    participantExternalId: z.string().min(1),
+                    round: z.int().gte(1).lte(8),
+                    strokes: z.int().gte(0).lte(9007199254740991).nullable(),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).optional(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable(),
+                    missedCut: z.boolean().optional(),
+                    completedAt: z.iso.datetime().optional(),
+                    place: z.object({
+                        position: z.int().gte(1).lte(9007199254740991),
+                        tied: z.boolean()
+                    }).optional()
+                })),
+                final: z.boolean().optional(),
+                cancelled: z.boolean().optional()
+            }),
+            z.object({
+                category: z.enum(['GAME']),
+                games: z.array(z.object({
+                    providerGameId: z.string().min(1),
+                    gameNumber: z.int().gte(1).lte(9007199254740991).optional(),
+                    homeTeamExternalId: z.string().min(1),
+                    awayTeamExternalId: z.string().min(1),
+                    scheduledAt: z.iso.datetime().optional(),
+                    state: z.enum([
+                        'SCHEDULED',
+                        'IN_PROGRESS',
+                        'FINAL',
+                        'POSTPONED',
+                        'CANCELLED'
+                    ]),
+                    homeScore: z.int().gte(0).lte(9007199254740991).nullable(),
+                    awayScore: z.int().gte(0).lte(9007199254740991).nullable(),
+                    homeShootoutScore: z.int().gte(0).lte(9007199254740991).nullish(),
+                    awayShootoutScore: z.int().gte(0).lte(9007199254740991).nullish(),
+                    periodScores: z.array(z.object({
+                        kind: z.enum(['REGULAR', 'OVERTIME']),
+                        periodNumber: z.int().gte(1).lte(9007199254740991),
+                        home: z.int().gte(0).lte(9007199254740991),
+                        away: z.int().gte(0).lte(9007199254740991)
+                    })).optional()
+                }))
+            }),
+            z.object({
+                category: z.enum(['RACE']),
+                externalEventId: z.string().min(1),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable(),
+                    isOfficial: z.boolean(),
+                    runners: z.array(z.object({
+                        participantExternalId: z.string().min(1),
+                        status: z.enum([
+                            'FINISHED',
+                            'DID_NOT_FINISH',
+                            'DISQUALIFIED',
+                            'DID_NOT_START'
+                        ]),
+                        position: z.int().gte(1).lte(9007199254740991).nullable()
+                    }))
+                }))
+            })
+        ])
+    }),
+    z.object({
+        kind: z.enum(['ROSTER']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        providerSeasonId: z.string().min(1).max(64),
+        players: z.array(z.object({
+            externalId: z.string().min(1).max(255),
+            name: z.string().min(1),
+            teamExternalId: z.string().min(1).max(255).nullable(),
+            teamsUnstated: z.literal(true).optional(),
+            teamName: z.string().nullable(),
+            positionCode: z.string().nullable(),
+            crossReferenceIds: z.array(z.object({
+                providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+                externalId: z.string().min(1).max(255)
+            })).readonly().optional()
+        }))
+    }),
+    z.object({
+        kind: z.enum(['BOX_SCORES']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        eventReadId: z.string().min(1).max(255),
+        lines: z.array(z.object({
+            providerGameId: z.string().min(1).max(255),
+            playerExternalId: z.string().min(1).max(255),
+            playerName: z.string().nullable(),
+            teamExternalId: z.string().min(1).max(255).nullable(),
+            stats: z.array(z.object({
+                stat: z.enum([
+                    'PASSING_TOUCHDOWNS',
+                    'RUSHING_TOUCHDOWNS',
+                    'RECEIVING_TOUCHDOWNS',
+                    'RECEPTIONS',
+                    'PASSING_YARDS',
+                    'RUSHING_YARDS',
+                    'RECEIVING_YARDS',
+                    'POINTS',
+                    'REBOUNDS',
+                    'ASSISTS',
+                    'GOALS',
+                    'SHOTS_ON_GOAL',
+                    'SHOTS_ON_TARGET',
+                    'TOTAL_BASES',
+                    'RUNS',
+                    'RUNS_BATTED_IN',
+                    'WALKS',
+                    'STOLEN_BASES'
+                ]),
+                value: z.number()
+            })).readonly()
+        }))
+    })
+]);
+
+/**
+ * What loading a provider document did.
+ */
+export const zProviderDocumentLoadResponse = z.object({
+    providerDocumentId: z.uuid(),
+    syncsQueued: z.int().gte(1).lte(9007199254740991)
+});
+
 export const zClientLogLevel = z.enum([
     'debug',
     'info',
@@ -30191,3 +30720,446 @@ export const zErrorEnvelope = z.object({
         details: z.unknown().optional()
     })
 });
+
+/**
+ * A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.
+ */
+export const zProviderDocumentWritable = z.union([
+    z.object({
+        kind: z.enum(['EVENTS']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        providerSeasonId: z.string().min(1).max(64),
+        events: z.array(z.union([z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime()
+                })),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['EVENT']),
+                name: z.string().min(1)
+            }), z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime()
+                })),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['SEASON_SLATE']),
+                name: z.unknown().optional()
+            })])),
+        leagueParticipants: z.array(z.object({
+            externalId: z.string().min(1).max(255),
+            name: z.string().min(1),
+            firstName: z.string().optional(),
+            lastName: z.string().optional(),
+            nationality: z.string().optional(),
+            abbreviation: z.string().optional(),
+            status: z.enum([
+                'ACTIVE',
+                'WITHDRAWN',
+                'ELIMINATED',
+                'DISQUALIFIED'
+            ]).optional(),
+            ranking: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+            seed: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+            odds: z.object({
+                toWin: z.number(),
+                eventExternalId: z.string().min(1).max(255)
+            }).optional(),
+            conference: z.object({
+                providerCode: z.string().min(1),
+                divisionProviderCode: z.string().min(1).optional()
+            }).optional()
+        })).optional(),
+        regularSeasonGames: z.array(z.object({
+            providerGameId: z.string().min(1).max(255),
+            startsAt: z.iso.datetime(),
+            completed: z.boolean()
+        })).optional()
+    }),
+    z.object({
+        kind: z.enum(['FIELD']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        eventReadId: z.string().min(1).max(255),
+        event: z.union([
+            z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime()
+                })),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['EVENT']),
+                name: z.string().min(1),
+                participants: z.array(z.object({
+                    externalId: z.string().min(1).max(255),
+                    name: z.string().min(1),
+                    firstName: z.string().optional(),
+                    lastName: z.string().optional(),
+                    nationality: z.string().optional(),
+                    abbreviation: z.string().optional(),
+                    status: z.enum([
+                        'ACTIVE',
+                        'WITHDRAWN',
+                        'ELIMINATED',
+                        'DISQUALIFIED'
+                    ]).optional(),
+                    ranking: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    seed: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    odds: z.object({
+                        toWin: z.number(),
+                        eventExternalId: z.string().min(1).max(255)
+                    }).optional(),
+                    conference: z.object({
+                        providerCode: z.string().min(1),
+                        divisionProviderCode: z.string().min(1).optional()
+                    }).optional()
+                })),
+                games: z.array(z.object({
+                    games: z.array(z.object({
+                        providerGameId: z.string().min(1).max(255),
+                        gameNumber: z.int().gte(1).lte(9007199254740991),
+                        startsAt: z.object({
+                            at: z.iso.datetime(),
+                            precision: z.enum(['DATE', 'DATE_TIME'])
+                        }).optional()
+                    })).min(1),
+                    slotPlace: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).optional(),
+                    teams: z.object({
+                        homeExternalId: z.string().min(1).max(255),
+                        awayExternalId: z.string().min(1).max(255)
+                    }).nullable(),
+                    scheduledAt: z.object({
+                        at: z.iso.datetime(),
+                        precision: z.enum(['DATE', 'DATE_TIME'])
+                    }).nullable()
+                })).optional()
+            }),
+            z.object({
+                externalId: z.string().min(1).max(255),
+                venue: z.string().optional(),
+                location: z.string().optional(),
+                startDate: z.iso.datetime(),
+                endDate: z.iso.datetime().optional(),
+                rounds: z.int().gte(1).lte(9007199254740991).optional(),
+                providerSlots: z.array(z.object({
+                    place: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).nullable(),
+                    startsAt: z.iso.datetime(),
+                    endsAt: z.iso.datetime()
+                })),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1).max(255),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable()
+                })).optional(),
+                format: z.enum([
+                    'INDIVIDUAL_SCORE',
+                    'INDIVIDUAL_MATCH',
+                    'TEAM_SCORE',
+                    'TEAM_MATCH',
+                    'OTHER'
+                ]).optional(),
+                idKind: z.enum(['SEASON_SLATE']),
+                name: z.unknown().optional(),
+                participants: z.array(z.object({
+                    externalId: z.string().min(1).max(255),
+                    name: z.string().min(1),
+                    firstName: z.string().optional(),
+                    lastName: z.string().optional(),
+                    nationality: z.string().optional(),
+                    abbreviation: z.string().optional(),
+                    status: z.enum([
+                        'ACTIVE',
+                        'WITHDRAWN',
+                        'ELIMINATED',
+                        'DISQUALIFIED'
+                    ]).optional(),
+                    ranking: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    seed: z.int().gte(-9007199254740991).lte(9007199254740991).optional(),
+                    odds: z.object({
+                        toWin: z.number(),
+                        eventExternalId: z.string().min(1).max(255)
+                    }).optional(),
+                    conference: z.object({
+                        providerCode: z.string().min(1),
+                        divisionProviderCode: z.string().min(1).optional()
+                    }).optional()
+                })),
+                games: z.array(z.object({
+                    games: z.array(z.object({
+                        providerGameId: z.string().min(1).max(255),
+                        gameNumber: z.int().gte(1).lte(9007199254740991),
+                        startsAt: z.object({
+                            at: z.iso.datetime(),
+                            precision: z.enum(['DATE', 'DATE_TIME'])
+                        }).optional()
+                    })).min(1),
+                    slotPlace: z.union([
+                        z.object({
+                            matchType: z.enum(['SEASON_PLACE']),
+                            seasonType: z.enum([
+                                'REGULAR_SEASON',
+                                'PLAY_IN',
+                                'POSTSEASON',
+                                'WHOLE_SEASON'
+                            ]),
+                            place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            matchType: z.enum(['PROVIDER_CODE']),
+                            code: z.string().min(1)
+                        })
+                    ]).optional(),
+                    teams: z.object({
+                        homeExternalId: z.string().min(1).max(255),
+                        awayExternalId: z.string().min(1).max(255)
+                    }).nullable(),
+                    scheduledAt: z.object({
+                        at: z.iso.datetime(),
+                        precision: z.enum(['DATE', 'DATE_TIME'])
+                    }).nullable()
+                })).optional()
+            })
+        ])
+    }),
+    z.object({
+        kind: z.enum(['SCORES']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        eventReadId: z.string().min(1).max(255),
+        scores: z.union([
+            z.object({
+                category: z.enum(['GOLF']),
+                externalEventId: z.string().min(1),
+                rounds: z.array(z.object({
+                    participantExternalId: z.string().min(1),
+                    round: z.int().gte(1).lte(8),
+                    strokes: z.int().gte(0).lte(9007199254740991).nullable(),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).optional(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable(),
+                    missedCut: z.boolean().optional(),
+                    completedAt: z.iso.datetime().optional(),
+                    place: z.object({
+                        position: z.int().gte(1).lte(9007199254740991),
+                        tied: z.boolean()
+                    }).optional()
+                })),
+                final: z.boolean().optional(),
+                cancelled: z.boolean().optional()
+            }),
+            z.object({
+                category: z.enum(['GAME']),
+                games: z.array(z.object({
+                    providerGameId: z.string().min(1),
+                    gameNumber: z.int().gte(1).lte(9007199254740991).optional(),
+                    homeTeamExternalId: z.string().min(1),
+                    awayTeamExternalId: z.string().min(1),
+                    scheduledAt: z.iso.datetime().optional(),
+                    state: z.enum([
+                        'SCHEDULED',
+                        'IN_PROGRESS',
+                        'FINAL',
+                        'POSTPONED',
+                        'CANCELLED'
+                    ]),
+                    homeScore: z.int().gte(0).lte(9007199254740991).nullable(),
+                    awayScore: z.int().gte(0).lte(9007199254740991).nullable(),
+                    homeShootoutScore: z.int().gte(0).lte(9007199254740991).nullish(),
+                    awayShootoutScore: z.int().gte(0).lte(9007199254740991).nullish(),
+                    periodScores: z.array(z.object({
+                        kind: z.enum(['REGULAR', 'OVERTIME']),
+                        periodNumber: z.int().gte(1).lte(9007199254740991),
+                        home: z.int().gte(0).lte(9007199254740991),
+                        away: z.int().gte(0).lte(9007199254740991)
+                    })).optional()
+                }))
+            }),
+            z.object({
+                category: z.enum(['RACE']),
+                externalEventId: z.string().min(1),
+                sessions: z.array(z.object({
+                    providerSessionId: z.string().min(1),
+                    sessionType: z.string().min(1),
+                    startsAt: z.iso.datetime().nullable(),
+                    isOfficial: z.boolean(),
+                    runners: z.array(z.object({
+                        participantExternalId: z.string().min(1),
+                        status: z.enum([
+                            'FINISHED',
+                            'DID_NOT_FINISH',
+                            'DISQUALIFIED',
+                            'DID_NOT_START'
+                        ]),
+                        position: z.int().gte(1).lte(9007199254740991).nullable()
+                    }))
+                }))
+            })
+        ])
+    }),
+    z.object({
+        kind: z.enum(['ROSTER']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        providerSeasonId: z.string().min(1).max(64),
+        players: z.array(z.object({
+            externalId: z.string().min(1).max(255),
+            name: z.string().min(1),
+            teamExternalId: z.string().min(1).max(255).nullable(),
+            teamsUnstated: z.literal(true).optional(),
+            teamName: z.string().nullable(),
+            positionCode: z.string().nullable()
+        }))
+    }),
+    z.object({
+        kind: z.enum(['BOX_SCORES']),
+        shapeVersion: z.literal(1),
+        providerCode: z.enum(['BALLDONTLIE', 'POOLMASTER']),
+        providerLeagueCode: z.string().min(1).max(50),
+        eventReadId: z.string().min(1).max(255),
+        lines: z.array(z.object({
+            providerGameId: z.string().min(1).max(255),
+            playerExternalId: z.string().min(1).max(255),
+            playerName: z.string().nullable(),
+            teamExternalId: z.string().min(1).max(255).nullable()
+        }))
+    })
+]);

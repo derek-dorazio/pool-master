@@ -75,7 +75,6 @@ export function toEplTeamParticipant(sport: Sport, team: SoccerTeam, teamsPath: 
     sport,
     name: required(team.name, teamsPath, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
-    metadata: {},
   };
 }
 
