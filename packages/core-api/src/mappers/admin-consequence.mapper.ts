@@ -1,6 +1,6 @@
 /** Root admin consequence mapper (#3300): what an action will do, or did, to its DTO, one function per action family. */
-import { SeasonSlotStatus, type ContestReach, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
-import type { ConsequenceContestReachDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SeasonSlotStatus, type ContestReach, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
+import type { ConsequenceContestReachDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 function toContestReachDto(reach: ContestReach): ConsequenceContestReachDto {
@@ -32,4 +32,9 @@ export function toSlotStatusMoveConsequenceDto(consequence: SlotStatusMoveConseq
 /** The moves a root admin may make of a slot, each with what it will do. */
 export function toSlotStatusMovesResponse(seasonSlotId: string, moves: readonly SlotStatusMoveConsequence[]): SlotStatusMovesResponse {
   return { seasonSlotId, moves: moves.map(toSlotStatusMoveConsequenceDto) };
+}
+
+/** What a Re-settle of a slot does. */
+export function toSlotResettleConsequenceDto(consequence: SlotResettleConsequence): SlotResettleConsequenceDto {
+  return { resettles: toContestReachDto(consequence.resettles), standsYearClosed: toContestReachDto(consequence.standsYearClosed), undoable: consequence.undoable };
 }

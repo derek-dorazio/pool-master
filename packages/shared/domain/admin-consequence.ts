@@ -76,3 +76,15 @@ export interface SlotCancelConsequence extends ConsequenceBase, EventFollowsCons
  * (`AdminSlotStatusTarget` in `slot-status.ts`; `SlotStatusService` fails to compile on a target with no branch).
  */
 export type SlotStatusMoveConsequence = SlotStartConsequence | SlotCompleteConsequence | SlotCancelConsequence;
+
+/**
+ * Re-settle of a slot (18.B), a family of one action: the contests it settles again, and those
+ * it leaves standing because their league closed the championship year. Counted by the filter the
+ * Re-settle's job lists its contests by, so what the admin is told is what the job then reaches.
+ */
+export interface SlotResettleConsequence extends ConsequenceBase {
+  /** The contests settled again, whose leagues' commissioners are told "Results corrected" when a result changes. */
+  resettles: ContestReach;
+  /** Those covering the slot whose league closed the championship year: their results stand. */
+  standsYearClosed: ContestReach;
+}

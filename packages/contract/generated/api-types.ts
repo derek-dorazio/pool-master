@@ -2878,13 +2878,13 @@ export interface paths {
         };
         /**
          * Preview a slot's Re-settle
-         * @description The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm: every contest covering the slot but a draft, each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description What a Re-settle of one of the event's slots will do (18.B, #3300), for the root admin's confirm: how many contests it settles again and how many stand because their league closed the championship year, with the leagues they are in, counted by the filter the Re-settle's job lists them by; and whether the slot can be re-settled. Counts only: no contest or league is named. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["previewEventSlotResettle"];
         put?: never;
         /**
          * Re-settle a slot
-         * @description A root admin re-settles one of the event's COMPLETED slots after a result in it was corrected (18.B): every contest covering it is settled again from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, and its league's commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, the slot's open findings that Re-settle corrects resolve. The answer lists the contests it reaches. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A root admin re-settles one of the event's COMPLETED slots after a result in it was corrected (18.B): every contest covering it is settled again from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, and its league's commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, the slot's open findings that Re-settle corrects resolve. The answer is what it does, as previewEventSlotResettle offered it: counts only. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["resettleEventSlot"];
         delete?: never;
@@ -28029,34 +28029,80 @@ export interface components {
                 undoable: boolean;
             } | null);
         };
-        /** @description What a Re-settle of a Season slot reaches. */
-        SlotResettleResponse: {
-            /** Format: uuid */
+        /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
+        SlotResettleConsequenceDto: {
+            /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+            resettles: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+            standsYearClosed: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description What a Re-settle of one of an event's slots will do, for the root admin's confirm. */
+        SlotResettlePreviewResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot (SportLeagueSeasonSlotDto.id).
+             */
             seasonSlotId: string;
-            /** @description Every contest covering the slot but a draft, by contest id; each with yearClosed false is settled again. */
-            contests: {
-                /** Format: uuid */
-                contestId: string;
-                contestName: string;
-                /** @enum {string} */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
-                /** Format: uuid */
-                leagueId: string;
-                leagueName: string;
-                /** @description The league championship year the contest counts toward. */
-                championshipYear: number;
-                /** @description Whether its league has closed that championship year: its results stand, and Re-settle skips it. */
-                yearClosed: boolean;
-                /**
-                 * Format: date-time
-                 * @description When a Re-settle last settled the contest again; null for one never re-settled.
-                 */
-                resettledAt: string | null;
-            }[];
-            /** @description How many of the contests are settled again: those whose year is still open. */
-            contestsReached: number;
-            /** @description Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings. */
+            /** @description Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings. */
             canResettle: boolean;
+            /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
+            consequence: {
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            };
+        };
+        /** @description What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs. */
+        SlotResettleResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot re-settled (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description What the Re-settle does, worked out as previewEventSlotResettle offered it. Never null: a Re-settle always queues its job, or joins a correction's waiting under the same key. */
+            consequence: {
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            };
         };
         SeasonSeedGroupListResponse: {
             /** @description Every seed group of the slot's competition, in bracket order, with its name this Season. */
@@ -47603,13 +47649,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What a Re-settle of a Season slot reaches. */
+            /** @description What a Re-settle of one of an event's slots will do, for the root admin's confirm. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlotResettleResponse"];
+                    "application/json": components["schemas"]["SlotResettlePreviewResponse"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -47662,7 +47708,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What a Re-settle of a Season slot reaches. */
+            /** @description What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs. */
             200: {
                 headers: {
                     [name: string]: unknown;
