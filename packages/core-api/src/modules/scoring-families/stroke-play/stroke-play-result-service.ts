@@ -449,7 +449,7 @@ export class StrokePlayResultService {
       completedAt: row.row.completedAt ? new Date(row.row.completedAt) : null,
     }]));
     const { wrote } = await this.writeRounds(sportEventId, writes);
-    await this.deps.derivations.afterWrite(sportEventId, wrote);
+    await this.deps.derivations.afterWrite([sportEventId], wrote);
   }
 
   /**
@@ -492,7 +492,7 @@ export class StrokePlayResultService {
       missedCut: patch.missedCut ?? false,
       completedAt: patch.completedAt ? new Date(patch.completedAt) : null,
     }]);
-    await this.deps.derivations.afterWrite(sportEventId, wrote);
+    await this.deps.derivations.afterWrite([sportEventId], wrote);
   }
 
   /** The event's round of this number; an admin cannot score a round the event does not have (#375). */

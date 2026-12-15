@@ -513,7 +513,7 @@ export class SportEventService {
       },
       rounds: dailyRoundSchedule(rounds, dates.startDate),
     }], slots));
-    const derived = await this.deps.derivations.afterWrite(summary.event.id, [EventWrite.EVENT_CREATED]);
+    const derived = await this.deps.derivations.afterWrite([summary.event.id], [EventWrite.EVENT_CREATED]);
 
     this.deps.logger?.info(
       { sportEventId: summary.event.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId: found.sportLeagueSeasonId, seasonSlotIds: slots.map((slot) => slot.id), rounds },
@@ -1070,7 +1070,7 @@ export class SportEventService {
     // practice they don't fail here.
     await this.deps.sportEvents.update(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
-    if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite(sportEventId, [EventWrite.LIFECYCLE_RESUMED]);
+    if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
       await this.deps.rounds.shiftSchedule(sportEventId, shiftMs);
       await this.deps.contests.recheckReminders({ sportEventId }, this.now());
@@ -1187,7 +1187,7 @@ export class SportEventService {
     });
     // A draft does not follow its slots, so a late release catches up with the Matches played
     // while it was held (#2049), in the release's unit of work (#3111).
-    const derived = await this.deps.derivations.afterWrite(sportEventId, [EventWrite.LIFECYCLE_RESUMED]);
+    const derived = await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     this.deps.logger?.info({ sportEventId }, 'Released sport event for contests');
     return derived.eventStatus === 0 ? sportEvent : this.requireEvent(sportEventId);
   }

@@ -48,5 +48,5 @@ export async function writeAdminGameKickoff(
     enterableFacts: { source, at, overrideEffects: [] },
   }, gamesChanged.jobs);
   gamesChanged.queued();
-  await deps.derivations.afterWrite(sportEventId, [EventWrite.GAMES_CHANGED]);
+  await deps.derivations.afterWrite([sportEventId], [EventWrite.GAMES_CHANGED]);
 }

@@ -61,7 +61,7 @@ export class SeasonSlotWindowService {
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_WINDOW_SET, seasonSlotId, sportEventId: target.sportEventId });
     await this.deps.seasons.setSlotWindow(seasonSlotId, window, followUps.jobs);
     followUps.queued();
-    if (target.sportEventId !== null) await this.deps.derivations.afterWrite(target.sportEventId, [EventWrite.SLOT_WINDOW_SET]);
+    if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.SLOT_WINDOW_SET]);
     this.deps.logger?.info(
       { action: 'events.seasonSlotWindow.set', seasonSlotId, userId, startsAt: window.startsAt.toISOString(), endsAt: window.endsAt.toISOString(), status: window.status },
       'A root admin set a Season slot\'s date window',

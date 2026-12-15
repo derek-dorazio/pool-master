@@ -18,24 +18,24 @@ export interface RecordingDerivations extends Pick<EventDerivations, 'afterWrite
 export function recordingDerivations(onDerive?: (sportEventId: string) => unknown): RecordingDerivations {
   const derived: string[] = [];
   const calls: { sportEventId: string; wrote: readonly EventWrite[] }[] = [];
-  const afterWrite = async (sportEventId: string, wrote: readonly EventWrite[]) => {
-    derived.push(sportEventId);
-    calls.push({ sportEventId, wrote });
-    await onDerive?.(sportEventId);
+  const derive = async (changes: readonly { sportEventId: string; wrote: readonly EventWrite[] }[]) => {
+    for (const { sportEventId, wrote } of changes) {
+      derived.push(sportEventId);
+      calls.push({ sportEventId, wrote });
+    }
+    for (const { sportEventId } of changes) await onDerive?.(sportEventId);
     return NOTHING_MOVED;
   };
   return {
     derived,
     calls,
-    afterWrite,
-    // No unit of work to hold the two in: the writer's batch, then a derivation of each event it changed.
+    afterWrite: (sportEventIds, wrote) => derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote }))),
+    // No unit of work to hold the two in: the writer's batch, then one derivation of every event it changed.
     writeAndDerive: async (write) => {
       const written = await write();
       const byEvent = new Map<string, EventWrite[]>();
       for (const { sportEventId, wrote } of written.changed) byEvent.set(sportEventId, [...(byEvent.get(sportEventId) ?? []), ...wrote]);
-      for (const [sportEventId, wrote] of byEvent) {
-        if (wrote.length > 0) await afterWrite(sportEventId, wrote);
-      }
+      await derive([...byEvent].filter(([, wrote]) => wrote.length > 0).map(([sportEventId, wrote]) => ({ sportEventId, wrote })));
       return written;
     },
   };

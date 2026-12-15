@@ -310,7 +310,7 @@ export class RaceResultService {
     });
     rebuild.queued();
     statusChanged.queued();
-    await this.deps.derivations.afterWrite(sportEventId, [EventWrite.MATCH_STATUS_MOVED]);
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.MATCH_STATUS_MOVED]);
     this.deps.logger?.info({
       sportEventId,
       rows: sides.length,

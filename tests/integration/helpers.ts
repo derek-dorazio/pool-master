@@ -487,7 +487,7 @@ export function integrationEventDerivations(
 ): EventDerivations {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   return new EventDerivations({
-    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons, domainEvents }),
+    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons }),
     locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),

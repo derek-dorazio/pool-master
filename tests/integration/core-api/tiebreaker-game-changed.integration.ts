@@ -74,7 +74,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced b
     const { tiebreakers, emailJobs, predictions, delivered } = app();
 
     // The rule's first choice was no guess's game: nobody is told.
-    await tiebreakers.refresh(week.event.id);
+    await tiebreakers.refresh([week.event.id]);
     const first = expectDefined((await tiebreakers.listSlotTiebreakers(week.event.id))[0]);
     const changeJobs = () => prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS }, select: { payload: true } });
     expect(await changeJobs()).toEqual([]);

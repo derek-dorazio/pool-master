@@ -227,7 +227,7 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
   // The feed moves the kickoff an hour back, and the lock-time job its write queues moves the
   // Game's lock with it and queues the contest's go-live for that lock (CONTEST_LOCKS_MOVED).
   await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-  await integrationLockTimes().refreshEventLocks(sportEventId);
+  await integrationLockTimes().refreshEventLocks([sportEventId]);
   return contest.id;
 }
 

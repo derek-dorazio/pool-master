@@ -299,7 +299,7 @@ export class MatchResultService {
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
     const after = await this.writeResult(sportEvent, bracket, match, place, input);
-    await this.deps.derivations.afterWrite(sportEventId, RESULT_WRITE);
+    await this.deps.derivations.afterWrite([sportEventId], RESULT_WRITE);
     return after;
   }
 
@@ -436,7 +436,7 @@ export class MatchResultService {
     const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
     const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
-    await this.deps.derivations.afterWrite(sportEventId, RESULT_WRITE);
+    await this.deps.derivations.afterWrite([sportEventId], RESULT_WRITE);
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
     return after;
   }
@@ -483,7 +483,7 @@ export class MatchResultService {
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     await this.deps.matches.saveGamePeriodScores({ ...write, source }, jobs.jobs);
     // A decided Game's periods count as its deciding again: its slots choose their tiebreaker games again (#3117).
-    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAME_DECIDED]);
+    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
     return this.deps.matches.findBySportEvent(sportEventId);
@@ -506,7 +506,7 @@ export class MatchResultService {
       ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }], source }, jobs.jobs);
-    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAME_DECIDED]);
+    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
   }

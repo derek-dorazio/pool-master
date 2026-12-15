@@ -97,7 +97,7 @@ export class TestSeriesGameService {
       enterableFacts: null,
     }, followUps.jobs);
     followUps.queued();
-    await this.deps.derivations.afterWrite(sportEventId, [
+    await this.deps.derivations.afterWrite([sportEventId], [
       ...(created.length > 0 ? [EventWrite.GAMES_CHANGED] : []),
       ...(decides ? [EventWrite.GAME_DECIDED] : []),
     ]);

@@ -221,7 +221,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const queued = await prisma.backgroundJob.findMany({ where: { sportEventId: event.id, status: 'QUEUED' }, select: { type: true } });
     expect(queued.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_SLOT_STATUS);
     // What the score publisher runs once the batch is written.
-    await integrationEventDerivations().afterWrite(event.id, []);
+    await integrationEventDerivations().afterWrite([event.id], []);
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);
   });

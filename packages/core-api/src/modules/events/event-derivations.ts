@@ -4,19 +4,22 @@
  * result and everything it moves together or not at all. No refresh job carries a status up a
  * level any more (`rules/architecture-rules.md` §4 *Derived facts are not follow-ups*).
  *
- * `afterWrite` runs, in the order each reads the last:
- * 1. the facts the writer's change can move (`EventWrite`, `STEPS_FOR`): its Season slots' dates
- *    from their placed Games (`SeasonSlotDatesService`), its slot and Game lock times
- *    (`LockTimeService`, #3074), and its slots' tiebreaker games (`SlotTiebreakerService`);
- * 2. its Season slots' statuses from their Matches (`SlotStatusService.refreshSlots`);
- * 3. its own status from its slots, through `EventLifecycleService`, from the event and slots step 2
- *    read (`SlotRefreshResult.followEvent`);
- * 4. the Season competitions its moved slots are in, and those whose FINAL it plays (the champion
- *    follows a corrected final), each with its phase (`SeasonCompetitionStatusService`).
+ * A derivation runs over a set of events at once (one for a writer of one event, every event of a
+ * sync's batch together), in the order each step reads the last:
+ * 1. the facts the writers' changes can move (`EventWrite`, `STEPS_FOR`): the Season slots' dates
+ *    from their placed Games (`SeasonSlotDatesService`), slot and Game lock times
+ *    (`LockTimeService`, #3074), and the slots' tiebreaker games (`SlotTiebreakerService`), each for
+ *    the events whose changes reach it;
+ * 2. the events' Season slots' statuses from their Matches (`SlotStatusService.refreshSlots`);
+ * 3. each event's own status from its slots, through `EventLifecycleService`, from the events and
+ *    slots step 2 read (`SlotRefreshResult.followEvents`);
+ * 4. the Season competitions the moved slots are in, and those whose FINAL an event plays (the
+ *    champion follows a corrected final), each once, with its phase (`SeasonCompetitionStatusService`).
  *
- * Each step reads once, writes only what moved by a guarded write, and raises the same domain
- * events as before, whose action handlers (settling, going live, crowning) stay jobs. Every step is
- * bounded by the event (a competition by its own slots), and none calls outside the process.
+ * Each step reads once for all the events, writes only what moved (grouped by value where one write
+ * can carry many rows), and raises the same domain events as before, whose action handlers
+ * (settling, going live, crowning) stay jobs. A step's reads do not grow with the events in the set;
+ * its writes grow only with what moved. None calls outside the process.
  */
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import type { LockTimeService } from './lock-time-service';
@@ -85,7 +88,7 @@ export interface EventDerivationsDeps {
   locks: Pick<LockTimeService, 'refreshEventLocks'>;
   tiebreakers: Pick<SlotTiebreakerService, 'refresh'>;
   slotStatuses: Pick<SlotStatusService, 'refreshSlots'>;
-  competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvent'>;
+  competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvents'>;
   /**
    * The writer's unit of work, joined. Built with the job limits: a route always has its unit open
    * when it derives, so this unit only opens for a job, and the feed's batch it holds with its
@@ -109,51 +112,65 @@ export class EventDerivations {
   constructor(private readonly deps: EventDerivationsDeps) {}
 
   /**
-   * Derives what the writer's change can move in the event, in the writer's unit of work: the facts
-   * `wrote` reaches (dates, then locks, then tiebreakers), then every status. A writer that changed
-   * several events calls it once for each, after its own writes. Run again, it moves nothing.
+   * Derives what the writer's change can move in the events, in the writer's unit of work: the facts
+   * `wrote` reaches (dates, then locks, then tiebreakers), then every status. A writer of one event
+   * passes `[sportEventId]`. Run again, it moves nothing.
    */
-  async afterWrite(sportEventId: string, wrote: readonly EventWrite[]): Promise<EventDerivation> {
+  async afterWrite(sportEventIds: readonly string[], wrote: readonly EventWrite[]): Promise<EventDerivation> {
+    return this.derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })));
+  }
+
+  /**
+   * Runs a writer that is not in a unit of work of its own (a sync's batch, while its job still
+   * commits each write, #3005) and the derivation of every event it changed in one unit: a
+   * derivation that fails rolls the batch back, so the next tick writes it again and derives it
+   * then. The batch's events derive together, each with every change reported for it; one with none
+   * derives nothing.
+   */
+  async writeAndDerive<Written extends { changed: readonly EventChange[] }>(write: () => Promise<Written>): Promise<Written> {
+    return this.deps.unitOfWork.run(async () => {
+      const written = await write();
+      await this.derive(written.changed.filter(({ wrote }) => wrote.length > 0));
+      return written;
+    });
+  }
+
+  /**
+   * The one derivation, of a set of events at once (#3117): each step runs once for every event
+   * whose changes reach it, and reads once for all of them, so a batch of many events costs what
+   * one does. The steps keep their order; the statuses run for every event that changed.
+   */
+  private async derive(changes: readonly EventChange[]): Promise<EventDerivation> {
+    const wroteBy = new Map<string, EventWrite[]>();
+    for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, [...(wroteBy.get(sportEventId) ?? []), ...wrote]);
+    const sportEventIds = [...wroteBy.keys()];
+    if (sportEventIds.length === 0) return NOTHING_DERIVED;
     return this.deps.unitOfWork.run(async () => {
       const ran = { dates: 0, locks: 0, tiebreakers: 0 };
-      for (const step of stepsFor(wrote)) ran[step] = (await this.runStep(step, sportEventId)).changedCount;
-      const slots = await this.deps.slotStatuses.refreshSlots(sportEventId);
-      const event = await slots.followEvent();
-      const competitions = slots.event === null ? { changedCount: 0 } : await this.deps.competitions.refreshOfEvent(slots.event, slots.movedCompetitionIds);
+      for (const step of STEP_ORDER) {
+        const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));
+        if (reached.length > 0) ran[step] = (await this.runStep(step, reached)).changedCount;
+      }
+      const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds);
+      const events = await slots.followEvents();
+      const competitions = await this.deps.competitions.refreshOfEvents(slots.events, slots.movedCompetitionIds);
       const moved = {
         ...ran,
         slotStatuses: slots.changedCount,
-        eventStatus: event.changedCount,
+        eventStatus: events.changedCount,
         competitions: competitions.changedCount,
       };
       return { changedCount: Object.values(moved).reduce((total, count) => total + count, 0), ...moved };
     });
   }
 
-  private runStep(step: ScheduleStep, sportEventId: string): Promise<{ changedCount: number }> {
+  private runStep(step: ScheduleStep, sportEventIds: readonly string[]): Promise<{ changedCount: number }> {
     switch (step) {
-      case 'dates': return this.deps.dates.refreshFromGames(sportEventId);
-      case 'locks': return this.deps.locks.refreshEventLocks(sportEventId);
-      case 'tiebreakers': return this.deps.tiebreakers.refresh(sportEventId);
+      case 'dates': return this.deps.dates.refreshFromGames(sportEventIds);
+      case 'locks': return this.deps.locks.refreshEventLocks(sportEventIds);
+      case 'tiebreakers': return this.deps.tiebreakers.refresh(sportEventIds);
     }
   }
-
-  /**
-   * Runs a writer that is not in a unit of work of its own (a sync's batch, while its job still
-   * commits each write, #3005) and the event's derivation in one unit: a derivation that fails rolls
-   * the batch back, so the next tick writes it again and derives it then. Each event the batch
-   * reports a change in derives once, with every change reported for it; one with none derives
-   * nothing.
-   */
-  async writeAndDerive<Written extends { changed: readonly EventChange[] }>(write: () => Promise<Written>): Promise<Written> {
-    return this.deps.unitOfWork.run(async () => {
-      const written = await write();
-      const byEvent = new Map<string, EventWrite[]>();
-      for (const { sportEventId, wrote } of written.changed) byEvent.set(sportEventId, [...(byEvent.get(sportEventId) ?? []), ...wrote]);
-      for (const [sportEventId, wrote] of byEvent) {
-        if (wrote.length > 0) await this.afterWrite(sportEventId, wrote);
-      }
-      return written;
-    });
-  }
 }
+
+const NOTHING_DERIVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0 };

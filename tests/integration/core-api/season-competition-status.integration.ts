@@ -432,7 +432,7 @@ describe('a Season competition\'s champion (#2158)', () => {
     await decide(finalMatch.id, 1);
     await setSlot(final, SeasonSlotStatus.COMPLETED);
     const read = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id), 'event');
-    const fromEvent = () => statuses().refreshOfEvent(read, []);
+    const fromEvent = () => statuses().refreshOfEvents([read], []);
     await fromEvent();
     await expect(fromEvent()).resolves.toEqual({ changedCount: 0 });
     expect(await findings(final, ProviderSyncFindingKind.CHAMPION_CHANGED)).toEqual([]);
@@ -453,7 +453,23 @@ describe('a Season competition\'s champion (#2158)', () => {
 
     const read = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id), 'event');
 
-    await expect(statuses().refreshOfEvent(read, [])).resolves.toEqual({ changedCount: 0 });
+    await expect(statuses().refreshOfEvents([read], [])).resolves.toEqual({ changedCount: 0 });
+  });
+
+  it('reads the competitions whose real FINAL any of the events plays in one read, each once, leaving an event that plays none, and none for no events', async () => {
+    const fixture = await season();
+    const semi = await fixture.slot(SlotKind.SEMIFINAL);
+    const final = await fixture.slot(SlotKind.FINAL);
+    const semiEvent = (await bracketEvent(fixture, [semi])).event;
+    const finalEvent = (await bracketEvent(fixture, [final])).event;
+    const repository = new PrismaSeasonCompetitionStatusRepository(getAppPrisma());
+
+    const { result, statements } = await recordStatements(() => repository.findCompetitionIdsOfEventFinals([semiEvent.id, finalEvent.id]));
+
+    expect(result).toEqual([fixture.playoffs]);
+    expect(statements).toHaveLength(1);
+    await expect(repository.findCompetitionIdsOfEventFinals([semiEvent.id])).resolves.toEqual([]);
+    await expect(repository.findCompetitionIdsOfEventFinals([])).resolves.toEqual([]);
   });
 });
 
@@ -472,7 +488,7 @@ describe('an event\'s derivation of its competitions (#3111)', () => {
       const finalMatch = expectDefined(matches[0], 'final');
       await decide(finalMatch.id, 1);
       await getAppPrisma().$transaction((tx) => moveMatchStatus(tx, [finalMatch.id], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }));
-      const { result, statements } = await recordStatements(() => integrationEventDerivations().afterWrite(event.id, []));
+      const { result, statements } = await recordStatements(() => integrationEventDerivations().afterWrite([event.id], []));
       expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: finalMatch.sides[0] });
       return { result, counts: statementCounts(statements) };
     };

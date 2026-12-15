@@ -445,7 +445,7 @@ export class SportEventBracketService {
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
-    await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAMES_CHANGED]);
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAMES_CHANGED]);
     this.deps.logger?.info({ sportEventId, matches: matches.length }, 'Loaded bracket');
     return this.deps.matches.findBySportEvent(sportEventId);
   }
@@ -505,7 +505,7 @@ export class SportEventBracketService {
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.addMatches(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
-    await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAMES_CHANGED]);
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAMES_CHANGED]);
     this.deps.logger?.info({ sportEventId, rounds: roundNumbers, matches: matches.length }, 'Added rounds to the bracket');
     return this.deps.matches.findBySportEvent(sportEventId);
   }
@@ -573,7 +573,7 @@ export class SportEventBracketService {
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.update(match.id, toPatch(edit), now, rebuild.jobs);
     rebuild.queued();
-    await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAMES_CHANGED]);
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAMES_CHANGED]);
     // A squares grid closes at its game's start (#1170).
     if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {
       await this.deps.contests.recheckReminders({ sportEventId }, now);
@@ -687,7 +687,7 @@ export class SportEventBracketService {
       sides: matchup.sides,
     })), this.deps.now(), rebuild.jobs);
     rebuild.queued();
-    await this.deps.derivations.afterWrite(sportEventId, [EventWrite.GAMES_CHANGED]);
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAMES_CHANGED]);
     this.deps.logger?.info({ sportEventId, roundNumber, matches: matchups.length }, 'Placed a reseeded round');
     return this.deps.matches.findBySportEvent(sportEventId);
   }
