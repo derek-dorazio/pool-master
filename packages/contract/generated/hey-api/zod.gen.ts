@@ -6620,6 +6620,7 @@ export const zSportLeagueOverviewDto = z.object({
             }))
         })
     ])),
+    issueCount: z.int().gte(0).lte(9007199254740991),
     season: z.object({
         start: z.iso.datetime(),
         end: z.iso.datetime()
@@ -6720,6 +6721,7 @@ export const zSportLeagueOverviewListResponse = z.object({
                 }))
             })
         ])),
+        issueCount: z.int().gte(0).lte(9007199254740991),
         season: z.object({
             start: z.iso.datetime(),
             end: z.iso.datetime()
@@ -19789,10 +19791,14 @@ export const zProviderSyncFindingResponse = z.object({
 });
 
 /**
- * The Findings menu's count (#3308).
+ * The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read.
  */
 export const zProviderSyncFindingCountsResponse = z.object({
-    needsAction: z.int().gte(0).lte(9007199254740991)
+    needsAction: z.int().gte(0).lte(9007199254740991),
+    sportLeagues: z.array(z.object({
+        sportLeagueId: z.uuid(),
+        count: z.int().gte(1).lte(9007199254740991)
+    }))
 });
 
 /**
