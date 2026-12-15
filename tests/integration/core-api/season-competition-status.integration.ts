@@ -32,8 +32,10 @@ import { uniqueTestSlotLabel } from '../../support/test-slots';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import {
   cleanupTestData,
+  drainBackgroundJobs,
   getAppPrisma,
   getPrisma,
+  integrationBackgroundJobs,
   integrationSeasonCompetitionStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -478,6 +480,21 @@ describe('the Season status refresh jobs run twice (#2810)', () => {
       await expect(statuses().refreshPhase(phaseId)).resolves.toEqual({ changedCount: 0 });
 
       await expect(expectSecondRunWritesNothing(() => statuses().refreshPhase(phaseId))).resolves.toEqual({ changedCount: 0 });
+    });
+
+    it('a phase refresh still waiting from before the phase moved with its competition (#3111) runs through the app\'s runner and moves the phase its competition left behind', async () => {
+      const fixture = await season();
+      await fixture.slot(SlotKind.SEMIFINAL);
+      const phaseId = await fixture.phaseOf(fixture.playoffs);
+      // The competition moved by its owner alone, as before #3111, with its phase's refresh still waiting.
+      await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } }));
+      expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.SCHEDULED);
+      const { queue } = integrationBackgroundJobs();
+
+      await queue.enqueueAll([queue.request(BackgroundJobType.REFRESH_SEASON_PHASE_STATUS, { sportLeagueId: fixture.sportLeagueId, seasonPhaseId: phaseId }, { dedupeKey: null })]);
+      await drainBackgroundJobs();
+
+      expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
     });
   });
 });
