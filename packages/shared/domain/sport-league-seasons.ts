@@ -196,6 +196,22 @@ export function seasonsToSync<Season extends Pick<SportLeagueSeason, 'id' | 'sta
 }
 
 /**
+ * The SEASON_MISSING setup check (#2003, #3303): whether a league's sync has no Season left to read
+ * from its provider, because the last of its Seasons (in Season order) the provider has an id for has
+ * ended by `now`, or none has one. The one computation of the check: the events sync raises and
+ * resolves the finding by it, and any answer about a league's setup asks it the same way.
+ */
+export function isSeasonMissing(seasons: ReadonlyArray<{ providerSeasonId: string | null; endsAt: Date }>, now: Date): boolean {
+  const lastMapped = lastProviderMappedSeason(seasons);
+  return lastMapped === undefined || lastMapped.endsAt < now;
+}
+
+/** The last of a league's Seasons (in Season order) its provider has an id for, or undefined when none has one: the Season `isSeasonMissing` judges. */
+export function lastProviderMappedSeason<Season extends { providerSeasonId: string | null }>(seasons: ReadonlyArray<Season>): Season | undefined {
+  return seasons.filter((season) => season.providerSeasonId !== null).at(-1);
+}
+
+/**
  * Whether a slot its provider places by date window still needs its dates (#2012, #1924): it has
  * no window, or only a tentative one. Read only for a Season the sync reads (`seasonsToSync`): an
  * open or upcoming one.

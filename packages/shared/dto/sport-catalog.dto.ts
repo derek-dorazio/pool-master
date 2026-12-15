@@ -227,6 +227,7 @@ export const SportLeagueOverviewDtoSchema = z.object({
   isActive: z.boolean().describe('On: offered to customers and synced. Off: hidden and not synced.'),
   syncHealth: z.enum(SportLeagueSyncHealth).describe('From the latest run of each of its syncs (event list, field, live scores and results): OFF while it is off or no provider syncs it; ERROR when any of those runs failed (the SYNC issue names which); NOT_RUN_YET when no sync has run; OK otherwise. A run still under way counts as not failed.'),
   issues: z.array(SportLeagueIssueDtoSchema).describe('Only the types with something to do, always in the order FINDINGS, SYNC, RELEASE. A Game whose result is overdue is a GAME_OVERDUE finding, counted under FINDINGS. Empty when nothing needs attention.'),
+  issueCount: z.number().int().min(0).describe('Its open sync findings that need an action (ERROR and WARNING; an INFO finding needs none), a failed sync and a failing setup check among them: the Sports page\'s Issues number. The same read answers countProviderSyncFindings (its sportLeagues entry for this league, its total the Findings menu\'s count), so they always agree. 0 when none.'),
   season: z.object({
     start: DateTimeSchema.describe('The start of its first event.'),
     end: DateTimeSchema.describe('The end of its last event, or its start when it has no end.'),

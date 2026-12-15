@@ -10,7 +10,7 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/sync-findings.dto';
 import type { ChangeProviderSyncFindingStatusRequest, LinkProviderSyncFindingSlotRequest, MapProviderSyncFindingParticipantRequest, ProviderSyncFindingCountsResponseSchema } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../mappers/sync-findings.mapper';
+import { toProviderSyncFindingCountsDto, toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../mappers/sync-findings.mapper';
 import { requireAuthUser } from '../../../plugins/auth-guard';
 import { schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
@@ -54,12 +54,12 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'Count sync findings that need an action',
-      description: 'The Findings menu\'s count (#3308): how many findings need a root admin\'s action now across every sport league, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING). One count.',
+      description: 'The findings that need a root admin\'s action now, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING): the total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so the two always agree. One read.',
       operationId: 'countProviderSyncFindings',
       response: { 200: schemaRef('ProviderSyncFindingCountsResponse'), ...errors() },
     },
   }, async (_request, reply) => {
-    const body: z.infer<typeof ProviderSyncFindingCountsResponseSchema> = { needsAction: await opts.syncFindings.countNeedingAction() };
+    const body: z.infer<typeof ProviderSyncFindingCountsResponseSchema> = toProviderSyncFindingCountsDto(await opts.syncFindings.countNeedingAction());
     return reply.send(body);
   });
 
