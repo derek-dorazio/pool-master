@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { ContestDtoSchema } from '@poolmaster/shared/dto';
+import { ContestType } from '@poolmaster/contract';
 import type { ContestConfigTemplateDto } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
@@ -39,7 +39,7 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  * whatever the run made. Not tagged `@smoke`: it writes data only the local stack should see.
  */
 
-const CONTEST_TYPES = ContestDtoSchema.shape.contestType.options;
+const CONTEST_TYPES = Object.values(ContestType);
 const KICKOFF = '2099-02-20T01:00:00.000Z';
 
 /**

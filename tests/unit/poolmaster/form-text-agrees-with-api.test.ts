@@ -11,26 +11,27 @@
  */
 import { expect } from '@jest/globals';
 import { z } from 'zod';
-import * as dto from '../../../packages/shared/dto';
+import '../../../packages/shared/dto';
+import { registeredSchemas } from '../../../packages/shared/dto/schema-registry';
 import * as generated from '../../../packages/contract/generated/hey-api/zod.gen';
 import { zodToJsonSchema } from '../../../packages/shared/dto/json-schema';
 import { buildTestFastify } from '../../support/test-fastify';
 import { formText } from '../../../clients/poolmaster/src/features/shared/ui/form-text';
 
-/** Each web-used request schema the API rewrites a string of, with its generated twin. */
+/** Each web-used request schema the API rewrites a string of, by its published name, with its generated twin. */
 const SCHEMAS = [
-  ['RegisterRequest', dto.RegisterRequestSchema, generated.zRegisterRequest],
-  ['LoginRequest', dto.LoginRequestSchema, generated.zLoginRequest],
-  ['PasswordResetRequest', dto.PasswordResetRequestSchema, generated.zPasswordResetRequest],
-  ['UpdateLeagueDetailsRequest', dto.UpdateLeagueDetailsRequestSchema, generated.zUpdateLeagueDetailsRequest],
-  ['UpdateLeagueCupSettingsRequest', dto.UpdateLeagueCupSettingsRequestSchema, generated.zUpdateLeagueCupSettingsRequest],
-  ['UserPreferencesUpdateRequest', dto.UserPreferencesUpdateRequestSchema, generated.zUserPreferencesUpdateRequest],
-  ['UserProfileUpdateRequest', dto.UserProfileUpdateRequestSchema, generated.zUserProfileUpdateRequest],
-  ['UpdateContestEntryRequest', dto.UpdateContestEntryRequestSchema, generated.zUpdateContestEntryRequest],
-  ['PlatformTierProfileWriteRequest', dto.PlatformTierProfileWriteRequestSchema, generated.zPlatformTierProfileWriteRequest],
-  ['PlatformPricingProfileWriteRequest', dto.PlatformPricingProfileWriteRequestSchema, generated.zPlatformPricingProfileWriteRequest],
-  ['EmailConfig', dto.EmailConfigSchema, generated.zEmailConfig],
-  ['EmailRecipientPattern', dto.EmailRecipientPatternSchema, generated.zEmailRecipientPattern],
+  ['RegisterRequest', generated.zRegisterRequest],
+  ['LoginRequest', generated.zLoginRequest],
+  ['PasswordResetRequest', generated.zPasswordResetRequest],
+  ['UpdateLeagueDetailsRequest', generated.zUpdateLeagueDetailsRequest],
+  ['UpdateLeagueCupSettingsRequest', generated.zUpdateLeagueCupSettingsRequest],
+  ['UserPreferencesUpdateRequest', generated.zUserPreferencesUpdateRequest],
+  ['UserProfileUpdateRequest', generated.zUserProfileUpdateRequest],
+  ['UpdateContestEntryRequest', generated.zUpdateContestEntryRequest],
+  ['PlatformTierProfileWriteRequest', generated.zPlatformTierProfileWriteRequest],
+  ['PlatformPricingProfileWriteRequest', generated.zPlatformPricingProfileWriteRequest],
+  ['EmailConfig', generated.zEmailConfig],
+  ['EmailRecipientPattern', generated.zEmailRecipientPattern],
 ] as const;
 
 /** A value each field takes, written in mixed case. */
@@ -51,6 +52,13 @@ const VALID: Readonly<Partial<Record<string, string>>> = {
 };
 
 type Schema = z.core.$ZodType;
+
+/** The API's own schema published under this component name, as its routes validate with it. */
+function apiSchema(name: string): Schema {
+  const published = registeredSchemas().find((registered) => registered.name === name);
+  if (published === undefined) throw new Error(`No schema is published as ${name}.`);
+  return published.schema;
+}
 type Field = [label: string, api: z.ZodString, made: Schema];
 
 /** Whether the API rewrites this string before checking it (a Zod overwrite step). */
@@ -70,7 +78,7 @@ function rewrittenFields(label: string, hand: Schema, made: Schema): Field[] {
   const api = inner(hand);
   const generatedTwin = inner(made);
   if (api instanceof z.ZodUnion && generatedTwin instanceof z.ZodUnion) {
-    const twins: Array<Schema | undefined> = generatedTwin.options;
+    const twins: ReadonlyArray<Schema | undefined> = generatedTwin.options;
     return api.options.flatMap((option, index) => {
       const twin = twins[index];
       return twin === undefined ? [] : rewrittenFields(`${label}|${index}`, option, twin);
@@ -105,7 +113,7 @@ async function apiJudges(field: z.ZodString, values: readonly string[]): Promise
   return verdicts;
 }
 
-const FIELDS = SCHEMAS.flatMap(([label, hand, made]) => rewrittenFields(label, hand, made));
+const FIELDS = SCHEMAS.flatMap(([label, made]) => rewrittenFields(label, apiSchema(label), made));
 const ROWS = FIELDS.flatMap(([label, hand, made]) => {
   const key = label.split('.').at(-1) ?? label;
   const valid = VALID[key] ?? VALID[label] ?? 'no sample';

@@ -4296,6 +4296,7 @@ export const enUS = {
       scoringPlacesFormat: 'Enter the points for each place as whole numbers, winner first, such as 5, 3, 1.',
       scoringDnfRange: 'Points for not finishing must be a whole number in range.',
       scoringPlacesInvalid: 'The points for each place are not valid.',
+      scoringPlacesNeverRise: 'A better finishing place cannot score fewer points than a worse one.',
       scoringByPlace: 'Points by finishing place: {{points}}.',
       scoringWinRange: 'Points for a win must be a whole number in range.',
       scoringMultiplierRange: 'The round multiplier must be a whole number in range.',

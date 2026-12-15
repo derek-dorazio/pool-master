@@ -5,7 +5,8 @@ import {
   refreshToken,
   requestPasswordReset,
 } from '@poolmaster/contract/sdk';
-import { ErrorEnvelopeSchema, PASSWORD_RESET_LINK_MINUTES, PasswordResetRequestedResponseSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { PASSWORD_RESET_LINK_MINUTES, PasswordResetRequestedResponseSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { CapturedMail } from '../support/smtp-sink';
 import { buildRegisteredUser } from './builders';
 import { awaitSentMailTo, sentMailWithSubject } from './mail';
@@ -133,7 +134,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     });
 
     expectFunctionalError(reused, { status: 400, code: 'PASSWORD_RESET_LINK_INVALID' });
-    expect(ErrorEnvelopeSchema.safeParse(reused.error).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(reused.error).success).toBe(true);
   });
 
   it('refuses a too-short new password before it looks at the link', async () => {
@@ -144,6 +145,6 @@ describe('SDK Functional: password recovery (#847)', () => {
     });
 
     expect(result.response?.status).toBe(400);
-    expect(ErrorEnvelopeSchema.safeParse(result.error).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(result.error).success).toBe(true);
   });
 });

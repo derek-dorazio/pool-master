@@ -159,7 +159,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
                 <Input
                   data-testid="my-account-locale"
                   disabled={isPending}
-                  {...bind(field, (value) => (value === '' ? null : value))}
+                  {...bind(field, (value) => (formText().parse(value) === '' ? null : value))}
                   placeholder={displayString('page.account.preferencesEnUs')}
                   value={field.value ?? ''}
                 />

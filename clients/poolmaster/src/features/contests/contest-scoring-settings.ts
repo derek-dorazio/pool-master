@@ -14,6 +14,7 @@ import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
 import type { ReactElement } from 'react';
 import { z } from 'zod';
 import { CorrectPickPointsFields, FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
+import { errorIssuePaths } from '@/lib/errors';
 
 /**
  * A contest's scoring settings as Create contest holds them: the inputs' text for each setting the
@@ -114,7 +115,8 @@ const finishPositionPointsUi: ScoringSettingsUi = {
     if (points === null) {
       return { scoring: null, draft: null, error: displayString('page.contests.scoringPlacesFormat') };
     }
-    // The shared schema is the server's own check: its message is the one the form shows.
+    // The request schema's own bounds. Whether points never rise from place to place is a check
+    // it cannot carry: the API makes it on save, and `scoringRefusal` shows its answer here.
     const parsed = zFinishPositionPointsSettings.safeParse({
       places: points.map((each, index) => ({ place: index + 1, points: each })),
       didNotFinishPoints: parseNumber(values.didNotFinishPoints),
@@ -126,7 +128,7 @@ const finishPositionPointsUi: ScoringSettingsUi = {
         draft: null,
         error: issue?.path.at(0) === 'didNotFinishPoints'
           ? displayString('page.contests.scoringDnfRange')
-          : issue?.message ?? displayString('page.contests.scoringPlacesInvalid'),
+          : displayString('page.contests.scoringPlacesInvalid'),
       };
     }
     const scoring = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: parsed.data } as const;
@@ -246,4 +248,15 @@ export function scoringSettingsUiFor(scoring: ContestScoring | null): ScoringSet
   return isParticipantScoringDefinition(scoring.scoringDefinition)
     ? SCORING_SETTINGS_UI[scoring.scoringDefinition]
     : noSettingsUi;
+}
+
+/**
+ * What the scoring settings say of a save the API refused for them: a check the request schema
+ * cannot carry (finishing places' points never rising) is made on save, and its 400 names the
+ * places in its details. Null for any other refusal, which the page says as its own.
+ */
+export function scoringRefusal(error: unknown): string | null {
+  return errorIssuePaths(error).some((path) => path.at(-1) === 'places')
+    ? displayString('page.contests.scoringPlacesNeverRise')
+    : null;
 }

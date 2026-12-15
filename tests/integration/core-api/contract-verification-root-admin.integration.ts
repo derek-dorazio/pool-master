@@ -66,7 +66,7 @@ import type {
   UserResetPasswordResponse,
   UserResponse,
 } from '@poolmaster/shared/dto';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { AddedSportLeagueSeasonProviderIdResponse, CreatedSportLeagueSeasonResponse, NextSportLeagueSeasonProposalResponse, SportLeagueSeasonListResponse } from '@poolmaster/shared/dto';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
@@ -460,7 +460,7 @@ describe('Contract verification (root admin)', () => {
     });
 
     expect(forbidden.statusCode).toBe(403);
-    expect(ErrorEnvelopeSchema.safeParse(forbidden.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(forbidden.json()).success).toBe(true);
     expect(forbidden.json<ErrorEnvelope>().error.code).toBe('ROOT_ADMIN_ACCESS_REQUIRED');
     expect(forbidden.body).not.toContain('providerPayload');
     await getPrisma().providerSyncRun.delete({ where: { id: run.id } });
@@ -481,7 +481,7 @@ describe('Contract verification (root admin)', () => {
     for (const refusal of refusals) {
       const response = await getApp().inject({ method: 'GET', url: refusal.url, headers: rootAdmin.headers });
       expect({ url: refusal.url, status: response.statusCode }).toEqual({ url: refusal.url, status: 400 });
-      expect(ErrorEnvelopeSchema.safeParse(response.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
       expect({ url: refusal.url, code: response.json<ErrorEnvelope>().error.code }).toEqual(refusal);
     }
   });
@@ -499,7 +499,7 @@ describe('Contract verification (root admin)', () => {
     ];
     for (const url of refused) {
       const response = await getApp().inject({ method: 'GET', url, headers: member.headers });
-      expect(ErrorEnvelopeSchema.safeParse(response.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
       expect({ url, status: response.statusCode, code: response.json<ErrorEnvelope>().error.code })
         .toEqual({ url, status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
     }
@@ -668,7 +668,7 @@ describe('Contract verification (root admin)', () => {
       headers: rootAdmin.headers,
     });
     expect(missingRunRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.safeParse(missingRunRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(missingRunRes.json()).success).toBe(true);
     expect(missingRunRes.json<ErrorEnvelope>().error.code).toBe('SYNC_RUN_NOT_FOUND');
   });
 
@@ -1063,7 +1063,7 @@ describe('Contract verification (root admin)', () => {
       headers: rootAdmin.headers,
     });
     expect(userRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.safeParse(userRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(userRes.json()).success).toBe(true);
     expect(userRes.json<ErrorEnvelope>().error.code).toBe('USER_NOT_FOUND');
 
     const missingRoleChangeRes = await getApp().inject({
@@ -1073,7 +1073,7 @@ describe('Contract verification (root admin)', () => {
       payload: { email: 'missing-role-change@integration.test', firstName: 'Missing', lastName: 'User', isRootAdmin: true },
     });
     expect(missingRoleChangeRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.safeParse(missingRoleChangeRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(missingRoleChangeRes.json()).success).toBe(true);
     expect(missingRoleChangeRes.json<ErrorEnvelope>().error.code).toBe('USER_NOT_FOUND');
 
     const missingResetPasswordRes = await getApp().inject({
@@ -1083,7 +1083,7 @@ describe('Contract verification (root admin)', () => {
       payload: {},
     });
     expect(missingResetPasswordRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.safeParse(missingResetPasswordRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(missingResetPasswordRes.json()).success).toBe(true);
     expect(missingResetPasswordRes.json<ErrorEnvelope>().error.code).toBe('USER_NOT_FOUND');
 
     const missingDeleteUserRes = await getApp().inject({
@@ -1095,7 +1095,7 @@ describe('Contract verification (root admin)', () => {
       },
     });
     expect(missingDeleteUserRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.safeParse(missingDeleteUserRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(missingDeleteUserRes.json()).success).toBe(true);
     expect(missingDeleteUserRes.json<ErrorEnvelope>().error.code).toBe('USER_NOT_FOUND');
 
     const app = await buildIngestionApp(new OperationalContractProvider());
@@ -1113,14 +1113,14 @@ describe('Contract verification (root admin)', () => {
       const missingEventRes = await syncOf(randomUUID());
       const unlinkedEventRes = await syncOf(testEvent.id);
       expect([missingEventRes.statusCode, unlinkedEventRes.statusCode]).toEqual([404, 409]);
-      expect(ErrorEnvelopeSchema.parse(missingEventRes.json()).error.code).toBe('EVENT_NOT_FOUND');
-      expect(ErrorEnvelopeSchema.parse(unlinkedEventRes.json()).error.code).toBe('EVENT_NOT_LINKED');
+      expect(zErrorEnvelope.parse(missingEventRes.json()).error.code).toBe('EVENT_NOT_FOUND');
+      expect(zErrorEnvelope.parse(unlinkedEventRes.json()).error.code).toBe('EVENT_NOT_LINKED');
 
       // A linked event asked for a kind it cannot run now (#2238): live scores of a cancelled event.
       const cancelledEvent = await syncedEvent('contract-cancelled-event', SportEventStatus.CANCELLED);
       const notYetRes = await syncOf(cancelledEvent.id);
       expect(notYetRes.statusCode).toBe(422);
-      expect(ErrorEnvelopeSchema.parse(notYetRes.json()).error.code).toBe('EVENT_SYNC_KIND_UNAVAILABLE');
+      expect(zErrorEnvelope.parse(notYetRes.json()).error.code).toBe('EVENT_SYNC_KIND_UNAVAILABLE');
 
       // A completed event's field sync past its league's correction window (#2357): refused,
       // queuing nothing, since it would write today's Season facts into an old event.
@@ -1133,7 +1133,7 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
         payload: { kinds: ['FIELD'] },
       });
-      expect([oldFieldRes.statusCode, ErrorEnvelopeSchema.parse(oldFieldRes.json()).error.code]).toEqual([422, 'EVENT_SYNC_KIND_UNAVAILABLE']);
+      expect([oldFieldRes.statusCode, zErrorEnvelope.parse(oldFieldRes.json()).error.code]).toEqual([422, 'EVENT_SYNC_KIND_UNAVAILABLE']);
       await expect(getPrisma().backgroundJob.count({ where: { sportEventId: oldEvent.id } })).resolves.toBe(0);
 
       const inactivateMissingLeagueRes = await getApp().inject({
@@ -1142,7 +1142,7 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
       expect(inactivateMissingLeagueRes.statusCode).toBe(404);
-      expect(ErrorEnvelopeSchema.safeParse(inactivateMissingLeagueRes.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(inactivateMissingLeagueRes.json()).success).toBe(true);
       expect(inactivateMissingLeagueRes.json<ErrorEnvelope>().error.code).toBe('LEAGUE_NOT_FOUND');
 
       const deleteMissingLeagueRes = await getApp().inject({
@@ -1154,7 +1154,7 @@ describe('Contract verification (root admin)', () => {
         },
       });
       expect(deleteMissingLeagueRes.statusCode).toBe(404);
-      expect(ErrorEnvelopeSchema.safeParse(deleteMissingLeagueRes.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(deleteMissingLeagueRes.json()).success).toBe(true);
       expect(deleteMissingLeagueRes.json<ErrorEnvelope>().error.code).toBe('LEAGUE_NOT_FOUND');
     } finally {
       await app.close();
@@ -1175,7 +1175,7 @@ describe('Contract verification (root admin)', () => {
         payload: { kinds: ['SCORES'] },
       });
 
-      expect([res.statusCode, ErrorEnvelopeSchema.parse(res.json()).error.code]).toEqual([404, 'SPORT_PROVIDER_NOT_FOUND']);
+      expect([res.statusCode, zErrorEnvelope.parse(res.json()).error.code]).toEqual([404, 'SPORT_PROVIDER_NOT_FOUND']);
       await expect(getPrisma().backgroundJob.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
     } finally {
       await app.close();
@@ -1494,7 +1494,7 @@ describe('Contract verification (root admin)', () => {
         payload: { participants: [{ sportEventParticipantId: fieldRowId, seedNumber: 2 ** 31 }] },
       });
       expect(oversizedSaveRes.statusCode).toBe(400);
-      expect(ErrorEnvelopeSchema.safeParse(oversizedSaveRes.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(oversizedSaveRes.json()).success).toBe(true);
 
       // updateEventParticipants (200): a withdrawn golfer reinstated with status ACTIVE is back
       // in the field.
@@ -1560,7 +1560,7 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
       expect(releaseRefusedRes.statusCode).toBe(422);
-      expect(ErrorEnvelopeSchema.safeParse(releaseRefusedRes.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(releaseRefusedRes.json()).success).toBe(true);
       expect(releaseRefusedRes.json<ErrorEnvelope>().error.code).toBe('SPORT_EVENT_NOT_READY');
 
       // Two golfers can't fill six tiers, and release refuses an empty tier: play two.
@@ -1612,7 +1612,7 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
       expect(refusedPreviewRes.statusCode).toBe(422);
-      expect(ErrorEnvelopeSchema.safeParse(refusedPreviewRes.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(refusedPreviewRes.json()).success).toBe(true);
       expect(refusedPreviewRes.json<ErrorEnvelope>().error.code).toBe('PRICING_CONFIG_INVALID');
 
       // --- autoAssignEventSlotPrices: release also needs every active golfer priced (#93) ---
@@ -1651,7 +1651,7 @@ describe('Contract verification (root admin)', () => {
       ] as const;
       for (const write of slotWrites) {
         const lockedRes = await getApp().inject({ method: write.method, url: slotRoute(write.path), headers: rootAdmin.headers, payload: write.payload });
-        expect([write.path, lockedRes.statusCode, ErrorEnvelopeSchema.safeParse(lockedRes.json()).success, lockedRes.json<ErrorEnvelope>().error.code]).toEqual([write.path, 409, true, 'SPORT_EVENT_TIERS_LOCKED']);
+        expect([write.path, lockedRes.statusCode, zErrorEnvelope.safeParse(lockedRes.json()).success, lockedRes.json<ErrorEnvelope>().error.code]).toEqual([write.path, 409, true, 'SPORT_EVENT_TIERS_LOCKED']);
       }
 
       // --- the League page reads (200) (#1865): syncs, events, participants -----
@@ -1789,14 +1789,14 @@ describe('Contract verification (root admin)', () => {
         payload: {},
       });
       expect(refusedRes.statusCode).toBe(422);
-      expect(ErrorEnvelopeSchema.parse(refusedRes.json()).error.code).toBe('SPORT_LEAGUE_NOT_SYNCED');
+      expect(zErrorEnvelope.parse(refusedRes.json()).error.code).toBe('SPORT_LEAGUE_NOT_SYNCED');
       const otherSeasonRes = await app.inject({
         method: 'POST',
         url: `/api/v1/ingestion/sport-leagues/${synced.id}/events-sync`,
         headers: rootAdmin.headers,
         payload: { sportLeagueSeasonId: randomUUID() },
       });
-      expect([otherSeasonRes.statusCode, ErrorEnvelopeSchema.parse(otherSeasonRes.json()).error.code]).toEqual([404, 'SPORT_LEAGUE_SEASON_NOT_FOUND']);
+      expect([otherSeasonRes.statusCode, zErrorEnvelope.parse(otherSeasonRes.json()).error.code]).toEqual([404, 'SPORT_LEAGUE_SEASON_NOT_FOUND']);
     } finally {
       const eventIds = (await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: [synced.id, unsynced.id] } }, select: { id: true } }))
         .map((event) => event.id);
@@ -1828,9 +1828,9 @@ describe('Contract verification (root admin)', () => {
       expect(queuedRes.statusCode).toBe(202);
       expect(ActivityJobResponseSchema.parse(queuedRes.json()).job).toMatchObject({ type: 'REMAP_PROVIDER', trigger: 'ADMIN', startedBy: { id: rootAdmin.user.id } });
       expect(currentRes.statusCode).toBe(422);
-      expect(ErrorEnvelopeSchema.parse(currentRes.json()).error.code).toBe('PROVIDER_REMAP_NOT_A_SWITCH');
+      expect(zErrorEnvelope.parse(currentRes.json()).error.code).toBe('PROVIDER_REMAP_NOT_A_SWITCH');
       expect(unknownRes.statusCode).toBe(404);
-      expect(ErrorEnvelopeSchema.parse(unknownRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');
+      expect(zErrorEnvelope.parse(unknownRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');
     } finally {
       await prisma.backgroundJob.deleteMany({ where: { type: 'REMAP_PROVIDER', payload: { path: ['sportLeagueId'], equals: league.id } } });
       await prisma.providerSyncFinding.deleteMany({ where: { sportLeagueId: league.id } });
@@ -1882,7 +1882,7 @@ describe('Contract verification (root admin)', () => {
     });
     const expectRefusal = async (response: Awaited<ReturnType<typeof send>>, statusCode: number, code?: string) => {
       expect(response.statusCode).toBe(statusCode);
-      expect(ErrorEnvelopeSchema.safeParse(response.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
       if (code) expect(response.json<ErrorEnvelope>().error.code).toBe(code);
     };
 
@@ -1960,8 +1960,8 @@ describe('Contract verification (root admin)', () => {
           patch(`/api/v1/ingestion/provider-settings/${before.id}`, { requestsPerMinute: 10 }, member.headers),
         ]);
         expect(refusals.map((res) => res.statusCode)).toEqual([404, 404, 400, 403]);
-        for (const res of refusals) expect(ErrorEnvelopeSchema.safeParse(res.json()).success).toBe(true);
-        expect(refusals.slice(0, 2).map((res) => ErrorEnvelopeSchema.parse(res.json()).error.code)).toEqual(['PROVIDER_NOT_FOUND', 'PROVIDER_LEAGUE_NOT_FOUND']);
+        for (const res of refusals) expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
+        expect(refusals.slice(0, 2).map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NOT_FOUND', 'PROVIDER_LEAGUE_NOT_FOUND']);
       } finally {
         // Put the seeded row back as it was, for every test after this one.
         await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { requestsPerMinute: before.requestsPerMinute, webhookPollMinutes: before.webhookPollMinutes });
@@ -1989,7 +1989,7 @@ describe('Contract verification (root admin)', () => {
       expect(testRes.statusCode).toBe(201);
       expect(ParticipantResponseSchema.safeParse(testRes.json()).success).toBe(true);
       expect(unmappedRes.statusCode).toBe(409);
-      expect(ErrorEnvelopeSchema.parse(unmappedRes.json()).error.code).toBe('PARTICIPANT_FEED_ID_REQUIRED');
+      expect(zErrorEnvelope.parse(unmappedRes.json()).error.code).toBe('PARTICIPANT_FEED_ID_REQUIRED');
 
       const slotId = await testSlotId(prisma, leagueId, new Date('2086-05-01T12:00:00.000Z'));
       const syncedSlotId = await testSlotId(prisma, leagueId, new Date('2086-06-01T12:00:00.000Z'));
@@ -2004,7 +2004,7 @@ describe('Contract verification (root admin)', () => {
       expect(deletedRes.statusCode).toBe(204);
       expect(deletedRes.body).toBe('');
       expect(refusedRes.statusCode).toBe(422);
-      expect(ErrorEnvelopeSchema.parse(refusedRes.json()).error.code).toBe('SEASON_SLOT_NOT_TEST');
+      expect(zErrorEnvelope.parse(refusedRes.json()).error.code).toBe('SEASON_SLOT_NOT_TEST');
     } finally {
       await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: leagueId } });
       await prisma.participant.deleteMany({ where: { sportLeagueId: leagueId } });
@@ -2025,7 +2025,7 @@ describe('Contract verification (root admin)', () => {
     try {
       const forbidden = await retry(failed.id, member);
       expect(forbidden.statusCode).toBe(403);
-      expect(ErrorEnvelopeSchema.safeParse(forbidden.json()).success).toBe(true);
+      expect(zErrorEnvelope.safeParse(forbidden.json()).success).toBe(true);
 
       const retried = await retry(failed.id);
       expect(retried.statusCode).toBe(200);
@@ -2035,11 +2035,11 @@ describe('Contract verification (root admin)', () => {
 
       const notFailed = await retry(succeeded.id);
       expect(notFailed.statusCode).toBe(409);
-      expect(ErrorEnvelopeSchema.parse(notFailed.json()).error.code).toBe('ACTIVITY_JOB_NOT_FAILED');
+      expect(zErrorEnvelope.parse(notFailed.json()).error.code).toBe('ACTIVITY_JOB_NOT_FAILED');
 
       const missing = await retry('00000000-0000-4000-8000-000000000000');
       expect(missing.statusCode).toBe(404);
-      expect(ErrorEnvelopeSchema.parse(missing.json()).error.code).toBe('ACTIVITY_JOB_NOT_FOUND');
+      expect(zErrorEnvelope.parse(missing.json()).error.code).toBe('ACTIVITY_JOB_NOT_FOUND');
     } finally {
       await prisma.backgroundJob.deleteMany({ where: { id: { in: [failed.id, succeeded.id] } } });
     }
@@ -2064,7 +2064,7 @@ describe('Contract verification (root admin)', () => {
 
       const againRes = await getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${leagueId}/seasons`, headers: rootAdmin.headers, payload: body });
       expect(againRes.statusCode).toBe(422);
-      expect(ErrorEnvelopeSchema.parse(againRes.json()).error.code).toBe('SEASON_NOT_AFTER_LATEST');
+      expect(zErrorEnvelope.parse(againRes.json()).error.code).toBe('SEASON_NOT_AFTER_LATEST');
     } finally {
       await deleteTestSportLeagues(prisma, [leagueId]);
     }
@@ -2090,9 +2090,9 @@ describe('Contract verification (root admin)', () => {
 
       const unmappedRes = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { providerLeagueId: unmapped.id, providerSeasonId: '2087' } });
       expect(unmappedRes.statusCode).toBe(404);
-      expect(ErrorEnvelopeSchema.parse(unmappedRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');
+      expect(zErrorEnvelope.parse(unmappedRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');
       const noSeasonRes = await getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${leagueId}/seasons/${randomUUID()}/provider-ids`, headers: rootAdmin.headers, payload: { providerLeagueId: other.id, providerSeasonId: '2088' } });
-      expect([noSeasonRes.statusCode, ErrorEnvelopeSchema.parse(noSeasonRes.json()).error.code]).toEqual([404, 'SPORT_LEAGUE_SEASON_NOT_FOUND']);
+      expect([noSeasonRes.statusCode, zErrorEnvelope.parse(noSeasonRes.json()).error.code]).toEqual([404, 'SPORT_LEAGUE_SEASON_NOT_FOUND']);
     } finally {
       await deleteTestSportLeagues(prisma, [leagueId]);
     }

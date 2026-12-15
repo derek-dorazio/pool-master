@@ -8,7 +8,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ParticipantType, ProviderSyncFindingKind, Sport, SportStat } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema, GameBoxScoreResponseSchema, type GameBoxScoreRequest } from '@poolmaster/shared/dto';
+import { GameBoxScoreResponseSchema, type GameBoxScoreRequest } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createContestRow } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
@@ -90,7 +91,7 @@ describe('PUT /events/:eventId/games/:gameId/box-score', () => {
     const real = await decidedGame({ players: 1, testEvent: false });
     const elsewhere = await decidedGame({ players: 1 });
     const member = await createTestUser();
-    const refusal = async (response: Awaited<ReturnType<typeof putBoxScore>>) => [response.statusCode, ErrorEnvelopeSchema.parse(response.json()).error.code];
+    const refusal = async (response: Awaited<ReturnType<typeof putBoxScore>>) => [response.statusCode, zErrorEnvelope.parse(response.json()).error.code];
 
     expect(await refusal(await putBoxScore(real.event.id, real.game.id, { lines: [line(real.patriotsPlayers[0].id, real.patriots.id, 50)] }, rootAdmin))).toEqual([409, 'SPORT_EVENT_NOT_TEST_DATA']);
     expect(await refusal(await putBoxScore(event.id, elsewhere.game.id, { lines: [line(maye.id, patriots.id, 50)] }, rootAdmin))).toEqual([404, 'BOX_SCORE_GAME_NOT_FOUND']);

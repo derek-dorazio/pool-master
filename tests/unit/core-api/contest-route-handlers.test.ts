@@ -5,7 +5,7 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestStatus, ContestType, LeaguePlan, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, LeaguePlan, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestListResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
@@ -359,6 +359,25 @@ describe('contest create handler', () => {
     const reply = await callHandler(createOver(contestService(), management), stubRequest({ params: { id: 'league-1' }, body: { ...valid, templateId: undefined } }));
 
     expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_CONFIGURATION_REQUIRED' } } });
+    expect(management.createContest).not.toHaveBeenCalled();
+  });
+
+  it('refuses a create whose place points rise with 400 FST_ERR_VALIDATION, naming the places so the form shows it there, creating nothing', async () => {
+    const management = managementService();
+    const configuration = {
+      contestType: ContestType.TIERED,
+      picksPerTier: 1,
+      countedScores: 4,
+      maxEntriesPerSquad: null,
+      scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 3 }, { place: 2, points: 5 }], didNotFinishPoints: 0 } },
+    };
+
+    const reply = await callHandler(createOver(contestService(), management), stubRequest({ params: { id: 'league-1' }, body: { ...valid, configuration } }));
+
+    expect(reply).toMatchObject({
+      statusCode: 400,
+      body: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['configuration', 'scoring', 'settings', 'places'] }] } },
+    });
     expect(management.createContest).not.toHaveBeenCalled();
   });
 

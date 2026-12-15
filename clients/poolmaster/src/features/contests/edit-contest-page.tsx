@@ -49,6 +49,7 @@ import { membersWillSeeRules } from './members-will-see';
 import {
   EMPTY_SCORING_SETTINGS_VALUES,
   SCORING_SETTINGS_FORM_SHAPE,
+  scoringRefusal,
   scoringSettingsUiFor,
   type ScoringSettingsValues,
 } from './contest-scoring-settings';
@@ -192,7 +193,7 @@ function EditContestForm({
   const errorMessage = rulesError
     ?? form.formState.errors.contestName?.message
     ?? (saveMutation.isError
-      ? extractErrorMessage(saveMutation.error, {
+      ? scoringRefusal(saveMutation.error) ?? extractErrorMessage(saveMutation.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.editSaveFailed'),
       })

@@ -111,11 +111,11 @@ describe('SignUpForm', () => {
     }));
   });
 
-  it('fills the username from the email until the member types one of their own', () => {
+  it('fills the username from the email as typed until the member types one of their own', () => {
     renderForm();
 
     fireEvent.change(screen.getByTestId('sign-up-email'), { target: { value: 'Jordan@Example.com' } });
-    expect(screen.getByTestId('sign-up-username')).toHaveValue('jordan@example.com');
+    expect(screen.getByTestId('sign-up-username')).toHaveValue('Jordan@Example.com');
 
     fireEvent.change(screen.getByTestId('sign-up-username'), { target: { value: 'jrivers' } });
     fireEvent.change(screen.getByTestId('sign-up-email'), { target: { value: 'other@example.com' } });
@@ -187,7 +187,7 @@ describe('SignUpForm', () => {
       body: expect.not.objectContaining({ email: expect.anything() as unknown }) as unknown,
     }));
     expect(registerWithTeamOwnerInvitationMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ inviteCode: 'TEAM123', username: 'jrivers' }) as unknown,
+      body: expect.objectContaining({ inviteCode: 'TEAM123', username: 'JRivers' }) as unknown,
     }));
   });
 

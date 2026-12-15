@@ -24,7 +24,7 @@ import {
   SettingsGroupSchema,
   type SettingsGroup,
 } from '@poolmaster/shared/dto/settings.dto';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
   createTestUser,
@@ -239,7 +239,7 @@ describe('settings routes (contract verification)', () => {
     expect(savedGroup.updatedBy).toEqual({ id: rootAdmin.user.id, name: 'Sam Saver' });
     expect(savedGroup.value).toEqual({ ...before.value, allowedRecipients: ['first@example.test'] });
     expect(stale.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.safeParse(stale.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(stale.json()).success).toBe(true);
     expect(stale.json<{ error: { code: string } }>().error.code).toBe('SETTINGS_CONFLICT');
     expect(history.statusCode).toBe(200);
     expect(SettingsChangeListSchema.safeParse(history.json()).success).toBe(true);
@@ -320,7 +320,7 @@ describe('settings routes (contract verification)', () => {
     const unknown = await getApp().inject({ method: 'GET', url: '/api/v1/platform/settings/NOT_A_GROUP', headers: rootAdmin.headers });
 
     expect(invalid.statusCode).toBe(400);
-    expect(ErrorEnvelopeSchema.safeParse(invalid.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(invalid.json()).success).toBe(true);
     expect(unknown.statusCode).toBe(404);
     expect(unknown.json<{ error: { code: string } }>().error.code).toBe('SETTINGS_GROUP_NOT_FOUND');
     expect(await getPrisma().platformRuntimeConfig.count()).toBe(0);

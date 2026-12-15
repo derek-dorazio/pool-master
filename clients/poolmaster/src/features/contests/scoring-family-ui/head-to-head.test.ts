@@ -1,6 +1,6 @@
 import { sportPlay } from '@/test/sport-play';
 import { describe, expect, it } from 'vitest';
-import { ScoringFamily, Sport, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
+import { ScoringFamily, Sport } from '@poolmaster/shared/domain';
 import type {
   ContestEntryStandingDto,
   ContestLeaderboardResponse,
@@ -11,7 +11,7 @@ import { getLeaderboardUi } from './registry';
 import { formatKnockoutStatus, headToHeadUi } from './head-to-head';
 import type { LeaderboardContext } from './types';
 
-const basketball = sportLeagueDefinitionOf(Sport.BASKETBALL, sportPlay(Sport.BASKETBALL));
+const basketball = sportPlay(Sport.BASKETBALL);
 
 function team(overrides: Partial<SportEventParticipantDto> = {}): SportEventParticipantDto {
   return {

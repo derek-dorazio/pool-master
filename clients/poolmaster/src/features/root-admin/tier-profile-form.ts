@@ -1,3 +1,4 @@
+import { profileErrors, profileIdentityOf } from './profile-identity';
 import { zEqualGroupsLayout, zPlatformTierProfileWriteRequest, zTierRange } from '@poolmaster/contract/sdk/schemas';
 import { toNestErrors } from '@hookform/resolvers';
 import type { FieldError, Resolver } from 'react-hook-form';
@@ -58,7 +59,7 @@ export const NEW_TIER_PROFILE: TierProfileFormValues = {
 
 /** The request for the chosen layout: a cap only for a capped last tier, each range numbered by its place. */
 export function requestOf(values: TierProfileFormValues): PlatformTierProfileWriteRequest {
-  const identity = { code: values.code, name: values.name, description: values.description, sources: values.sources };
+  const identity = profileIdentityOf({ code: values.code, name: values.name, description: values.description, sources: values.sources });
   if (values.type === TierProfileType.RANGES) {
     return { ...identity, type: values.type, ranges: values.ranges.map((range, index) => ({ tierNumber: index + 1, fromValue: range.fromValue, toValue: range.toValue })) };
   }
@@ -79,7 +80,7 @@ export function requestOf(values: TierProfileFormValues): PlatformTierProfileWri
  * its most, ranges with no gap) is the server's call.
  */
 export const tierProfileResolver: Resolver<TierProfileFormValues> = async (values, _context, options) => {
-  const parsed = await zPlatformTierProfileWriteRequest.safeParseAsync(requestOf(values), { error: tierErrors });
+  const parsed = await zPlatformTierProfileWriteRequest.safeParseAsync(requestOf(values), { error: profileErrors(tierErrors) });
   if (parsed.success) return { values, errors: {} };
   const flat: Record<string, FieldError> = {};
   for (const issue of parsed.error.issues) {

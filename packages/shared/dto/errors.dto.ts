@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 
-export const ErrorEnvelopeSchema = z.object({
+const ErrorEnvelopeSchema = z.object({
   error: z.object({
     code: z.string().describe('Stable machine-readable error code.'),
     message: z.string().describe('Human-readable error summary safe to show to clients.'),

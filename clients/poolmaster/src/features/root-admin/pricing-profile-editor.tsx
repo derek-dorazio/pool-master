@@ -7,6 +7,7 @@ import { FormField, Input, useMutationActionWorkflow } from '@/features/shared/u
 import { numberFieldErrors } from '@/lib/number-field-errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { clearsSaveError } from './clears-save-error';
+import { profileErrors, profileIdentityOf } from './profile-identity';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
 
@@ -41,7 +42,7 @@ const NEW_PROFILE: PlatformPricingProfileWriteRequest = { code: '', name: '', de
 export function PlatformPricingProfileEditor(dialog: ProfileEditorProps<PlatformPricingProfileDto>) {
   const { onSaved } = dialog;
   const form = useForm<PlatformPricingProfileWriteRequest>({
-    resolver: zodResolver(zPlatformPricingProfileWriteRequest, { error: pricingErrors }),
+    resolver: async (values, context, options) => zodResolver(zPlatformPricingProfileWriteRequest, { error: profileErrors(pricingErrors) })(profileIdentityOf(values), context, options),
     defaultValues: NEW_PROFILE,
   });
   const save = useMutationActionWorkflow({

@@ -6,7 +6,8 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { SportEventResponseSchema, ErrorEnvelopeSchema, type SetSlotStatusResponse, type SlotStatusMoveConsequenceDto, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SportEventResponseSchema, type SetSlotStatusResponse, type SlotStatusMoveConsequenceDto, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { BackgroundJobType, CONTEST_GOES_LIVE_FROM, CONTEST_SETTLES_FROM, ContestStatus, ContestType, EmailTemplateKey, SeasonSlotStatus, SportEventStatus, type AdminSlotStatusTarget } from '@poolmaster/shared/domain';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
@@ -158,10 +159,10 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
 
     const noSlot = await get(movesUrl(season.event.id, randomUUID()), admin);
     expect(noSlot.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(noSlot.json()).error.code).toBe('SEASON_SLOT_NOT_FOUND');
+    expect(zErrorEnvelope.parse(noSlot.json()).error.code).toBe('SEASON_SLOT_NOT_FOUND');
     const noEvent = await get(movesUrl(randomUUID(), seasonSlotId), admin);
     expect(noEvent.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(noEvent.json()).error.code).toBe('EVENT_NOT_FOUND');
+    expect(zErrorEnvelope.parse(noEvent.json()).error.code).toBe('EVENT_NOT_FOUND');
   });
 
   it('GET a slot\'s status moves: the event, its slots with their Matches, and the counts of the contests a finish reaches, the same statements however many contests cover the slot', async () => {

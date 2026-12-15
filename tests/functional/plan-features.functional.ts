@@ -17,7 +17,8 @@ import {
 } from '@poolmaster/contract/sdk';
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
-import { ErrorEnvelopeSchema, SquadYearResponseSchema } from '@poolmaster/shared/dto';
+import { SquadYearResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -44,7 +45,7 @@ function outcome(result: { response?: Response; error: unknown }) {
   if (result.response?.status !== 403) {
     return { status: result.response?.status };
   }
-  const envelope = ErrorEnvelopeSchema.parse(result.error);
+  const envelope = zErrorEnvelope.parse(result.error);
   return { status: 403, code: envelope.error.code, feature: z.object({ feature: z.string() }).partial().safeParse(envelope.error.details).data?.feature };
 }
 

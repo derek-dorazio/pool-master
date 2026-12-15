@@ -72,7 +72,7 @@ export const CreateParticipantRequestSchema = z.object({
 }).describe('A new participant of a sport league.');
 export type CreateParticipantRequest = z.infer<typeof CreateParticipantRequestSchema>;
 
-export const UpdateParticipantRequestSchema = z.object({
+const UpdateParticipantRequestSchema = z.object({
   name: z.string().min(1).max(500).optional().describe('Primary participant display name.'),
   firstName: z.string().max(255).optional().describe('First name when the participant is a person.'),
   lastName: z.string().max(255).optional().describe('Last name when the participant is a person.'),

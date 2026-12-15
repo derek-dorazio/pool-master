@@ -3,7 +3,7 @@
  * real app: one signed-in user over a route's limit is refused while another user behind the same
  * address is still answered, and a public route counts per address.
  */
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { AccessRole, REQUEST_LIMITS } from '../../../packages/core-api/src/plugins/route-access';
 import { createTestUser, getApp, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -24,7 +24,7 @@ describe('Request limit', () => {
 
     const over = await read(heavy.headers);
     expect(over.statusCode).toBe(429);
-    expect(ErrorEnvelopeSchema.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect(zErrorEnvelope.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
     expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
 
     expect((await read(neighbour.headers)).statusCode).toBe(200);
@@ -41,7 +41,7 @@ describe('Request limit', () => {
 
     const over = await version('10.9.3.1');
     expect(over.statusCode).toBe(429);
-    expect(ErrorEnvelopeSchema.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect(zErrorEnvelope.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
 
     expect((await version('10.9.3.2')).statusCode).toBe(200);
   });

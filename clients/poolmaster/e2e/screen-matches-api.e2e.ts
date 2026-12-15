@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { ContestDtoSchema } from '@poolmaster/shared/dto';
+import { ContestStatus, ContestType } from '@poolmaster/contract';
 import type { ContestConfigTemplateDto, ContestManagementResponse, ContestResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
@@ -45,9 +45,9 @@ import { generatePassword } from './helpers/user-session';
  * statuses be checked. Not tagged `@smoke`: it writes data, which only the local stack should see.
  */
 
-const CONTEST_TYPES = ContestDtoSchema.shape.contestType.options;
+const CONTEST_TYPES = Object.values(ContestType);
 /** The statuses in the order a contest reaches them: Set up, Open, Live, Final. */
-const STATUSES = ContestDtoSchema.shape.status.options;
+const STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const;
 
 /** Far in the future, so nothing depends on the day the suite runs. */
 const KICKOFF = '2099-01-20T01:00:00.000Z';
