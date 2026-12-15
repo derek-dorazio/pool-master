@@ -1,5 +1,5 @@
 /** Sync finding mapper (#1999): the domain finding to its DTO, with the actions it offers now. */
-import { providerSyncFindingActions, type ProviderSyncFinding, formatPersonName } from '@poolmaster/shared/domain';
+import { providerSyncFindingActions, providerSyncFindingNeedsAction, type ProviderSyncFinding, formatPersonName } from '@poolmaster/shared/domain';
 import type { SlotNamePatternChoice } from '@poolmaster/shared/db';
 import type { ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
 
@@ -29,6 +29,7 @@ export function toProviderSyncFindingDto(finding: ProviderSyncFinding): Provider
     statusChangedBy: finding.statusChangedBy === null
       ? null
       : { id: finding.statusChangedBy.id, displayName: formatPersonName(finding.statusChangedBy) },
+    needsAction: providerSyncFindingNeedsAction(finding),
     actions: providerSyncFindingActions(finding),
   };
 }

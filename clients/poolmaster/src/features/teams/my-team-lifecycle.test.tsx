@@ -10,6 +10,8 @@ import type { SquadDto } from '@/lib/api';
 import { MyTeamLifecycleDialogs, MyTeamLifecycleNotices } from './my-team-lifecycle';
 import type { ActiveTeamDialog } from './my-team-shared';
 import { useMyTeamLifecycle } from './use-my-team-lifecycle';
+import { teamReads } from './use-league-squads-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 
 const inactivateLeagueSquadMock = vi.fn();
 const deleteLeagueSquadMock = vi.fn();
@@ -107,8 +109,8 @@ describe('Team lifecycle dialogs', () => {
         QueryKeys.leagues.detail('BIGDAWGS'),
         QueryKeys.leagues.list,
         QueryKeys.leagues.members('league-1'),
-        QueryKeys.leagueTeams.byLeague('league-1'),
-        QueryKeys.leagueTeamOwnerInvitations.byLeague('league-1'),
+        ...teamReads('league-1'),
+        ...teamOwnerInvitationReads('league-1'),
       ]),
     );
   });

@@ -5,7 +5,7 @@ import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createRaceResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -223,6 +223,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     await new SlotStatusService({
       now: () => new Date(),
       slots: new PrismaSlotStatusRepository(getAppPrisma()),
+      contests: new PrismaContestRepository(getAppPrisma()),
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       eventLifecycle: integrationEventLifecycle(),
       domainEvents: testDomainEvents(),

@@ -3,10 +3,20 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { bindApiMocks } from '@/test/msw-api';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
 import { ManageLandingRedirect, RootAdminManageLayout } from './root-admin-manage-layout';
 import { sportsQueryClient } from './sport-test-fixtures';
+
+const mocks = vi.hoisted(() => ({ countProviderSyncFindings: vi.fn() }));
+
+bindApiMocks(mocks);
+
+beforeEach(() => {
+  mocks.countProviderSyncFindings.mockReset();
+  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 3 } });
+});
 
 function LocationProbe() {
   return <div data-testid="location">{useLocation().pathname}</div>;
@@ -45,6 +55,7 @@ function renderManage(path: string) {
           <Route element={<ManageLandingRedirect />} path="legacy" />
           <Route element={<LocationProbe />} path="customers/leagues" />
           <Route element={<LocationProbe />} path="sports" />
+          <Route element={<LocationProbe />} path="findings" />
           <Route element={<div>Plans body</div>} path="plans" />
           <Route element={<div>Detail body</div>} path="content-configuration/:templateKey" />
           <Route element={<EntityHomeProbe />} path="content-configuration/:templateKey/home" />
@@ -61,16 +72,24 @@ function renderManage(path: string) {
 }
 
 describe('RootAdminManageLayout', () => {
-  it('opens the Sports page when a root admin goes to /manage itself', () => {
+  it('opens Findings when a root admin goes to /manage itself', () => {
     renderManage('/manage');
 
-    expect(screen.getByTestId('location')).toHaveTextContent('/manage/sports');
+    expect(screen.getByTestId('location')).toHaveTextContent('/manage/findings');
   });
 
-  it('sends an old Manage link to the Sports page', () => {
+  it('sends an old Manage link to Findings', () => {
     renderManage('/manage/legacy');
 
-    expect(screen.getByTestId('location')).toHaveTextContent('/manage/sports');
+    expect(screen.getByTestId('location')).toHaveTextContent('/manage/findings');
+  });
+
+  it('shows the API\'s count of findings that need an action on the Findings menu item, lit on Findings', async () => {
+    renderManage('/manage/findings');
+
+    const findings = screen.getByTestId('root-admin-manage-menu-findings');
+    expect(findings).toHaveAttribute('aria-current', 'page');
+    expect(await within(findings).findByText('3')).toBeInTheDocument();
   });
 
   it('shows Manage on the tools frame: a band with the way out, then the menu Sports to Pricing as top tabs, marking the open one', () => {
@@ -82,6 +101,7 @@ describe('RootAdminManageLayout', () => {
     const tabs = screen.getByRole('navigation', { name: 'Manage' });
     expect(within(tabs).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Sports',
+      'Findings',
       'Activity',
       'Notifications',
       'Providers',

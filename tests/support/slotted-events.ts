@@ -10,11 +10,11 @@
 import type { PrismaClient, SportEvent as SportEventRow, SportEventRound } from '@prisma/client';
 import { createSportEventRow } from './sport-event-rows';
 import { eventDatesFromSlots, SportEventStatus, type CompetitionFormat } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { dailyRoundSchedule, roundsInSlots } from '../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { EventEdition } from './event-edition';
 import { refreshEventLockRows } from './lock-rows';
 import { testSlotIdIn } from './test-slots';
+import { adaptersOver } from './adapters-over';
 
 /** One Season slot an event plays: its dates, which are the event's. */
 export interface EventSlotDates {
@@ -69,7 +69,7 @@ export async function createEventOnSlots(
   });
   const dates = eventDatesFromSlots(slots);
   if (dates === null) throw new Error(`Season slots ${input.seasonSlotIds.join(', ')} have no start to date an event by.`);
-  const events = new PrismaSportEventRepository(prisma);
+  const events = adaptersOver(prisma).sportEvents;
   const event = await createSportEventRow(events, {
     name: input.name,
     venue: input.venue,
@@ -97,15 +97,15 @@ export async function createEventOnSlots(
 export async function createEventRounds(prisma: PrismaClient, sportEventId: string, rounds: number): Promise<SportEventRound[]> {
   if (rounds === 0) return [];
   const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { startDate: true } });
-  const slots = (await new PrismaSportEventRepository(prisma).findSlots([sportEventId])).get(sportEventId) ?? [];
+  const slots = (await adaptersOver(prisma).sportEvents.findSlots([sportEventId])).get(sportEventId) ?? [];
   const schedule = roundsInSlots(dailyRoundSchedule(slots.length > 1 ? slots.length : rounds, event.startDate), slots);
-  await new PrismaSportEventRoundRepository(prisma).createMany(schedule.map((round) => ({ sportEventId, ...round })));
+  await adaptersOver(prisma).sportEventRounds.createMany(schedule.map((round) => ({ sportEventId, ...round })));
   return prisma.sportEventRound.findMany({ where: { sportEventId }, orderBy: { roundNumber: 'asc' } });
 }
 
 /** Moves the event's rounds to the dates given, round 1 first, as a root admin's reschedule does. */
 export async function rescheduleEventRounds(prisma: PrismaClient, sportEventId: string, scheduledDates: readonly Date[]): Promise<void> {
-  await new PrismaSportEventRoundRepository(prisma).reschedule(
+  await adaptersOver(prisma).sportEventRounds.reschedule(
     sportEventId,
     scheduledDates.map((scheduledDate, index) => ({ roundNumber: index + 1, scheduledDate })),
   );

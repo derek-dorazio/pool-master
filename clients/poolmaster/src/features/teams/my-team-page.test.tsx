@@ -22,7 +22,7 @@ import { getTeamIconOption } from './team-icon-catalog';
 import { buildContest, buildContestEntry, buildContestSportEvent } from '@/features/contests/test/contest-admin-fixtures';
 import { buildContestResult, buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYear, buildChampionshipCalendar, buildRecurringSportLeagues } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import type { LeagueDto, SquadDto } from '@/lib/api';
+import { getLeagueSquadQueryKey, type LeagueDto, type SquadDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
 import { MemberRouteGuard } from '@/routes/route-guards';
 import { MyTeamEditPage } from './my-team-edit-page';
@@ -1122,7 +1122,7 @@ describe('My team › Edit team', () => {
       buildLeagueSquad({ name: 'Renamed elsewhere' }),
       rivalTeam,
     ]));
-    await queryClient.refetchQueries({ queryKey: QueryKeys.leagueTeams.detail('league-1', 'team-1') });
+    await queryClient.refetchQueries({ queryKey: getLeagueSquadQueryKey({ path: { id: 'league-1', squadId: 'team-1' } }) });
 
     await waitFor(() => expect(getLeagueSquadMock).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId('edit-team-name')).toHaveValue('My draft name');

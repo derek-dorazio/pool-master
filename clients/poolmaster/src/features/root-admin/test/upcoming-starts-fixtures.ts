@@ -1,6 +1,6 @@
 import type { UpcomingStartGame, UpcomingStartSlot } from '../upcoming-starts-rows';
 
-/** An Upcoming starts slot line as the API answers it: an NFL week starting in two hours, covered, with nothing to do. */
+/** A Starting soon slot line as the API answers it: an NFL week starting in two hours, covered, with nothing to do. */
 export function upcomingSlot(overrides: Partial<UpcomingStartSlot> = {}): UpcomingStartSlot {
   return {
     seasonSlotId: 'slot-1',
