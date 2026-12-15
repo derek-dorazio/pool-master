@@ -23,7 +23,7 @@ import type { IngestionService } from './ingestion-service';
 import {
   ProviderSyncRunNotFoundError,
 } from './ingestion-service';
-import { sendError } from '../../core/error-handler';
+import { issueDetails, sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import {
   toProviderLeagueDto,
@@ -93,7 +93,8 @@ export function createIngestionHandlers(
     if (header.success) requireCurrentShapeVersion(header.data);
     const parsed = ProviderDocumentSchema.safeParse(request.body);
     if (!parsed.success) {
-      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '));
+      // The issues ride as details, so the load screen lists where each problem is in the document.
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '), issueDetails(parsed.error));
     }
     const loaded = await providerDocuments.load(parsed.data, requireAuthUser(request).userId);
     const response: ProviderDocumentLoadResponse = loaded;

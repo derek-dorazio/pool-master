@@ -14,7 +14,9 @@ import type {
   SportLeagueConferenceDto,
   SportLeaguePositionDto,
   SportLeagueSyncDto,
+  SportLeagueSyncListResponse,
 } from '@/lib/api';
+import { Toaster } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS } from '@/test/rules-bounds';
 import { LeagueActivityTab } from './league-activity-tab';
@@ -43,6 +45,8 @@ const {
   listSportLeaguesMock,
   listSportLeagueSyncsMock,
   mockLogger,
+  updateProviderLeagueMock,
+  writeSportLeagueProviderIdentityMappingsMock,
   syncLeagueEventsMock,
   updateContestConfigTemplateMock,
   updateParticipantMock,
@@ -64,6 +68,8 @@ const {
     listSportLeaguesMock: vi.fn(),
     listSportLeagueSyncsMock: vi.fn(),
     mockLogger: logger,
+    updateProviderLeagueMock: vi.fn(),
+    writeSportLeagueProviderIdentityMappingsMock: vi.fn(),
     syncLeagueEventsMock: vi.fn(),
     updateContestConfigTemplateMock: vi.fn(),
     updateParticipantMock: vi.fn(),
@@ -87,6 +93,8 @@ bindApiMocks({
   syncLeagueEvents: syncLeagueEventsMock,
   updateContestConfigTemplate: updateContestConfigTemplateMock,
   updateParticipant: updateParticipantMock,
+  updateProviderLeague: updateProviderLeagueMock,
+  writeSportLeagueProviderIdentityMappings: writeSportLeagueProviderIdentityMappingsMock,
 });
 
 vi.mock('@/lib/logger', () => ({
@@ -296,11 +304,29 @@ const CONFERENCES: SportLeagueConferenceDto[] = [
   { id: '00000000-0000-4000-8000-00000000c002', code: 'NFC', name: 'National Football Conference', description: 'One of the NFL\'s two conferences.', displayOrder: 2, providerCodes: [], divisions: [] },
 ];
 
-function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS) {
+const SYNCED: SportLeagueSyncListResponse = {
+  provider: { providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', loadExpectations: [], offersIdentityMappings: false },
+  syncs: [sync('EVENTS'), sync('FIELD'), sync('SCORES')],
+};
+const OFF_ROW = { health: 'OFF', offReason: 'NO_PROVIDER', providerName: null, action: null } as const;
+const NOT_SYNCED: SportLeagueSyncListResponse = {
+  provider: null,
+  syncs: [{ ...sync('EVENTS'), ...OFF_ROW }, { ...sync('FIELD'), ...OFF_ROW }, { ...sync('SCORES'), ...OFF_ROW }],
+};
+const LOADED: SportLeagueSyncListResponse = {
+  provider: { providerId: 'provider-2', providerLeagueId: 'provider-league-2', name: 'Poolmaster', loadExpectations: [{ syncKind: 'EVENTS', expectedGapMinutes: 30 }, { syncKind: 'ROSTER', expectedGapMinutes: 1440 }], offersIdentityMappings: true },
+  syncs: [
+    { ...sync('EVENTS'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT', expectedGapMinutes: 30 },
+    { ...sync('FIELD'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT' },
+    { ...sync('SCORES'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT' },
+  ],
+};
+
+function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED) {
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [NBA, SUMMER] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: OVERVIEWS } });
   listProvidersMock.mockResolvedValue({ data: { providers: [{ providerId: 'balldontlie', providerName: 'BALLDONTLIE' }] } });
-  listSportLeagueSyncsMock.mockResolvedValue({ data: { provider: { providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', offersIdentityMappings: false }, syncs: [sync('EVENTS'), sync('FIELD'), sync('SCORES')] } });
+  listSportLeagueSyncsMock.mockResolvedValue({ data: syncs });
   listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons } });
   const queryClient = sportsQueryClient();
   return render(
@@ -318,6 +344,7 @@ function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASON
           <Route element={<LocationProbe />} path="/manage/sports/:sport/events/:eventId" />
         </Routes>
       </MemoryRouter>
+      <Toaster />
     </QueryClientProvider>,
   );
 }
@@ -369,9 +396,9 @@ describe('League page', () => {
     expect(screen.queryByTestId('root-admin-league-slot-dates-notice')).not.toBeInTheDocument();
   });
 
-  it('shows the same tabs on a league no provider syncs, with no Tools tab, and offers no Sync now there', async () => {
+  it('shows the same tabs on a league no provider syncs, with no Tools tab, and offers no action on a row the API sends none for', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
-    renderLeaguePage('/manage/sports/basketball/leagues/summer/events');
+    renderLeaguePage('/manage/sports/basketball/leagues/summer/events', SEASONS, NOT_SYNCED);
 
     await screen.findByTestId('root-admin-league-sync-EVENTS');
     expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
@@ -390,6 +417,86 @@ describe('League page', () => {
 
     await userEvent.click(screen.getByTestId('root-admin-league-sync-now'));
     await waitFor(() => expect(syncLeagueEventsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } })));
+  });
+
+  it('offers Load a document on every row of a league whose provider takes documents, leading to the load screen for that sync', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, LOADED);
+
+    const row = await screen.findByTestId('root-admin-league-sync-EVENTS');
+    expect(row).toHaveTextContent('Poolmaster');
+    expect(row).toHaveTextContent('Runs when a document is loaded');
+    expect(row).toHaveTextContent('Expected every 30 min while an event is in play');
+    expect(screen.queryByTestId('root-admin-league-sync-now')).not.toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-league-load-document-SCORES')).toHaveAttribute(
+      'href',
+      '/manage/providers/load-document?sportLeagueId=nba&kind=SCORES',
+    );
+  });
+
+  it('opens a row of a provider that takes documents: saving its expected gap sends the provider league\'s whole set with that kind changed', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    updateProviderLeagueMock.mockResolvedValue({ data: { league: {} } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, LOADED);
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-EVENTS'));
+    const dialog = await screen.findByTestId('root-admin-league-sync-dialog');
+    expect(dialog).toHaveTextContent('Poolmaster');
+    const input = within(dialog).getByTestId('root-admin-league-sync-dialog-gap-input');
+    expect(input).toHaveValue('30');
+    expect(within(dialog).getByTestId('root-admin-league-sync-dialog-gap-save')).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, '45');
+    await userEvent.click(within(dialog).getByTestId('root-admin-league-sync-dialog-gap-save'));
+
+    await waitFor(() => expect(updateProviderLeagueMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { providerId: 'provider-2', providerLeagueId: 'provider-league-2' },
+      body: { loadExpectations: [{ syncKind: 'ROSTER', expectedGapMinutes: 1440 }, { syncKind: 'EVENTS', expectedGapMinutes: 45 }] },
+    })));
+    expect(within(dialog).getByTestId('root-admin-league-sync-dialog-documents-load')).toHaveAttribute('href', '/manage/providers/load-document?sportLeagueId=nba&kind=EVENTS');
+  });
+
+  it('removes a kind\'s expected gap from the set when its field is emptied, and holds Save on a value that is not a whole number', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    updateProviderLeagueMock.mockResolvedValue({ data: { league: {} } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, LOADED);
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-EVENTS'));
+    const input = await screen.findByTestId('root-admin-league-sync-dialog-gap-input');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'soon');
+    expect(screen.getByTestId('root-admin-league-sync-dialog-gap-save')).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.click(screen.getByTestId('root-admin-league-sync-dialog-gap-save'));
+
+    await waitFor(() => expect(updateProviderLeagueMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: { loadExpectations: [{ syncKind: 'ROSTER', expectedGapMinutes: 1440 }] },
+    })));
+  });
+
+  it('adds the missing identity mappings from the row dialog where the API offers them, and says how many of each were added', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    writeSportLeagueProviderIdentityMappingsMock.mockResolvedValue({ data: { added: { slots: 3, positions: 0, conferences: 2, divisions: 0, seedGroups: 0 } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, LOADED);
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-FIELD'));
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-dialog-mappings-write'));
+
+    await waitFor(() => expect(writeSportLeagueProviderIdentityMappingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } })));
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Added 3 slot, 0 position, 2 conference, 0 division and 0 seed group mappings');
+  });
+
+  it('opens a row of a called provider with its facts only: no expected gap, no documents and no mappings', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-EVENTS'));
+    const dialog = await screen.findByTestId('root-admin-league-sync-dialog');
+    expect(dialog).toHaveTextContent('BALLDONTLIE');
+    expect(dialog).toHaveTextContent('Never run');
+    expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-gap')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-documents')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-mappings')).not.toBeInTheDocument();
   });
 
   it('opens the Events grid on the current season, with every column and a link to make a test event in the league, and a row leads to its event page', async () => {

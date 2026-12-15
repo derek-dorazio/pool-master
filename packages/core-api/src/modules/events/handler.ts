@@ -12,7 +12,6 @@ import type {
   ReplaceSportEventTiersRequest,
   SportEventListQuery,
   SportEventListResponse,
-  SyncableEventListQuery,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
   SportEventResponse,
@@ -179,14 +178,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         action: 'events.route.list.success',
         data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length },
       }, 'Listed sport events');
-      return { events };
-    },
-
-    /** A root admin's Run event sync (#3136): one Season's events that can run the chosen sync now. */
-    listSyncableEvents: async (request: FastifyRequest<{ Querystring: SyncableEventListQuery }>): Promise<SportEventListResponse> => {
-      const { sportLeagueSeasonId, kind } = request.query;
-      const asOf = now();
-      const events = (await sportEvents.listSyncableEvents(sportLeagueSeasonId, kind)).map((summary) => mapSportEventToDto(summary, asOf));
       return { events };
     },
 

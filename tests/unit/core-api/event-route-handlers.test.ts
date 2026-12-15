@@ -250,15 +250,6 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
   });
 
-  it('lists the Season\'s events the service says can run the chosen sync, as the page asked', async () => {
-    const { services, handlers } = fakes();
-
-    const reply = await callHandler(handlers.listSyncableEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026', kind: 'SCORES' }, authUser: admin }));
-
-    expect(services.sportEvents.listSyncableEvents).toHaveBeenCalledWith('season-2026', 'SCORES');
-    expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
-  });
-
   it('lets a member list a sport\'s events open for contests, or one Season\'s, without counts', async () => {
     const { services, handlers } = fakes();
 

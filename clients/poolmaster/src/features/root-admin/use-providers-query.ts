@@ -2,15 +2,19 @@ import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   listProvidersOptions,
   listProvidersQueryKey,
+  listSportLeagueSyncsQueryKey,
   listSyncableProviderLeaguesQueryKey,
   type ListProvidersResponse,
   type ProviderSettingRangesDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 
-/** The provider list and each sport league's syncable provider leagues: what a provider save makes stale. */
+/**
+ * The provider list, each sport league's syncable provider leagues and every league's Syncs rows
+ * (which show the provider's name and its expected gaps): what a provider save makes stale.
+ */
 export function providerReads(): QueryKey[] {
-  return [listProvidersQueryKey(), readsOf(listSyncableProviderLeaguesQueryKey)];
+  return [listProvidersQueryKey(), readsOf(listSyncableProviderLeaguesQueryKey), readsOf(listSportLeagueSyncsQueryKey)];
 }
 
 /** The data providers, the handful the sync pages and an event's score source choose from. */

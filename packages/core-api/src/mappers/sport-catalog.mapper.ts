@@ -155,7 +155,13 @@ export function mapSportLeagueSyncsToResponse({ provider, syncs }: SportLeagueSy
   return {
     provider: provider === null
       ? null
-      : { providerId: provider.providerId, providerLeagueId: provider.providerLeagueId, name: provider.name, offersIdentityMappings: provider.namesOurKeys },
+      : {
+        providerId: provider.providerId,
+        providerLeagueId: provider.providerLeagueId,
+        name: provider.name,
+        loadExpectations: provider.loadExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
+        offersIdentityMappings: provider.namesOurKeys,
+      },
     syncs: syncs.map(mapSportLeagueSyncToDto),
   };
 }

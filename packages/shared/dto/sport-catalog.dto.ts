@@ -49,6 +49,7 @@ import {
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
+import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
@@ -282,6 +283,7 @@ const SportLeagueSyncProviderDtoSchema = z.object({
   providerId: z.uuid().describe('The Provider row, as the provider settings routes take it.'),
   providerLeagueId: z.uuid().describe('The provider league, as `updateProviderLeague` takes it (its `loadExpectations` are the rows\' expected gaps).'),
   name: z.string().describe('The provider\'s name.'),
+  loadExpectations: z.array(ProviderLoadExpectationDtoSchema).describe('Every expected gap the provider league has, the whole set `updateProviderLeague` replaces: a save of one kind\'s gap sends these with that kind changed.'),
   offersIdentityMappings: z.boolean().describe('Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider\'s documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing.'),
 }).describe('The provider league that syncs a sport league.');
 
