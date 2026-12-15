@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { updateContest } from './prisma-contest-repository';
@@ -31,11 +31,12 @@ import {
   toContestRules,
   type RulesConfigurationRow,
 } from './contest-rules-rows';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaContestConfigurationRepository
   implements ContestConfigurationRepository
 {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByContest(contestId: string): Promise<ContestConfiguration | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestConfiguration}${contestId}`, async () => {
@@ -84,7 +85,7 @@ export class PrismaContestConfigurationRepository
 export class PrismaContestConfigTemplateRepository
   implements ContestConfigTemplateRepository
 {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findById(id: string): Promise<ContestConfigTemplate | null> {
     const row = await this.prisma.contestConfigTemplate.findUnique({

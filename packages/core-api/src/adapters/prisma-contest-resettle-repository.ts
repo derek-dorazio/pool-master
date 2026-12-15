@@ -4,14 +4,14 @@
  * follow-up jobs.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { updateContest } from './prisma-contest-repository';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findCandidates(seasonSlotId: string, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
     // The slot's Season first, so the contests' slot rows are found by their (Season, slot) index.

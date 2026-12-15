@@ -80,8 +80,8 @@ export function matchRecords(sites, records, { field = 'directLocations' } = {})
 
 /**
  * Sorts the recorded locations that match no query call by what their source line holds:
- * - `raw`: a `$queryRaw` / `$executeRaw` call. Raw SQL is outside this gate; `poolmaster/no-raw-sql` and its
- *   allow marker govern it.
+ * - `raw`: a `$queryRaw` / `$executeRaw` call. Raw SQL is outside this gate: only the lock code holds a client
+ *   that has it (`rules/service-rules.md` §5 *Prisma and Persistence*).
  * - `missed`: a line that reads like a model query call the inventory did not find (a receiver it could not
  *   type). The gate fails on these, since such a call is never checked.
  * - `caller`: a line with no query on it (a wrapper such as the request read memo, or a frame Prisma's stack

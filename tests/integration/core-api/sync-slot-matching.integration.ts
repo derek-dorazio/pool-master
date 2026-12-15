@@ -43,6 +43,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
+import { rowLocksOver } from '../../support/lock-code';
 
 // The events sync matching a provider's games to Season slots by the code the provider names their
 // place by (league model slice 8, #2005), against real Postgres. The provider's slate is the one
@@ -119,7 +120,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   return new LeagueEventsSync({
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [] } : slate,
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => [] },

@@ -3,12 +3,12 @@
  * cups switches, and the setup guide step they complete.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { LeagueFeatureSwitches, LeagueFeatureSwitchRepository } from '@poolmaster/shared/db';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaLeagueFeatureSwitchRepository implements LeagueFeatureSwitchRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   /** Two writes in one transaction: both switches, then the guide step's time while it is unset. */
   async save(leagueId: string, switches: LeagueFeatureSwitches, chosenAt: Date): Promise<void> {

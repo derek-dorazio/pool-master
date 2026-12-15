@@ -21,6 +21,7 @@ import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { moveEventStart } from '../../support/clock-passes';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -91,7 +92,7 @@ async function seasonLongEvent(firstDaysAgo: number, secondInDays: number) {
 }
 
 function retention() {
-  return new AbandonedDraftRetention(new PrismaContestRepository(getAppPrisma()), fakeLogger());
+  return new AbandonedDraftRetention(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), fakeLogger());
 }
 
 async function remainingContestIds(): Promise<string[]> {
@@ -253,7 +254,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     for (let index = 0; index < 5; index += 1) {
       await seedContest(leagues[index % 2].id, ContestStatus.DRAFT, [event.id]);
     }
-    const contests = new PrismaContestRepository(getAppPrisma());
+    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const cutoff = new Date(Date.now() - 90 * DAY);
 
     const first = await contests.deleteAbandonedDraftsBatch(cutoff, 2);

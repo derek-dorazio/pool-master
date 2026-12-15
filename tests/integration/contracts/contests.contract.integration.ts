@@ -14,6 +14,7 @@ import { dateSyncedSlot, linkTestSlot } from '../../support/test-slots';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 interface EventSeed {
   startDate: Date;
@@ -56,7 +57,7 @@ async function postgresWorld(): Promise<ContestsWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
   return {
-    contests: new PrismaContestRepository(app),
+    contests: new PrismaContestRepository(app, rowLocksOver(app)),
     configurations: new PrismaContestConfigurationRepository(app),
     events: new PrismaSportEventRepository(app),
     league: async () => (await seedLeague()).leagueId,

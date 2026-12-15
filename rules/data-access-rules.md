@@ -43,7 +43,7 @@ whose file, `§` number or section name does not resolve. It lists the pending r
 | A list GET's statement count does not grow with its rows | `rules/testing-rules.md` §9B *Query Scaling Tests* | `npm run rules:check:query-scaling` |
 | No query per loop row where one batched read would do | `rules/review-triggers.md` §5 *Reviewing for performance cost* | `poolmaster/no-query-in-loop` |
 | An index serves every read and every foreign key | `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys* | `tests/integration/index-check.ts` |
-| No raw SQL outside the lock code, and no new marker | `rules/service-rules.md` §5 *Prisma and Persistence* | `poolmaster/no-raw-sql` |
+| No raw SQL outside the lock code | `rules/service-rules.md` §5 *Prisma and Persistence* | The adapter's client type (`RepositoryClient`): a raw statement in an adapter does not compile; `tests/unit/core-api/repository-client.test.ts` |
 
 ### Writes
 

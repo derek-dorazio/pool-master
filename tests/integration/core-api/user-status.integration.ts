@@ -21,6 +21,7 @@ import {
 import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import { type UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { emailServiceInto } from '../../support/email-service';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -126,7 +127,7 @@ describe('what a member may do with their own status', () => {
  * committed: the member's request read the account, then another request changed it.
  */
 function serviceReadingBefore(heldUserId: string, meanwhile: () => Promise<unknown>): UserService {
-  const users = new PrismaUserRepository(getAppPrisma());
+  const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const findById = users.findById.bind(users);
   let held = false;
   users.findById = async (id) => {

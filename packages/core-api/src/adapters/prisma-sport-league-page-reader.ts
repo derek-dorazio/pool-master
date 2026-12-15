@@ -4,7 +4,7 @@
  * participants and slots it has.
  */
 import { testSlotName } from '@poolmaster/shared/display-strings';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { FIELD_ROWS } from './field-rows';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
@@ -33,6 +33,7 @@ import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, s
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { RepositoryClient } from '../core/repository-client';
 
 const RUN_SELECT = { id: true, kind: true, status: true, createdAt: true, startedAt: true, outcomeCode: true, errorMessage: true, changedCount: true } as const;
 const SLOT_SELECT = {
@@ -56,7 +57,7 @@ const EVENT_SELECT = {
 } as const;
 
 export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async readSyncFacts(sportLeagueId: string): Promise<SportLeagueSyncFacts | null> {
     const league = await this.league(sportLeagueId);

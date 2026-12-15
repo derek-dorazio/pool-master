@@ -4,7 +4,7 @@
  * Seasons are added by migration, so nothing here creates one; a labelled test slot is added here
  * (#2004).
  */
-import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
+import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType } from '@prisma/client';
 import { notLockedWhere } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
@@ -45,6 +45,7 @@ import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { ensureChampionshipYear } from './prisma-championship-year-repository';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 const SEASON_SELECT = { id: true, sportLeagueId: true, name: true, championshipYear: true, startsAt: true, endsAt: true } as const;
 const SLOT_WITH_EVENT_SELECT = {
@@ -78,7 +79,7 @@ const DATED_GAME_WHERE = {
 const CONFIRM_WINDOW: SlotWindowStatusMove<typeof SlotWindowStatus.CONFIRMED> = { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED };
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null> {
     const season = await this.prisma.sportLeagueSeason.findUnique({
@@ -816,7 +817,7 @@ function seasonSlotFromDefinition(
  * slots: one read of the definitions' seats, one write.
  */
 async function copyBracketSeats(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   sportLeagueId: string,
   sportLeagueSeasonId: string,
   seasonSlots: ReadonlyArray<{ id: string; sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string; isTestData: boolean }>,
@@ -853,7 +854,7 @@ async function copyBracketSeats(
  * made first; a link already copied is skipped by its source key.
  */
 async function copyPlayInLinks(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   seasonSlots: ReadonlyArray<{ sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string }>,
 ): Promise<void> {
   const definitionSlotIds = [...new Set(seasonSlots.map((slot) => slot.sportLeagueCompetitionSlotId))];

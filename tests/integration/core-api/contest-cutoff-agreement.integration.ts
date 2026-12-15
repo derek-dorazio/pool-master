@@ -16,6 +16,7 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot } from '../../support/test-slots';
 import { refreshEventLockRows } from '../../support/lock-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -82,7 +83,7 @@ async function draftCovering(draft: DraftCase): Promise<{ contestId: string; lea
 describe('the computed cutoff and the never-opening draft SQL agree (#2015)', () => {
   it.each(CASES.map((draft) => [draft.name, draft] as const))('agree for a draft covering %s, past its cutoff only once its slot\'s lock has passed', async (_name, draft) => {
     const { contestId, leagueId } = await draftCovering(draft);
-    const contest = await new PrismaContestRepository(getAppPrisma()).findById(contestId);
+    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contestId);
     if (contest === null) throw new Error('The draft was not read back.');
     const [sportEventId] = contest.sportEventIds;
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(sportEventId);

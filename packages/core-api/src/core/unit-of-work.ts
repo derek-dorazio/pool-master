@@ -65,7 +65,7 @@ const WRITE_METHODS = new Set([
   'delete', 'deleteMany',
 ]);
 
-/** Raw statements that write. `$queryRaw` only reads in this codebase (`poolmaster/no-raw-sql`). */
+/** Raw statements that write. `$queryRaw` only reads in this codebase: the row locks and due-row claims (`adapters/row-locks.ts`, `adapters/due-row-claims.ts`). */
 const RAW_WRITES = new Set(['$executeRaw', '$executeRawUnsafe']);
 
 /** How long one unit of work may hold its transaction open, and wait for a connection to start one. */
@@ -177,15 +177,14 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
   open.savepointsOpen += 1;
   try {
     // Transaction control, like BEGIN and COMMIT, is not one of the request's queries (its budget).
-    // poolmaster-allow-raw-sql: a savepoint, which Prisma's interactive transactions cannot open
+    // A savepoint, which Prisma's interactive transactions cannot open: one of the few raw statements (`repository-client.ts`).
     await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
     try {
       const result = await savepointDepth.run(depth + 1, work);
-      // poolmaster-allow-raw-sql: releases the savepoint above
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
       return result;
     } catch (error) {
-      // poolmaster-allow-raw-sql: undoes only the failed write, keeping the transaction usable
+      // Undoes only the failed write, keeping the transaction usable.
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
       throw error;
     }

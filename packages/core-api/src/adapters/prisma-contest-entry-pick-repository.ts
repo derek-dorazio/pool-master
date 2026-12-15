@@ -3,19 +3,19 @@
  * purpose: `ContestEntryPickService` is the single insert path (plans/117 §7.1).
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type {
   ContestEntryEventPick,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
 } from '@poolmaster/shared/db';
 import { mapContestEntryPickRowToDomain } from '../mappers/contest-entry-picks.mapper';
+import type { RepositoryClient } from '../core/repository-client';
 
 // A draw's picks in deal order; a member's (no sequence, #2630) by when they were made.
 const PICK_ORDER = [{ pickSequence: { sort: 'asc' as const, nulls: 'last' as const } }, { pickedAt: 'asc' as const }, { id: 'asc' as const }];
 
 export class PrismaContestEntryPickRepository implements ContestEntryPickRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryEventPick[]> {
     if (entryIds.length === 0 || sportEventIds.length === 0) return [];

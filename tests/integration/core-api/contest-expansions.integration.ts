@@ -7,7 +7,6 @@ import { randomUUID } from 'node:crypto';
 import { LeaguePaymentKind } from '@poolmaster/shared/domain';
 import type { ContestExpansionWrite } from '@poolmaster/shared/db';
 import { PrismaContestExpansionRepository } from '../../../packages/core-api/src/adapters';
-import { lockContestRowsAtOnce } from '../../../packages/core-api/src/adapters/contest-row-lock';
 import {
   cleanupTestData,
   createTestUser,
@@ -17,6 +16,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { anySeason } from '../../support/contest-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -138,7 +138,7 @@ describe('contest_expansions and league_payments', () => {
 });
 
 describe('PrismaContestExpansionRepository (#987)', () => {
-  const repo = () => new PrismaContestExpansionRepository(getAppPrisma());
+  const repo = () => new PrismaContestExpansionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const write = (leagueId: string, contestId: string, payerId: string, entriesPerContest: number, amountCents = 0): ContestExpansionWrite => ({
     contestId,
     leagueId,
@@ -208,12 +208,12 @@ describe('PrismaContestExpansionRepository (#987)', () => {
   });
 });
 
-describe('lockContestRowsAtOnce (#1195)', () => {
+describe('RowLocks.contestsAtOnce (#1195)', () => {
   it('holds every named contest\'s row lock until the transaction ends, so another writer cannot take one meanwhile', async () => {
     const { contest } = await createLeagueAndContest();
 
-    await getAppPrisma().$transaction(async (tx) => {
-      await lockContestRowsAtOnce(tx, [contest.id]);
+    await getAppPrisma().$transaction(async () => {
+      await rowLocksOver(getAppPrisma()).contestsAtOnce([contest.id]);
       await expect(getPrisma().$queryRaw`SELECT id FROM "contests" WHERE id = ${contest.id}::uuid FOR UPDATE NOWAIT`)
         .rejects.toThrow(/could not obtain lock/);
     });
@@ -223,8 +223,8 @@ describe('lockContestRowsAtOnce (#1195)', () => {
   it('locks nothing for an empty batch, leaving every contest free to write', async () => {
     const { contest } = await createLeagueAndContest();
 
-    await getAppPrisma().$transaction(async (tx) => {
-      await lockContestRowsAtOnce(tx, []);
+    await getAppPrisma().$transaction(async () => {
+      await rowLocksOver(getAppPrisma()).contestsAtOnce([]);
       await expect(getPrisma().$queryRaw`SELECT id FROM "contests" WHERE id = ${contest.id}::uuid FOR UPDATE NOWAIT`).resolves.toHaveLength(1);
     });
   });

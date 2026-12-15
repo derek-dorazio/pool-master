@@ -20,6 +20,7 @@ import { runWithReadMemo } from '../../../packages/core-api/src/core/request-rea
 import { asWriteRoute, asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -29,10 +30,10 @@ afterAll(async () => {
 
 function leagueService(): LeagueService {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
-    leagues: new PrismaLeagueRepository(getAppPrisma()),
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache),
-    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache),
-    users: new PrismaUserRepository(getAppPrisma()),
+    leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+    users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
     cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),

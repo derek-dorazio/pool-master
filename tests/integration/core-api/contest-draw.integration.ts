@@ -47,6 +47,7 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -169,7 +170,7 @@ describe('ContestEntryPickService.recordDraw', () => {
     const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
-    const contest = await new PrismaContestRepository(getAppPrisma()).findById(fixture.contestId);
+    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(fixture.contestId);
     expect(contest?.drawnAt).toEqual(stored.drawnAt);
   });
 
@@ -231,7 +232,7 @@ describe('ContestEntryPickService.recordDraw', () => {
   it('reads a contest that has not been drawn with no draw time', async () => {
     const fixture = await seedRandomDrawContest();
 
-    const contest = await new PrismaContestRepository(getAppPrisma()).findById(fixture.contestId);
+    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(fixture.contestId);
 
     expect(contest?.drawnAt).toBeUndefined();
   });
@@ -299,7 +300,7 @@ describe('a draw racing an entry write', () => {
       data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
     }));
     const holderPid = await holder.ready;
-    const created = new PrismaContestEntryRepository(getAppPrisma()).create({
+    const created = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({
       contestId: fixture.contestId,
       squadId: firstEntry.squadId,
       nameOf: () => 'Late Entry',
@@ -322,7 +323,7 @@ describe('a draw racing an entry write', () => {
       data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
     }));
     const holderPid = await holder.ready;
-    const deleted = new PrismaContestEntryRepository(getAppPrisma()).delete(first);
+    const deleted = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).delete(first);
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
     expect(await deleted).toEqual({ status: 'contestDrawn' });
@@ -391,7 +392,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const fixture = await seedRandomDrawContest();
     const undrawn = await seedRandomDrawContest();
     const otherDrawn = await seedRandomDrawContest();
-    const contests = new PrismaContestRepository(getAppPrisma());
+    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     await integrationPickWrites().recordDraw(drawOf(fixture));
     await integrationPickWrites().recordDraw(drawOf(otherDrawn));
@@ -413,7 +414,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
   it('[leaves-others] PrismaContestRepository.recordDrawReceiptsFailed counts each failed try on a draw still owing its receipts and lists the count with it, while a cleared draw counts no more and another contest\'s draw counts none', async () => {
     const fixture = await seedRandomDrawContest();
     const other = await seedRandomDrawContest();
-    const contests = new PrismaContestRepository(getAppPrisma());
+    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     await integrationPickWrites().recordDraw(drawOf(fixture));
     await integrationPickWrites().recordDraw(drawOf(other));
 
@@ -473,7 +474,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const sent = (await receiptsOf(fixture.contestId)).map((row) => row.recipientUserId ?? '');
     expect(sent.sort((left, right) => left.localeCompare(right)))
       .toEqual([...fixture.ownerIds].sort((left, right) => left.localeCompare(right)));
-    expect(await new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingIds()).not.toContain(fixture.contestId);
+    expect(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDrawReceiptsPendingIds()).not.toContain(fixture.contestId);
 
     await sweepReceipts();
 
@@ -488,7 +489,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', () => sweepReceipts());
 
     expect(await receiptsOf(fixture.contestId)).toEqual([]);
-    await expect(new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingOf(fixture.contestId))
+    await expect(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDrawReceiptsPendingOf(fixture.contestId))
       .resolves.toMatchObject({ contestId: fixture.contestId, failedAttempts: 1 });
   });
 
@@ -503,7 +504,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
 
     expect(caught).toBeInstanceOf(Error);
     expect(await receiptsOf(fixture.contestId)).toEqual([]);
-    await expect(new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingOf(fixture.contestId))
+    await expect(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDrawReceiptsPendingOf(fixture.contestId))
       .resolves.toMatchObject({ contestId: fixture.contestId, failedAttempts: 1 });
   });
 
@@ -606,7 +607,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
   }
   const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
-    contests: new PrismaContestRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
   }));

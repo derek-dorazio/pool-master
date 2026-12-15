@@ -1,9 +1,9 @@
-import type { PrismaClient } from '@prisma/client';
 import type { PasswordResetTokenIssue, PasswordResetTokenRepository } from '@poolmaster/shared/db';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** Prisma adapter for `PasswordResetTokenRepository`. */
 export class PrismaPasswordResetTokenRepository implements PasswordResetTokenRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   countIssuedSince(userId: string, since: Date): Promise<number> {
     return this.prisma.passwordResetToken.count({ where: { userId, createdAt: { gt: since } } });

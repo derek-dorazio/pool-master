@@ -4,7 +4,7 @@
  * holding one shows at any age; then the slots whose posted span meets the window or that hold a
  * finding, each with its Games kicking off in the window or holding one.
  */
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { UpcomingStartFindingView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   ACTIVE_LEAGUE_CONTEST_STATUSES,
@@ -17,6 +17,7 @@ import { eventNameIn, eventNamesOf } from './event-names';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 import { placesByConfirmedGames, placesByWindow } from './slot-placement';
 import { NOT_TEST_EVENT, SYNCED_LEAGUE } from './prisma-synced-event';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** An event a provider syncs: of a synced league, and no test event. */
 const SYNCED_EVENT: Prisma.SportEventWhereInput = { sportLeague: SYNCED_LEAGUE, ...NOT_TEST_EVENT };
@@ -56,7 +57,7 @@ const SLOT_SELECT = {
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findUpcomingStarts(input: { from: Date; to: Date }): Promise<UpcomingStartSlotView[]> {
     const findings = await this.prisma.providerSyncFinding.findMany({

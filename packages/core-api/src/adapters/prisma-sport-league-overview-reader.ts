@@ -4,7 +4,6 @@
  * cannot group through a relation, so event counts group by Season and the Seasons are folded into
  * their sport league here.
  */
-import type { PrismaClient } from '@prisma/client';
 import type {
   SportLeagueFailedSync,
   SportLeagueOverviewFacts,
@@ -14,9 +13,10 @@ import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingSt
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async readFacts(now: Date): Promise<SportLeagueOverviewFacts> {
     const notCancelled = { not: SportEventStatus.CANCELLED };

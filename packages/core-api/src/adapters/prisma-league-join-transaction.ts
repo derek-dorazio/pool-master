@@ -1,4 +1,3 @@
-import type { PrismaClient } from '@prisma/client';
 import type { LeagueJoinRepositories, LeagueJoinTransaction } from '@poolmaster/shared/db';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgetReads, forgettingReads, ReadMemoKey } from '../core/request-read-memo';
@@ -7,6 +6,8 @@ import { PrismaLeagueMembershipRepository } from './prisma-league-membership-rep
 import { createLeagueRow } from './prisma-league-repository';
 import { PrismaSquadMembershipRepository } from './prisma-squad-membership-repository';
 import { PrismaSquadRepository } from './prisma-squad-repository';
+import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /**
  * Binds the league-join repositories to one Prisma interactive transaction per `run` (#2405). As
@@ -17,8 +18,9 @@ import { PrismaSquadRepository } from './prisma-squad-repository';
  */
 export class PrismaLeagueJoinTransaction implements LeagueJoinTransaction {
   constructor(
-    private readonly prisma: PrismaClient,
+    private readonly prisma: RepositoryClient,
     private readonly cache: LeagueMembershipCache,
+    private readonly locks: RowLocks,
   ) {}
 
   async run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>): Promise<T> {
@@ -30,8 +32,8 @@ export class PrismaLeagueJoinTransaction implements LeagueJoinTransaction {
           return createLeagueRow(tx, league);
         },
       },
-      leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache),
-      squads: new PrismaSquadRepository(tx),
+      leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
+      squads: new PrismaSquadRepository(tx, this.locks),
       squadMemberships: new PrismaSquadMembershipRepository(tx),
       leagueInvitations: new PrismaLeagueInvitationRepository(tx),
     })));
