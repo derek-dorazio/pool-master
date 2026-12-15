@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import {
+  AdminOverrideFact,
   CupName,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
@@ -54,6 +55,10 @@ export const ProviderSyncFindingDtoSchema = z.object({
     nameKind: z.enum(CupName).describe('Which name the cup goes by, as the cup screens word it.'),
     properName: z.string().nullable().describe('A NAMED cup\'s own name; null for every other name kind.'),
   }).nullable().describe('Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.'),
+  adminOverride: z.object({
+    id: z.uuid().describe('The override (AdminOverrideDto.id): what its actions are taken on.'),
+    fact: z.enum(AdminOverrideFact).describe('Which fact the override is of.'),
+  }).nullable().describe('The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.'),
   waiveNote: z.string().nullable().describe('Why it was waived; set only while WAIVED.'),
   firstSeenAt: DateTimeSchema.describe('When the sync first raised it.'),
   lastSeenAt: DateTimeSchema.describe('When the sync last raised it.'),
@@ -75,7 +80,11 @@ export type ProviderSyncFindingListResponse = z.infer<typeof ProviderSyncFinding
 
 export const ProviderSyncFindingCountsResponseSchema = z.object({
   needsAction: z.number().int().min(0).describe('How many findings need a root admin\'s action now, across every sport league: those listProviderSyncFindings marks needsAction.'),
-}).describe('The Findings menu\'s count (#3308).');
+  sportLeagues: z.array(z.object({
+    sportLeagueId: z.uuid(),
+    count: z.number().int().min(1).describe('Its findings that need an action: the same number as its SportLeagueOverviewDto.issueCount.'),
+  })).describe('Each sport league with at least one, by id; one with none is left out. Their counts add up to needsAction (#3303).'),
+}).describe('The Findings menu\'s count (#3308), and each sport league\'s share of it (#3303), from one read.');
 export type ProviderSyncFindingCountsResponse = z.infer<typeof ProviderSyncFindingCountsResponseSchema>;
 
 export const ProviderSyncFindingResponseSchema = z.object({

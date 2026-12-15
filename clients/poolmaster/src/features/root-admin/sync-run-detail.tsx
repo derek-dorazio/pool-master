@@ -27,6 +27,10 @@ const DISPOSITION_TONES = {
   CREATED: 'warning',
   UPDATED: 'warning',
   DELETED: 'warning',
+  // A root admin's override the write met (#3281): left standing reads quietly, closed or replaced stands out.
+  HELD: 'neutral',
+  ENTRY_AGREED: 'neutral',
+  ENTRY_REPLACED: 'warning',
 } as const satisfies Record<WriteDisposition, StatusBadgeProps['tone']>;
 
 /** One row a sync wrote (or left alone), with the JSON behind it. */

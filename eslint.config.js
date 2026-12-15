@@ -477,6 +477,7 @@ export default tseslint.config(
           SQUAD_MEMBERSHIP_STATUS_MOVES: { model: 'squadMembership', column: 'status', file: 'packages/core-api/src/adapters/prisma-squad-membership-repository.ts' },
           LEAGUE_INVITATION_STATUS_MOVES: { model: 'leagueInvitation', column: 'status', file: 'packages/core-api/src/adapters/prisma-league-invitation-repository.ts' },
           SQUAD_OWNER_INVITATION_STATUS_MOVES: { model: 'squadOwnerInvitation', column: 'status', file: 'packages/core-api/src/adapters/prisma-squad-owner-invitation-repository.ts' },
+          ADMIN_OVERRIDE_STATUS_MOVES: { model: 'adminOverride', column: 'status', file: 'packages/core-api/src/adapters/prisma-admin-override-repository.ts' },
           CHAMPIONSHIP_YEAR_STATUS_MOVES: { model: 'championshipYear', column: 'status', file: 'packages/core-api/src/adapters/prisma-championship-year-repository.ts' },
           CUP_STATUS_MOVES: { model: 'cup', column: 'status', file: 'packages/core-api/src/adapters/prisma-cup-repository.ts' },
           SLOT_WINDOW_STATUS_MOVES: { model: 'sportLeagueSeasonCompetitionSlot', column: 'windowStatus', file: 'packages/core-api/src/adapters/season-slot-status.ts' },

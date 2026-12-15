@@ -41,6 +41,7 @@ export * from './history.dto';
 export * from './ingestion.dto';
 export * from './activity.dto';
 export * from './sync-findings.dto';
+export * from './admin-overrides.dto';
 export * from './upcoming-starts.dto';
 export * from './customers.dto';
 export * from './profiles.dto';

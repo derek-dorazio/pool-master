@@ -1,0 +1,141 @@
+import { expect } from '@jest/globals';
+import {
+  AdminOverrideCloseReason,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  AdminOverrideStatus,
+  adminOverrideSubjectOf,
+  PeriodKind,
+  ProviderSyncFindingAction,
+  StartPrecision,
+  type AdminOverrideRecord,
+} from '@poolmaster/shared/domain';
+import { toAdminOverrideActionResponse, toAdminOverrideResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
+
+// A root admin's override as the API answers it (#3281): each stored value read by its fact's
+// codec, and each action's consequence in the same shape on the read and on the action's answer.
+
+const quarters = (...scores: number[]) => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
+const ENTERED_AT = new Date('2027-01-10T12:00:00.000Z');
+const HELD_AT = new Date('2027-01-11T09:00:00.000Z');
+const KICKOFF = { at: '2027-01-12T01:30:00.000Z', precision: StartPrecision.DATE_TIME };
+
+function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideRecord {
+  return {
+    id: '11111111-1111-4111-8111-111111111111',
+    fact: AdminOverrideFact.GAME_PERIOD_SCORES,
+    kind: AdminOverrideKind.CORRECTION,
+    status: AdminOverrideStatus.OPEN,
+    subjectId: '22222222-2222-4222-8222-222222222222',
+    gameId: '33333333-3333-4333-8333-333333333333',
+    sideNumber: 1,
+    sportEventId: '44444444-4444-4444-8444-444444444444',
+    enteredByUserId: '55555555-5555-4555-8555-555555555555',
+    enteredBy: { id: '55555555-5555-4555-8555-555555555555', firstName: 'Ada', lastName: 'Admin', username: 'ada', email: 'ada@example.test' },
+    enteredAt: ENTERED_AT,
+    note: 'The official scoresheet has it.',
+    keptAgainstFeedValue: null,
+    heldFeedValue: null,
+    heldFeedValueAt: null,
+    closeReason: null,
+    closedValue: null,
+    ...overrides,
+  };
+}
+
+describe('toAdminOverrideResponse', () => {
+  it('answers a standing correction of a side\'s periods with its value, the feed\'s set held against it, the periods that differ, who entered it, and each action\'s consequence', () => {
+    const override = record({ heldFeedValue: quarters(3, 3, 14), heldFeedValueAt: HELD_AT });
+
+    const response = toAdminOverrideResponse({
+      override,
+      value: quarters(7, 3, 14),
+      consequences: [
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: quarters(3, 3, 14), resettles: true },
+        { action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: quarters(3, 3, 14) },
+      ],
+    });
+
+    expect(response.adminOverride).toEqual({
+      id: override.id,
+      fact: AdminOverrideFact.GAME_PERIOD_SCORES,
+      kind: AdminOverrideKind.CORRECTION,
+      status: AdminOverrideStatus.OPEN,
+      sportEventId: override.sportEventId,
+      gameId: override.gameId,
+      sideNumber: 1,
+      note: 'The official scoresheet has it.',
+      enteredBy: { id: override.enteredByUserId, displayName: 'Ada Admin' },
+      enteredAt: ENTERED_AT.toISOString(),
+      value: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(7, 3, 14) },
+      heldFeedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) },
+      heldFeedValueAt: HELD_AT.toISOString(),
+      periodsDifferingFromFeed: [{ kind: PeriodKind.REGULAR, periodNumber: 1 }],
+      keptAgainstFeedValue: null,
+      closeReason: null,
+      closedValue: null,
+      actions: [
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, resettles: true },
+        { action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) } },
+      ],
+    });
+  });
+
+  it('answers a closed kickoff fill whose admin is gone with what it held at close, no value now, no differing periods, and the actions a replaced fill offers', () => {
+    const override = record({
+      fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, sideNumber: null, enteredByUserId: null, enteredBy: null,
+      closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: KICKOFF,
+    });
+
+    const response = toAdminOverrideResponse({
+      override,
+      value: null,
+      consequences: [
+        { action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: KICKOFF, replaces: null, resettles: false },
+        { action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL },
+      ],
+    });
+
+    const kickoff = { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: KICKOFF.at, precision: StartPrecision.DATE_TIME };
+    expect(response.adminOverride).toMatchObject({
+      enteredBy: null, value: null, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: kickoff,
+      actions: [{ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: kickoff, replaces: null, resettles: false }, { action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }],
+    });
+  });
+
+  it('names no differing period for a correction the feed has sent nothing against, or whose side holds no periods now', () => {
+    const noHeld = toAdminOverrideResponse({ override: record(), value: quarters(7), consequences: [] });
+    const noValue = toAdminOverrideResponse({ override: record({ heldFeedValue: quarters(3), heldFeedValueAt: HELD_AT }), value: null, consequences: [] });
+
+    expect([noHeld.adminOverride.periodsDifferingFromFeed, noValue.adminOverride.periodsDifferingFromFeed]).toEqual([[], []]);
+  });
+});
+
+describe('toAdminOverrideActionResponse', () => {
+  it('answers what the action did: the override, its event to read again, and the consequence in its fact\'s shape', () => {
+    const response = toAdminOverrideActionResponse({
+      adminOverrideId: '11111111-1111-4111-8111-111111111111',
+      fact: AdminOverrideFact.GAME_PERIOD_SCORES,
+      sportEventId: '44444444-4444-4444-8444-444444444444',
+      consequence: { action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: quarters(7), replaces: quarters(3), resettles: true },
+    });
+
+    expect(response).toEqual({
+      adminOverrideId: '11111111-1111-4111-8111-111111111111',
+      sportEventId: '44444444-4444-4444-8444-444444444444',
+      consequence: {
+        action: ProviderSyncFindingAction.PUT_VALUE_BACK,
+        valueBecomes: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(7) },
+        replaces: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3) },
+        resettles: true,
+      },
+    });
+  });
+});
+
+describe('adminOverrideSubjectOf', () => {
+  it('names an override\'s fact and the row it is keyed by, for each fact', () => {
+    expect(adminOverrideSubjectOf({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' })).toEqual({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' });
+    expect(adminOverrideSubjectOf({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' })).toEqual({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' });
+  });
+});

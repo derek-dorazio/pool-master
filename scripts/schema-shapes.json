@@ -1,5 +1,8 @@
 {
   "$comment": "#2112 -- every Json column and every feed key outside a provider mapping table in packages/core-api/prisma/schema.prisma, with its owner ticket or the reason it is allowed. Read by scripts/check-schema-shapes.mjs. Entries only go: --update removes one whose column is gone, and rules:check:baseline-ratchet refuses a new one unless scripts/baseline-raises.json declares it.",
+  "json:AdminOverride.closedValue": "allowed: an override's value in its fact's stored form, validated per fact by the codec in modules/admin-overrides/fact-policies.ts, never queried by field (#3281)",
+  "json:AdminOverride.heldFeedValue": "allowed: an override's value in its fact's stored form, validated per fact by the codec in modules/admin-overrides/fact-policies.ts, never queried by field (#3281)",
+  "json:AdminOverride.keptAgainstFeedValue": "allowed: an override's value in its fact's stored form, validated per fact by the codec in modules/admin-overrides/fact-policies.ts, never queried by field (#3281)",
   "json:BackgroundJob.payload": "allowed: the job envelope, validated per job type by background-job-payloads.ts",
   "json:BackgroundJob.result": "allowed: the job envelope's result, validated per job type by background-job-payloads.ts",
   "json:ContestLeaderboardSnapshot.board": "allowed: a cached projection of computed standings, never queried by field",

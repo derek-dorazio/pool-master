@@ -4,7 +4,9 @@
  * every league's facts in a fixed number of grouped reads; everything here is computed from them.
  */
 import type { Clock } from '../../core/clock';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type {
+  ProviderSyncFindingLeagueCount,
   ProviderSyncFindingOpenCount,
   SportLeagueFailedSync,
   SportLeagueOverviewFacts,
@@ -27,16 +29,23 @@ import {
 } from '@poolmaster/shared/domain';
 
 export class SportLeagueOverviewService {
-  constructor(private readonly deps: { reader: SportLeagueOverviewReader; now: Clock }) {}
+  constructor(private readonly deps: {
+    reader: SportLeagueOverviewReader;
+    /** The one count of findings needing action (#3303): a league's Issues number is its entry there, never counted here. */
+    findings: Pick<ProviderSyncFindingService, 'countNeedingAction'>;
+    now: Clock;
+  }) {}
 
   async listOverviews(): Promise<SportLeagueOverview[]> {
     const now = this.deps.now();
-    return buildSportLeagueOverviews(await this.deps.reader.readFacts(now));
+    const [facts, needingAction] = await Promise.all([this.deps.reader.readFacts(now), this.deps.findings.countNeedingAction()]);
+    return buildSportLeagueOverviews(facts, needingAction.sportLeagues);
   }
 }
 
 /** Every sport league's overview, by sport (most popular first), then by name. */
-export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts): SportLeagueOverview[] {
+export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needingAction: readonly ProviderSyncFindingLeagueCount[]): SportLeagueOverview[] {
+  const needingActionByLeague = new Map(needingAction.map((entry) => [entry.sportLeagueId, entry.count]));
   const failedByLeague = groupBy(facts.failedSyncs, (sync) => sync.sportLeagueId);
   const heldByLeague = groupBy(facts.heldEvents, (event) => event.sportLeagueId);
   const findingsByLeague = groupBy(facts.openFindings, (count) => count.sportLeagueId);
@@ -63,6 +72,7 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts): Spor
         ...findingsIssuesOf(findingsByLeague.get(league.id) ?? []),
         ...issuesOf(failedSyncItemsOf(failed), heldByLeague.get(league.id) ?? []),
       ],
+      issueCount: needingActionByLeague.get(league.id) ?? 0,
       season: facts.currentSeasonSpans.get(league.id) ?? null,
       nextEventStartsAt: facts.nextEventStarts.get(league.id) ?? null,
       eventCount: facts.eventCounts.get(league.id) ?? 0,

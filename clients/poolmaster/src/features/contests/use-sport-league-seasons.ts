@@ -1,6 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
-import { listSportLeagueSeasons, type SportLeagueSeasonDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
+import {
+  getNextSportLeagueSeasonProposalQueryKey,
+  listSportLeagueSeasonsOptions,
+  listSportLeagueSeasonsQueryKey,
+  type SportLeagueSeasonListResponse,
+} from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+
+/**
+ * What a write to a sport league's Seasons or slots makes stale: its Seasons, and the next Season
+ * the API proposes from them. With no `sportLeagueId`, every sport league's.
+ */
+export function seasonReads(sportLeagueId?: string): QueryKey[] {
+  const asked = sportLeagueId === undefined ? {} : { path: { sportLeagueId } };
+  return [readsOf(listSportLeagueSeasonsQueryKey, asked), readsOf(getNextSportLeagueSeasonProposalQueryKey, asked)];
+}
 
 /**
  * A sport league's Seasons (#2003), latest first, each labelled by its name: what every Season
@@ -9,12 +23,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function sportLeagueSeasonsQueryOptions(sportLeagueId: string) {
   return {
-    queryKey: QueryKeys.sportLeagues.seasons(sportLeagueId),
-    queryFn: async (): Promise<SportLeagueSeasonDto[]> => {
-      const response = await listSportLeagueSeasons({ path: { sportLeagueId } });
-      return response.data.seasons;
-    },
-    enabled: sportLeagueId !== '',
+    ...readWhenKnown(listSportLeagueSeasonsOptions, sportLeagueId === '' ? null : { path: { sportLeagueId } }),
+    select: (answer: SportLeagueSeasonListResponse) => answer.seasons,
     retry: false,
     staleTime: 5 * 60_000,
   };

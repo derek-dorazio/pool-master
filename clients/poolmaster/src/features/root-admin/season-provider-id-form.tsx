@@ -6,7 +6,7 @@ import { Button, FormField, InlineError, Input, Select, showToast } from '@/feat
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import { useSyncableProviderLeaguesQuery } from './use-syncable-provider-leagues-query';
 
 const providerIdSchema = z.object({
@@ -42,7 +42,7 @@ export function SeasonProviderIdForm({ season, sportLeagueId }: { season: SportL
       });
       return values.providerSeasonId;
     },
-    invalidates: [QueryKeys.sportLeagues.seasons(sportLeagueId)],
+    invalidates: seasonReads(sportLeagueId),
     onSuccess: (providerSeasonId) => {
       form.reset();
       showToast({ title: `Added id ${providerSeasonId} to ${season.name}`, tone: 'success' });

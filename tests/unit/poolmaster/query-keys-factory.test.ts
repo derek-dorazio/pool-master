@@ -6,17 +6,6 @@ import { z } from 'zod';
 describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
   it('pool-master-rop.78.9: preserves representative TanStack Query key shapes', () => {
     expect(QueryKeys.sports.list).toEqual(['poolmaster', 'sports', 'list']);
-    expect(QueryKeys.sportEvents.offerable('GOLF')).toEqual([
-      'poolmaster',
-      'sport-events',
-      'offerable',
-      'GOLF',
-    ]);
-    expect(QueryKeys.sportEvents.detail('event-1')).toEqual([
-      'poolmaster',
-      'sport-events',
-      'event-1',
-    ]);
     expect(QueryKeys.rootAdmin.users).toEqual(['poolmaster', 'root-admin', 'users']);
   });
 

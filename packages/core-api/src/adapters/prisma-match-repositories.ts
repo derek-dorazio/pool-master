@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import type {
   GameIdScope,
   GamePeriodScoresWrite,
@@ -27,7 +28,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateSideResult, updateSideResultsWhere } from './match-status';
-import type { BackgroundJobRequest, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { gameInPlayWhere } from './prisma-game-in-play';
@@ -173,9 +174,9 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ];
   }
 
-  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, scheduled }: SportEventRoundMatchPatch, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff: kickoffWrite }: SportEventRoundMatchPatch, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     // A kickoff and its precision change together (#3068).
-    const kickoff = scheduled === undefined ? {} : (scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
+    const kickoff = kickoffWrite === undefined ? {} : (kickoffWrite.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
     await this.prisma.$transaction([
       updateMatch(this.prisma, id, kickoff),
       ...sideTeamUpdates(this.prisma, id, sides, at),
@@ -191,7 +192,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ]);
   }
 
-  async saveGamePeriodScores({ sportEventRoundMatchId, gameId, sides }: GamePeriodScoresWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async saveGamePeriodScores({ sportEventRoundMatchId, gameId, sides }: GamePeriodScoresWrite & { source: FactSource }, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await writePeriodScores(tx, [{ sportEventRoundMatchId, gameId, sides }]);
       if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
@@ -328,15 +329,16 @@ function requireResult(results: ReadonlyMap<string, ReadonlyMap<number, string>>
 }
 
 /**
- * Replaces each Game's periods of play, overtime included, with the ones given (#2046, #2476),
- * keeping its shoot-out: one read of the side results, one delete and one insert for the batch. The
+ * Replaces the periods of play, overtime included, of each side a write names with the ones given
+ * (#2046, #2476), keeping its shoot-out and leaving a side the write does not name as it is (a
+ * side whose periods a root admin holds, #3281): one read of the side results, one delete and one insert for the batch. The
  * one path for an admin's period entry and a provider's periods alike.
  */
 async function writePeriodScores(db: Prisma.TransactionClient, writes: readonly GamePeriodScoresWrite[]): Promise<void> {
   if (writes.length === 0) return;
   const results = await sideResultsOf(db, writes.map(({ sportEventRoundMatchId, gameId, sides }) => ({ sportEventRoundMatchId, gameId, sideNumbers: sides.map((side) => side.sideNumber) })));
   await db.sportEventRoundMatchGameSideResultPeriodScore.deleteMany({
-    where: { sportEventRoundMatchGameSideResultId: { in: writes.flatMap(({ gameId }) => [...(results.get(gameId)?.values() ?? [])]) }, kind: { not: PeriodKind.SHOOTOUT } },
+    where: { sportEventRoundMatchGameSideResultId: { in: writes.flatMap(({ gameId, sides }) => sides.map(({ sideNumber }) => requireResult(results, gameId, sideNumber))) }, kind: { not: PeriodKind.SHOOTOUT } },
   });
   const rows = writes.flatMap(({ gameId, sides }) => sides.flatMap(({ sideNumber, periodScores }) => periodScores.map((period) => ({
     ...period, sportEventRoundMatchGameSideResultId: requireResult(results, gameId, sideNumber),
@@ -452,6 +454,14 @@ async function eventLeagueMappingOf(tx: Prisma.TransactionClient, sportEventId: 
 export class PrismaSportEventRoundMatchGameRepository implements SportEventRoundMatchGameRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async findSideResultIds(gameId: string): Promise<{ sideNumber: number; id: string }[]> {
+    const rows = await this.prisma.sportEventRoundMatchGameSideResult.findMany({
+      where: { sportEventRoundMatchGameId: gameId },
+      select: { id: true, side: { select: { sideNumber: true } } },
+    });
+    return rows.map((row) => ({ sideNumber: row.side.sideNumber, id: row.id }));
+  }
+
   async findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]> {
     const rows = await this.prisma.sportEventRoundMatchGame.findMany({
       where: { sportEventId },
@@ -474,19 +484,10 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return rows.map(toProviderMappedGame);
   }
 
-  async findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]> {
-    const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
-      where: { sportEventRoundMatchGameId: gameId },
-      select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } },
-    });
-    // Two mappings of one provider can hold the same id (a same-provider switch copies them): one each.
-    const ids = rows.map((row) => ({ providerId: row.sportLeagueProviderMapping.providerLeague.providerId, externalId: row.externalId }));
-    return ids.filter((id, index) => ids.findIndex((each) => each.providerId === id.providerId && each.externalId === id.externalId) === index);
-  }
-
   /** A scored Game's status is the feed's value, moved by `match-status.ts`. */
-  async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0) return;
+  async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods, enterableFacts }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    const overrideEffects = enterableFacts?.overrideEffects ?? [];
+    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0 && overrideEffects.length === 0) return;
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
     await this.prisma.$transaction(async (tx) => {
       // A Game a sync adds has not been played; its score, if any, moves it below.
@@ -514,6 +515,8 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
       // Each Game's periods, with its score (#2476).
       await writePeriodScores(tx, periods);
+      // What the write did to the standing overrides of the kickoffs and periods it reached (#3281).
+      if (enterableFacts !== null) await applyAdminOverrideSyncEffects(tx, overrideEffects, enterableFacts.at);
       if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
     });
   }

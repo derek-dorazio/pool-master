@@ -1,4 +1,5 @@
 import { testDomainEvents } from '../../support/domain-events';
+import { FEED_SOURCE } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { GameSideStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameNumbered, matchParticipantIds, matchSpread } from '@poolmaster/shared/domain';
@@ -252,7 +253,7 @@ describe('An event\'s field, for every scoring family', () => {
     const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
     await matchRepo.update(match1.id, { spread: 3.5 }, new Date());
     const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match1.id, gameNumber: 1 } });
-    await matchRepo.saveGamePeriodScores({
+    await matchRepo.saveGamePeriodScores({ source: FEED_SOURCE,
       sportEventRoundMatchId: match1.id,
       gameId: gameOne.id,
       sides: [

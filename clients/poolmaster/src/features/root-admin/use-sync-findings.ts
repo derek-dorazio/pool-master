@@ -17,6 +17,8 @@ import {
 } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
+import { seasonReads } from '@/features/contests/use-sport-league-seasons';
+import { sportLeagueReads } from '@/features/contests/use-bracket-round-label';
 
 /** What a change to a finding refreshes: the findings, the Sports page's counts of them, and Upcoming starts, which lists the start findings. */
 const FINDING_CHANGE_INVALIDATES = [QueryKeys.rootAdmin.syncFindings, QueryKeys.rootAdmin.manageSport.overviews, QueryKeys.rootAdmin.upcomingStarts] as const;
@@ -106,7 +108,7 @@ export function useLinkSyncFindingSlot(findingId: string, options: { onSuccess?:
       const response = await linkProviderSyncFindingSlot({ path: { findingId }, body: { slotDefinitionId } });
       return response.data.finding;
     },
-    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues, QueryKeys.sportLeagues.all],
+    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues, ...sportLeagueReads(), ...seasonReads()],
     onSuccess: options.onSuccess,
   });
 }

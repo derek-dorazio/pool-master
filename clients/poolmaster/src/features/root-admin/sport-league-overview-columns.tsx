@@ -1,8 +1,6 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { createColumnHelper, type Row, type SortingFn } from '@tanstack/react-table';
+import { createColumnHelper, type Row } from '@tanstack/react-table';
 import {
-  SportLeagueIssueTypeOrder,
-  type SportLeagueIssueType,
   SportLeagueSyncHealthOrder,
   type SportLeagueSyncHealth,
   type ExplicitEnumOrder,
@@ -41,13 +39,6 @@ function firstOfSportIds(rows: readonly Row<SportLeagueOverviewDto>[]): Readonly
   firstOfSportCache.set(rows, ids);
   return ids;
 }
-
-function totalIssues(overview: SportLeagueOverviewDto): number {
-  return overview.issues.reduce((total, issue) => total + issue.count, 0);
-}
-
-/** Issues sort by how many items there are in all, so the most to fix comes first descending. */
-const byTotalIssues: SortingFn<SportLeagueOverviewDto> = (left, right) => totalIssues(left.original) - totalIssues(right.original);
 
 /**
  * The Sports page's columns (the spec's Columns table): every one typed, so each sorts and filters
@@ -96,20 +87,19 @@ export function sportLeagueOverviewColumns({
         </span>
       ),
     }),
-    columnHelper.accessor((overview) => overview.issues.map((issue) => issue.type), {
+    columnHelper.accessor('issueCount', {
       id: 'issues',
       header: 'Issues',
       meta: {
-        info: 'What on this sport league needs you, one chip per type with a count: Findings (open sync findings, a Game whose result is overdue among them), Sync (failed syncs), Release (held by a failed ready check). Hover a chip for the items.',
-        type: {
-          kind: 'enum',
-          manyPerCell: true,
-          order: SportLeagueIssueTypeOrder,
-          label: (type) => enumLabel('SportLeagueIssueType', type as SportLeagueIssueType),
-        },
+        info: 'How many open findings on this sport league need you, as the API counts them: errors and warnings, a failed sync and an overdue result among them. The Findings count adds up the same number. The chips beside it say what they are, and Release counts drafts a failed ready check held. Hover a chip for the items.',
+        type: { kind: 'number' },
       },
-      sortingFn: byTotalIssues,
-      cell: ({ row }) => <SportLeagueIssueChips onOpenSyncRun={onOpenSyncRun} overview={row.original} />,
+      cell: ({ row }) => (
+        <span className="inline-flex items-center gap-2">
+          <Text data-testid={`sport-league-issue-count-${row.original.id}`} variant="value">{row.original.issueCount}</Text>
+          <SportLeagueIssueChips onOpenSyncRun={onOpenSyncRun} overview={row.original} />
+        </span>
+      ),
     }),
     columnHelper.accessor('syncHealth', {
       header: 'Sync health',
