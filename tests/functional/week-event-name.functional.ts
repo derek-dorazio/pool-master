@@ -12,7 +12,6 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { createEventOnSlots } from '../support/slotted-events';
-import { setProviderCatalogFromRows } from '../support/provider-catalog';
 
 // A week event stores no name (#2314): the API sends its league's name and its slot's week number
 // as `weekName`, and a screen words them ("NFL Week 5"). A named event sends its name and a null
@@ -35,7 +34,6 @@ afterAll(async () => {
 async function weekEvents() {
   const database = getFunctionalPrisma();
   // The events are written through the app's repository, which names their sync provider from the provider rows.
-  await setProviderCatalogFromRows(database);
   const sport = await database.sport.upsert({ where: { sport: 'FOOTBALL' }, create: { sport: 'FOOTBALL', ...sportRowKeys('FOOTBALL') }, update: {} });
   const league = await database.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(database)), ...sportPlay(sport.sport), sportId: sport.id, name: `FAPI Week League ${randomUUID().slice(0, 8)}` },

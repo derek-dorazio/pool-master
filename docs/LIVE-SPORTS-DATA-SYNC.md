@@ -187,11 +187,9 @@ provider). The task that takes the request serves the league at once. Another ta
 its next read of the provider rows, within a minute, and sooner when it is asked for: a load, a
 sync being turned on, or a sync job that names a provider league the task's rows lack reads the
 rows once more and looks again before it answers that the league is unknown
-(`ProviderSettingsStore.lookingAgain`). One read cannot wait: a repository read of a sport league
-names its sync provider from the task's rows synchronously (`catalogProviderLeague`), so on a task
-that has not read the new league yet that read fails once, starts one re-read of the rows
-(`rereadAfterMiss`, logged as `ingestion.providerSettings.leagueMissed`), and succeeds from then on.
-#3366 makes those reads join the row instead.
+(`ProviderSettingsStore.lookingAgain`). A repository read of a sport league or event joins its
+selected mapping's provider league and provider (`SYNC_PROVIDER_SELECT`), so it never depends on
+the task's rows (#3366).
 
 **Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
 the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:

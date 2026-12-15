@@ -12,7 +12,6 @@ import {
 import { linkedProviderEvent } from '../support/event-edition';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { createMatchRow } from '../support/match-rows';
-import { setProviderCatalogFromRows } from '../support/provider-catalog';
 import { syncLeagueTo } from '../support/league-sync';
 import { sportPlay } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
@@ -45,7 +44,6 @@ afterAll(async () => {
 async function gameWithNoKickoff() {
   const database = getFunctionalPrisma();
   // The event is written through the app's repository, which names its sync provider from the provider rows.
-  await setProviderCatalogFromRows(database);
   const startsAt = new Date(Date.now() + 2 * HOUR);
   const sport = await database.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
   const league = await database.sportLeague.create({

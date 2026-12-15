@@ -35,7 +35,7 @@ import { asPrismaClient } from '../../support/prisma-double';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { eventSlotRowStub } from '../../support/round-slots';
-import { setTestProviderCatalog } from '../../support/provider-catalog';
+import { selectedMappingRow } from '../../support/selected-mapping';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
@@ -239,15 +239,13 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     const NOW = new Date('2026-12-07T09:00:00.000Z');
     const completedEnded = (hoursAgo: number) => storedEvent({
       id: 'evt-1', status: 'COMPLETED', endDate: new Date(NOW.getTime() - hoursAgo * 3_600_000),
-      sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, selectedProviderMapping: { providerLeagueId: PROVIDER_LEAGUE.league.id } } },
+      sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, selectedProviderMapping: selectedMappingRow(PROVIDER_LEAGUE) } },
     });
     const correction: LiveScoreResult = {
       category: 'GOLF',
       externalEventId: 'evt-ext-1',
       rounds: [{ participantExternalId: 'rory', round: 4, strokes: 71, scoreToPar: -1, status: 'FINISHED' }],
     };
-
-    beforeEach(() => setTestProviderCatalog(PROVIDER_LEAGUE));
 
     it('hands a correction the morning after the event completed to its scoring family, so a settled slot\'s change is stored and raised', async () => {
       const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), statusMoved: false });
