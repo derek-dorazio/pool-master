@@ -42,8 +42,6 @@ export function useLiveContestQuery(contestId: string, dependentReads: (contest:
     }
     refreshOnContestStatusChange(queryClient, seenStatus.current, contest.status, dependentReads(contest));
     seenStatus.current = contest.status;
-    // The reads depend on the contest alone; a new function each render is not a change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contest?.status, contest?.id, queryClient]);
+  }, [contest, dependentReads, queryClient]);
   return query;
 }

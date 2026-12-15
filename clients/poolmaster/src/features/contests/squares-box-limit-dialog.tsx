@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { SquaresContestRules } from '@poolmaster/shared/domain';
 import { useState } from 'react';
-import { updateContestConfiguration } from '@/lib/api';
+import { getSquaresBoardQueryKey, updateContestConfiguration } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -48,7 +49,8 @@ export function SquaresBoxLimitDialog({
       logger.info({ action: 'contest.boxLimit.succeeded', data: { leagueCode, contestId } }, 'Changed squares box limit');
       onOpenChange(false);
     },
-    invalidates: [...contestReads(contestId), ...managedContestReads(contestId)],
+    // The board carries the box limit, so it is read again with the contest.
+    invalidates: [...contestReads(contestId), ...managedContestReads(contestId), readsOf(getSquaresBoardQueryKey, { path: { contestId } })],
     onError: (error) => {
       const payload = { action: 'contest.boxLimit.failed', data: { leagueCode, contestId }, err: error };
       if (error instanceof ApiError) {
