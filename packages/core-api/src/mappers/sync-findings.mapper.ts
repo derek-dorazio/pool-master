@@ -1,5 +1,6 @@
 /** Sync finding mapper (#1999): the domain finding to its DTO, with the actions it offers now. */
-import { providerSyncFindingActions, providerSyncFindingNeedsAction, type ProviderSyncFinding, formatPersonName } from '@poolmaster/shared/domain';
+import { providerSyncFindingNeedsAction, type ProviderSyncFinding, formatPersonName } from '@poolmaster/shared/domain';
+import { syncFindingActionsOf } from '../modules/admin-overrides/fact-policies';
 import type { ProviderSyncFindingLeagueCount, SlotNamePatternChoice } from '@poolmaster/shared/db';
 import type { ProviderSyncFindingCountsResponse, ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
 
@@ -21,6 +22,7 @@ export function toProviderSyncFindingDto(finding: ProviderSyncFinding): Provider
     participant: finding.participant === null ? null : { id: finding.participant.id, name: finding.participant.name },
     seasonSlot: finding.seasonSlot === null ? null : { id: finding.seasonSlot.id, name: finding.seasonSlot.name, slotKind: finding.seasonSlot.slotKind, weekNumber: finding.seasonSlot.weekNumber },
     cup: finding.cup === null ? null : { id: finding.cup.id, leagueName: finding.cup.leagueName, championshipYear: finding.cup.championshipYear, nameKind: finding.cup.nameKind, properName: finding.cup.properName },
+    adminOverride: finding.adminOverride === null ? null : { id: finding.adminOverride.id, fact: finding.adminOverride.fact },
     waiveNote: finding.waiveNote,
     firstSeenAt: finding.firstSeenAt.toISOString(),
     lastSeenAt: finding.lastSeenAt.toISOString(),
@@ -30,7 +32,7 @@ export function toProviderSyncFindingDto(finding: ProviderSyncFinding): Provider
       ? null
       : { id: finding.statusChangedBy.id, displayName: formatPersonName(finding.statusChangedBy) },
     needsAction: providerSyncFindingNeedsAction(finding),
-    actions: providerSyncFindingActions(finding),
+    actions: syncFindingActionsOf(finding),
   };
 }
 

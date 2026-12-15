@@ -35,6 +35,8 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   eventPlaysMatches,
+  type FactSource,
+  type StartWithPrecision,
   eventSportDefinition,
   getSportDefinition,
   describeMatchPlace,
@@ -125,9 +127,11 @@ export interface BracketMatchEdit {
   /** Teams by side number; a side left out keeps its team. */
   sides?: readonly { sideNumber: number; sportEventParticipantId: string | null }[];
   isNeutralSite?: boolean;
-  scheduledDate?: Date | null;
-  /** How precise a new `scheduledDate` is (#3068); omitted for a root admin's edit, which is a time of day (DATE_TIME). */
-  scheduledDatePrecision?: StartPrecision;
+  /**
+   * The match's kickoff, which is its Game 1's, with how precise it is (#3068), or null to clear
+   * it, and who writes it (#3281): the feed, a root admin's entry, or a test event's route.
+   */
+  kickoff?: { scheduled: StartWithPrecision | null; source: FactSource };
   /** The spread on side 1. */
   spread?: number | null;
   /** Where each side plays Game 1, by side number: the sync's only change to an existing match's sides. */
@@ -161,9 +165,9 @@ function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>, now: Date): Match
 }
 
 /** An edit, as the stored match's patch by side. */
-function toPatch({ sides, scheduledDate, scheduledDatePrecision, ...edit }: BracketMatchEdit): SportEventRoundMatchPatch {
-  const scheduled = scheduledDate === undefined ? {} : { scheduled: scheduledDate === null ? null : { scheduledDate, scheduledDatePrecision: scheduledDatePrecision ?? StartPrecision.DATE_TIME } };
-  return { ...edit, ...scheduled, ...(sides !== undefined && sides.length > 0 && { sides }) };
+function toPatch({ sides, kickoff, ...edit }: BracketMatchEdit): SportEventRoundMatchPatch {
+  const kickoffWrite = kickoff === undefined ? {} : { kickoff: { scheduled: kickoff.scheduled === null ? null : { scheduledDate: kickoff.scheduled.at, scheduledDatePrecision: kickoff.scheduled.precision }, source: kickoff.source } };
+  return { ...edit, ...kickoffWrite, ...(sides !== undefined && sides.length > 0 && { sides }) };
 }
 
 /** "round 2 match 1 side 2": a side of a match, as the problems name it. */
@@ -565,7 +569,7 @@ export class SportEventBracketService {
     await this.deps.matches.update(match.id, toPatch(edit), now, rebuild.jobs);
     rebuild.queued();
     // A squares grid closes at its game's start (#1170).
-    if (edit.scheduledDate !== undefined && edit.scheduledDate?.getTime() !== match.scheduledDate?.getTime()) {
+    if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {
       await this.deps.contests.recheckReminders({ sportEventId }, now);
     }
     this.deps.logger?.info({ sportEventId, ...place, changesSides, changesSpread }, 'Updated bracket match');

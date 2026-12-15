@@ -14,6 +14,7 @@
  * the event is ready first.
  */
 
+import { testDataSourceOf } from './test-data-source';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
@@ -82,6 +83,7 @@ import {
   hasSportEventStarted,
   eventSyncKindsOf,
   type EventSyncKind,
+  type TestDataFactSource,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -1290,13 +1292,19 @@ export class SportEventService {
   async requireTestEvent(sportEventId: string): Promise<void> {
     const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
     if (isTest === null) throw eventNotFound(sportEventId);
-    if (!isTest) {
-      throw new SportEventError(
-        `Sport event ${sportEventId} covers no test slot: its results come only from the feed.`,
-        'SPORT_EVENT_NOT_TEST_DATA',
-        409,
-      );
-    }
+    if (!isTest) throw notTestEvent(sportEventId);
+  }
+
+  /**
+   * `requireTestEvent`, with its refusals, answering who writes the test event's kickoffs and
+   * period scores (#3281): root admin `userId`, through a test-event route.
+   */
+  async requireTestDataSource(sportEventId: string, userId: string): Promise<TestDataFactSource> {
+    const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
+    if (isTest === null) throw eventNotFound(sportEventId);
+    const source = testDataSourceOf(isTest, userId);
+    if (source === null) throw notTestEvent(sportEventId);
+    return source;
   }
 
   /**
@@ -1636,6 +1644,10 @@ function providerEventStarted(providerEvent: Pick<ProviderEventDetail, 'startDat
 /** Whether two sets of failed check keys are the same, whatever their order. */
 function sameCheckKeys(left: readonly ReleaseCheckKey[], right: readonly ReleaseCheckKey[]): boolean {
   return left.length === right.length && left.every((key) => right.includes(key));
+}
+
+function notTestEvent(sportEventId: string): SportEventError {
+  return new SportEventError(`Sport event ${sportEventId} covers no test slot: its results come only from the feed.`, 'SPORT_EVENT_NOT_TEST_DATA', 409);
 }
 
 function eventNotFound(sportEventId: string): SportEventError {

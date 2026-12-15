@@ -175,11 +175,13 @@ export const RecordSportEventMatchPeriodScoreRequestSchema = z.object({
     sideNumber: sideNumber.describe('The side: 1 or 2.'),
     score: z.number().int().min(0).describe('The side\'s score at the end of the period, earlier periods included.'),
   })).describe('Side 1 and side 2, once each.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the score. Required on a synced event, where the entry stands over the feed\'s periods; null on a test event.'),
 }).describe('Both sides\' score at the end of one period, as the scoreboard shows it. Neither may be below its score at an earlier period\'s end, or above its score at a later one\'s or its final score.');
 export type RecordSportEventMatchPeriodScoreRequest = z.infer<typeof RecordSportEventMatchPeriodScoreRequestSchema>;
 
 const EnterGameKickoffRequestSchema = z.object({
   kickoff: DateTimeSchema.describe('The Game\'s kickoff, a time of day: the league\'s published start.'),
+  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the kickoff, such as where the league published it.'),
 }).describe('A root admin\'s kickoff for a synced Game whose feed has sent none, or its day only (#3066).');
 export type EnterGameKickoffRequest = z.infer<typeof EnterGameKickoffRequestSchema>;
 

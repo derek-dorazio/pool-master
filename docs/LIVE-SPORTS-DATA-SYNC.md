@@ -796,9 +796,10 @@ posted start, so the same check watches the starts themselves, under the same ru
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to
   play of its undecided Match (`isNextGameToPlay`), never a series Game that may not be needed.
-  Named by the provider's game id. A root admin can enter the kickoff (`enterGameKickoff`, #3066):
-  the finding is then WAIVED, which holds the entry; the sync keeps it while the feed sends none or a
-  day only, and the feed's first timed kickoff replaces it and resolves the finding.
+  Named by the provider's game id. A root admin can enter the kickoff with a note
+  (`enterGameKickoff`, #3066, #3281): the entry is a FILL override of the Game's kickoff (see *A
+  root admin's override of a fed value* below), a Game with a standing one raises no
+  `GAME_KICKOFF_MISSING`, and the feed's first timed kickoff replaces it.
 - `GAME_NOT_STARTED_AT_KICKOFF` (#3068): a synced Game still SCHEDULED 30 minutes (`START_GRACE_MS`)
   after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
   until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A
@@ -834,7 +835,9 @@ by the API's `watchState` (red for `NOT_LIVE_AFTER_START` and `START_MISSING`, p
 their slot; amber within the hour; green live; grey once over), with counts above it and a fresh
 read every minute. Each line's ⋯ offers exactly the API's `actions`: Sync scores and Sync schedule
 queue the event's live scores sync and the league's events sync; Enter kickoff writes
-`enterGameKickoff`; Set window and Confirm games open the Structure tab's own slot dialogs; Waive
+`enterGameKickoff` with the note the dialog requires, and a Game whose kickoff a root admin entered
+(`kickoffOverrideId`) shows the override's badge, who entered it and why, with Remove my override
+behind a confirm that words the API's consequence; Set window and Confirm games open the Structure tab's own slot dialogs; Waive
 finding waives the line's start finding with a note; Open event goes to the event's page.
 
 Each resolves on the next run once its slot or Game no longer holds it.
@@ -1036,15 +1039,76 @@ and writes nothing when they have not changed. At `FINAL` they must fit the Game
 of play as its slot's period count, and each side's periods adding up to its score. When they do
 not, the Game's periods are cleared (so a squares pool waits rather than settles on bad numbers)
 and `PERIOD_SCORES_DISAGREE` (WARNING, on the event and the provider's game id) is raised; the
-first sync whose periods fit writes them and resolves it. A root admin who waives the finding has
-entered the periods by hand as a one-off remediation (domain-model-concepts §4 *Not in the model*), and the sync then leaves them as
-they are, live or final. A root admin's score at the end of a period on a synced Game (the
-period-score route, for a game whose feed sends its quarters only at the final whistle) takes the
-Game's periods over the same way: it leaves the Game's `PERIOD_SCORES_DISAGREE` finding waived with
-a note saying so, and reopening or resolving that finding hands the periods back to the feed. The
-final score is always the feed's. A decided Game whose periods change queues its Game's settling again, so a squares pool
+first sync whose periods fit writes them and resolves it. A root admin's score at the end of a
+period on a synced Game (the period-score route, with a note, for a game whose feed sends its
+quarters only at the final whistle or sent them wrong) is an override of each side's periods it
+changes (see *A root admin's override of a fed value* below): a fill where the feed had sent that
+side none, which the feed's first periods for the side replace, and a correction where it had,
+which the sync leaves standing, that side left out of its write, until the feed's whole set for the
+side agrees or the admin removes it. An unfit final set never clears a side a correction stands on:
+it is recorded as the feed value held against the correction, and `PERIOD_SCORES_DISAGREE` is still
+raised. The final score is always the feed's. A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
+
+### A root admin's override of a fed value (#3281)
+
+The rule is `rules/domain-model-conventions-rules.md` §17 *A fed value and an admin's override* and
+ADR 0016. An `AdminOverride` row records that a root admin entered a fact the feed also writes: its
+`fact`, its subject (a Game for `GAME_KICKOFF`; a Game's side result for `GAME_PERIOD_SCORES`, the
+side's whole set of periods), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
+where it had), who and why. The value itself stays in the fact's own column, written by the fact's
+own writer. Each fact has one row in the policy table (`modules/admin-overrides/fact-policies.ts`):
+a kickoff takes a fill only, a side's periods take a fill or a correction.
+
+Every automatic write of such a fact asks one function, `decideAutoWrite`
+(`modules/admin-overrides/decide-auto-write.ts`), with the standing override, the stored value and
+the feed's:
+
+| Standing override | The feed sends | The sync |
+|---|---|---|
+| none | anything | writes it |
+| FILL | nothing, or less than a full value | leaves the entry (`HELD`) |
+| FILL | a full value equal to the entry | closes the override `FEED_STATED`, no finding (`ENTRY_AGREED`) |
+| FILL | a full value that differs | writes the feed's, closes the override with the value it held, raises `ADMIN_FILL_REPLACED` (`ENTRY_REPLACED`) |
+| CORRECTION | a value that differs | leaves the entry, records the feed's value on the override the first time it is seen (`heldFeedValue`), raises `FEED_DISAGREES_WITH_OVERRIDE` (`HELD`) |
+| CORRECTION, kept over that same feed value | that value again | leaves the entry, raises nothing |
+| CORRECTION | the entry's own value | closes the override `FEED_AGREED`, resolves its finding (`ENTRY_AGREED`) |
+
+For a side's periods "a full value" is any period at all, so a fill of one quarter is replaced by
+the feed's first quarter for that side. The override's own moves are written in the same
+transaction as the fact (`applyAdminOverrideSyncEffects`). The score sync's decisions on a side's
+periods are change rows of its run (`HELD`, `ENTRY_AGREED`, `ENTRY_REPLACED`); the game slate
+writes no change rows, so its kickoff decisions show as the override's own moves and its finding.
+After an admin removes their override the feed's next write is a plain `UPDATED`.
+
+A root admin's entry asks `decideAdminEntry`: the value the Game already has is refused (409
+`ADMIN_OVERRIDE_SAME_AS_FEED`), an entry over a standing override supersedes it, and a note is
+required (the kickoff body always; the period body on a synced event, 422
+`ADMIN_OVERRIDE_NOTE_REQUIRED`).
+
+The two finding kinds name their override (`adminOverride` on the finding) and offer only its
+actions, each a route under `/api/v1/admin-overrides/:overrideId` (root admin only):
+
+- `getAdminOverride` answers the override, what its fact holds now, the feed value held against
+  it, which periods differ, and one consequence per action it offers now. A confirm words that
+  consequence; the action answers the same one, computed by the same function.
+- **Remove my override** (`removeAdminOverride`). A fill's value is cleared and the feed's next run
+  writes whatever it states. A correction's value stays until the feed's sync, queued by the
+  removal as Sync now queues it, writes the feed's; where Sync now is refused (409
+  `EVENT_NOT_LINKED` and its other refusals) the removal is refused whole.
+- **Keep mine** (`keepAdminOverride`, with a note): the held feed value is recorded as decided
+  against (`keptAgainstFeedValue`), the override becomes `KEPT_OVER_FEED` and its finding resolves.
+  A different feed value later opens the finding again.
+- **Put my value back** (`putBackAdminOverrideValue`, with a note), after a fill was replaced: the
+  value the fill held is written over the feed's as a new correction. Offered only for a fact that
+  takes corrections, so never for a kickoff.
+- **Acknowledge** (`acknowledgeAdminOverrideReplaced`): the `ADMIN_FILL_REPLACED` finding resolves
+  and the feed's value stays.
+
+An action the override does not offer now is 409 `ADMIN_OVERRIDE_ACTION_NOT_OFFERED`. A period
+change on a Game whose slot has already settled raises `RESULT_CHANGED_AFTER_SETTLEMENT` as any
+other correction does, and the consequence says so (`resettles`).
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

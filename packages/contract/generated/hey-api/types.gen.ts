@@ -6945,6 +6945,10 @@ export type RecordSportEventMatchPeriodScoreRequest = {
          */
         score: number;
     }>;
+    /**
+     * Why the admin is entering the score. Required on a synced event, where the entry stands over the feed's periods; null on a test event.
+     */
+    note: string | null;
 };
 
 /**
@@ -6955,6 +6959,10 @@ export type EnterGameKickoffRequest = {
      * The Game's kickoff, a time of day: the league's published start.
      */
     kickoff: string;
+    /**
+     * Why the admin is entering the kickoff, such as where the league published it.
+     */
+    note: string;
 };
 
 /**
@@ -32799,7 +32807,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -32931,6 +32939,19 @@ export type ProviderSyncFindingDto = {
         properName: string | null;
     } | null;
     /**
+     * The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.
+     */
+    adminOverride: {
+        /**
+         * The override (AdminOverrideDto.id): what its actions are taken on.
+         */
+        id: string;
+        /**
+         * Which fact the override is of.
+         */
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+    } | null;
+    /**
      * Why it was waived; set only while WAIVED.
      */
     waiveNote: string | null;
@@ -32967,7 +32988,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
 };
 
 /**
@@ -33048,7 +33069,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -33180,6 +33201,19 @@ export type ProviderSyncFindingListResponse = {
             properName: string | null;
         } | null;
         /**
+         * The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.
+         */
+        adminOverride: {
+            /**
+             * The override (AdminOverrideDto.id): what its actions are taken on.
+             */
+            id: string;
+            /**
+             * Which fact the override is of.
+             */
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+        } | null;
+        /**
          * Why it was waived; set only while WAIVED.
          */
         waiveNote: string | null;
@@ -33216,7 +33250,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -33232,7 +33266,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -33364,6 +33398,19 @@ export type ProviderSyncFindingResponse = {
             properName: string | null;
         } | null;
         /**
+         * The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.
+         */
+        adminOverride: {
+            /**
+             * The override (AdminOverrideDto.id): what its actions are taken on.
+             */
+            id: string;
+            /**
+             * Which fact the override is of.
+             */
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+        } | null;
+        /**
          * Why it was waived; set only while WAIVED.
          */
         waiveNote: string | null;
@@ -33400,7 +33447,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     };
 };
 
@@ -33563,7 +33610,7 @@ export type SeasonSlotGamesDto = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -33695,6 +33742,19 @@ export type SeasonSlotGamesDto = {
             properName: string | null;
         } | null;
         /**
+         * The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.
+         */
+        adminOverride: {
+            /**
+             * The override (AdminOverrideDto.id): what its actions are taken on.
+             */
+            id: string;
+            /**
+             * Which fact the override is of.
+             */
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+        } | null;
+        /**
          * Why it was waived; set only while WAIVED.
          */
         waiveNote: string | null;
@@ -33731,7 +33791,7 @@ export type SeasonSlotGamesDto = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -33802,7 +33862,7 @@ export type SeasonSlotGamesResponse = {
             /**
              * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              */
-            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
             /**
              * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              */
@@ -33934,6 +33994,19 @@ export type SeasonSlotGamesResponse = {
                 properName: string | null;
             } | null;
             /**
+             * The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.
+             */
+            adminOverride: {
+                /**
+                 * The override (AdminOverrideDto.id): what its actions are taken on.
+                 */
+                id: string;
+                /**
+                 * Which fact the override is of.
+                 */
+                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+            } | null;
+            /**
              * Why it was waived; set only while WAIVED.
              */
             waiveNote: string | null;
@@ -33970,7 +34043,7 @@ export type SeasonSlotGamesResponse = {
             /**
              * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
              */
-            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
         }>;
     };
 };
@@ -42417,7 +42490,7 @@ export type ProviderSyncRunDetailDto = {
                 /**
                  * Write effect for the normalized row.
                  */
-                disposition: 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED';
+                disposition: 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
                 /**
                  * Provider id associated with this row, when applicable.
                  */
@@ -42981,6 +43054,1098 @@ export type ActivityJobParams = {
 };
 
 /**
+ * A value of the fact an override is about, in that fact's own shape.
+ */
+export type AdminOverrideValueDto = {
+    fact: 'GAME_KICKOFF';
+    /**
+     * The Game's kickoff.
+     */
+    kickoff: string;
+    /**
+     * Whether the kickoff is a time of day or a day only.
+     */
+    precision: 'DATE' | 'DATE_TIME';
+} | {
+    fact: 'GAME_PERIOD_SCORES';
+    /**
+     * The side's points in each period, in the order played.
+     */
+    periods: Array<{
+        /**
+         * REGULAR for a period of regulation, OVERTIME for one of overtime.
+         */
+        kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+        /**
+         * The period's number within its kind.
+         */
+        periodNumber: number;
+        /**
+         * The side's points in the period.
+         */
+        score: number;
+    }>;
+};
+
+/**
+ * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
+ */
+export type AdminOverrideConsequenceDto = {
+    action: 'REMOVE_OVERRIDE';
+    /**
+     * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+     */
+    clearsValue: boolean;
+    /**
+     * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+     */
+    feedValue: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | null | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    } | null;
+    /**
+     * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+     */
+    resettles: boolean;
+} | {
+    action: 'KEEP_OVERRIDE';
+    /**
+     * The feed's value the correction is kept over: the sync stays quiet until the feed sends another.
+     */
+    keptAgainst: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    };
+} | {
+    action: 'PUT_VALUE_BACK';
+    /**
+     * The fill's value, written back as a correction.
+     */
+    valueBecomes: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    };
+    /**
+     * What the fact holds now, the feed's value; null for none.
+     */
+    replaces: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | null | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    } | null;
+    /**
+     * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+     */
+    resettles: boolean;
+} | {
+    action: 'ACKNOWLEDGE_REPLACED_FILL';
+};
+
+/**
+ * One root admin override of a fact the feed also writes.
+ */
+export type AdminOverrideDto = {
+    id: string;
+    /**
+     * Which fact it overrides.
+     */
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+    /**
+     * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+     */
+    kind: 'FILL' | 'CORRECTION';
+    /**
+     * OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
+     */
+    status: 'OPEN' | 'KEPT_OVER_FEED' | 'CLOSED';
+    /**
+     * The event its Game is in.
+     */
+    sportEventId: string;
+    /**
+     * The Game it is about, or whose side it is about.
+     */
+    gameId: string;
+    /**
+     * Which side of the Game a side's override is about; null for an override of the Game itself.
+     */
+    sideNumber: number | null;
+    /**
+     * Why the root admin entered it.
+     */
+    note: string;
+    /**
+     * The root admin who entered it; null when that account was deleted.
+     */
+    enteredBy: {
+        id: string;
+        /**
+         * Their name, for display.
+         */
+        displayName: string;
+    } | null;
+    /**
+     * ISO 8601 datetime string.
+     */
+    enteredAt: string;
+    /**
+     * What the fact holds now; null for none. While the override stands this is the admin's value.
+     */
+    value: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | null | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    } | null;
+    /**
+     * What the feed last said while the correction held it out; null until a sync holds one out.
+     */
+    heldFeedValue: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | null | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    } | null;
+    /**
+     * When the feed first sent the value now held out; null with heldFeedValue.
+     */
+    heldFeedValueAt: string | null;
+    /**
+     * For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise.
+     */
+    periodsDifferingFromFeed: Array<{
+        /**
+         * REGULAR for a period of regulation, OVERTIME for one of overtime.
+         */
+        kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+        /**
+         * The period's number within its kind.
+         */
+        periodNumber: number;
+    }>;
+    /**
+     * The feed's value a root admin kept this over; null unless it was ever kept.
+     */
+    keptAgainstFeedValue: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | null | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    } | null;
+    /**
+     * Why it closed; null while it stands.
+     */
+    closeReason: 'FEED_STATED' | 'FEED_AGREED' | 'RELEASED_BY_ADMIN' | 'SUPERSEDED_BY_ADMIN' | null;
+    /**
+     * What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree.
+     */
+    closedValue: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | null | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    } | null;
+    /**
+     * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
+     */
+    actions: Array<{
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+         */
+        clearsValue: boolean;
+        /**
+         * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+         */
+        feedValue: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         */
+        resettles: boolean;
+    } | {
+        action: 'KEEP_OVERRIDE';
+        /**
+         * The feed's value the correction is kept over: the sync stays quiet until the feed sends another.
+         */
+        keptAgainst: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        };
+    } | {
+        action: 'PUT_VALUE_BACK';
+        /**
+         * The fill's value, written back as a correction.
+         */
+        valueBecomes: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        };
+        /**
+         * What the fact holds now, the feed's value; null for none.
+         */
+        replaces: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         */
+        resettles: boolean;
+    } | {
+        action: 'ACKNOWLEDGE_REPLACED_FILL';
+    }>;
+};
+
+/**
+ * One root admin override.
+ */
+export type AdminOverrideResponse = {
+    /**
+     * One root admin override of a fact the feed also writes.
+     */
+    adminOverride: {
+        id: string;
+        /**
+         * Which fact it overrides.
+         */
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+        /**
+         * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+         */
+        kind: 'FILL' | 'CORRECTION';
+        /**
+         * OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
+         */
+        status: 'OPEN' | 'KEPT_OVER_FEED' | 'CLOSED';
+        /**
+         * The event its Game is in.
+         */
+        sportEventId: string;
+        /**
+         * The Game it is about, or whose side it is about.
+         */
+        gameId: string;
+        /**
+         * Which side of the Game a side's override is about; null for an override of the Game itself.
+         */
+        sideNumber: number | null;
+        /**
+         * Why the root admin entered it.
+         */
+        note: string;
+        /**
+         * The root admin who entered it; null when that account was deleted.
+         */
+        enteredBy: {
+            id: string;
+            /**
+             * Their name, for display.
+             */
+            displayName: string;
+        } | null;
+        /**
+         * ISO 8601 datetime string.
+         */
+        enteredAt: string;
+        /**
+         * What the fact holds now; null for none. While the override stands this is the admin's value.
+         */
+        value: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * What the feed last said while the correction held it out; null until a sync holds one out.
+         */
+        heldFeedValue: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * When the feed first sent the value now held out; null with heldFeedValue.
+         */
+        heldFeedValueAt: string | null;
+        /**
+         * For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise.
+         */
+        periodsDifferingFromFeed: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+        }>;
+        /**
+         * The feed's value a root admin kept this over; null unless it was ever kept.
+         */
+        keptAgainstFeedValue: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * Why it closed; null while it stands.
+         */
+        closeReason: 'FEED_STATED' | 'FEED_AGREED' | 'RELEASED_BY_ADMIN' | 'SUPERSEDED_BY_ADMIN' | null;
+        /**
+         * What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree.
+         */
+        closedValue: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
+         */
+        actions: Array<{
+            action: 'REMOVE_OVERRIDE';
+            /**
+             * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+             */
+            clearsValue: boolean;
+            /**
+             * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+             */
+            feedValue: {
+                fact: 'GAME_KICKOFF';
+                /**
+                 * The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * Whether the kickoff is a time of day or a day only.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | null | {
+                fact: 'GAME_PERIOD_SCORES';
+                /**
+                 * The side's points in each period, in the order played.
+                 */
+                periods: Array<{
+                    /**
+                     * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     */
+                    kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                    /**
+                     * The period's number within its kind.
+                     */
+                    periodNumber: number;
+                    /**
+                     * The side's points in the period.
+                     */
+                    score: number;
+                }>;
+            } | null;
+            /**
+             * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+             */
+            resettles: boolean;
+        } | {
+            action: 'KEEP_OVERRIDE';
+            /**
+             * The feed's value the correction is kept over: the sync stays quiet until the feed sends another.
+             */
+            keptAgainst: {
+                fact: 'GAME_KICKOFF';
+                /**
+                 * The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * Whether the kickoff is a time of day or a day only.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | {
+                fact: 'GAME_PERIOD_SCORES';
+                /**
+                 * The side's points in each period, in the order played.
+                 */
+                periods: Array<{
+                    /**
+                     * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     */
+                    kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                    /**
+                     * The period's number within its kind.
+                     */
+                    periodNumber: number;
+                    /**
+                     * The side's points in the period.
+                     */
+                    score: number;
+                }>;
+            };
+        } | {
+            action: 'PUT_VALUE_BACK';
+            /**
+             * The fill's value, written back as a correction.
+             */
+            valueBecomes: {
+                fact: 'GAME_KICKOFF';
+                /**
+                 * The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * Whether the kickoff is a time of day or a day only.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | {
+                fact: 'GAME_PERIOD_SCORES';
+                /**
+                 * The side's points in each period, in the order played.
+                 */
+                periods: Array<{
+                    /**
+                     * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     */
+                    kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                    /**
+                     * The period's number within its kind.
+                     */
+                    periodNumber: number;
+                    /**
+                     * The side's points in the period.
+                     */
+                    score: number;
+                }>;
+            };
+            /**
+             * What the fact holds now, the feed's value; null for none.
+             */
+            replaces: {
+                fact: 'GAME_KICKOFF';
+                /**
+                 * The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * Whether the kickoff is a time of day or a day only.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | null | {
+                fact: 'GAME_PERIOD_SCORES';
+                /**
+                 * The side's points in each period, in the order played.
+                 */
+                periods: Array<{
+                    /**
+                     * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     */
+                    kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                    /**
+                     * The period's number within its kind.
+                     */
+                    periodNumber: number;
+                    /**
+                     * The side's points in the period.
+                     */
+                    score: number;
+                }>;
+            } | null;
+            /**
+             * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+             */
+            resettles: boolean;
+        } | {
+            action: 'ACKNOWLEDGE_REPLACED_FILL';
+        }>;
+    };
+};
+
+/**
+ * A root admin's reason for keeping a correction over the feed, or for putting a replaced value back.
+ */
+export type AdminOverrideNoteRequest = {
+    /**
+     * Why: kept with the override.
+     */
+    note: string;
+};
+
+/**
+ * What an action on an override did.
+ */
+export type AdminOverrideActionResponse = {
+    /**
+     * The override the action was taken on.
+     */
+    adminOverrideId: string;
+    /**
+     * Its event: what a screen reads again.
+     */
+    sportEventId: string;
+    /**
+     * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
+     */
+    consequence: {
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+         */
+        clearsValue: boolean;
+        /**
+         * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+         */
+        feedValue: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         */
+        resettles: boolean;
+    } | {
+        action: 'KEEP_OVERRIDE';
+        /**
+         * The feed's value the correction is kept over: the sync stays quiet until the feed sends another.
+         */
+        keptAgainst: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        };
+    } | {
+        action: 'PUT_VALUE_BACK';
+        /**
+         * The fill's value, written back as a correction.
+         */
+        valueBecomes: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        };
+        /**
+         * What the fact holds now, the feed's value; null for none.
+         */
+        replaces: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | null | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | null;
+        /**
+         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         */
+        resettles: boolean;
+    } | {
+        action: 'ACKNOWLEDGE_REPLACED_FILL';
+    };
+};
+
+/**
  * How far ahead Starting soon reads.
  */
 export type UpcomingStartsQuery = {
@@ -43097,7 +44262,7 @@ export type UpcomingStartsResponse = {
             /**
              * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
              */
-            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         }>;
         /**
          * Its Games on the watch, earliest kickoff first, those with none last.
@@ -43121,9 +44286,9 @@ export type UpcomingStartsResponse = {
              */
             kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
             /**
-             * Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it.
+             * The standing override of a kickoff a root admin entered (enterGameKickoff; AdminOverrideDto.id, read and removed through getAdminOverride and removeAdminOverride); null where the kickoff is the feed's. The sync keeps an entered kickoff until the feed sends a timed one, which replaces it.
              */
-            kickoffEntered: boolean;
+            kickoffOverrideId: string | null;
             /**
              * The feed's status of the Game.
              */
@@ -43161,7 +44326,7 @@ export type UpcomingStartsResponse = {
                 /**
                  * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
                  */
-                kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+                kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
             }>;
         }>;
     }>;
@@ -53523,6 +54688,244 @@ export type LinkProviderSyncFindingSlotResponses = {
 };
 
 export type LinkProviderSyncFindingSlotResponse = LinkProviderSyncFindingSlotResponses[keyof LinkProviderSyncFindingSlotResponses];
+
+export type GetAdminOverrideData = {
+    body?: never;
+    path: {
+        /**
+         * The override (AdminOverrideDto.id), as a finding about it or its value's source names it.
+         */
+        overrideId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin-overrides/{overrideId}';
+};
+
+export type GetAdminOverrideErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetAdminOverrideError = GetAdminOverrideErrors[keyof GetAdminOverrideErrors];
+
+export type GetAdminOverrideResponses = {
+    /**
+     * One root admin override.
+     */
+    200: AdminOverrideResponse;
+};
+
+export type GetAdminOverrideResponse = GetAdminOverrideResponses[keyof GetAdminOverrideResponses];
+
+export type RemoveAdminOverrideData = {
+    body?: never;
+    path: {
+        /**
+         * The override (AdminOverrideDto.id), as a finding about it or its value's source names it.
+         */
+        overrideId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin-overrides/{overrideId}/removal';
+};
+
+export type RemoveAdminOverrideErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type RemoveAdminOverrideError = RemoveAdminOverrideErrors[keyof RemoveAdminOverrideErrors];
+
+export type RemoveAdminOverrideResponses = {
+    /**
+     * What an action on an override did.
+     */
+    200: AdminOverrideActionResponse;
+};
+
+export type RemoveAdminOverrideResponse = RemoveAdminOverrideResponses[keyof RemoveAdminOverrideResponses];
+
+export type KeepAdminOverrideData = {
+    body: AdminOverrideNoteRequest;
+    path: {
+        /**
+         * The override (AdminOverrideDto.id), as a finding about it or its value's source names it.
+         */
+        overrideId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin-overrides/{overrideId}/keep';
+};
+
+export type KeepAdminOverrideErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type KeepAdminOverrideError = KeepAdminOverrideErrors[keyof KeepAdminOverrideErrors];
+
+export type KeepAdminOverrideResponses = {
+    /**
+     * What an action on an override did.
+     */
+    200: AdminOverrideActionResponse;
+};
+
+export type KeepAdminOverrideResponse = KeepAdminOverrideResponses[keyof KeepAdminOverrideResponses];
+
+export type PutBackAdminOverrideValueData = {
+    body: AdminOverrideNoteRequest;
+    path: {
+        /**
+         * The override (AdminOverrideDto.id), as a finding about it or its value's source names it.
+         */
+        overrideId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin-overrides/{overrideId}/put-back';
+};
+
+export type PutBackAdminOverrideValueErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type PutBackAdminOverrideValueError = PutBackAdminOverrideValueErrors[keyof PutBackAdminOverrideValueErrors];
+
+export type PutBackAdminOverrideValueResponses = {
+    /**
+     * What an action on an override did.
+     */
+    200: AdminOverrideActionResponse;
+};
+
+export type PutBackAdminOverrideValueResponse = PutBackAdminOverrideValueResponses[keyof PutBackAdminOverrideValueResponses];
+
+export type AcknowledgeAdminOverrideReplacedData = {
+    body?: never;
+    path: {
+        /**
+         * The override (AdminOverrideDto.id), as a finding about it or its value's source names it.
+         */
+        overrideId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin-overrides/{overrideId}/acknowledgement';
+};
+
+export type AcknowledgeAdminOverrideReplacedErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type AcknowledgeAdminOverrideReplacedError = AcknowledgeAdminOverrideReplacedErrors[keyof AcknowledgeAdminOverrideReplacedErrors];
+
+export type AcknowledgeAdminOverrideReplacedResponses = {
+    /**
+     * What an action on an override did.
+     */
+    200: AdminOverrideActionResponse;
+};
+
+export type AcknowledgeAdminOverrideReplacedResponse = AcknowledgeAdminOverrideReplacedResponses[keyof AcknowledgeAdminOverrideReplacedResponses];
 
 export type ListUpcomingStartsData = {
     body?: never;

@@ -47,7 +47,7 @@ import type {
   SquaresGameChoicesResponse,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
-import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, StartPrecision, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapGolfRoundScorePreviewToDto,
   mapRaceResultPreviewToDto,
@@ -580,11 +580,12 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     updateEventBracketMatch: async (
       request: FastifyRequest<{ Params: { eventId: string } & MatchPlace; Body: UpdateSportEventRoundMatchRequest }>,
     ): Promise<SportEventRoundMatchResponse> => {
-      await sportEvents.requireTestEvent(request.params.eventId);
+      const source = await sportEvents.requireTestDataSource(request.params.eventId, rootAdminUserId(request));
       const { scheduledDate, ...edit } = request.body;
       const match = await bracket.updateMatch(request.params.eventId, matchPlaceOf(request.params), {
         ...edit,
-        ...(scheduledDate !== undefined && { scheduledDate: scheduledDate === null ? null : new Date(scheduledDate) }),
+        // A root admin's edit names a time of day.
+        ...(scheduledDate !== undefined && { kickoff: { scheduled: scheduledDate === null ? null : { at: new Date(scheduledDate), precision: StartPrecision.DATE_TIME }, source } }),
       });
       return { match: mapSportEventRoundMatchToDto(match) };
     },
@@ -601,7 +602,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; periodNumber: number } & MatchPlace; Body: RecordSportEventMatchPeriodScoreRequest }>,
     ): Promise<SportEventBracketResponse> => {
       const { eventId, periodNumber } = request.params;
-      const matches = await periodEntries.record(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides, rootAdminUserId(request));
+      const matches = await periodEntries.record(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides, { userId: rootAdminUserId(request), note: request.body.note });
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 
@@ -609,7 +610,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: EnterGameKickoffRequest }>,
     ): Promise<SportEventBracketResponse> => {
       const { eventId, gameId } = request.params;
-      const matches = await kickoffEntries.enter(eventId, gameId, new Date(request.body.kickoff), rootAdminUserId(request));
+      const matches = await kickoffEntries.enter(eventId, gameId, new Date(request.body.kickoff), { kind: 'ADMIN', userId: rootAdminUserId(request), note: request.body.note });
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 

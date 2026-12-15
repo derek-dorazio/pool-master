@@ -87,6 +87,10 @@ export type SharedEnums = {
   ProviderSyncFindingSeverity: Enums.ProviderSyncFindingSeverity;
   ProviderSyncFindingStatus: Enums.ProviderSyncFindingStatus;
   ProviderSyncFindingKind: Enums.ProviderSyncFindingKind;
+  AdminOverrideFact: Enums.AdminOverrideFact;
+  AdminOverrideKind: Enums.AdminOverrideKind;
+  AdminOverrideStatus: Enums.AdminOverrideStatus;
+  AdminOverrideCloseReason: Enums.AdminOverrideCloseReason;
   StartWatchState: Enums.StartWatchState;
   StartWatchHorizon: Enums.StartWatchHorizon;
   StartWatchAction: Enums.StartWatchAction;

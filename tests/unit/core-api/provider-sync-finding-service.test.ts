@@ -33,6 +33,7 @@ import {
   type BackgroundJobRequest,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
+import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import {
   ProviderSyncFindingService,
@@ -66,6 +67,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     participant: null,
     seasonSlot: null,
     cup: null,
+    adminOverride: null,
     waiveNote: null,
     firstSeenAt: NOW,
     lastSeenAt: NOW,
@@ -85,7 +87,7 @@ function participant(overrides: Partial<Participant> = {}): Participant {
 }
 
 /** The repository's resolve questions (#2979). */
-type ResolveQuestion = Extract<keyof ProviderSyncFindingRepository, `resolveOpen${string}` | `resolveWaived${string}`>;
+type ResolveQuestion = Extract<keyof ProviderSyncFindingRepository, `resolveOpen${string}`>;
 
 /** The findings table in memory: raise opens every finding it is given, as a new subject would. */
 function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
@@ -95,7 +97,6 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
   // Each resolve recorded as `{ <question>: <its subject> }`, so a test says which question was asked.
   const resolved: Array<Partial<Record<ResolveQuestion, unknown>>> = [];
   const escalated: Array<{ question: unknown; severity: ProviderSyncFindingSeverity }> = [];
-  const waived: Array<{ question: unknown; change: unknown }> = [];
   const resolve = (name: ResolveQuestion) => async (question: unknown) => { resolved.push({ [name]: question }); return 0; };
   const repository: ProviderSyncFindingRepository = {
     raise: async (raises, _seenAt, jobs = []) => {
@@ -103,12 +104,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       raisedJobs.push([...jobs]);
       return raises.map((raise, index) => ({ id: `raised-${String(index)}`, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId }));
     },
-    findWaivedSubjects: async ({ kind, subjects }) => subjects.filter((subject) => rows.some((row) => row.kind === kind && row.status === ProviderSyncFindingStatus.WAIVED
-      && row.sportEvent?.id === subject.sportEventId && row.provider?.id === subject.providerId && row.providerValue === subject.providerValue)),
-    findWaivedValues: async ({ kind, sportEventId, providerValues }) => new Set(rows
-      .filter((row) => row.kind === kind && row.sportEvent?.id === sportEventId && row.status === ProviderSyncFindingStatus.WAIVED && row.providerValue !== null && providerValues.includes(row.providerValue))
-      .map((row) => row.providerValue ?? '')),
     countOpen: async () => 0,
+    hasOpenOfOverride: async () => false,
     countOpenOfSeveritiesByLeague: async (severities) => {
       const counts = new Map<string, number>();
       for (const row of rows) {
@@ -122,13 +119,13 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfEventAtProvider: resolve('resolveOpenOfEventAtProvider'),
     resolveOpenOfEventAtProviderExceptValues: resolve('resolveOpenOfEventAtProviderExceptValues'),
     resolveOpenOfEventValues: resolve('resolveOpenOfEventValues'),
-    resolveWaivedOfEventValues: resolve('resolveWaivedOfEventValues'),
     resolveOpenOfSyncRun: resolve('resolveOpenOfSyncRun'),
     resolveOpenOfProviders: resolve('resolveOpenOfProviders'),
     resolveOpenOfProviderExceptValues: resolve('resolveOpenOfProviderExceptValues'),
     resolveOpenOfProviderExceptSlots: resolve('resolveOpenOfProviderExceptSlots'),
     resolveOpenOfSeasonSlots: resolve('resolveOpenOfSeasonSlots'),
     resolveOpenOfCup: resolve('resolveOpenOfCup'),
+    resolveOpenOfOverrides: resolve('resolveOpenOfOverrides'),
     resolveOpenOfLeagues: resolve('resolveOpenOfLeagues'),
     resolveOpenOfLeagueExceptParticipants: resolve('resolveOpenOfLeagueExceptParticipants'),
     resolveOpenOfLeagueAtProvider: resolve('resolveOpenOfLeagueAtProvider'),
@@ -141,7 +138,6 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfSeasonEventsExceptValues: resolve('resolveOpenOfSeasonEventsExceptValues'),
     resolveOpenMovedSubjects: resolve('resolveOpenMovedSubjects'),
     escalateOpenOfLeagueValues: async (question, severity) => { escalated.push({ question, severity }); return 0; },
-    waiveOpenOfEventValues: async (question, change) => { waived.push({ question, change }); return 0; },
     findAll: async () => rows,
     findOpenOfLeagueValues: async () => rows.filter((row) => row.status === ProviderSyncFindingStatus.OPEN),
     findById: async (id) => rows.find((row) => row.id === id) ?? null,
@@ -153,7 +149,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     deleteResolvedBatchBefore: async () => 0,
   };
-  return { repository, rows, raised, raisedJobs, resolved, escalated, waived };
+  return { repository, rows, raised, raisedJobs, resolved, escalated };
 }
 
 /** The PGA's NAME_PATTERN definitions through its mapping to BALLDONTLIE, and the patterns added (#2011). */
@@ -262,8 +258,8 @@ describe('a finding kind\'s own-row subject columns', () => {
   it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, and the slot finished and not settled among them) their slot, and the cup findings their cup', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
-    const columns = ['participantId', 'seasonSlotId', 'cupId'] as const;
-    const subsets = [1, 2, 3, 4, 5, 6, 7].map((mask) => columns.filter((_, index) => (mask & (1 << index)) !== 0));
+    const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId'] as const;
+    const subsets = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((mask) => columns.filter((_, index) => (mask & (1 << index)) !== 0));
     const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
     const fitting = needing.map((kind) => [kind, subsets
       .filter((subset) => providerSyncFindingSubjectMismatch({ kind, ...Object.fromEntries(subset.map((column) => [column, 'row-1'])) }) === null)
@@ -290,9 +286,13 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.START_TIME_MISSING,
       ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START,
       ProviderSyncFindingKind.SLOT_NOT_SETTLED,
+      ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
+      ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
+      [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: 'adminOverrideId',
+      [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: 'adminOverrideId',
       [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: 'participantId',
       [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
@@ -427,39 +427,93 @@ describe('ProviderSyncFindingService raising', () => {
   });
 });
 
-describe('ProviderSyncFindingService holding a synced Game\'s periods for a root admin (#2476)', () => {
-  it('raises the Game\'s PERIOD_SCORES_DISAGREE finding at each Provider mapping it and waives it in the admin\'s name with a note, so the sync leaves the admin\'s periods', async () => {
+describe('ProviderSyncFindingService findings about a root admin\'s overrides (#3281)', () => {
+  it('raises one WARNING naming each override an automatic write flagged: FEED_DISAGREES_WITH_OVERRIDE for a held correction, ADMIN_FILL_REPLACED for a replaced fill', async () => {
     const { findings, table } = service();
 
-    await findings.holdGamePeriodsForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [{ providerId: PROVIDER.id, externalId: 'g1' }], userId: 'admin-1' });
+    await findings.raiseOverrideFlags(providerSourceIdOf(PROVIDER.code), {
+      sportLeagueId: LEAGUE.id,
+      sportEventId: 'event-1',
+      flags: [{ overrideId: 'override-1', flag: AutoWriteFlag.FEED_DISAGREES }, { overrideId: 'override-2', flag: AutoWriteFlag.FILL_REPLACED }],
+    });
 
-    expect(table.raised).toEqual([[{
-      kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: LEAGUE.id, sportEventId: 'event-1',
-      providerId: PROVIDER.id, providerValue: 'g1', providerValueName: null,
-    }]]);
-    expect(table.waived).toEqual([{
-      question: { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1'] },
-      change: { waiveNote: expect.stringContaining('root admin'), changedByUserId: 'admin-1', changedAt: NOW },
-    }]);
+    const raise = { severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerId: PROVIDER.id, providerValue: null, providerValueName: null };
+    expect(table.raised).toEqual([[
+      { ...raise, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideId: 'override-1' },
+      { ...raise, kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: 'override-2' },
+    ]]);
   });
 
-  it('writes nothing for a Game no Provider maps', async () => {
+  it('raises nothing for a write that flagged no override, or for a source with no Provider row', async () => {
     const { findings, table } = service();
 
-    await findings.holdGamePeriodsForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [], userId: 'admin-1' });
+    await findings.raiseOverrideFlags(providerSourceIdOf(PROVIDER.code), { sportLeagueId: LEAGUE.id, sportEventId: 'event-1', flags: [] });
+    await findings.raiseOverrideFlags('mock-contest-feed', { sportLeagueId: LEAGUE.id, sportEventId: 'event-1', flags: [{ overrideId: 'override-1', flag: AutoWriteFlag.FEED_DISAGREES }] });
 
-    expect([table.raised, table.waived]).toEqual([[], []]);
+    expect(table.raised).toEqual([]);
   });
 
-  it('reads which of an event\'s Games hold a WAIVED finding at the source\'s Provider, and none for a source with no Provider row', async () => {
+  it('resolves the open FEED_DISAGREES_WITH_OVERRIDE of the overrides that closed, leaving a replaced fill\'s finding for the admin', async () => {
     const { findings, table } = service();
-    table.rows.push(finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1', sportEvent: { id: 'event-1', name: 'The Masters', weekName: null } }));
-    const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1', 'g2'] };
 
-    await expect(findings.waivedValuesOfSource(providerSourceIdOf(PROVIDER.code), input)).resolves.toEqual(new Set(['g1']));
-    await expect(findings.waivedValuesOfSource('mock-contest-feed', input)).resolves.toEqual(new Set());
+    await findings.resolveOfClosedOverrides(['override-1', 'override-2']);
+
+    expect(table.resolved).toEqual([{ resolveOpenOfOverrides: { kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds: ['override-1', 'override-2'], resolvedByUserId: null } }]);
   });
 
+  it('resolves one override\'s open finding of the kind in the root admin\'s name when the admin rules on it', async () => {
+    const { findings, table } = service();
+
+    await findings.resolveOfOverrideByAdmin(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-1');
+
+    expect(table.resolved).toEqual([{ resolveOpenOfOverrides: { kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideIds: ['override-1'], resolvedByUserId: 'admin-1' } }]);
+  });
+
+  it('answers whether an override has an open finding of the kind, as its repository says for that override and kind', async () => {
+    const { findings, table } = service();
+    const hasOpenOfOverride = jest.spyOn(table.repository, 'hasOpenOfOverride').mockResolvedValue(true);
+
+    await expect(findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1')).resolves.toBe(true);
+
+    expect(hasOpenOfOverride).toHaveBeenCalledWith({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: 'override-1' });
+  });
+});
+
+describe('ProviderSyncFindingService findings a sync raises and resolves by its feed\'s source id', () => {
+  const SOURCE = providerSourceIdOf(PROVIDER.code);
+  const raise = { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerValue: 'g1', providerValueName: null };
+
+  it('raises each against the source\'s Provider row, and raises none for a source with no Provider row or for nothing to raise', async () => {
+    const { findings, table } = service();
+
+    await findings.raiseOfSource(SOURCE, [raise]);
+    await findings.raiseOfSource('mock-contest-feed', [raise]);
+    await findings.raiseOfSource(SOURCE, []);
+
+    expect(table.raised).toEqual([[{ ...raise, providerId: PROVIDER.id }]]);
+  });
+
+  it('resolves the Provider\'s open Game findings and league findings no longer held, and the subjects a finding moved from, asking nothing for a source with no Provider row', async () => {
+    const { findings, table } = service();
+    const subjects = [{ sportEventId: 'event-1', providerValue: 'g1', participantId: null }];
+
+    await findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, SOURCE, ['g1']);
+    await findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, SOURCE, [LEAGUE.id]);
+    await findings.resolveMovedSubjectsOfSource(SOURCE, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects });
+    await findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, 'mock-contest-feed', ['g1']);
+    await findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, 'mock-contest-feed', [LEAGUE.id]);
+    await findings.resolveMovedSubjectsOfSource('mock-contest-feed', { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects });
+    await findings.resolveMovedSubjectsOfSource(SOURCE, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects: [] });
+
+    expect(table.resolved).toEqual([
+      { resolveOpenOfProviderExceptValues: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId: PROVIDER.id, exceptProviderValues: ['g1'] } },
+      { resolveOpenOfProviders: { kind: ProviderSyncFindingKind.NEXT_SEASON_MISSING, providers: [{ providerId: PROVIDER.id, exceptSportLeagueIds: [LEAGUE.id] }] } },
+      { resolveOpenMovedSubjects: { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, providerId: PROVIDER.id, subjects } },
+    ]);
+  });
+});
+
+describe('ProviderSyncFindingService resolving what a sync found fixed (#2476)', () => {
   it('resolves an event\'s OPEN findings about the Games a sync found fixed, and touches none for no Game or an unknown source', async () => {
     const { findings, table } = service();
     const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerValues: ['g1'] };
@@ -469,55 +523,6 @@ describe('ProviderSyncFindingService holding a synced Game\'s periods for a root
     await findings.resolveOfEventValuesOfSource('mock-contest-feed', input);
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventValues: { ...input, providerId: PROVIDER.id } }]);
-  });
-
-  it('holds a root admin\'s kickoff by raising and waiving the Game\'s GAME_KICKOFF_MISSING at each Provider that maps it, in their name', async () => {
-    const { findings, table } = service();
-
-    await findings.holdGameKickoffForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [{ providerId: PROVIDER.id, externalId: 'g1' }], userId: 'admin-1' });
-
-    expect(table.raised).toEqual([[{
-      kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1',
-      providerId: PROVIDER.id, providerValue: 'g1', providerValueName: null,
-    }]]);
-    expect(table.waived).toEqual([{
-      question: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, sportEventId: 'event-1', providerValues: ['g1'] },
-      change: { waiveNote: expect.stringContaining('root admin'), changedByUserId: 'admin-1', changedAt: NOW },
-    }]);
-  });
-
-  it('holds no kickoff, and writes nothing, for a Game no Provider maps', async () => {
-    const { findings, table } = service();
-
-    await findings.holdGameKickoffForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [], userId: 'admin-1' });
-
-    expect([table.raised, table.waived]).toEqual([[], []]);
-  });
-
-  it('answers a kickoff entered only for a Game whose GAME_KICKOFF_MISSING is WAIVED, not OPEN, nor another kind waived', async () => {
-    const { findings, table } = service();
-    const event = { id: 'event-1', name: 'Week 1', weekName: null };
-    table.rows.push(
-      finding({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'entered', sportEvent: event }),
-      finding({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.OPEN, providerValue: 'missing', sportEvent: event }),
-      finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'periods', sportEvent: event }),
-    );
-    const gameAt = (externalId: string, sportEventId = 'event-1') => ({ id: `game-${externalId}-${sportEventId}`, sportEventId, mappings: [{ providerId: PROVIDER.id, externalId }] });
-
-    await expect(findings.enteredKickoffsOf([gameAt('entered'), gameAt('missing'), gameAt('periods'), gameAt('entered', 'event-2'), { id: 'unmapped', sportEventId: 'event-1', mappings: [] }]))
-      .resolves.toEqual(new Set(['game-entered-event-1']));
-    await expect(findings.enteredKickoffValuesOfSource(providerSourceIdOf(PROVIDER.code), { sportEventId: 'event-1', providerValues: ['entered', 'missing', 'periods'] }))
-      .resolves.toEqual(new Set(['entered']));
-  });
-
-  it('releases entered kickoffs by resolving their WAIVED GAME_KICKOFF_MISSING at the source\'s Provider, and none for an unknown source', async () => {
-    const { findings, table } = service();
-    const input = { sportEventId: 'event-1', providerValues: ['g1'] };
-
-    await findings.releaseEnteredKickoffsOfSource(providerSourceIdOf(PROVIDER.code), input);
-    await findings.releaseEnteredKickoffsOfSource('mock-contest-feed', input);
-
-    expect(table.resolved).toEqual([{ resolveWaivedOfEventValues: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId: PROVIDER.id, ...input } }]);
   });
 });
 
