@@ -37,7 +37,6 @@ export { FormSection } from "./form-section";
 export { Heading } from "./heading";
 export { DateDisplay, DateTimeField } from "./date-time";
 export {
-  DEFAULT_DISPLAY_PREFERENCES,
   dateTimeLocalValueToIso,
   displayPreferencesOf,
   formatDateDisplay,

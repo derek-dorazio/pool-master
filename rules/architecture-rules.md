@@ -616,7 +616,11 @@ layer is forbidden to know.
     default, no bound, no rule over an enum. Such a fact lives with its owner in
     `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
     here takes resolved values, typed by what it words (`ContestRulesWords`), and has no
-    default, fallback or derivation.
+    default, fallback or derivation. The one exception is `englishLocaleFor` (#3347), which
+    works out the locale dates are worded in from a reader's locale, with an `en-US` default and
+    an `en-150` fallback: it only words dates, the API (for a member's `displayLocale`) and a
+    signed-out page (from the browser's locale) both need it, and it decides nothing a member's
+    data could change, so it has one home here rather than a copy on each side.
   - It imports only itself and `i18next`. `packages/shared` depends on it; it never imports
     `packages/shared` or `packages/core-api`.
   - `packages/shared/domain` and `packages/shared/display-strings` re-export it, so the API's

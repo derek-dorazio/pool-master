@@ -238,6 +238,14 @@
             "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
             "type": "string"
           },
+          "displayTimeZone": {
+            "type": "string",
+            "description": "The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given."
+          },
+          "displayLocale": {
+            "type": "string",
+            "description": "The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given."
+          },
           "timeFormat": {
             "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
             "type": "string",
@@ -269,7 +277,9 @@
           "lastName",
           "status",
           "name",
-          "isRootAdmin"
+          "isRootAdmin",
+          "displayTimeZone",
+          "displayLocale"
         ],
         "additionalProperties": false,
         "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
@@ -353,6 +363,14 @@
                 "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
                 "type": "string"
               },
+              "displayTimeZone": {
+                "type": "string",
+                "description": "The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given."
+              },
+              "displayLocale": {
+                "type": "string",
+                "description": "The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given."
+              },
               "timeFormat": {
                 "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
                 "type": "string",
@@ -384,7 +402,9 @@
               "lastName",
               "status",
               "name",
-              "isRootAdmin"
+              "isRootAdmin",
+              "displayTimeZone",
+              "displayLocale"
             ],
             "additionalProperties": false,
             "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
@@ -872,6 +892,14 @@
                 "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
                 "type": "string"
               },
+              "displayTimeZone": {
+                "type": "string",
+                "description": "The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given."
+              },
+              "displayLocale": {
+                "type": "string",
+                "description": "The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given."
+              },
               "timeFormat": {
                 "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
                 "type": "string",
@@ -903,7 +931,9 @@
               "lastName",
               "status",
               "name",
-              "isRootAdmin"
+              "isRootAdmin",
+              "displayTimeZone",
+              "displayLocale"
             ],
             "additionalProperties": false,
             "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."

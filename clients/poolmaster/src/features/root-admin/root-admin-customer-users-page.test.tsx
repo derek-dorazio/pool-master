@@ -54,6 +54,8 @@ const SIGNED_IN_ADMIN: UserDto = {
   status: 'ACTIVE',
   name: 'Root Admin',
   isRootAdmin: true,
+  displayTimeZone: 'America/New_York',
+  displayLocale: 'en-US',
   authProvider: 'email',
   timezone: 'America/New_York',
   locale: 'en-US',
