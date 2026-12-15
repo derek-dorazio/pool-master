@@ -1349,10 +1349,26 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 3, 3);
 
+    const offered = (await service.requireAdminSummaryWithReleaseChecks(event.id)).releaseConsequence;
     const released = await service.releaseEvent(event.id);
 
-    expect(released.event.status).toBe(SportEventStatus.SCHEDULED);
+    // The release answers what the event's root admin read offered (#3300), and the event lands there.
+    expect(released).toEqual({ sportEventId: event.id, consequence: offered });
+    expect(released.consequence).toMatchObject({ eventBecomes: SportEventStatus.SCHEDULED, locksTiers: true, locksSeeds: false, undoable: false });
     expect(store.events[0].status).toBe(SportEventStatus.SCHEDULED);
+  });
+
+  it('offers no release consequence on the read exactly when the release is refused, and none once released', async () => {
+    const { store, service } = setup();
+    const unready = await draftWithField(store, 3, 2);
+
+    expect((await service.requireAdminSummaryWithReleaseChecks(unready.id)).releaseConsequence).toBeNull();
+    await expect(service.releaseEvent(unready.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422 });
+
+    const fresh = setup();
+    const ready = await draftWithField(fresh.store, 3, 3);
+    await fresh.service.releaseEvent(ready.id);
+    expect((await fresh.service.requireAdminSummaryWithReleaseChecks(ready.id)).releaseConsequence).toBeUndefined();
   });
 
   it('refuses a basketball draft whose bracket is not loaded with 422 SPORT_EVENT_NOT_READY, though its field is tiered and priced', async () => {
@@ -1377,7 +1393,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
       isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
     }]);
 
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('lists what a draft still needs before release in the refusal\'s words, a bracket sport\'s bracket included, and nothing once it is ready', async () => {
@@ -1467,7 +1483,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const withdrawn = store.addToField(event.id, 'participant-withdrawn');
     withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
 
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('refuses an event that is already released with 409 SPORT_EVENT_NOT_DRAFT, and an unknown one with 404', async () => {

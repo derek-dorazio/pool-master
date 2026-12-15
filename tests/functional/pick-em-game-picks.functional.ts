@@ -13,6 +13,7 @@ import {
   listEventParticipants,
   loadEventBracket,
   openContest,
+  getEvent,
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
@@ -155,7 +156,8 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
       },
     });
     expect(loaded.response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    await releaseEvent({ client: a, path: { eventId } });
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
     const games = await db.sportEventRoundMatch.findMany({ where: { sportEventId: eventId }, include: { sides: true }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }] });
     const [game1, game2] = [expectDefined(games[0]), expectDefined(games[1])];
 

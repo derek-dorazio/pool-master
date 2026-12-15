@@ -93,6 +93,23 @@ const SlotResettleResponseSchema = z.object({
 }).describe('What a root admin\'s Re-settle of a slot does. Its contests are settled again in background jobs.');
 export type SlotResettleResponse = z.infer<typeof SlotResettleResponseSchema>;
 
+/** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
+export const EventReleaseConsequenceDtoSchema = z.object({
+  eventBecomes: z.enum(SportEventStatus).describe('The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release\'s status refresh runs (a late release, #2049).'),
+  slotsToStart: z.number().int().min(0).describe('Its slots still to start, which commissioners can make contests on.'),
+  slotsStarted: z.number().int().min(0).describe('Its slots already started: a late release serves none of them.'),
+  locksTiers: z.boolean().describe('Whether its tiers and prices lock for good with the release: an event with a tier-set slot.'),
+  locksSeeds: z.boolean().describe('Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release.'),
+  undoable,
+}).describe('What releasing the draft event for contests does. It reaches no contest: none can be made on a draft.');
+export type EventReleaseConsequenceDto = z.infer<typeof EventReleaseConsequenceDtoSchema>;
+
+const ReleaseEventResponseSchema = z.object({
+  eventId: z.uuid().describe('The event released (SportEventDto.id).'),
+  consequence: EventReleaseConsequenceDtoSchema.describe('What the release did, worked out as the event\'s root admin read offered it (releaseConsequence). Never null: a release that cannot be made is refused.'),
+}).describe('What a root admin\'s release of a draft event did. The event as it stands after is read through getEvent.');
+export type ReleaseEventResponse = z.infer<typeof ReleaseEventResponseSchema>;
+
 registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
 registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);
@@ -100,3 +117,5 @@ registerSchema('SetSlotStatusResponse', SetSlotStatusResponseSchema);
 registerSchema('SlotResettleConsequenceDto', SlotResettleConsequenceDtoSchema);
 registerSchema('SlotResettlePreviewResponse', SlotResettlePreviewResponseSchema);
 registerSchema('SlotResettleResponse', SlotResettleResponseSchema);
+registerSchema('EventReleaseConsequenceDto', EventReleaseConsequenceDtoSchema);
+registerSchema('ReleaseEventResponse', ReleaseEventResponseSchema);

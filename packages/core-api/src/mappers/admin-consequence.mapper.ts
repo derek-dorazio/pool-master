@@ -1,6 +1,6 @@
 /** Root admin consequence mapper (#3300): what an action will do, or did, to its DTO, one function per action family. */
-import { SeasonSlotStatus, type ContestReach, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
-import type { ConsequenceContestReachDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SeasonSlotStatus, type ContestReach, type EventReleaseConsequence, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
+import type { ConsequenceContestReachDto, EventReleaseConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 function toContestReachDto(reach: ContestReach): ConsequenceContestReachDto {
@@ -37,4 +37,10 @@ export function toSlotStatusMovesResponse(seasonSlotId: string, moves: readonly 
 /** What a Re-settle of a slot does. */
 export function toSlotResettleConsequenceDto(consequence: SlotResettleConsequence): SlotResettleConsequenceDto {
   return { resettles: toContestReachDto(consequence.resettles), standsYearClosed: toContestReachDto(consequence.standsYearClosed), undoable: consequence.undoable };
+}
+
+/** What a root admin's release of a draft event does. */
+export function toEventReleaseConsequenceDto(consequence: EventReleaseConsequence): EventReleaseConsequenceDto {
+  const { eventBecomes, slotsToStart, slotsStarted, locksTiers, locksSeeds, undoable } = consequence;
+  return { eventBecomes, slotsToStart, slotsStarted, locksTiers, locksSeeds, undoable };
 }

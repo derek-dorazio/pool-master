@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { Sport } from '@poolmaster/shared/domain';
-import { SportEventParticipantListResponseSchema, type SportEventListResponse } from '@poolmaster/shared/dto';
+import { SportEventParticipantListResponseSchema, type SportEventListResponse, type SportEventResponse } from '@poolmaster/shared/dto';
 import {
   cleanupTestData,
   createTestUser,
@@ -256,6 +256,9 @@ describe('events routes', () => {
       const unpriced = unpricedRes.json<{ error: { code: string; message: string } }>();
       expect(unpriced.error.code).toBe('SPORT_EVENT_NOT_READY');
       expect(unpriced.error.message).toContain('its prices have not been assigned');
+      // The read offers no release while the release is refused (#3300).
+      const readEvent = async () => (await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: withoutJsonBodyHeaders(admin.headers) })).json<SportEventResponse>().event;
+      expect((await readEvent()).releaseConsequence).toBeNull();
 
       const pricesRes = await getApp().inject({
         method: 'POST',
@@ -272,15 +275,19 @@ describe('events routes', () => {
         where: { id: eventId },
         data: { autoReleaseCheckedAt: new Date(), autoReleaseOutcome: 'HELD', autoReleaseFailedChecks: ['PRICES_ASSIGNED'] },
       });
+      // Once ready, the read offers what the release will do: one slot to start, its tiers and prices locking.
+      const offered = (await readEvent()).releaseConsequence;
+      expect(offered).toEqual({ eventBecomes: 'SCHEDULED', slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false });
       const { result: releaseRes, statements } = await recordStatements(() => getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/release`,
         headers: withoutJsonBodyHeaders(admin.headers),
       }));
       expect(releaseRes.statusCode).toBe(200);
-      expect(releaseRes.json()).toMatchObject({
-        event: { id: eventId, status: 'SCHEDULED', readinessStatus: 'CONTEST_ELIGIBLE' },
-      });
+      // The release answers what the read offered, and the event then stands where it said.
+      expect(releaseRes.json()).toEqual({ eventId, consequence: offered });
+      const released = await readEvent();
+      expect(released).toMatchObject({ id: eventId, status: offered?.eventBecomes, readinessStatus: 'CONTEST_ELIGIBLE', releaseConsequence: null });
       // The status, the release time and the cleared check are one statement.
       expect(statementCounts(statements)).toEqual(expect.arrayContaining([['UPDATE sport_events', 1]]));
       await expect(getPrisma().sportEvent.findUniqueOrThrow({
@@ -296,7 +303,7 @@ describe('events routes', () => {
       });
       expect(lockedTierRes.statusCode).toBe(409);
       expect(lockedTierRes.json()).toMatchObject({ error: { code: 'SPORT_EVENT_TIERS_LOCKED' } });
-      expect(releaseRes.json()).toMatchObject({ event: { pricing: await standardPricingIn(getPrisma()) } });
+      expect(released).toMatchObject({ pricing: await standardPricingIn(getPrisma()) });
 
       const lockedPricesRes = await getApp().inject({
         method: 'POST',

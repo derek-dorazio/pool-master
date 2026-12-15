@@ -56,6 +56,7 @@ import type {
   ProviderManualSyncSubmissionResponse,
   ProviderSyncRunDetailDto,
   SportEventListResponse,
+  ReleaseEventResponse,
   SportEventResponse,
   SportLeagueSeasonSlotResponse,
   SportEventRoundListResponse,
@@ -1633,8 +1634,8 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
       expect(releaseRes.statusCode).toBe(200);
-      expect(SportEventResponseSchema.safeParse(releaseRes.json()).success).toBe(true);
-      expect(releaseRes.json<SportEventResponse>().event.status).toBe('SCHEDULED');
+      // The release answers what it did (#3300); the route's response schema checks its shape.
+      expect(releaseRes.json<ReleaseEventResponse>()).toMatchObject({ eventId, consequence: { eventBecomes: 'SCHEDULED', undoable: false } });
 
       // --- the slot tier routes (#2044): reads 200, every write 409 once the tier-set slot is released ---
       const slotTiersRes = await getApp().inject({ method: 'GET', url: slotRoute('tiers'), headers: rootAdmin.headers });

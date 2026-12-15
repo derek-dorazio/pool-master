@@ -5647,6 +5647,585 @@ export type CorrectPickSettings = {
 };
 
 /**
+ * The contests a root admin action reaches and the leagues they are in: counts only.
+ */
+export type ConsequenceContestReachDto = {
+    /**
+     * How many contests.
+     */
+    contests: number;
+    /**
+     * How many leagues those contests are in.
+     */
+    leagues: number;
+};
+
+/**
+ * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
+ */
+export type SlotStatusMoveConsequenceDto = {
+    toStatus: 'IN_PROGRESS';
+    /**
+     * Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started.
+     */
+    startsNow: boolean;
+    /**
+     * The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`.
+     */
+    goesLive: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+     */
+    eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+    /**
+     * Whether a root admin can take the action back afterwards.
+     */
+    undoable: boolean;
+} | {
+    toStatus: 'COMPLETED';
+    /**
+     * Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand.
+     */
+    resultsFinal: boolean;
+    /**
+     * The Matches played in the slot.
+     */
+    matches: number;
+    /**
+     * Those of `matches` not decided yet.
+     */
+    matchesNotDecided: number;
+    /**
+     * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
+     */
+    settles: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
+     */
+    finishes: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+     */
+    eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+    /**
+     * Whether a root admin can take the action back afterwards.
+     */
+    undoable: boolean;
+} | {
+    toStatus: 'CANCELLED';
+    /**
+     * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
+     */
+    settles: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
+     */
+    finishes: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+     */
+    eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+    /**
+     * Whether a root admin can take the action back afterwards.
+     */
+    undoable: boolean;
+};
+
+/**
+ * The moves a root admin may make of one of an event's slots, each with what it will do.
+ */
+export type SlotStatusMovesResponse = {
+    /**
+     * The Season slot (SportLeagueSeasonSlotDto.id).
+     */
+    seasonSlotId: string;
+    /**
+     * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
+     */
+    moves: Array<{
+        toStatus: 'IN_PROGRESS';
+        /**
+         * Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started.
+         */
+        startsNow: boolean;
+        /**
+         * The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`.
+         */
+        goesLive: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    } | {
+        toStatus: 'COMPLETED';
+        /**
+         * Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand.
+         */
+        resultsFinal: boolean;
+        /**
+         * The Matches played in the slot.
+         */
+        matches: number;
+        /**
+         * Those of `matches` not decided yet.
+         */
+        matchesNotDecided: number;
+        /**
+         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
+         */
+        settles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
+         */
+        finishes: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    } | {
+        toStatus: 'CANCELLED';
+        /**
+         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
+         */
+        settles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
+         */
+        finishes: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    }>;
+};
+
+/**
+ * What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent.
+ */
+export type SetSlotStatusResponse = {
+    /**
+     * The Season slot the move was made on (SportLeagueSeasonSlotDto.id).
+     */
+    seasonSlotId: string;
+    /**
+     * What the move did, worked out as listEventSlotStatusMoves offered it; null when the slot already had the status, so nothing changed.
+     */
+    consequence: {
+        toStatus: 'IN_PROGRESS';
+        /**
+         * Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started.
+         */
+        startsNow: boolean;
+        /**
+         * The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`.
+         */
+        goesLive: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    } | null | {
+        toStatus: 'COMPLETED';
+        /**
+         * Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand.
+         */
+        resultsFinal: boolean;
+        /**
+         * The Matches played in the slot.
+         */
+        matches: number;
+        /**
+         * Those of `matches` not decided yet.
+         */
+        matchesNotDecided: number;
+        /**
+         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
+         */
+        settles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
+         */
+        finishes: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    } | null | {
+        toStatus: 'CANCELLED';
+        /**
+         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
+         */
+        settles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
+         */
+        finishes: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    } | null;
+};
+
+/**
+ * What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.
+ */
+export type SlotResettleConsequenceDto = {
+    /**
+     * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+     */
+    resettles: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+     */
+    standsYearClosed: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * Whether a root admin can take the action back afterwards.
+     */
+    undoable: boolean;
+};
+
+/**
+ * What a Re-settle of one of an event's slots will do, for the root admin's confirm.
+ */
+export type SlotResettlePreviewResponse = {
+    /**
+     * The Season slot (SportLeagueSeasonSlotDto.id).
+     */
+    seasonSlotId: string;
+    /**
+     * Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings.
+     */
+    canResettle: boolean;
+    /**
+     * What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.
+     */
+    consequence: {
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    };
+};
+
+/**
+ * What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs.
+ */
+export type SlotResettleResponse = {
+    /**
+     * The Season slot re-settled (SportLeagueSeasonSlotDto.id).
+     */
+    seasonSlotId: string;
+    /**
+     * What the Re-settle does, worked out as previewEventSlotResettle offered it. Never null: a Re-settle always queues its job, or joins a correction's waiting under the same key.
+     */
+    consequence: {
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    };
+};
+
+/**
+ * What releasing the draft event for contests does. It reaches no contest: none can be made on a draft.
+ */
+export type EventReleaseConsequenceDto = {
+    /**
+     * The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+     */
+    eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    /**
+     * Its slots still to start, which commissioners can make contests on.
+     */
+    slotsToStart: number;
+    /**
+     * Its slots already started: a late release serves none of them.
+     */
+    slotsStarted: number;
+    /**
+     * Whether its tiers and prices lock for good with the release: an event with a tier-set slot.
+     */
+    locksTiers: boolean;
+    /**
+     * Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release.
+     */
+    locksSeeds: boolean;
+    /**
+     * Whether a root admin can take the action back afterwards.
+     */
+    undoable: boolean;
+};
+
+/**
+ * What a root admin's release of a draft event did. The event as it stands after is read through getEvent.
+ */
+export type ReleaseEventResponse = {
+    /**
+     * The event released (SportEventDto.id).
+     */
+    eventId: string;
+    /**
+     * What the release did, worked out as the event's root admin read offered it (releaseConsequence). Never null: a release that cannot be made is refused.
+     */
+    consequence: {
+        /**
+         * The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        /**
+         * Its slots still to start, which commissioners can make contests on.
+         */
+        slotsToStart: number;
+        /**
+         * Its slots already started: a late release serves none of them.
+         */
+        slotsStarted: number;
+        /**
+         * Whether its tiers and prices lock for good with the release: an event with a tier-set slot.
+         */
+        locksTiers: boolean;
+        /**
+         * Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release.
+         */
+        locksSeeds: boolean;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    };
+};
+
+/**
  * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
  */
 export type MatchStatusDto = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
@@ -12695,6 +13274,35 @@ export type SportEventDto = {
         value: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
     }> | null;
     /**
+     * What a root admin's release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin's read of the one event, beside releaseChecks; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released.
+     */
+    releaseConsequence: {
+        /**
+         * The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+         */
+        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        /**
+         * Its slots still to start, which commissioners can make contests on.
+         */
+        slotsToStart: number;
+        /**
+         * Its slots already started: a late release serves none of them.
+         */
+        slotsStarted: number;
+        /**
+         * Whether its tiers and prices lock for good with the release: an event with a tier-set slot.
+         */
+        locksTiers: boolean;
+        /**
+         * Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release.
+         */
+        locksSeeds: boolean;
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    } | null;
+    /**
      * The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.)
      */
     lastAutoReleaseCheck: {
@@ -13382,6 +13990,35 @@ export type SportEventListResponse = {
             value: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
         }> | null;
         /**
+         * What a root admin's release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin's read of the one event, beside releaseChecks; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released.
+         */
+        releaseConsequence: {
+            /**
+             * The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+             */
+            eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+            /**
+             * Its slots still to start, which commissioners can make contests on.
+             */
+            slotsToStart: number;
+            /**
+             * Its slots already started: a late release serves none of them.
+             */
+            slotsStarted: number;
+            /**
+             * Whether its tiers and prices lock for good with the release: an event with a tier-set slot.
+             */
+            locksTiers: boolean;
+            /**
+             * Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release.
+             */
+            locksSeeds: boolean;
+            /**
+             * Whether a root admin can take the action back afterwards.
+             */
+            undoable: boolean;
+        } | null;
+        /**
          * The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.)
          */
         lastAutoReleaseCheck: {
@@ -14037,6 +14674,35 @@ export type SportEventResponse = {
              */
             value: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
         }> | null;
+        /**
+         * What a root admin's release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin's read of the one event, beside releaseChecks; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released.
+         */
+        releaseConsequence: {
+            /**
+             * The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+             */
+            eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+            /**
+             * Its slots still to start, which commissioners can make contests on.
+             */
+            slotsToStart: number;
+            /**
+             * Its slots already started: a late release serves none of them.
+             */
+            slotsStarted: number;
+            /**
+             * Whether its tiers and prices lock for good with the release: an event with a tier-set slot.
+             */
+            locksTiers: boolean;
+            /**
+             * Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release.
+             */
+            locksSeeds: boolean;
+            /**
+             * Whether a root admin can take the action back afterwards.
+             */
+            undoable: boolean;
+        } | null;
         /**
          * The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.)
          */
@@ -31977,516 +32643,6 @@ export type SportEventSlotTiebreakerResponse = {
     };
 };
 
-/**
- * The contests a root admin action reaches and the leagues they are in: counts only.
- */
-export type ConsequenceContestReachDto = {
-    /**
-     * How many contests.
-     */
-    contests: number;
-    /**
-     * How many leagues those contests are in.
-     */
-    leagues: number;
-};
-
-/**
- * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
- */
-export type SlotStatusMoveConsequenceDto = {
-    toStatus: 'IN_PROGRESS';
-    /**
-     * Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started.
-     */
-    startsNow: boolean;
-    /**
-     * The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`.
-     */
-    goesLive: {
-        /**
-         * How many contests.
-         */
-        contests: number;
-        /**
-         * How many leagues those contests are in.
-         */
-        leagues: number;
-    };
-    /**
-     * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-     */
-    eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-    /**
-     * Whether a root admin can take the action back afterwards.
-     */
-    undoable: boolean;
-} | {
-    toStatus: 'COMPLETED';
-    /**
-     * Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand.
-     */
-    resultsFinal: boolean;
-    /**
-     * The Matches played in the slot.
-     */
-    matches: number;
-    /**
-     * Those of `matches` not decided yet.
-     */
-    matchesNotDecided: number;
-    /**
-     * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
-     */
-    settles: {
-        /**
-         * How many contests.
-         */
-        contests: number;
-        /**
-         * How many leagues those contests are in.
-         */
-        leagues: number;
-    };
-    /**
-     * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
-     */
-    finishes: {
-        /**
-         * How many contests.
-         */
-        contests: number;
-        /**
-         * How many leagues those contests are in.
-         */
-        leagues: number;
-    };
-    /**
-     * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-     */
-    eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-    /**
-     * Whether a root admin can take the action back afterwards.
-     */
-    undoable: boolean;
-} | {
-    toStatus: 'CANCELLED';
-    /**
-     * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
-     */
-    settles: {
-        /**
-         * How many contests.
-         */
-        contests: number;
-        /**
-         * How many leagues those contests are in.
-         */
-        leagues: number;
-    };
-    /**
-     * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
-     */
-    finishes: {
-        /**
-         * How many contests.
-         */
-        contests: number;
-        /**
-         * How many leagues those contests are in.
-         */
-        leagues: number;
-    };
-    /**
-     * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-     */
-    eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-    /**
-     * Whether a root admin can take the action back afterwards.
-     */
-    undoable: boolean;
-};
-
-/**
- * The moves a root admin may make of one of an event's slots, each with what it will do.
- */
-export type SlotStatusMovesResponse = {
-    /**
-     * The Season slot (SportLeagueSeasonSlotDto.id).
-     */
-    seasonSlotId: string;
-    /**
-     * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
-     */
-    moves: Array<{
-        toStatus: 'IN_PROGRESS';
-        /**
-         * Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started.
-         */
-        startsNow: boolean;
-        /**
-         * The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`.
-         */
-        goesLive: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-         */
-        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    } | {
-        toStatus: 'COMPLETED';
-        /**
-         * Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand.
-         */
-        resultsFinal: boolean;
-        /**
-         * The Matches played in the slot.
-         */
-        matches: number;
-        /**
-         * Those of `matches` not decided yet.
-         */
-        matchesNotDecided: number;
-        /**
-         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
-         */
-        settles: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
-         */
-        finishes: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-         */
-        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    } | {
-        toStatus: 'CANCELLED';
-        /**
-         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
-         */
-        settles: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
-         */
-        finishes: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-         */
-        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    }>;
-};
-
-/**
- * What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent.
- */
-export type SetSlotStatusResponse = {
-    /**
-     * The Season slot the move was made on (SportLeagueSeasonSlotDto.id).
-     */
-    seasonSlotId: string;
-    /**
-     * What the move did, worked out as listEventSlotStatusMoves offered it; null when the slot already had the status, so nothing changed.
-     */
-    consequence: {
-        toStatus: 'IN_PROGRESS';
-        /**
-         * Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started.
-         */
-        startsNow: boolean;
-        /**
-         * The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`.
-         */
-        goesLive: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-         */
-        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    } | null | {
-        toStatus: 'COMPLETED';
-        /**
-         * Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand.
-         */
-        resultsFinal: boolean;
-        /**
-         * The Matches played in the slot.
-         */
-        matches: number;
-        /**
-         * Those of `matches` not decided yet.
-         */
-        matchesNotDecided: number;
-        /**
-         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
-         */
-        settles: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
-         */
-        finishes: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-         */
-        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    } | null | {
-        toStatus: 'CANCELLED';
-        /**
-         * The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.
-         */
-        settles: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.
-         */
-        finishes: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-         */
-        eventBecomes: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    } | null;
-};
-
-/**
- * What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.
- */
-export type SlotResettleConsequenceDto = {
-    /**
-     * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
-     */
-    resettles: {
-        /**
-         * How many contests.
-         */
-        contests: number;
-        /**
-         * How many leagues those contests are in.
-         */
-        leagues: number;
-    };
-    /**
-     * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
-     */
-    standsYearClosed: {
-        /**
-         * How many contests.
-         */
-        contests: number;
-        /**
-         * How many leagues those contests are in.
-         */
-        leagues: number;
-    };
-    /**
-     * Whether a root admin can take the action back afterwards.
-     */
-    undoable: boolean;
-};
-
-/**
- * What a Re-settle of one of an event's slots will do, for the root admin's confirm.
- */
-export type SlotResettlePreviewResponse = {
-    /**
-     * The Season slot (SportLeagueSeasonSlotDto.id).
-     */
-    seasonSlotId: string;
-    /**
-     * Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings.
-     */
-    canResettle: boolean;
-    /**
-     * What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.
-     */
-    consequence: {
-        /**
-         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
-         */
-        resettles: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
-         */
-        standsYearClosed: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    };
-};
-
-/**
- * What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs.
- */
-export type SlotResettleResponse = {
-    /**
-     * The Season slot re-settled (SportLeagueSeasonSlotDto.id).
-     */
-    seasonSlotId: string;
-    /**
-     * What the Re-settle does, worked out as previewEventSlotResettle offered it. Never null: a Re-settle always queues its job, or joins a correction's waiting under the same key.
-     */
-    consequence: {
-        /**
-         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
-         */
-        resettles: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
-         */
-        standsYearClosed: {
-            /**
-             * How many contests.
-             */
-            contests: number;
-            /**
-             * How many leagues those contests are in.
-             */
-            leagues: number;
-        };
-        /**
-         * Whether a root admin can take the action back afterwards.
-         */
-        undoable: boolean;
-    };
-};
-
 export type SeasonSeedGroupListResponse = {
     /**
      * Every seed group of the slot's competition, in bracket order, with its name this Season.
@@ -49839,12 +49995,12 @@ export type ReleaseEventError = ReleaseEventErrors[keyof ReleaseEventErrors];
 
 export type ReleaseEventResponses = {
     /**
-     * One sport event.
+     * What a root admin's release of a draft event did. The event as it stands after is read through getEvent.
      */
-    200: SportEventResponse;
+    200: ReleaseEventResponse;
 };
 
-export type ReleaseEventResponse = ReleaseEventResponses[keyof ReleaseEventResponses];
+export type ReleaseEventResponse2 = ReleaseEventResponses[keyof ReleaseEventResponses];
 
 export type ListEventRoundsData = {
     body?: never;
