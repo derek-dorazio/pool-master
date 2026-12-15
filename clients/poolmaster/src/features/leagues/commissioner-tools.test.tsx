@@ -7,10 +7,9 @@ import { PlanFeature } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
-import { getLeagueByCodeQueryKey, listLeaguesQueryKey, type LeaguePlanUsageResponse, type PlanChangeDto } from '@/lib/api';
+import { getLeagueByCodeQueryKey, listCustomerLeaguesQueryKey, listLeaguesQueryKey, type LeaguePlanUsageResponse, type PlanChangeDto } from '@/lib/api';
 import { championshipReads } from '@/features/championships/use-championship-query';
 import { cupReads } from '@/features/championships/use-cups-query';
-import { QueryKeys } from '@/lib/query-keys';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { EditChampionshipSettingsPage } from '@/features/championships/edit-championship-settings-page';
 import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-plan-page';
@@ -1098,7 +1097,7 @@ describe('League plan', () => {
       .toHaveTextContent(`The Pro preview period now ends on ${new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()}.`);
     expect(extendLeaguePlanRenewalMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { months: 12 } }));
     expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-10-24T12:00:00.000Z').toLocaleDateString());
-    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: QueryKeys.rootAdmin.manageLeagues }));
+    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: listCustomerLeaguesQueryKey() }));
   });
 
   it('shows the reason when extending the gift fails, keeping the date', async () => {
@@ -1293,7 +1292,7 @@ describe('League plan', () => {
     expect(updateLeaguePlanMock).toHaveBeenCalledTimes(1);
     expect(updateLeaguePlanMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { plan: 'FREE' } }));
     // The root admin's league list shows each league's plan.
-    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: QueryKeys.rootAdmin.manageLeagues }));
+    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: listCustomerLeaguesQueryKey() }));
   });
 
   it('closes the confirm on Keep, changing nothing', async () => {

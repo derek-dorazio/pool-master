@@ -1,7 +1,7 @@
 import { updateIngestionSchedule, type IngestionScheduleConfigPatch } from '@/lib/api';
 import { showToast } from '@/features/shared/ui';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { settingsReads } from './use-settings-groups';
 
 /**
  * Saves a patch of the ingestion schedule through its one PUT, toasts `successTitle` and refreshes the
@@ -23,6 +23,6 @@ export function useIngestionScheduleSave({
       showToast({ title: successTitle, tone: 'success' });
       onSaved();
     },
-    invalidates: [QueryKeys.rootAdmin.settings],
+    invalidates: settingsReads(),
   });
 }

@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { AutoAssignSportEventPricesRequest } from '@poolmaster/shared/dto';
-import { previewEventSlotPrices } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { previewEventSlotPricesOptions } from '@/lib/api';
 
 /**
  * What the values would charge the slot's best and worst participant (#2107), as the API prices
@@ -17,11 +16,7 @@ export function usePricePreviewQuery(eventId: string, seasonSlotId: string, pric
     steepness: pricing?.steepness ?? 0,
   };
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.slotPricePreview(eventId, seasonSlotId, values),
-    queryFn: async () => {
-      const response = await previewEventSlotPrices({ path: { eventId, seasonSlotId }, query: values });
-      return response.data;
-    },
+    ...previewEventSlotPricesOptions({ path: { eventId, seasonSlotId }, query: values }),
     enabled: enabled && pricing !== null,
     placeholderData: keepPreviousData,
     retry: false,

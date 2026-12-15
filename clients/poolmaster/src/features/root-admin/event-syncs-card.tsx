@@ -13,10 +13,11 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { SyncHealthChip } from './sync-health-chip';
 import { fieldWriteKeys } from './use-sport-event';
+import { getEventOverviewQueryKey } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 
 const logger = getLogger().child({ feature: 'root-admin-event-page' });
 
@@ -47,7 +48,7 @@ export function EventSyncsCard({
   const sync = overview?.syncs.find((candidate) => candidate.kind === kind);
   const syncNow = useInvalidatingMutation({
     mutationFn: () => queueEventSync(event, kind),
-    invalidates: [QueryKeys.rootAdmin.manageSport.eventOverview(event.id), ...(kind === ProviderSyncKind.FIELD ? fieldWriteKeys(event.id) : [])],
+    invalidates: [readsOf(getEventOverviewQueryKey, { path: { eventId: event.id } }), ...(kind === ProviderSyncKind.FIELD ? fieldWriteKeys(event.id) : [])],
     onSuccess: () => showToast({ title: `${enumLabel('ProviderSyncKind', kind)} sync queued`, tone: 'success' }),
     onError: (error) => {
       logger.warn({ action: 'eventPage.syncNow.failed', data: { eventId: event.id, kind }, err: error }, 'Sync now was refused');

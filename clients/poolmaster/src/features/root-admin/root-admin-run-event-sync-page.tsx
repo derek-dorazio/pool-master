@@ -21,7 +21,6 @@ import {
   type EventSyncSubmission,
 } from './root-admin-sync-utils';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { SeasonSelect } from './season-select';
 import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
@@ -29,6 +28,8 @@ import { seasonIdOrCurrent, useSportLeagueSeasonsQuery } from '@/features/contes
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
 import { ProviderSyncKind, type EventSyncKind, type Sport } from '@poolmaster/shared/domain';
 import { ManagePageHeader } from './manage-page-header';
+import { activityReads } from './use-activity';
+import { providerSyncRunReads } from './use-provider-sync-run-query';
 
 function formatEventOptionLabel(event: SportEventDto, displayPreferences: DisplayPreferences) {
   const participantText = `${event.participantCount} participants`;
@@ -123,7 +124,7 @@ export function RootAdminRunEventSyncPage() {
         'Submitted manual provider event sync',
       );
     },
-    invalidates: [QueryKeys.rootAdmin.activity, QueryKeys.rootAdmin.providerSyncRuns],
+    invalidates: [...activityReads(), ...providerSyncRunReads()],
     onError: (error) => {
       // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
       // always `instanceof Error`; check for it explicitly rather than

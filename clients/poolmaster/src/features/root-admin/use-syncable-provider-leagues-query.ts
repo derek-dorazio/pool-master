@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { listSyncableProviderLeagues, type SyncableProviderLeagueDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listSyncableProviderLeaguesOptions, type ListSyncableProviderLeaguesResponse } from '@/lib/api';
 
 /**
  * The provider leagues a sport league may sync from (#2064), as the API decides them: the
@@ -8,11 +7,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useSyncableProviderLeaguesQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.syncableProviderLeagues(sportLeagueId),
-    queryFn: async (): Promise<SyncableProviderLeagueDto[]> => {
-      const response = await listSyncableProviderLeagues({ path: { sportLeagueId } });
-      return response.data.providerLeagues;
-    },
+    ...listSyncableProviderLeaguesOptions({ path: { sportLeagueId } }),
+    select: (answer: ListSyncableProviderLeaguesResponse) => answer.providerLeagues,
     retry: false,
   });
 }

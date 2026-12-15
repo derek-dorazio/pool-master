@@ -52,7 +52,7 @@ type CapturedPayload = { key: string; label: string; payload: unknown };
 /** The run's details read, as `QueryState` takes it. */
 type DetailQuery = {
   data: ProviderSyncRunDetail | undefined;
-  error: Error | null;
+  error: unknown;
   isError: boolean;
   refetch: () => unknown;
 };
