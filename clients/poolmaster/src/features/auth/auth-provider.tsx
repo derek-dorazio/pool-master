@@ -128,12 +128,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user = meQuery.data ?? null;
   // Keyed on the three fields, so a refetch that changes nothing else re-renders no date.
-  const timezone = user?.timezone;
-  const locale = user?.locale;
+  const displayTimeZone = user?.displayTimeZone;
+  const displayLocale = user?.displayLocale;
   const timeFormat = user?.timeFormat;
   const displayPreferences = useMemo(
-    () => displayPreferencesOf({ timezone, locale, timeFormat }),
-    [timezone, locale, timeFormat],
+    () => displayPreferencesOf(displayTimeZone === undefined || displayLocale === undefined ? null : { displayTimeZone, displayLocale, timeFormat }),
+    [displayTimeZone, displayLocale, timeFormat],
   );
 
   const isLoading = meQuery.isLoading || refreshMutation.isPending;

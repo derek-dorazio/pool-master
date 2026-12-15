@@ -3,7 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dateTimeLocalValueToIso, DEFAULT_DISPLAY_PREFERENCES, Toaster } from '@/features/shared/ui';
+import { dateTimeLocalValueToIso, Toaster } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto, UpcomingStartsResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminStartingSoonPage } from './root-admin-starting-soon-page';
@@ -258,7 +258,7 @@ describe('RootAdminStartingSoonPage', () => {
 
     await waitFor(() => expect(mocks.enterGameKickoff).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'event-1', gameId: 'game-day' },
-      body: { kickoff: dateTimeLocalValueToIso('2026-12-11T19:30', DEFAULT_DISPLAY_PREFERENCES.timeZone) },
+      body: { kickoff: dateTimeLocalValueToIso('2026-12-11T19:30', Intl.DateTimeFormat().resolvedOptions().timeZone) },
     })));
     expect(await screen.findByText('Kickoff entered: Falcons v Buccaneers')).toBeInTheDocument();
     await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(2));

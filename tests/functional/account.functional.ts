@@ -54,6 +54,14 @@ describe('SDK Functional: Account Lifecycle', () => {
     expect(profileResponse.data.user.lastName).toBe('Person');
     expect(profileResponse.data.user.username).toBe(updatedUsername);
 
+    // The API resolves the zone and locale dates are shown in (#3347): a German locale writes English in Germany's region.
+    const germanResponse = await updateUserPreferences({
+      client: cookieClient,
+      path: { userId: 'me' },
+      body: { timezone: 'Europe/Berlin', locale: 'de-DE' },
+    });
+    expect(germanResponse.data.user).toMatchObject({ displayTimeZone: 'Europe/Berlin', displayLocale: 'en-DE' });
+
     const preferencesResponse = await updateUserPreferences({
       client: cookieClient,
       path: { userId: 'me' },

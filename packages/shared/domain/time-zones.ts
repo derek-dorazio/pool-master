@@ -19,6 +19,14 @@ export function isKnownTimeZone(timeZone: string): boolean {
   }
 }
 
+/**
+ * The zone a member's dates are shown in (#3347): the zone on their account when the runtime knows
+ * it, else US Eastern. The API answers it on the session user and writes email dates in it.
+ */
+export function displayTimeZoneOf(timeZone: string | null | undefined): string {
+  return timeZone && isKnownTimeZone(timeZone) ? timeZone : DEFAULT_DISPLAY_TIME_ZONE;
+}
+
 /** Whether `locale` is a well-formed BCP 47 language tag, e.g. "en-US". */
 export function isKnownLocale(locale: string): boolean {
   try {

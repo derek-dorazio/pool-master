@@ -1,4 +1,4 @@
-import { DEFAULT_DISPLAY_LOCALE, englishLocaleFor } from '@poolmaster/shared/domain';
+import { DEFAULT_DISPLAY_LOCALE, displayTimeZoneOf, englishLocaleFor } from '@poolmaster/shared/domain';
 
 describe('englishLocaleFor: the locale a member\'s dates are written in', () => {
   it('writes a member\'s dates in English with their region\'s day order and clock, whatever their language', () => {
@@ -22,5 +22,14 @@ describe('englishLocaleFor: the locale a member\'s dates are written in', () => 
     expect(englishLocaleFor(null)).toBe(DEFAULT_DISPLAY_LOCALE);
     expect(englishLocaleFor(undefined)).toBe(DEFAULT_DISPLAY_LOCALE);
     expect(englishLocaleFor('not a locale!')).toBe(DEFAULT_DISPLAY_LOCALE);
+  });
+});
+
+describe('displayTimeZoneOf: the zone a member\'s dates are shown in', () => {
+  it('shows a member\'s dates in the zone on their account, and in US Eastern when they have none or one the runtime does not know', () => {
+    expect(displayTimeZoneOf('Europe/Berlin')).toBe('Europe/Berlin');
+    expect(displayTimeZoneOf(null)).toBe('America/New_York');
+    expect(displayTimeZoneOf(undefined)).toBe('America/New_York');
+    expect(displayTimeZoneOf('Mars/Olympus_Mons')).toBe('America/New_York');
   });
 });

@@ -7,11 +7,12 @@
  * Refresh for that component -- an edit triggers a full reload instead of a hot
  * update, silently losing component state.
  *
- * Every date is shown in the member's own time zone, locale and clock (#1041): the
- * ones on their account, or US Eastern, en-US and the locale's clock when they have
- * none. Components read them with `useDisplayPreferences`.
+ * Every date is shown in the member's own time zone, locale and clock (#1041): the zone and
+ * locale the API works out for their account (#3347), and their clock or the locale's own. A
+ * visitor who isn't signed in sees the browser's own zone and locale. Components read them with
+ * `useDisplayPreferences`.
  */
-import { DEFAULT_DISPLAY_LOCALE, DEFAULT_DISPLAY_TIME_ZONE, TimeFormat, englishLocaleFor } from "@poolmaster/shared/domain";
+import { TimeFormat } from "@poolmaster/shared/domain";
 import type { UserDto } from "@/lib/api";
 
 export type DisplayPreferences = {
@@ -23,21 +24,22 @@ export type DisplayPreferences = {
   hour12: boolean | undefined;
 };
 
-export const DEFAULT_DISPLAY_PREFERENCES: DisplayPreferences = {
-  timeZone: DEFAULT_DISPLAY_TIME_ZONE,
-  locale: DEFAULT_DISPLAY_LOCALE,
-  hour12: undefined,
-};
+/** What a visitor who isn't signed in sees: the browser's own zone and locale, and the locale's clock. */
+export function browserDisplayPreferences(): DisplayPreferences {
+  const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
+  return { timeZone, locale, hour12: undefined };
+}
 
 /**
- * The display preferences on a member's account, with the defaults for what they haven't set.
- * Dates are written in English in their locale's region (#1088).
+ * The display preferences of the signed-in member, as the API resolves them (#3347): the zone and
+ * locale it answers, and their clock. With no member, the browser's own.
  */
-export function displayPreferencesOf(user: Partial<Pick<UserDto, 'timezone' | 'locale' | 'timeFormat'>> | null | undefined): DisplayPreferences {
+export function displayPreferencesOf(user: Pick<UserDto, 'displayTimeZone' | 'displayLocale' | 'timeFormat'> | null): DisplayPreferences {
+  if (user === null) return browserDisplayPreferences();
   return {
-    timeZone: user?.timezone ?? DEFAULT_DISPLAY_PREFERENCES.timeZone,
-    locale: englishLocaleFor(user?.locale),
-    hour12: user?.timeFormat === undefined ? undefined : user.timeFormat === TimeFormat.TWELVE_HOUR,
+    timeZone: user.displayTimeZone,
+    locale: user.displayLocale,
+    hour12: user.timeFormat === undefined ? undefined : user.timeFormat === TimeFormat.TWELVE_HOUR,
   };
 }
 
