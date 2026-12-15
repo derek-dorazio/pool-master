@@ -150,7 +150,6 @@ export function ManageContestPage() {
   const { configuration } = managedContest;
   const rules = formatContestRules(
     configuration,
-    managedContest.scoring,
     { tierCount: managedContest.tierCount, rosterSize: managedContest.rosterSize },
     sportVocabulary(event.sport).participant,
     managedContest.salaryCap,
@@ -183,7 +182,6 @@ export function ManageContestPage() {
         event={event}
         leagueCode={leagueCode}
         teamCount={activeTeamCount}
-        scoring={managedContest.scoring}
         tiebreaker={managedContest.tiebreaker}
         tierCount={managedContest.tierCount}
       />

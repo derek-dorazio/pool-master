@@ -70,7 +70,7 @@ import {
   fakeSportEventRepo,
   fakeUserRepo,
 } from './repo-fakes';
-import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from './scoring-fixtures';
+import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
@@ -95,10 +95,19 @@ const SEASON_SLOT_STATUS_OF_EVENT: Record<SportEventStatus, SeasonSlotStatus> = 
 
 /** Thrown where Postgres would reject the write with a unique-constraint violation (P2002). */
 
-/** The scoring a configuration of these rules holds when a test gives none. */
-const SCORING_BY_RULES: Partial<Record<ContestType, ContestConfiguration['scoring']>> = {
+/**
+ * The scoring a configuration of these rules holds when a test gives none: one its contest type
+ * takes (#3379), so a read never pairs a type with another type's scoring.
+ */
+const SCORING_BY_RULES: Record<ContestType, ContestConfiguration['scoring']> = {
+  [ContestType.TIERED]: TEST_SCORING,
+  [ContestType.BUDGET_PICK]: TEST_SCORING,
+  [ContestType.RANDOM_DRAW]: TEST_SCORING,
+  [ContestType.CLUTCH_CARD]: TEST_SCORING,
   [ContestType.PICK_EM]: PICK_EM_SCORING,
+  [ContestType.BRACKET]: DOUBLING_KNOCKOUT_SCORING,
   [ContestType.SURVIVOR]: CORRECT_PICK_SCORING,
+  [ContestType.SQUARES]: SQUARES_SCORING,
 };
 export class UniqueConstraintViolation extends Error {
   constructor(constraint: string) {
@@ -321,7 +330,7 @@ export class InMemoryContestWorld {
       tiebreaker: null,
       // A pick'em scores its correct picks straight up, a survivor its correct picks with no
       // settings, as their setups do (#2018); any other test scores golf unless it says.
-      scoring: SCORING_BY_RULES[overrides.rules?.contestType ?? ContestType.TIERED] ?? TEST_SCORING,
+      scoring: SCORING_BY_RULES[overrides.rules?.contestType ?? ContestType.TIERED],
       createdAt: T0,
       updatedAt: T0,
       ...overrides,
