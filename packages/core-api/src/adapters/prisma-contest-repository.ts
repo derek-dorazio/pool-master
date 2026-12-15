@@ -138,6 +138,18 @@ function contestsRunBySeasonSlotWhere(slot: { id: string; sportLeagueSeasonId: s
   };
 }
 
+/**
+ * How many contests match, and how many leagues hold one of them, in two counts: a root admin
+ * consequence's `ContestReach` (#3300), by the where the job that does the work reads by.
+ */
+export async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league'>, where: Prisma.ContestWhereInput): Promise<ContestReach> {
+  const [contests, leagues] = await Promise.all([
+    prisma.contest.count({ where }),
+    prisma.league.count({ where: { contests: { some: where } } }),
+  ]);
+  return { contests, leagues };
+}
+
 /** A status filter as a where on a contest's status: empty when it names no status. */
 export class PrismaContestRepository implements ContestRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
@@ -340,13 +352,8 @@ export class PrismaContestRepository implements ContestRepository {
     return this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { id: true, sportLeagueSeasonId: true } });
   }
 
-  /** How many contests match, and how many leagues hold one of them: two counts. */
   private async reachOf(where: Prisma.ContestWhereInput): Promise<ContestReach> {
-    const [contests, leagues] = await Promise.all([
-      this.prisma.contest.count({ where }),
-      this.prisma.league.count({ where: { contests: { some: where } } }),
-    ]);
-    return { contests, leagues };
+    return contestReachOf(this.prisma, where);
   }
 
   async findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]> {
