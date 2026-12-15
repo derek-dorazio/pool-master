@@ -30,7 +30,7 @@ import type {
   SportLeagueSlotDefinition, EventName
 } from '@poolmaster/shared/domain';
 import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
-import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
+import { SELECTED_MAPPING_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient } from '../core/repository-client';
@@ -480,7 +480,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const row = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
       select: {
-        id: true, isActive: true, ...SYNC_PROVIDER_SELECT, autoReleaseDaysBeforeStart: true,
+        id: true, isActive: true, ...PAGE_SYNC_PROVIDER_SELECT, autoReleaseDaysBeforeStart: true,
         sport: { select: { sport: true } },
         platformTierProfile: { select: { sources: { orderBy: { orderIndex: 'asc' }, select: { basis: true } } } },
       },
@@ -491,9 +491,34 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       ...league,
       sport: sport.sport,
       syncProviderId: syncProviderIdOf({ selectedProviderMapping }),
+      syncProvider: syncProviderOf(selectedProviderMapping?.providerLeague.provider ?? null),
       tierSources: platformTierProfile.sources.map(({ basis }) => basis),
     };
   }
+}
+
+/**
+ * The league's sync provider as the page reads it: the selected mapping with its provider league
+ * and provider joined, and whether that provider is on with its webhooks (#3383).
+ */
+const PAGE_SYNC_PROVIDER_SELECT = {
+  selectedProviderMapping: {
+    select: {
+      ...SELECTED_MAPPING_SELECT,
+      providerLeague: {
+        select: {
+          ...SELECTED_MAPPING_SELECT.providerLeague.select,
+          provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, isEnabled: true, webhooksEnabled: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.SportLeagueSelect;
+
+type PageSyncProviderRow = NonNullable<Prisma.SportLeagueGetPayload<{ select: typeof PAGE_SYNC_PROVIDER_SELECT }>['selectedProviderMapping']>['providerLeague']['provider'];
+
+function syncProviderOf(provider: PageSyncProviderRow | null): SportLeaguePageLeague['syncProvider'] {
+  return provider === null ? null : { code: provider.code, isEnabled: provider.isEnabled, webhooksEnabled: provider.webhooksEnabled };
 }
 
 type RunRow = Prisma.ProviderSyncRunGetPayload<{ select: typeof RUN_SELECT }>;

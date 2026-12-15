@@ -4,7 +4,7 @@
  */
 
 import type { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobScope, type ProviderCode } from '@poolmaster/shared/domain';
+import { BackgroundJobType, type BackgroundJobScope } from '@poolmaster/shared/domain';
 import { SyncLeagueEventsJobPayloadSchema } from '../events/league-events-sync-job';
 import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests';
 import {
@@ -119,9 +119,8 @@ export type BackgroundJobPayload<T extends BackgroundJobType> = z.infer<(typeof 
  * must say what it is about. A job on an event names the event only; its league is the event's.
  */
 export const BACKGROUND_JOB_SCOPES: {
-  [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>) => BackgroundJobScope & { providerCode?: ProviderCode };
+  [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>) => BackgroundJobScope;
 } = {
-  // An event sync's Provider is named by whoever queues it (#2040, #2009): its payload holds our ids only.
   [BackgroundJobType.SYNC_EVENT_FIELD]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_EVENT_SCORES]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: ({ sportEventId }) => ({ sportEventId }),

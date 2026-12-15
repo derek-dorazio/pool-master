@@ -20,6 +20,7 @@ import {
   SportLeagueSyncHealth,
   SportLeagueSyncMode,
   SportLeagueSyncOffReason,
+  ProviderCode,
 } from '@poolmaster/shared/domain';
 import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageReader, SportLeaguePageRun } from '@poolmaster/shared/db';
 import {
@@ -48,7 +49,7 @@ const at = (iso: string) => new Date(iso);
 function league(overrides: Partial<SportLeaguePageLeague> = {}): SportLeaguePageLeague {
   return {
     id: 'mlb', sport: Sport.BASEBALL, isActive: true,
-    syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 7,
+    syncProviderId: 'balldontlie', syncProvider: { code: ProviderCode.BALLDONTLIE, isEnabled: true, webhooksEnabled: false }, autoReleaseDaysBeforeStart: 7,
     tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], ...overrides,
   };
 }
@@ -81,7 +82,7 @@ function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEven
   return { league: league(), event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
-const context = { webhookProviderIds: [] as string[], syncsRoster: false, readsBoxScores: false, now: NOW };
+const context = { scoresByWebhook: false, syncsRoster: false, readsBoxScores: false, now: NOW };
 
 describe('buildSportLeagueSyncs', () => {
   it('reports every sync kind in order, each with its latest run and its health from that run', () => {
@@ -114,7 +115,7 @@ describe('buildSportLeagueSyncs', () => {
   });
 
   it('leaves the live scores of a provider whose webhook is on to the webhook, and every other sync to the schedule', () => {
-    const syncs = buildSportLeagueSyncs(league(), [], { ...context, webhookProviderIds: ['balldontlie'] });
+    const syncs = buildSportLeagueSyncs(league(), [], { ...context, scoresByWebhook: true });
 
     expect(syncs.map((sync) => sync.mode)).toEqual([SportLeagueSyncMode.SCHEDULE, SportLeagueSyncMode.SCHEDULE, SportLeagueSyncMode.WEBHOOK]);
   });
@@ -321,7 +322,7 @@ describe('SportLeaguePageService', () => {
   };
   const service = (rows: SportLeaguePageParticipant[] | null) => new SportLeaguePageService({ now: () => new Date(),
     reader: makeReader(rows),
-    webhookProviderIds: () => [],
+    webhooks: { isOn: () => false },
   });
 
   it('marks a participant with a provider mapping added by the feed, with its feed id and when the feed last listed it, and one without added by an admin', async () => {
@@ -338,6 +339,29 @@ describe('SportLeaguePageService', () => {
     expect(rows?.[0] && SportLeagueParticipantOverviewDtoSchema.parse(mapSportLeagueParticipantOverviewToDto(rows[0]))).toBeTruthy();
   });
 
+  it('leaves a league\'s live scores to the webhook by its provider row read with the league: on only while the switch says that row\'s webhooks are on (#3383)', async () => {
+    const asked: unknown[] = [];
+    const reader = makeReader([]);
+    const syncsOf = (on: boolean) => new SportLeaguePageService({ now: () => new Date(), reader, webhooks: { isOn: (provider) => { asked.push(provider); return on; } } }).listSyncs('mlb');
+
+    const on = await syncsOf(true);
+    const off = await syncsOf(false);
+
+    expect(on?.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.WEBHOOK);
+    expect(off?.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.SCHEDULE);
+    expect(asked).toEqual([league().syncProvider, league().syncProvider]);
+  });
+
+  it('asks the switch nothing for a league no provider syncs, whose live scores are on the schedule', async () => {
+    const isOn = jest.fn(() => true);
+    const reader = { ...makeReader([]), readSyncFacts: () => Promise.resolve({ league: league({ syncProviderId: null, syncProvider: null }), latestRuns: [], syncsRoster: false, readsBoxScores: false }) };
+
+    const syncs = await new SportLeaguePageService({ now: () => new Date(), reader, webhooks: { isOn } }).listSyncs('mlb');
+
+    expect(syncs?.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.SCHEDULE);
+    expect(isOn).not.toHaveBeenCalled();
+  });
+
   it('lists a sport league\'s Seasons latest first, whatever order the reader gives them in', async () => {
     const season = (id: string, year: number) => ({
       id, sportLeagueId: 'mlb', name: String(year), championshipYear: year,
@@ -345,7 +369,7 @@ describe('SportLeaguePageService', () => {
       isCurrent: false, readBySync: false, providerMappings: [], phases: [],
     });
     const reader = { ...makeReader([]), readSeasons: () => Promise.resolve([season('s2025', 2025), season('s2026', 2026)]) };
-    const seasons = await new SportLeaguePageService({ now: () => new Date(), reader, webhookProviderIds: () => [] }).listSeasons('mlb');
+    const seasons = await new SportLeaguePageService({ now: () => new Date(), reader, webhooks: { isOn: () => false } }).listSeasons('mlb');
 
     expect(seasons?.map((each) => each.id)).toEqual(['s2026', 's2025']);
   });

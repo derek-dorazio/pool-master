@@ -12,6 +12,8 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
   return {
     findAll: () => Promise.resolve(rows),
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
+    findByCode: (code) => Promise.resolve(rows.find((row) => row.code === code) ?? null),
+    findEnabled: () => Promise.resolve(rows.filter((row) => row.isEnabled).map((row) => ({ ...row, leagues: row.leagues.filter((league) => league.isEnabled) }))),
     createIfMissing: (provider) => {
       const existing = rows.find((row) => row.code === provider.code);
       if (existing !== undefined) return Promise.resolve(existing);

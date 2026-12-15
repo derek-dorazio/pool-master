@@ -6,6 +6,10 @@ export interface ProviderSettingsRepository {
   findAll(): Promise<ProviderSettings[]>;
   /** One provider with its leagues; null when there is none. */
   findById(id: string): Promise<ProviderSettings | null>;
+  /** The provider with the code, with its leagues, as its row stands now; null when there is none. */
+  findByCode(code: ProviderCode): Promise<ProviderSettings | null>;
+  /** The enabled providers, each with only its enabled leagues, by code, in one query. */
+  findEnabled(): Promise<ProviderSettings[]>;
   /**
    * The provider with the code, made when there is none (#3282): enabled, with no connection, no
    * webhooks and no league. A code that already has a row answers that row as it stands, changing

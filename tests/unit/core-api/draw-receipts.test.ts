@@ -14,7 +14,7 @@ import { DrawReceipts } from '../../../packages/core-api/src/modules/selections/
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../../../packages/core-api/src/modules/selections/draw-receipts-job';
 import { fakeLogger } from '../../support/fake-logger';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeContestRepo } from '../../support/repo-fakes';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
@@ -42,7 +42,7 @@ function setup(contestIds: string[], failing: readonly string[] = [], owing: Par
   /** One sweep as the app runs it: the sweep queues each draw's job, and the runner runs them all. */
   const sweep = async (): Promise<void> => {
     await step.queueDue();
-    await new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
+    await new BackgroundJobRunner({ now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
   };
   const jobsOf = (contestId: string) => jobRows.rows
     .filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS && SweepstakesDrawReceiptsJobPayloadSchema.parse(row.payload).contestId === contestId)

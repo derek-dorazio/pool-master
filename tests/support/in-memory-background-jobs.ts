@@ -5,7 +5,7 @@
  */
 
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { BACKGROUND_JOB_IS_PROVIDER_SYNC, BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import { currentJobStart, JobStartMissingError } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
@@ -50,7 +50,6 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       ...('startedByUserId' in request.start && { startedByUserId: request.start.startedByUserId }),
       ...(request.sportLeagueId !== undefined && { sportLeagueId: request.sportLeagueId }),
       ...(request.sportEventId !== undefined && { sportEventId: request.sportEventId }),
-      ...(request.providerId !== undefined && { providerId: request.providerId }),
       createdAt,
     };
     rows.push(job);
@@ -62,7 +61,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     claimLimits,
     enqueueAll: (requests) => Promise.resolve(requests.filter((request) => enqueueOne(request)).length),
     enqueueReturning: (request) => Promise.resolve({ ...enqueueReturningOne(request).job }),
-    hasDueJob: ({ providerId, types, now: at }) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && row.providerId === providerId && types.includes(row.type))),
+    hasDueProviderSync: (at) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && BACKGROUND_JOB_IS_PROVIDER_SYNC[row.type])),
     hasActiveJob: ({ type, sportEventId, now: at }) => Promise.resolve(rows.some((row) => row.type === type && row.sportEventId === sportEventId
       && (row.status === BackgroundJobStatus.RUNNING || (row.status === BackgroundJobStatus.QUEUED && row.runAt <= at)))),
     claimDue: ({ now: at, limit, leaseUntil }) => {
@@ -162,5 +161,3 @@ export function testCurrentJobStart(): JobStart {
   }
 }
 
-/** For a runner in a test whose provider rows never change: every job's provider row is held already. */
-export const providerRowsAlwaysHeld = (): Promise<void> => Promise.resolve();

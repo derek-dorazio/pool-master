@@ -5616,7 +5616,6 @@ model Provider {
   leagues             ProviderLeague[]
   participantMappings ParticipantProviderMapping[]
   syncRuns            ProviderSyncRun[]
-  backgroundJobs      BackgroundJob[]
   syncFindings        ProviderSyncFinding[]
   eventMappings       SportEventProviderMapping[]
 
@@ -7519,9 +7518,6 @@ model BackgroundJob {
   /// A sport event id with no foreign key, so a job outlives its event.
   /// Source: COMPUTED (`BACKGROUND_JOB_SCOPES`, from the payload). Write: ONCE.
   sportEventId    String?                   @map("sport_event_id") @db.Uuid
-  /// The provider a sync job reads (#2040); null for a job that calls no provider.
-  /// Source: FK (Provider). Write: ONCE.
-  providerId      String?                   @map("provider_id") @db.Uuid
   /// What a SUCCEEDED job's handler reported it did (#1819), shown on Activity; null when it reported nothing.
   /// Source: SYSTEM (the job's handler). Write: ONCE.
   result          Json?
@@ -7544,8 +7540,7 @@ model BackgroundJob {
   /// Source: SYSTEM (the job runner). Write: ONCE.
   completedAt     DateTime?                 @map("completed_at") @db.Timestamptz
 
-  startedBy User?     @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
-  provider  Provider? @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  startedBy User? @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
 
   @@index([status, runAt])
   @@index([status, leaseUntil])
@@ -7554,7 +7549,6 @@ model BackgroundJob {
   @@index([sportLeagueId, createdAt(sort: Desc)])
   @@index([sportEventId, createdAt(sort: Desc)])
   @@index([startedByUserId])
-  @@index([providerId])
   @@map("background_jobs")
 }
 

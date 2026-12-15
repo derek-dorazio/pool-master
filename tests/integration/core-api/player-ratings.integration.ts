@@ -386,7 +386,6 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } }, seasonLeadDays: 0 }) },
     jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
-    providerIdOf: () => provider.id,
     boxScores: {
       syncGames: async (_sportLeagueId, _sportEventId, gameIds) => {
         asked.push([...gameIds]);
@@ -427,11 +426,11 @@ describe('the box score backfill of rating windows', () => {
     expect(run.leaseRenewals).toHaveLength(3);
   });
 
-  it('gives way while a sync job of its provider is due, reading nothing and asking to run again later, and reads once that sync has run', async () => {
+  it('gives way while any provider\'s sync job is due, reading nothing and asking to run again later, and reads once that sync has run', async () => {
     const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
     const run = await backfillOf(fixture);
     const dueSync = await getPrisma().backgroundJob.create({
-      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, providerId: run.providerId, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE' },
+      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE' },
     });
     const payload = { sportLeagueId: fixture.league.id, askedGameIds: [] };
 

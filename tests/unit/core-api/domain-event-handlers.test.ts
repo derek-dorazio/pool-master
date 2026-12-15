@@ -500,14 +500,13 @@ describe('The rating box score backfill handler (#2029)', () => {
   const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
 
   it('a rating run missing history in a provider-synced league queues one backfill of its league from that Provider, held to one waiting; one missing nothing queues none', async () => {
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
 
     expect(backfillMissing.when?.(written(null))).toBe(false);
     expect(backfillMissing.when?.(written(ProviderCode.BALLDONTLIE))).toBe(true);
     expect(await backfillMissing.jobs(written(ProviderCode.BALLDONTLIE), { queue, sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES,
       payload: { sportLeagueId: 'league-1', askedGameIds: [] },
-      providerId: 'provider-row-1',
       dedupeKey: 'BACKFILL_RATING_BOX_SCORES:league-1',
     })]);
     expect(await backfillMissing.jobs(written(null), { queue, sportEventChanged: NOBODY_TOLD })).toEqual([]);

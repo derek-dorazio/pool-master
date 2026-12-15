@@ -41,7 +41,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
     const adapters = adaptersOver(prisma);
     const providerRows = new ProviderSettingsStore(adapters.providerSettings);
     await providerRows.load();
-    const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: currentJobStart, providerIdOf: (code) => providerRows.byCode(code)?.id });
+    const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: currentJobStart });
     return await work({ prisma, jobLock, jobs });
   } finally {
     await jobLock.close();

@@ -81,7 +81,7 @@ import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus, type ProviderSettings } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createEntryReceipts, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
-import { jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
@@ -345,12 +345,12 @@ export function integrationPlayerFieldRows(domainEvents: Pick<DomainEvents, 'col
 /** The services the events routes are given, as index.ts builds them (#3004). */
 export function integrationEventsModuleServices(
   prisma: PrismaClient,
-  wiring: { providerRegistry: ProviderRegistry; webhookProviderIds: () => readonly string[]; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
+  wiring: { providerRegistry: ProviderRegistry; webhooks: Pick<ProviderWebhookSwitch, 'isOn'>; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
 ) {
   const adapters = integrationAdapters(prisma);
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
-    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhookProviderIds: wiring.webhookProviderIds }),
+    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents }),
   };
@@ -394,7 +394,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     runWith(handlers, abandonedRuns = buildProviderSyncRunLedger(adapters, { now: () => new Date() })) {
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
-      const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
+      const runner = new BackgroundJobRunner({ now: () => new Date(),
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
         jobs: adapters.backgroundJobs,
         handlers: jobHandlers(handlers),
@@ -526,7 +526,6 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
   return {
     store,
     webhooks,
-    webhookProviderIds: () => webhooks.onProviderIds(),
     providers: providerLookupOf(store, registry),
     settingsService: buildProviderSettingsService(adapters, { store, webhooks, allowsTestData: true }),
     documentService: buildProviderDocumentService(adapters, { providers: store, jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), allowsTestData: true, now: () => new Date() }),
@@ -704,7 +703,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   emailSender = parts.emailSender;
   // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
   const expected: Partial<BackgroundJobHandlers> = Object.fromEntries(TEST_APP_JOB_TYPES.map((type) => [type, parts.jobHandlers[type]]));
-  const runner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld,
+  const runner = new BackgroundJobRunner({
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,
@@ -714,7 +713,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   backgroundJobRunner = runner;
   // The same runner over every handler the app has, for a test that follows a whole chain of jobs.
-  everyJobRunner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld,
+  everyJobRunner = new BackgroundJobRunner({
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,

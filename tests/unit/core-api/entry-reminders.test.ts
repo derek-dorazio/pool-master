@@ -26,7 +26,7 @@ import { EntryReminders, dueReminderHours } from '../../../packages/core-api/src
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -167,7 +167,7 @@ describe('EntryReminders.queueDue', () => {
    */
   async function sweep(service: EntryReminders, now: Date): Promise<void> {
     await service.queueDue(now);
-    await new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
+    await new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(service, () => now) }),

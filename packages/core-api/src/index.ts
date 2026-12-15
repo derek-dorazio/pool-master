@@ -108,7 +108,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     handlers: jobHandlers,
     // A job for a provider another task made seconds ago: the rows are read once more before it
     // runs, and the provider wiring registers its adapter from them (#3282). A held row reads nothing.
-    providerRowsHeld: (providerId) => providerSettings.holdingProvider(providerId),
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,
   });

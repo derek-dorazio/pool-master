@@ -277,7 +277,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const testDataAllowed = allowsTestData(readAppEnv(edges.env));
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
   const seasonSchedule = new ProviderSeasonScheduleReader(adapters.sportLeagues, registry);
-  const webhookProviderIds = () => providerWebhooks.onProviderIds();
   const appSettings = new AppSettingsService({
     repository: adapters.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
@@ -301,7 +300,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // Work a request hands off rather than waits for (#1439): queued here, run by the runner below.
   // Each job records what started it: the request, sweep or job's handler under way (#1861).
   // A sync job is keyed to its Provider row from the settings the task holds (#2040).
-  const backgroundJobs = buildBackgroundJobQueue(adapters, { now, currentStart: edges.currentJobStart, providerIdOf: (code) => providerSettings.byCode(code)?.id });
+  const backgroundJobs = buildBackgroundJobQueue(adapters, { now, currentStart: edges.currentJobStart });
   // The app's one tier service (#3004): contests, selections, notices and the event admin read tiers through it.
   const tiers = buildSportEventTierService(adapters, {
     now,
@@ -885,7 +884,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     dueWork: adapters.syncDueWork,
     schedule: ingestionConfigService,
     jobHistory: adapters.backgroundJobs,
-    providerIdOf: (code) => providerSettings.byCode(code)?.id,
     boxScores: gameBoxScoreSync,
     jobs: backgroundJobs,
   });
@@ -1056,7 +1054,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, adapters.pollRanks, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
-  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhookProviderIds });
+  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhooks: providerWebhooks });
   app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,

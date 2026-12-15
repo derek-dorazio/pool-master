@@ -331,7 +331,6 @@ export class IngestionService {
         sportLeagueId: event.sportLeagueId,
         job: (runs) => eventSyncJob(this.jobs, kind, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: event.id, syncRunId: requireSubmittedRun(runs).id }, {
           start,
-          providerCode: provider.providerCode,
         }),
       }));
     }

@@ -118,8 +118,8 @@ describe('the sync findings table', () => {
     const jobsOf = (id: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: `raise-test:${id}` } });
 
     await repository().raise([unmapped(league.id, provider.id, 'g-1')], NOW, [job('kept')]);
-    // The finding is written first; its job, keyed to a Provider row that is not there, fails after it.
-    await expect(repository().raise([unmapped(league.id, provider.id, 'g-2')], NOW, [{ ...job('rolled-back'), providerId: randomUUID() }])).rejects.toThrow();
+    // The finding is written first; its job, started by a user who is not there, fails after it.
+    await expect(repository().raise([unmapped(league.id, provider.id, 'g-2')], NOW, [{ ...job('rolled-back'), start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() } }])).rejects.toThrow();
 
     await expect(jobsOf('kept')).resolves.toBe(1);
     await expect(jobsOf('rolled-back')).resolves.toBe(0);

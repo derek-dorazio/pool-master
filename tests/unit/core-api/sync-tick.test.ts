@@ -299,7 +299,7 @@ describe('SyncTick', () => {
     const live = liveEvent(nfl.id);
     const { tick, queue, queued } = tickOf({ leagues: [nfl], live: [live] });
     await queue.enqueueAll([eventSyncJob(queue, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.sportEventId }, {
-      start: SCHEDULE_START, providerCode: ProviderCode.BALLDONTLIE, runAt: at(minutes(10)), wait: EventSyncWait.RECONCILE,
+      start: SCHEDULE_START, runAt: at(minutes(10)), wait: EventSyncWait.RECONCILE,
     })]);
 
     await tick.tick();

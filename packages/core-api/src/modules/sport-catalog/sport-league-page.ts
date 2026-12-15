@@ -40,15 +40,16 @@ import {
   type SportLeagueSync,
 } from '@poolmaster/shared/domain';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
+import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
 
 
 export interface SportLeaguePageServiceDeps {
   reader: SportLeaguePageReader;
   /**
-   * The providers whose webhooks drive their live scores, with a poll only while an event is in
-   * play (#1499): their row switched on and their secret set, read now.
+   * Whether a provider's webhooks drive its live scores, with a poll only while an event is in
+   * play (#1499): its row, read with the league, switched on with its webhooks, and its secret set here.
    */
-  webhookProviderIds: () => readonly string[];
+  webhooks: Pick<ProviderWebhookSwitch, 'isOn'>;
   /** The clock a draft's planned release is judged by (its next slot to start, #2049). */
   now: Clock;
 }
@@ -64,7 +65,7 @@ export class SportLeaguePageService {
   async listSyncs(sportLeagueId: string): Promise<SportLeagueSync[] | null> {
     const facts = await this.deps.reader.readSyncFacts(sportLeagueId);
     if (facts === null) return null;
-    return buildSportLeagueSyncs(facts.league, facts.latestRuns, { webhookProviderIds: this.deps.webhookProviderIds(), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores });
+    return buildSportLeagueSyncs(facts.league, facts.latestRuns, { scoresByWebhook: this.scoresByWebhook(facts.league), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores });
   }
 
   /** Null when the league does not exist. */
@@ -125,7 +126,12 @@ export class SportLeaguePageService {
   /** The Event page's header and sync rows (#1889). Null when the event does not exist. */
   async getEventOverview(sportEventId: string): Promise<SportEventOverview | null> {
     const facts = await this.deps.reader.readEventPageFacts(sportEventId);
-    return facts === null ? null : buildSportEventOverview(facts, { webhookProviderIds: this.deps.webhookProviderIds(), now: this.now() });
+    return facts === null ? null : buildSportEventOverview(facts, { scoresByWebhook: this.scoresByWebhook(facts.league), now: this.now() });
+  }
+
+  /** Whether the league's provider's webhooks are on, so its live scores follow them. */
+  private scoresByWebhook(league: SportLeaguePageLeague): boolean {
+    return league.syncProvider !== null && this.deps.webhooks.isOn(league.syncProvider);
   }
 }
 
@@ -141,7 +147,7 @@ export class SportLeaguePageService {
 export function buildSportLeagueSyncs(
   league: SportLeaguePageLeague,
   latestRuns: readonly SportLeaguePageRun[],
-  context: { webhookProviderIds: readonly string[]; syncsRoster: boolean; readsBoxScores: boolean },
+  context: { scoresByWebhook: boolean; syncsRoster: boolean; readsBoxScores: boolean },
 ): SportLeagueSync[] {
   const providerId = league.syncProviderId;
   return Object.values(ProviderSyncKind)
@@ -156,7 +162,7 @@ export function buildSportLeagueSyncs(
         runCount: run === null ? 0 : 1,
         failedRunCount: run?.status === ProviderSyncRunStatus.FAILED ? 1 : 0,
       });
-      const mode = kind === ProviderSyncKind.SCORES && providerId !== null && context.webhookProviderIds.includes(providerId)
+      const mode = kind === ProviderSyncKind.SCORES && providerId !== null && context.scoresByWebhook
         ? SportLeagueSyncMode.WEBHOOK
         : SportLeagueSyncMode.SCHEDULE;
       return {
@@ -234,7 +240,7 @@ const EVENT_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.FIELD, P
  */
 export function buildSportEventOverview(
   facts: SportEventPageFacts,
-  context: { webhookProviderIds: readonly string[]; now: Date },
+  context: { scoresByWebhook: boolean; now: Date },
 ): SportEventOverview {
   const { league, event, latestRuns } = facts;
   const synced = !event.isTestData;

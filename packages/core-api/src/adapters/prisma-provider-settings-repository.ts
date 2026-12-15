@@ -78,6 +78,20 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     return row === null ? null : toProvider(row);
   }
 
+  async findByCode(code: ProviderCode): Promise<ProviderSettings | null> {
+    const row = await this.prisma.provider.findUnique({ where: { code }, include: PROVIDER_INCLUDE });
+    return row === null ? null : toProvider(row);
+  }
+
+  async findEnabled(): Promise<ProviderSettings[]> {
+    const rows = await this.prisma.provider.findMany({
+      where: { isEnabled: true },
+      include: { leagues: { ...PROVIDER_INCLUDE.leagues, where: { isEnabled: true } } },
+      orderBy: { code: 'asc' },
+    });
+    return rows.map(toProvider);
+  }
+
   async createIfMissing(provider: ProviderSettingsCreate): Promise<ProviderSettings> {
     try {
       const row = await mayFailOnConstraint(() => this.prisma.provider.create({ data: provider, include: PROVIDER_INCLUDE }));

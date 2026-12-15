@@ -103,7 +103,7 @@ export class ProviderNotificationService {
       this.deps.jobs,
       ProviderSyncKind.SCORES,
       { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId },
-      { runAt, wait, start: WEBHOOK_START, providerCode: requireProviderCodeOfSourceId(event.providerId) },
+      { runAt, wait, start: WEBHOOK_START },
     );
     const syncs = events.map((event) => scoresJob(event, after(this.coalesceMs), EventSyncWait.SYNC));
     const reconciles = notification.phase !== 'END' ? [] : events.map((event) => scoresJob(event, after(this.reconcileDelayMs), EventSyncWait.RECONCILE));
