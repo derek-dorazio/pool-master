@@ -47,6 +47,7 @@ const RECORD_SELECT = {
   ...STANDING_SELECT,
   closeReason: true,
   closedValue: true,
+  enteredBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
   game: { select: { sportEventId: true } },
   sideResult: { select: { sportEventRoundMatchGameId: true, side: { select: { sideNumber: true } }, game: { select: { sportEventId: true } } } },
 } as const satisfies Prisma.AdminOverrideSelect;
@@ -171,7 +172,7 @@ function toStanding(row: StandingRow): StandingAdminOverride {
 function toRecord(row: RecordRow): AdminOverrideRecord {
   const sportEventId = row.game?.sportEventId ?? row.sideResult?.game.sportEventId;
   if (sportEventId === undefined) throw new Error(`Override ${row.id} names no subject.`);
-  return { ...subjectFieldsOf(row), status: row.status, sportEventId, closeReason: row.closeReason, closedValue: row.closedValue };
+  return { ...subjectFieldsOf(row), status: row.status, enteredBy: row.enteredBy, sportEventId, closeReason: row.closeReason, closedValue: row.closedValue };
 }
 
 function subjectFieldsOf(row: StandingRow): Omit<StandingAdminOverride, 'status'> {

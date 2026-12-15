@@ -1168,7 +1168,7 @@ async function enterBracketResultsFor(client: Client, eventId: string, event: Sp
         await must(writeTestSeriesGame({ client, path: { eventId, ...place, gameNumber }, body }), `Enter Game ${gameNumber} of ${describeMatchPlace(place)} of ${event.name}`);
       }
       for (const { periodNumber, sides } of periodScores) {
-        await must(recordEventMatchPeriodScore({ client, path: { eventId, ...place, periodNumber }, body: { sides } }), `Enter the score at the end of period ${periodNumber} of ${describeMatchPlace(place)} of ${event.name}`);
+        await must(recordEventMatchPeriodScore({ client, path: { eventId, ...place, periodNumber }, body: { sides, note: null } }), `Enter the score at the end of period ${periodNumber} of ${describeMatchPlace(place)} of ${event.name}`);
       }
       const body = {
         winnerSideNumber: result.winnerSideNumber,

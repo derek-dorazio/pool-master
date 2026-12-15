@@ -29,7 +29,7 @@ interface StartWatchRow {
 
 export type UpcomingStartGame = UpcomingStartGameView & StartWatchRow & {
   /** Whether its kickoff is a root admin's: a standing `AdminOverride` on the Game's kickoff (#3066, #3281). */
-  kickoffEntered: boolean;
+  kickoffOverrideId: string | null;
 };
 
 export interface UpcomingStartSlot extends Omit<UpcomingStartSlotView, 'games'>, StartWatchRow {
@@ -63,12 +63,12 @@ export class UpcomingStartsService {
     const window = startWatchWindowOf(asOf);
     const views = await this.options.reader.findUpcomingStarts(window);
     const standing = await this.options.overrides.standingOverridesForGames(views.flatMap((view) => view.games.map((game) => game.id)), [AdminOverrideFact.GAME_KICKOFF]);
-    const entered = new Set(standing.map((override) => override.gameId));
+    const entered = new Map(standing.map((override) => [override.gameId, override.id]));
     return { asOf, window, slots: views.map((view) => slotRowOf(view, asOf, entered)) };
   }
 }
 
-function slotRowOf(view: UpcomingStartSlotView, asOf: Date, entered: ReadonlySet<string>): UpcomingStartSlot {
+function slotRowOf(view: UpcomingStartSlotView, asOf: Date, entered: ReadonlyMap<string, string>): UpcomingStartSlot {
   const eventStatus = view.event?.status ?? null;
   // Interim until #3097: a slot stores no precision, so a posted start counts as a time of day even
   // when it was copied from a date-only Game (that slot then reads as starting at 00:00 UTC).
@@ -84,13 +84,13 @@ function slotRowOf(view: UpcomingStartSlotView, asOf: Date, entered: ReadonlySet
       placedByConfirmedGames: view.placedByConfirmedGames,
       openFindingKinds: kindsOf(view.openFindings),
     }),
-    games: view.games.map((game) => gameRowOf(game, eventStatus, asOf, entered.has(game.id))),
+    games: view.games.map((game) => gameRowOf(game, eventStatus, asOf, entered.get(game.id) ?? null)),
   };
 }
 
-function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date, kickoffEntered: boolean): UpcomingStartGame {
+function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date, kickoffOverrideId: string | null): UpcomingStartGame {
   const watchState = startWatchStateOf({ start: game.kickoff, startPrecision: game.kickoffPrecision, status: game.status, eventStatus }, asOf);
-  return { ...game, kickoffEntered, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState, kickoffEntered }) };
+  return { ...game, kickoffOverrideId, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState, kickoffEntered: kickoffOverrideId !== null }) };
 }
 
 function minutesTo(start: Date | null, asOf: Date): number | null {

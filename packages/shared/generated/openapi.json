@@ -98728,6 +98728,28 @@
             "type": "string",
             "description": "Why the root admin entered it."
           },
+          "enteredBy": {
+            "description": "The root admin who entered it; null when that account was deleted.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string",
+                "description": "Their name, for display."
+              }
+            },
+            "required": [
+              "id",
+              "displayName"
+            ],
+            "additionalProperties": false
+          },
           "enteredAt": {
             "type": "string",
             "format": "date-time",
@@ -99630,6 +99652,7 @@
           "gameId",
           "sideNumber",
           "note",
+          "enteredBy",
           "enteredAt",
           "value",
           "heldFeedValue",
@@ -99700,6 +99723,28 @@
               "note": {
                 "type": "string",
                 "description": "Why the root admin entered it."
+              },
+              "enteredBy": {
+                "description": "The root admin who entered it; null when that account was deleted.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "description": "Their name, for display."
+                  }
+                },
+                "required": [
+                  "id",
+                  "displayName"
+                ],
+                "additionalProperties": false
               },
               "enteredAt": {
                 "type": "string",
@@ -100603,6 +100648,7 @@
               "gameId",
               "sideNumber",
               "note",
+              "enteredBy",
               "enteredAt",
               "value",
               "heldFeedValue",
@@ -101485,9 +101531,13 @@
                           null
                         ]
                       },
-                      "kickoffEntered": {
-                        "type": "boolean",
-                        "description": "Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it."
+                      "kickoffOverrideId": {
+                        "description": "The standing override of a kickoff a root admin entered (enterGameKickoff; AdminOverrideDto.id, read and removed through getAdminOverride and removeAdminOverride); null where the kickoff is the feed's. The sync keeps an entered kickoff until the feed sends a timed one, which replaces it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
                       },
                       "status": {
                         "type": "string",
@@ -101670,7 +101720,7 @@
                       "gameNumber",
                       "kickoff",
                       "kickoffPrecision",
-                      "kickoffEntered",
+                      "kickoffOverrideId",
                       "status",
                       "sides",
                       "watchState",

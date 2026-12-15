@@ -65,6 +65,10 @@ const AdminOverrideDtoSchema = z.object({
   gameId: z.uuid().describe('The Game it is about, or whose side it is about.'),
   sideNumber: z.number().int().nullable().describe('Which side of the Game a side\'s override is about; null for an override of the Game itself.'),
   note: z.string().describe('Why the root admin entered it.'),
+  enteredBy: z.object({
+    id: z.uuid(),
+    displayName: z.string().describe('Their name, for display.'),
+  }).nullable().describe('The root admin who entered it; null when that account was deleted.'),
   enteredAt: DateTimeSchema,
   value: AdminOverrideValueDtoSchema.nullable().describe('What the fact holds now; null for none. While the override stands this is the admin\'s value.'),
   heldFeedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said while the correction held it out; null until a sync holds one out.'),

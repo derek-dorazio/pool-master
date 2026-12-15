@@ -35427,6 +35427,13 @@ export interface components {
             sideNumber: number | null;
             /** @description Why the root admin entered it. */
             note: string;
+            /** @description The root admin who entered it; null when that account was deleted. */
+            enteredBy: {
+                /** Format: uuid */
+                id: string;
+                /** @description Their name, for display. */
+                displayName: string;
+            } | null;
             /**
              * Format: date-time
              * @description ISO 8601 datetime string.
@@ -35748,6 +35755,13 @@ export interface components {
                 sideNumber: number | null;
                 /** @description Why the root admin entered it. */
                 note: string;
+                /** @description The root admin who entered it; null when that account was deleted. */
+                enteredBy: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description Their name, for display. */
+                    displayName: string;
+                } | null;
                 /**
                  * Format: date-time
                  * @description ISO 8601 datetime string.
@@ -36300,8 +36314,11 @@ export interface components {
                      * @enum {string|null}
                      */
                     kickoffPrecision: "DATE" | "DATE_TIME" | null;
-                    /** @description Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it. */
-                    kickoffEntered: boolean;
+                    /**
+                     * Format: uuid
+                     * @description The standing override of a kickoff a root admin entered (enterGameKickoff; AdminOverrideDto.id, read and removed through getAdminOverride and removeAdminOverride); null where the kickoff is the feed's. The sync keeps an entered kickoff until the feed sends a timed one, which replaces it.
+                     */
+                    kickoffOverrideId: string | null;
                     /**
                      * @description The feed's status of the Game.
                      * @enum {string}

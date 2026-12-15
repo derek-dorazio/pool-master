@@ -38,6 +38,7 @@ function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideReco
     sideNumber: 1,
     sportEventId: 'event-1',
     enteredByUserId: 'admin-1',
+    enteredBy: { id: 'admin-1', firstName: 'Ada', lastName: 'Admin', username: 'ada', email: 'ada@example.test' },
     enteredAt: new Date('2027-01-10T12:00:00Z'),
     note: 'Scoring change announced by the league',
     keptAgainstFeedValue: null,

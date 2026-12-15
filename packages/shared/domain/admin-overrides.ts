@@ -6,6 +6,7 @@
  * (`modules/admin-overrides/fact-policies.ts`); the web is sent each value's source and actions.
  */
 
+import type { BackgroundJobStarter } from './background-jobs';
 import { AdminOverrideFact, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type ProviderCode } from './enums';
 
 /** A value as an override stores it: the fact's own stored form, written and read only by its codec. */
@@ -65,6 +66,8 @@ export interface StandingAdminOverride {
  */
 export interface AdminOverrideRecord extends Omit<StandingAdminOverride, 'status'> {
   status: AdminOverrideStatus;
+  /** Who entered it, named as screens name a person; null when that account is gone. */
+  enteredBy: BackgroundJobStarter | null;
   /** The event the Game is in: what its sync is queued for and its bracket is read by. */
   sportEventId: string;
   closeReason: AdminOverrideCloseReason | null;

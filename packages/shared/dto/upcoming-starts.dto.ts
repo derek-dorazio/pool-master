@@ -47,7 +47,7 @@ const UpcomingStartGameDtoSchema = z.object({
   gameNumber: z.number().int().min(1).describe('Its number in its Match: 1 for a single game, the game of a series otherwise.'),
   kickoff: DateTimeSchema.nullable().describe('Its posted kickoff (Game 1\'s is its Match\'s); null when the feed sent none.'),
   kickoffPrecision: z.enum(StartPrecision).nullable().describe('How precise the kickoff is: DATE when the feed sent its day only, so its time is missing; null with no kickoff.'),
-  kickoffEntered: z.boolean().describe('Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it.'),
+  kickoffOverrideId: z.uuid().nullable().describe('The standing override of a kickoff a root admin entered (enterGameKickoff; AdminOverrideDto.id, read and removed through getAdminOverride and removeAdminOverride); null where the kickoff is the feed\'s. The sync keeps an entered kickoff until the feed sends a timed one, which replaces it.'),
   status: z.enum(MatchStatus).describe('The feed\'s status of the Game.'),
   sides: z.array(z.object({
     sideNumber: z.number().int().min(1),

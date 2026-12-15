@@ -341,7 +341,7 @@ describe('Provider game slate (#1728)', () => {
       expect(await overrides()).toEqual([['FILL', 'OPEN', null, null]]);
       await expect(getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameOne.id }, select: { note: true, enteredByUserId: true, fact: true } }))
         .resolves.toEqual({ note: 'The league published it.', enteredByUserId: admin.user.id, fact: 'GAME_KICKOFF' });
-      expect((await watch.list()).slots.flatMap((slot) => slot.games).find((row) => row.id === gameOne.id)).toMatchObject({ kickoffEntered: true, kickoff: entered });
+      expect((await watch.list()).slots.flatMap((slot) => slot.games).find((row) => row.id === gameOne.id)).toMatchObject({ kickoffOverrideId: expect.any(String), kickoff: entered });
     });
 
     it('refuses an entry with no note, one for a Game not in the event with 404, and the kickoff the Game already has with 409, writing no override', async () => {

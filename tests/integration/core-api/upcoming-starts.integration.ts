@@ -7,10 +7,12 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  AdminOverrideCloseReason,
+  AdminOverrideFact,
+  AdminOverrideKind,
   ContestStatus,
   ContestType,
   MatchStatus,
-  ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -21,6 +23,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get } from '../list-route-seeds';
@@ -171,34 +174,27 @@ describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upc
   });
 });
 
-describe('GET /api/v1/ingestion/upcoming-starts: kickoffs a root admin entered (#3066)', () => {
-  it('marks a Game whose GAME_KICKOFF_MISSING is waived at the Provider that maps it as entered, offering a correction, and not one whose finding is resolved, names no Provider, or is held at another event', async () => {
+describe('GET /api/v1/ingestion/upcoming-starts: kickoffs a root admin entered (#3066, #3281)', () => {
+  it('names the standing kickoff override of a Game a root admin entered, offering a newer entry, and none for a Game whose override closed, whose only override is of another fact, or that has none', async () => {
     const now = new Date();
     const sportLeagueId = await syncedLeague();
     const event = await eventStarting(sportLeagueId, at(2 * HOUR, now));
-    const other = await eventStarting(sportLeagueId, at(3 * HOUR, now));
     const prisma = getPrisma();
-    const balldontlie = (await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } })).id;
-    const holdOf = async (target: { id: string; sportEventSlotId: string }, externalId: string, hold: { status: ProviderSyncFindingStatus; providerId: string | null; sportEventId: string }) => {
-      const game = await gameOf(target, at(2 * HOUR, now));
-      await mapGameAtProvider(prisma, game, externalId);
-      const finding = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: hold.sportEventId, providerValue: externalId });
-      await prisma.providerSyncFinding.update({ where: { id: finding.id }, data: { status: hold.status, providerId: hold.providerId } });
-      return game.id;
-    };
-    const { WAIVED, RESOLVED } = ProviderSyncFindingStatus;
-    const entered = await holdOf(event, 'bdl-entered', { status: WAIVED, providerId: balldontlie, sportEventId: event.id });
-    const resolved = await holdOf(event, 'bdl-replaced', { status: RESOLVED, providerId: balldontlie, sportEventId: event.id });
-    const atNoProvider = await holdOf(event, 'bdl-no-provider', { status: WAIVED, providerId: null, sportEventId: event.id });
-    const elsewhere = await holdOf(other, 'bdl-elsewhere', { status: WAIVED, providerId: balldontlie, sportEventId: event.id });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const overrides = new PrismaAdminOverrideRepository(getAppPrisma());
+    const gameWith = async () => (await gameOf(event, at(2 * HOUR, now))).id;
+    const enter = (gameId: string) => overrides.open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }, kind: AdminOverrideKind.FILL, enteredByUserId: rootAdmin.user.id, enteredAt: now, note: 'The league published it.' });
+    const [entered, closed, plain] = [await gameWith(), await gameWith(), await gameWith()];
+    const standing = await enter(entered);
+    await overrides.closeByAdmin((await enter(closed)).id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: rootAdmin.user.id, closedAt: now, closedValue: null });
 
     const body = UpcomingStartsResponseSchema.parse((await get('/api/v1/ingestion/upcoming-starts', rootAdmin)).json());
 
     const games = body.slots.filter((slot) => slot.sportLeague.id === sportLeagueId).flatMap((slot) => slot.games);
-    expect(Object.fromEntries(games.map((game) => [game.id, [game.kickoffEntered, game.actions.includes(StartWatchAction.ENTER_KICKOFF)]]))).toEqual({
-      [entered]: [true, true], [resolved]: [false, false], [atNoProvider]: [false, false], [elsewhere]: [false, false],
+    expect(Object.fromEntries(games.map((game) => [game.id, [game.kickoffOverrideId, game.actions.includes(StartWatchAction.ENTER_KICKOFF)]]))).toEqual({
+      [entered]: [standing.id, true], [closed]: [null, false], [plain]: [null, false],
     });
+    expect(await prisma.adminOverride.count({ where: { sportEventRoundMatchGameId: { in: [entered, closed, plain] } } })).toBe(2);
   });
 });
 

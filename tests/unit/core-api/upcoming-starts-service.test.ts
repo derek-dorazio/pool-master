@@ -65,7 +65,7 @@ describe('UpcomingStartsService.list', () => {
     const [slot] = (await service.list()).slots;
 
     expect(slot).toMatchObject({ watchState: StartWatchState.NOT_LIVE_AFTER_START, minutesToStart: -60, actions: [StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT] });
-    expect(slot.games).toEqual([{ ...game, kickoffEntered: false, watchState: StartWatchState.NOT_LIVE_AFTER_START, minutesToStart: -60, actions: [StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT] }]);
+    expect(slot.games).toEqual([{ ...game, kickoffOverrideId: null, watchState: StartWatchState.NOT_LIVE_AFTER_START, minutesToStart: -60, actions: [StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT] }]);
   });
 
   it('offers correcting a kickoff a root admin entered on an upcoming Game, and carries that it was entered', async () => {
@@ -77,8 +77,8 @@ describe('UpcomingStartsService.list', () => {
 
     expect(asked).toEqual([['g1', 'g2']]);
     expect(slot.games).toEqual([
-      { ...game, kickoffEntered: true, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT] },
-      { ...other, kickoffEntered: false, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.OPEN_EVENT] },
+      { ...game, kickoffOverrideId: `override-${game.id}`, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT] },
+      { ...other, kickoffOverrideId: null, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.OPEN_EVENT] },
     ]);
   });
 

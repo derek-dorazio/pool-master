@@ -1,5 +1,5 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
-import { AdminOverrideFact, ProviderSyncFindingAction, type AdminOverrideStoredValue } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, formatPersonName, ProviderSyncFindingAction, type AdminOverrideStoredValue } from '@poolmaster/shared/domain';
 import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@poolmaster/shared/dto';
 import type { AdminOverrideActionResult, AdminOverrideConsequence, AdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
@@ -49,6 +49,7 @@ export function toAdminOverrideResponse({ override, value, consequences }: Admin
       gameId: override.gameId,
       sideNumber: override.sideNumber,
       note: override.note,
+      enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
       enteredAt: override.enteredAt.toISOString(),
       value: toNullableValueDto(override.fact, value),
       heldFeedValue: toNullableValueDto(override.fact, override.heldFeedValue),

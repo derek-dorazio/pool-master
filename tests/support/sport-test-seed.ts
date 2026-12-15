@@ -147,7 +147,7 @@ export async function enterSeedRound(client: Client, eventId: string, played: Sp
       }
     }
     for (const { periodNumber, sides } of match.periodScores ?? []) {
-      await recordEventMatchPeriodScore({ client, path: { eventId, ...matchPlaceOf(match), periodNumber }, body: { sides } });
+      await recordEventMatchPeriodScore({ client, path: { eventId, ...matchPlaceOf(match), periodNumber }, body: { sides, note: null } });
     }
     await recordEventMatchResult({
       client,

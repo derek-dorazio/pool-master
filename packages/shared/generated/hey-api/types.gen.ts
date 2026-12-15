@@ -42522,6 +42522,16 @@ export type AdminOverrideDto = {
      */
     note: string;
     /**
+     * The root admin who entered it; null when that account was deleted.
+     */
+    enteredBy: {
+        id: string;
+        /**
+         * Their name, for display.
+         */
+        displayName: string;
+    } | null;
+    /**
      * ISO 8601 datetime string.
      */
     enteredAt: string;
@@ -42873,6 +42883,16 @@ export type AdminOverrideResponse = {
          * Why the root admin entered it.
          */
         note: string;
+        /**
+         * The root admin who entered it; null when that account was deleted.
+         */
+        enteredBy: {
+            id: string;
+            /**
+             * Their name, for display.
+             */
+            displayName: string;
+        } | null;
         /**
          * ISO 8601 datetime string.
          */
@@ -43496,9 +43516,9 @@ export type UpcomingStartsResponse = {
              */
             kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
             /**
-             * Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it.
+             * The standing override of a kickoff a root admin entered (enterGameKickoff; AdminOverrideDto.id, read and removed through getAdminOverride and removeAdminOverride); null where the kickoff is the feed's. The sync keeps an entered kickoff until the feed sends a timed one, which replaces it.
              */
-            kickoffEntered: boolean;
+            kickoffOverrideId: string | null;
             /**
              * The feed's status of the Game.
              */
