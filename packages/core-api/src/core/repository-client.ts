@@ -19,9 +19,10 @@ export type RepositoryTransactionClient = Omit<Prisma.TransactionClient, RawStat
 
 /**
  * The app's client as an adapter holds it: no raw statements, on the client or on the
- * transaction client `$transaction` hands its callback.
+ * transaction client `$transaction` hands its callback, and no `$extends`, whose extended client
+ * would have them again.
  */
-export type RepositoryClient = Omit<PrismaClient, RawStatementMethod | '$transaction'> & {
+export type RepositoryClient = Omit<PrismaClient, RawStatementMethod | '$transaction' | '$extends'> & {
   $transaction<R>(work: (tx: RepositoryTransactionClient) => Promise<R>, options?: { maxWait?: number; timeout?: number }): Promise<R>;
   $transaction<const Operations extends readonly Prisma.PrismaPromise<unknown>[]>(operations: Operations): Promise<{ -readonly [Index in keyof Operations]: Awaited<Operations[Index]> }>;
 };

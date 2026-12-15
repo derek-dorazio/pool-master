@@ -20,6 +20,12 @@ describe('RepositoryClient', () => {
     expect([queryRaw, executeRaw, queryRawUnsafe, executeRawUnsafe]).toHaveLength(4);
   });
 
+  it('refuses at compile time $extends on an adapter\'s client, whose extended client would have the raw statements again', () => {
+    // @ts-expect-error No $extends: only the holders of the full client extend it.
+    const extend: keyof RepositoryClient = '$extends';
+    expect(extend).toBe('$extends');
+  });
+
   it('refuses at compile time each raw statement name inside a $transaction callback, where a lock used to be written', () => {
     const attempts = (client: RepositoryClient) => client.$transaction(async (tx) => {
       // @ts-expect-error The callback's transaction client has no $queryRaw either.
