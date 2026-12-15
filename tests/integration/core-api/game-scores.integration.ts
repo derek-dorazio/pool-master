@@ -22,6 +22,7 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations } from '../helpers';
 import { expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
+import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -233,8 +234,8 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * Publishes a provider's games as the app does: through the app's handler map onto the job table,
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
-async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }) {
-  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }));
+async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
+  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }), derivations);
 }
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
@@ -243,7 +244,7 @@ function queuedScoresJob(sportEventId: string) {
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
-async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }) {
+async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return publishLiveScoreUpdate(
@@ -256,7 +257,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
-      derivations: integrationEventDerivations(),
+      derivations,
     },
   );
 }
@@ -545,6 +546,26 @@ describe('game scores from a provider', () => {
 
     await publish(externalId, [game('c1', 'Duke', 'Auburn', ProviderGameState.FINAL, 72, 70)]);
     expect(await refresh()).toBe(SportEventStatus.COMPLETED);
+  });
+
+  it('takes a batch back with its derivation when the derivation fails, so the next tick writes the final again and completes the event (#3111)', async () => {
+    const { event, externalId, teamId } = await linkedBracket();
+    await unmapGames(event.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
+    const game = (id: string, home: string, away: string, homeScore: number, awayScore: number): GameScoreUpdate =>
+      ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore, awayScore });
+    await publish(externalId, [game('s1', 'Duke', 'Houston', 70, 67), game('s2', 'Auburn', 'Florida', 80, 75)]);
+    const failing = integrationEventDerivations();
+    failing.afterWrite = () => Promise.reject(new Error('the derivation lost a deadlock'));
+    const final = [game('c1', 'Duke', 'Auburn', 72, 70)];
+
+    await expect(publish(externalId, final, undefined, failing)).rejects.toThrow('the derivation lost a deadlock');
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'c1')).toBeUndefined();
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+
+    await publish(externalId, final);
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'c1')).toMatchObject({ status: MatchStatus.COMPLETED });
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.COMPLETED);
   });
 
   it('moves a re-issued game id to the Game its teams and game number place it at, scores that Game, and raises a GAME_ID_REISSUED finding', async () => {

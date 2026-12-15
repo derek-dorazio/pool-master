@@ -24,14 +24,17 @@ function seriesMatch(seriesGames = 7): SportEventRoundMatch {
 function harness(match: SportEventRoundMatch) {
   const writes: SportEventRoundMatchGameSync[] = [];
   const collected: DomainEvent[] = [];
-  const service = new TestSeriesGameService({ derivations: recordingDerivations(),
+  // What the write had stored when each derivation ran: the event derives after the write (#3111).
+  const writesAtDerive: number[] = [];
+  const derivations = recordingDerivations(() => writesAtDerive.push(writes.length));
+  const service = new TestSeriesGameService({ derivations,
     matches: { findBySportEvent: () => Promise.resolve([match]) },
     games: { applySync: (sync) => { writes.push(sync); return Promise.resolve(); } },
     domainEvents: { collect: (event) => { collected.push(event); return Promise.resolve({ jobs: [], queued: () => undefined }); } },
     now: () => DECIDED_AT,
   });
   const write = (gameNumber: number, body: TestSeriesGameRequest, place = { roundNumber: 1, matchNumber: 1 }) => service.write({ sportEventId: 'event-1', ...place, gameNumber, body });
-  return { write, writes, collected };
+  return { write, writes, collected, derivations, writesAtDerive };
 }
 
 const gameTwo: TestSeriesGameRequest = {
@@ -116,5 +119,16 @@ describe('TestSeriesGameService.write', () => {
     expect(await refusal(write(2, { ...gameTwo, sides: [gameTwo.sides[0], { ...gameTwo.sides[1], sideNumber: 3 }] }))).toEqual(['TEST_SERIES_GAME_INVALID', 422]);
     expect(await refusal(write(1, { ...gameTwo, scheduledAt: '2026-05-23T00:00:00.000Z' }))).toEqual(['TEST_SERIES_GAME_INVALID', 422]);
     expect([writes, single.writes]).toEqual([[], []]);
+  });
+
+  it('derives the event once, after the Game is written, and nothing for a refused Game (#3111)', async () => {
+    const { write, derivations, writesAtDerive } = harness(seriesMatch());
+
+    await refusal(write(3, gameTwo));
+    expect(derivations.derived).toEqual([]);
+
+    await write(2, gameTwo);
+    expect(derivations.derived).toEqual(['event-1']);
+    expect(writesAtDerive).toEqual([1]);
   });
 });

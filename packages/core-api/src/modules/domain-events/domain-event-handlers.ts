@@ -104,6 +104,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   // settle date, by the hourly year check (#2666), never on an event.
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [settleFinishedSlotContestsHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
   // A competition's phase follows it in the same unit of work (#3111); nothing else waits on the move.
+  // The event is raised with no action until #3119, which deletes it unless an action has come to need it.
   [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [],
   // A slot that moves reopens no contest: a passed lock stays (#3078). Any change of a slot's dates
   // rechecks its event's tiebreakers (#2689) and its lock, while that lock is ahead.

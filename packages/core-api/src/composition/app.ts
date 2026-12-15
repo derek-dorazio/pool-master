@@ -395,7 +395,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const eventDerivations = new EventDerivations({
     slotStatuses,
     competitions: seasonCompetitionStatuses,
-    unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK),
+    unitOfWork: jobUnitOfWork,
   });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = buildSlotResettleService(adapters, {

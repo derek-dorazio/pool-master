@@ -310,6 +310,22 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(await counted(large.event.id)).toEqual(await counted(small.event.id));
     expect((await counted(small.event.id)).filter(([sql]) => !sql.startsWith('SELECT'))).toEqual([]);
   });
+
+  it('derives an event whose every game is decided in the same statements for 2 games as for 20: its slot, the event and its competition each move once (#3111)', async () => {
+    const derive = async (games: number) => {
+      const { event, matchIds } = await week(games);
+      await getAppPrisma().$transaction((tx) => moveMatchStatus(tx, matchIds, { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }));
+      const { result, statements } = await recordStatements(() => integrationEventDerivations().afterWrite(event.id));
+      return { result, counts: statementCounts(statements) };
+    };
+
+    const small = await derive(2);
+    const large = await derive(20);
+
+    expect(small.result).toMatchObject({ slotStatuses: 1, eventStatus: 1, competitions: 1 });
+    expect(large.result).toEqual(small.result);
+    expect(large.counts).toEqual(small.counts);
+  });
 });
 
 describe('the one writer of each slot, Match and Game status (#3160)', () => {

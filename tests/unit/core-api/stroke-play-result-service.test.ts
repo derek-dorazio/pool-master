@@ -24,7 +24,7 @@ const idOf = (name: string): string => `participant-${name.toLowerCase().replace
 const SCHEDULED = new Date('2026-06-04T12:00:00.000Z');
 
 /** A golf event with `rounds` Round rows (four unless given) of `holes` holes, a day apart from SCHEDULED, and two golfers. */
-function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; holes?: number; sport?: Sport } = {}, now?: () => Date) {
+function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; holes?: number; sport?: Sport } = {}, now?: () => Date, onDerive?: (store: InMemorySportEvents) => unknown) {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
   const event = store.addEvent({ providerRef: { providerId: 'balldontlie', externalId: 'golf-event-1' }, ...eventOverrides });
@@ -37,7 +37,8 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
   const benEntry = store.addToField(event.id, ben.id);
   const domainEvents = new RecordingDomainEvents();
   const fieldGames = store.fieldGameRepo();
-  const service = new StrokePlayResultService({ derivations: recordingDerivations(), ...NO_SETTLED_SLOTS,
+  const derivations = recordingDerivations(() => onDerive?.(store));
+  const service = new StrokePlayResultService({ derivations, ...NO_SETTLED_SLOTS,
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -48,7 +49,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
     domainEvents,
     now: now ?? (() => new Date()),
   });
-  return { store, service, event, anaEntry, benEntry, sport, domainEvents, fieldGames };
+  return { store, service, event, anaEntry, benEntry, sport, domainEvents, fieldGames, derivations };
 }
 
 /** A golfer's rounds as stored: their side results in the event's FIELD Games, in round order. */
@@ -155,6 +156,22 @@ describe('StrokePlayResultService — apply', () => {
 
     await service.applyRoundScores(event.id, 1, [{ participantId: idOf('Ben Cole'), ...row({ completedAt: '2026-06-04T18:30:00.000Z' }) }]);
     expect(roundsOf(store, benEntry.id)).toEqual([expect.objectContaining({ gameStatus: 'COMPLETED', gameCompletedAt: new Date('2026-06-04T18:30:00.000Z') })]);
+  });
+});
+
+describe('StrokePlayResultService — the event\'s derivation (#3111)', () => {
+  it('derives the event once after an upload and once after a correction, each after its round is stored, and nothing for a refused one', async () => {
+    const storedAtDerive: Array<number | null> = [];
+    const { service, event, anaEntry, derivations } = setup({}, undefined, (store) => storedAtDerive.push(roundsOf(store, anaEntry.id)[0]?.score ?? null));
+
+    await expect(service.applyRoundScores(event.id, 1, [{ participantId: idOf('Nobody'), ...row() }])).rejects.toMatchObject({ code: 'ROUND_SCORE_ROWS_UNRESOLVED' });
+    await expect(service.updateRoundScore(event.id, 5, anaEntry.id, { strokes: 70, scoreToPar: -2 })).rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
+    expect(derivations.derived).toEqual([]);
+
+    await service.applyRoundScores(event.id, 1, [{ participantId: idOf('Ana Park'), ...row() }]);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 73, scoreToPar: 1 });
+    expect(derivations.derived).toEqual([event.id, event.id]);
+    expect(storedAtDerive).toEqual([70, 73]);
   });
 });
 

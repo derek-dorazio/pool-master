@@ -61,8 +61,11 @@ export interface LiveScorePublisherDeps {
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'resolveOfEventValuesOfSource' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
   now: Clock;
-  /** The event's derived facts (#3111): run once after a batch that moved a status, never by the family's feed writers. */
-  derivations: Pick<EventDerivations, 'afterWrite'>;
+  /**
+   * The event's derived facts (#3111): run once after a batch that moved a status, in the batch's
+   * own unit of work, never by the family's feed writers.
+   */
+  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
 }
 
 export interface LiveScorePersistenceResult {
@@ -212,10 +215,10 @@ export async function publishLiveScoreUpdate(
     };
   }
   try {
-    const written = await write();
     // A status the batch moved moves the event's slots, its status and its competitions in one
-    // derivation (#3111), never one per game the batch decided.
-    if (written.statusMoved) await deps.derivations.afterWrite(sportEvent.id);
+    // derivation (#3111), never one per game the batch decided, in the batch's unit of work: a
+    // derivation that fails takes the batch back with it, and the next tick writes both.
+    const written = await deps.derivations.writeAndDerive(sportEvent.id, write);
     // The scores are saved: a finding that fails to raise is logged and the write's result stands,
     // so the sync run is not failed or retried for a side record. The next sync raises it again.
     try {

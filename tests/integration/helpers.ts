@@ -479,7 +479,7 @@ export function integrationEventDerivations(
   return new EventDerivations({
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma, { domainEvents }),
-    unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   });
 }
 

@@ -5,6 +5,7 @@ import {
   HomeAway,
   LEAGUE_PLAY_BY_SCORING_FAMILY,
   MatchSideOutcome,
+  MatchStatus,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   SeasonCompetitionStatus,
@@ -20,6 +21,7 @@ import {
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
 import { PrismaSeasonCompetitionStatusRepository } from '../../../packages/core-api/src/adapters/prisma-season-competition-status-repository';
+import { moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus, updateSeasonCompetitionsWhere } from '../../../packages/core-api/src/adapters/season-competition-status';
 import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -30,12 +32,14 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { recordStatements, statementCounts } from '../statement-log';
 import {
   cleanupTestData,
   drainBackgroundJobs,
   getAppPrisma,
   getPrisma,
   integrationBackgroundJobs,
+  integrationEventDerivations,
   integrationSeasonCompetitionStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -450,6 +454,35 @@ describe('a Season competition\'s champion (#2158)', () => {
     const read = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id), 'event');
 
     await expect(statuses().refreshOfEvent(read, [])).resolves.toEqual({ changedCount: 0 });
+  });
+});
+
+describe('an event\'s derivation of its competitions (#3111)', () => {
+  it('completes a FINAL\'s competition, its champion and its phase in the same statements whether the competition\'s other rounds were played in 2 events or 8', async () => {
+    const derive = async (otherEvents: number) => {
+      const fixture = await season();
+      for (let index = 0; index < otherEvents; index += 1) {
+        // A test slot each, as one Season holds one synced slot per definition.
+        const semi = await fixture.slot(SlotKind.SEMIFINAL, { isTestData: true });
+        await bracketEvent(fixture, [semi]);
+        await setSlot(semi, SeasonSlotStatus.COMPLETED);
+      }
+      const final = await fixture.slot(SlotKind.FINAL);
+      const { event, matches } = await bracketEvent(fixture, [final]);
+      const finalMatch = expectDefined(matches[0], 'final');
+      await decide(finalMatch.id, 1);
+      await getAppPrisma().$transaction((tx) => moveMatchStatus(tx, [finalMatch.id], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }));
+      const { result, statements } = await recordStatements(() => integrationEventDerivations().afterWrite(event.id));
+      expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: finalMatch.sides[0] });
+      return { result, counts: statementCounts(statements) };
+    };
+
+    const small = await derive(2);
+    const large = await derive(8);
+
+    expect(small.result).toMatchObject({ slotStatuses: 1, competitions: 1 });
+    expect(large.result).toEqual(small.result);
+    expect(large.counts).toEqual(small.counts);
   });
 });
 

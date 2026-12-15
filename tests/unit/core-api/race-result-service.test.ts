@@ -26,7 +26,7 @@ const NOW = new Date('2026-05-02T22:30:00.000Z');
 /** The session types the event's league plays as Rounds, as its session type mappings name them. */
 let playedSessionTypes: string[] = ['Race'];
 
-async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeof NO_SETTLED_SLOTS.settledSlots, 'raiseIfSettled'> = NO_SETTLED_SLOTS.settledSlots) {
+async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeof NO_SETTLED_SLOTS.settledSlots, 'raiseIfSettled'> = NO_SETTLED_SLOTS.settledSlots, onDerive?: (store: InMemorySportEvents) => unknown) {
   const store = new InMemorySportEvents();
   const sportRow = store.addSport(sport);
   const event = store.addEvent({ sport });
@@ -39,7 +39,8 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
   const scratchedHorse = store.addParticipant(sportRow.id, 'Drift', { id: idOf('Drift') });
   const scratched = store.addToField(event.id, scratchedHorse.id, { status: SportEventParticipantStatus.WITHDRAWN });
   const domainEvents = new RecordingDomainEvents();
-  const service = new RaceResultService({ derivations: recordingDerivations(), settledSlots,
+  const derivations = recordingDerivations(() => onDerive?.(store));
+  const service = new RaceResultService({ derivations, settledSlots,
     events: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -50,7 +51,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
     domainEvents,
     now: () => NOW,
   });
-  return { store, service, event, arrow, bolt, comet, scratched, domainEvents };
+  return { store, service, event, arrow, bolt, comet, scratched, domainEvents, derivations };
 }
 
 function row(name: string, finishPosition: number | null, overrides: Partial<RaceResultRowInput> = {}): RaceResultRowInput {
@@ -226,6 +227,18 @@ describe('RaceResultService — apply', () => {
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
     await service.applyResults(event.id, { isOfficial: false, rows: [row('Arrow', 1)] });
     expect(store.fieldSideRows.map((result) => result.gameStatus === 'COMPLETED')).toEqual([false, false, false]);
+  });
+
+  it('derives the event once, after the order is stored, and nothing for a refused order (#3111)', async () => {
+    const storedAtDerive: number[] = [];
+    const { service, event, derivations } = await setup(Sport.HORSE_RACING, NO_SETTLED_SLOTS.settledSlots, (store) => storedAtDerive.push(store.fieldSideRows.length));
+
+    await expect(service.applyResults(event.id, { isOfficial: true, rows: [row('Arrow', 1), row('Nobody', 2)] })).rejects.toMatchObject({ code: 'RACE_RESULT_ROWS_INVALID' });
+    expect(derivations.derived).toEqual([]);
+
+    await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
+    expect(derivations.derived).toEqual([event.id]);
+    expect(storedAtDerive).toEqual([3]);
   });
 
   it('refuses a row that does not resolve with 422 RACE_RESULT_ROWS_INVALID, storing nothing', async () => {

@@ -26,7 +26,11 @@ import type { SlotStatusService } from './slot-status-service';
 export interface EventDerivationsDeps {
   slotStatuses: Pick<SlotStatusService, 'refreshSlots'>;
   competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvent'>;
-  /** The writer's unit of work, joined; one of its own where the writer commits each write (a sync not yet split, #3005). */
+  /**
+   * The writer's unit of work, joined. Built with the job limits: a route always has its unit open
+   * when it derives, so this unit only opens for a job, and the feed's batch it holds with its
+   * derivation (`writeAndDerive`) is a job's.
+   */
   unitOfWork: UnitOfWork;
 }
 
@@ -57,6 +61,20 @@ export class EventDerivations {
         competitions: competitions.changedCount,
       };
       return { changedCount: Object.values(moved).reduce((total, count) => total + count, 0), ...moved };
+    });
+  }
+
+  /**
+   * Runs a writer that is not in a unit of work of its own (the feed's batch, while its sync job
+   * still commits each write, #3005) and the event's derivation in one unit: a derivation that
+   * fails rolls the batch back, so the next tick writes it again and derives it then. A batch that
+   * moved no status derives nothing.
+   */
+  async writeAndDerive<Written extends { statusMoved: boolean }>(sportEventId: string, write: () => Promise<Written>): Promise<Written> {
+    return this.deps.unitOfWork.run(async () => {
+      const written = await write();
+      if (written.statusMoved) await this.afterWrite(sportEventId);
+      return written;
     });
   }
 }
