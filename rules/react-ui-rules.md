@@ -200,6 +200,10 @@ that folder: the contract package's build leaves it out, it has its own entry
   every read of the operation. A hook file may export a named list of its feature's reads
   for writes to spread (`cupReads(leagueId)`). No hand-written key array and no operation
   name as a string anywhere.
+- **A read the API serves by POST** is one whose route declares `changesNothing: true`
+  (`architecture-rules.md` §5 *What shares a transaction*): the generator gives it options and
+  a key like a GET, with the body in the key. A POST that changes something is a mutation,
+  even a session step such as the token refresh (`invalidates: []`).
 - **`lib/api-reads.ts` holds exactly these two helpers.** A third is a new cross-cutting
   pattern and gets an architecture review first (`workflow-rules.md` §2).
 - **Mutations stay hand-written in hook files**, on `useInvalidatingMutation`, because they
