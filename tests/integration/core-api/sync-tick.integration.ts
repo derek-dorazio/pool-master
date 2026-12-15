@@ -19,7 +19,7 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
+import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -76,7 +76,7 @@ const madeProviderLeagueIds: string[] = [];
  * quiet window is a whole day unless a test gives one, so nothing in these tests is quiet by
  * accident.
  */
-async function syncedLeague({ quietAfterMinutes = 24 * 60 }: { quietAfterMinutes?: number } = {}): Promise<SyncedLeagueRef> {
+async function syncedLeague({ quietAfterMinutes = 24 * 60, webhookEventSet = 'GOLF_ROUNDS', statCorrectionHours = STAT_CORRECTION_HOURS }: { quietAfterMinutes?: number; webhookEventSet?: 'GOLF_ROUNDS' | 'NONE'; statCorrectionHours?: number } = {}): Promise<SyncedLeagueRef> {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
   const league = await prisma.sportLeague.create({
@@ -86,7 +86,7 @@ async function syncedLeague({ quietAfterMinutes = 24 * 60 }: { quietAfterMinutes
   const providerLeague = await prisma.providerLeague.create({
     data: {
       provider: { connect: { code: ProviderCode.BALLDONTLIE } }, code, name: `Tick ${code}`, sport: { connect: { sport: Sport.GOLF } },
-      webhookEventSet: 'GOLF_ROUNDS', playoffSeeds: 'NOT_SENT', quietAfterMinutes, typicalGameMinutes: TYPICAL_GAME_MINUTES, statCorrectionHours: STAT_CORRECTION_HOURS,
+      webhookEventSet, playoffSeeds: 'NOT_SENT', quietAfterMinutes, typicalGameMinutes: TYPICAL_GAME_MINUTES, statCorrectionHours,
     },
   });
   madeProviderLeagueIds.push(providerLeague.id);
@@ -410,7 +410,7 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
 });
 
 describe('one sync tick', () => {
-  function tick() {
+  function tick(cadence?: NotifiedProviderCadence) {
     const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     return runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: passThroughUnitOfWork,
@@ -420,11 +420,30 @@ describe('one sync tick', () => {
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      notifiedProviderCadence: () => Promise.resolve(undefined),
+      notifiedProviderCadence: () => Promise.resolve(cadence),
       jobLock: heldHere(),
       now: () => NOW,
     }));
   }
+
+  it('paces a live event by its own provider league\'s webhook set, read with the league for a provider league written after the app started: a notified league waits for the webhook pace, a league whose provider league sends none polls at the admin\'s interval (#3384)', async () => {
+    const notified = await syncedLeague();
+    const polled = await syncedLeague({ webhookEventSet: 'NONE' });
+    const lastScoresRun = async (league: SyncedLeagueRef) => {
+      const live = await linkedEventStarting(league, at(-HOUR));
+      await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+      // Its last live-score sync ran six minutes ago: past the admin's five, inside the webhook pace's ten.
+      await getPrisma().backgroundJob.create({ data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: live.id }, sportEventId: live.id, status: 'SUCCEEDED', runAt: at(-6 * MINUTE), startedAt: at(-6 * MINUTE), completedAt: at(-6 * MINUTE), trigger: JobTrigger.SCHEDULE } });
+      return live;
+    };
+    await lastScoresRun(notified);
+    const polledLive = await lastScoresRun(polled);
+
+    await tick({ providerIds: ['balldontlie'], pollIntervalMs: 10 * MINUTE, roundPollIntervalMs: 10 * MINUTE }).tick();
+
+    const queuedScores = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_SCORES, status: 'QUEUED' }, select: { sportEventId: true } });
+    expect(queuedScores).toEqual([{ sportEventId: polledLive.id }]);
+  });
 
   it("queues each synced league's events sync, its next slot's field and its live event's scores, and its provider's findings check, and nothing again a tick later", async () => {
     const league = await syncedLeague();
@@ -467,6 +486,27 @@ describe('one sync tick', () => {
     }]);
     await tick().tick();
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES } })).resolves.toBe(1);
+  });
+
+  it('reads a settled contest\'s final Games again only inside its own provider league\'s stat-correction window, read with the league for a provider league written after the app started (#3384)', async () => {
+    await withProviderPlayerStats();
+    const settledFinal = async (statCorrectionHours: number) => {
+      const league = await syncedLeague({ statCorrectionHours });
+      await playerPickTemplate(getPrisma(), league.sportLeagueId);
+      const event = await linkedEventStarting(league, at(-30 * HOUR));
+      await gameOf(event, { status: MatchStatus.COMPLETED, scheduledDate: at(-30 * HOUR) });
+      const contest = await playerPickContestOn(event.id, ContestStatus.COMPLETED);
+      // Settled twenty hours ago: inside a day's window, past half a day's.
+      await getPrisma().contest.update({ where: { id: contest.id }, data: { endsAt: at(-20 * HOUR) } });
+      return event;
+    };
+    const dayWindow = await settledFinal(24);
+    await settledFinal(12);
+
+    await tick().tick();
+
+    const boxScoreJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES }, select: { sportEventId: true } });
+    expect(boxScoreJobs).toEqual([{ sportEventId: dayWindow.id }]);
   });
 
   it('reads and writes in the same statements however many player-pick leagues and covered events are due', async () => {
@@ -608,7 +648,7 @@ describe('the Games that may be overdue (#2013)', () => {
     select: { status: true, severity: true, sportEventId: true, providerId: true, providerValue: true },
   });
 
-  it('raises GAME_OVERDUE on the Game under its provider id on the tick its wait runs out, and resolves it on a tick after the Game completes', async () => {
+  it('raises GAME_OVERDUE on the Game under its provider id on the tick its wait (its own provider league\'s typical game length, read with the league for a provider league written after the app started, #3384) runs out, and resolves it on a tick after the Game completes', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const event = await linkedEventStarting(league, at(-30 * HOUR));
@@ -625,7 +665,7 @@ describe('the Games that may be overdue (#2013)', () => {
     expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'bdl-overdue' })]);
   });
 
-  it('raises NO_PROVIDER_LIVE_SCORES on an event in play the provider has said nothing about for its quiet wait, and leaves an event it has just heard from alone (#2686)', async () => {
+  it('raises NO_PROVIDER_LIVE_SCORES on an event in play the provider has said nothing about for its own provider league\'s quiet wait, read with the league for a provider league written after the app started, and leaves an event it has just heard from alone (#2686, #3384)', async () => {
     const league = await syncedLeague({ quietAfterMinutes: 30 });
     const quiet = await linkedEventStarting(league, at(-HOUR));
     await gameOf(quiet, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });

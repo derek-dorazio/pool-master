@@ -183,13 +183,11 @@ Two columns on `Provider` say how a provider differs, and nothing reads a provid
 The provider of loaded documents takes new ones through the API:
 `POST /api/v1/ingestion/provider-settings/{providerId}/leagues` (`createProviderLeague`, root
 admin; 409 `PROVIDER_LEAGUE_CODE_TAKEN`, 422 `PROVIDER_LEAGUES_NOT_ADDABLE` for a called
-provider). The task that takes the request serves the league at once. Another task holds it from
-its next read of the provider rows, within a minute, and sooner when it is asked for: a load, a
-sync being turned on, or a sync job that names a provider league the task's rows lack reads the
-rows once more and looks again before it answers that the league is unknown
-(`ProviderSettingsStore.lookingAgain`). A repository read of a sport league or event joins its
-selected mapping's provider league and provider (`SYNC_PROVIDER_SELECT`), so it never depends on
-the task's rows (#3366).
+provider). Every task serves the league at once: no task holds the provider rows (#3383). A
+repository read of a sport league or event joins its selected mapping's provider league and
+provider (`SYNC_PROVIDER_SELECT`, #3366), the sync tick and the findings check read each synced
+league with its provider league's pace (`findEventSynced`, #3384), and everything else reads the
+rows it needs through `ProviderSettingsRepository` when it acts.
 
 **Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
 the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:
@@ -297,16 +295,14 @@ and production do not, and the environment variable is required, so a deployed t
 does not start. Where test data is not allowed, making the row, loading a document for the
 provider and creating a test slot each answer 403 `TEST_DATA_NOT_ALLOWED` and write nothing.
 
-**Provider rows that change while a task runs.** The registry holds exactly the adapters of the
-enabled Provider rows the task holds, built in one place (`registerConfiguredProviders`): as the
-task starts, and again each time the rows change (the minute's read, a save the task took, a
-re-read after a miss). A provider made or switched on is served without a restart, and one switched
-off stops being answered. A request that names a provider or a provider league reads the rows once
-more before it answers that it is unknown (`lookingAgain`): a load, and a sync being turned on.
-The job runner does the same for a job that names a provider before its handler runs
-(`providerRowsHeld`, which reads nothing for a row the task already holds), so a job queued on one
-task for a provider just made there runs on another task that has not read the row yet. The sync
-tick reads the registry as it stands and skips a provider it does not hold until its next tick.
+**Provider rows that change while a task runs.** No task holds a copy of the Provider rows
+(#3383). Adapters are built once, at start, one per Provider code, and hold no row data: each call
+carries the provider league and provider rows it was read with. Whether a provider is running is
+its adapter being built and the row just read being enabled. So a provider league made, a setting
+saved or a provider switched on or off on one task is what every task reads at its next sync, with
+no restart and no wait: the sync tick, the findings check, a webhook delivery (which reads the
+provider's row once and acts on its enabled leagues), the webhook pace, the rate-limit finding, the
+box score sync's plan check and the Providers page each read the rows when they act.
 
 ### Rate limit and retries
 
@@ -317,7 +313,7 @@ final); the policy is the only layer that retries.
 
 | What | Rule |
 |---|---|
-| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit is read for each request from the Provider row in memory, so a Providers page edit takes effect without a restart and no request waits on a database read. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
+| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit is read for each request from the Provider row the call carries, read with the work it is part of, so a Providers page edit takes effect at the next sync without a restart. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
 | Retries | A 429, a 5xx or no answer is tried up to 3 more times. A 429's Retry-After (whole seconds) is honoured up to 30 s; otherwise the wait doubles from 1 s with half jitter, capped at 30 s. Any other status, or a body that breaks the contract, is not retried. |
 | Breaker | Five 429s in a row open the provider's circuit for 60 s; calls meanwhile are refused without reaching the provider. 5xx failures do not count toward it. |
 | RATE_LIMITED | A call the open circuit refuses, a 429 asking for more than 30 s, or a 429 still there after every retry throws `ProviderRateLimitedError`. The sync that made the call throws it on, and the job runner queues the job again for when the provider will answer (the circuit's reopening, or the Retry-After) without counting the try toward its attempts (`docs/BACKGROUND-JOBS.md`). A manual sync's feed it turned away is marked FAILED and the feeds still waiting run on the next try. A scheduled sweep stops at it and the next tick carries on. |
@@ -331,8 +327,10 @@ the provider answered. Once every call has been turned away for 15 minutes, each
 Provider syncs gets one `PROVIDER_RATE_LIMITED` WARNING; once the streak lasts a league's
 `quietAfterMinutes` it becomes an ERROR (logged for the alarm, *Sync findings* below). The
 Provider's next answer resolves them. The streak is held in memory per task, so a restart begins
-a new one; its first answer resolves what an earlier task left open. The leagues are read only
-when a refusal comes past a threshold not yet reached, so a short burst of 429s reads nothing.
+a new one; its first answer resolves what an earlier task left open. The synced leagues, each with
+its provider league's quiet threshold and switch, are read when a refusal comes at least a minute
+into the streak and at most once a minute after (#3383), so a short burst of 429s reads nothing and
+a severity changes within a minute of its threshold.
 
 **The Providers page** also counts each provider's rate-limited jobs of the last 24 hours (jobs
 whose latest try hit the client's 429). Jobs carry no provider: a job belongs to the provider
@@ -852,9 +850,10 @@ rows, in a league a provider syncs, queues one `BACKFILL_RATING_BOX_SCORES` job 
 Each run reads one event's missing Games (the event of the first team's newest missing Game) through `GameBoxScoreSync` and queues the
 next run one `BOX_SCORES` interval later, carrying the Games already asked for, so a Game the
 provider never answers for is asked once per backfill. It runs only in a league offering a
-player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
-same Provider row is queued and due, it runs again one interval later without calling the
-provider, and the try does not count. The backfill rates nothing itself (#2918): the stat rows a
+player-pick contest. It gives way to provider syncs: while any provider sync job (a job type
+`BACKGROUND_JOB_IS_PROVIDER_SYNC` marks, of any provider) is queued and due, it runs again one
+interval later without calling the provider, and the try does not count. A job names no provider
+(#3383), so it gives way to another provider's syncs as well as its own. The backfill rates nothing itself (#2918): the stat rows a
 run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and
 that scoring rates the league through the handler map, so the league is rated after every run that
 writes rows rather than once at the end. Such a rating still finds the Games not read yet missing
