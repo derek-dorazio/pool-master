@@ -391,7 +391,8 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const resettleSentAt = new Date();
     const resettle = await resettleEventSlot({ throwOnError: false, client: c, path: { eventId, seasonSlotId: slot.id } });
     expect(resettle.response?.status).toBe(200);
-    expect(expectDefined(resettle.data)).toEqual(expectDefined(resettlePreview.data));
+    // The Re-settle answers what its preview offered (#3300).
+    expect(expectDefined(resettle.data).consequence).toEqual(expectDefined(resettlePreview.data).consequence);
     const queued = await getFunctionalPrisma().backgroundJob.findMany({
       where: { type: 'RESETTLE_SLOT_CONTESTS', createdAt: { gte: resettleSentAt }, sportEventId: eventId },
       select: { type: true },

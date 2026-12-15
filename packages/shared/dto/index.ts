@@ -30,7 +30,6 @@ export * from './test-series-game.dto';
 export * from './bracket.dto';
 export * from './slot-tiebreaker.dto';
 export * from './admin-consequence.dto';
-export * from './slot-resettle.dto';
 export * from './bracket-seats.dto';
 export * from './season-slot-games.dto';
 export * from './squares.dto';

@@ -65,11 +65,10 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
-import { toSlotResettleResponse } from '../../mappers/slot-resettle.mapper';
-import { toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
+import { toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
@@ -556,24 +555,26 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { seasonSlotId: request.params.seasonSlotId, consequence: consequence === null ? null : toSlotStatusMoveConsequenceDto(consequence) };
     },
 
-    /** The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm. */
+    /** What a Re-settle of one of the event's slots will do (18.B, #3300), for the root admin's confirm. */
     previewEventSlotResettle: async (
       request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
-    ): Promise<SlotResettleResponse> => {
+    ): Promise<SlotResettlePreviewResponse> => {
       await requireEvent(request.params.eventId);
-      return toSlotResettleResponse(await slotResettles.preview(request.params.eventId, request.params.seasonSlotId));
+      const { canResettle, consequence } = await slotResettles.preview(request.params.eventId, request.params.seasonSlotId);
+      return { seasonSlotId: request.params.seasonSlotId, canResettle, consequence: toSlotResettleConsequenceDto(consequence) };
     },
 
-    /** A root admin re-settles one of the event's slots (18.B); answers the contests it reaches. */
+    /** A root admin re-settles one of the event's slots (18.B); answers what it does (#3300). */
     resettleEventSlot: async (
       request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
     ): Promise<SlotResettleResponse> => {
       await requireEvent(request.params.eventId);
-      return toSlotResettleResponse(await slotResettles.resettle({
+      const consequence = await slotResettles.resettle({
         sportEventId: request.params.eventId,
         seasonSlotId: request.params.seasonSlotId,
         actorUserId: rootAdminUserId(request),
-      }));
+      });
+      return { seasonSlotId: request.params.seasonSlotId, consequence: toSlotResettleConsequenceDto(consequence) };
     },
 
     updateEventBracketMatch: async (

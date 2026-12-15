@@ -72,7 +72,31 @@ const SetSlotStatusResponseSchema = z.object({
 }).describe('What a root admin\'s set of a slot\'s status did. The event and its slots as they stand after are read through getEvent.');
 export type SetSlotStatusResponse = z.infer<typeof SetSlotStatusResponseSchema>;
 
+
+const SlotResettleConsequenceDtoSchema = z.object({
+  resettles: ConsequenceContestReachDtoSchema.describe('The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league\'s commissioners are told "Results corrected".'),
+  standsYearClosed: ConsequenceContestReachDtoSchema.describe('The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.'),
+  undoable,
+}).describe('What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.');
+export type SlotResettleConsequenceDto = z.infer<typeof SlotResettleConsequenceDtoSchema>;
+
+const SlotResettlePreviewResponseSchema = z.object({
+  seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
+  canResettle: z.boolean().describe('Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings.'),
+  consequence: SlotResettleConsequenceDtoSchema,
+}).describe('What a Re-settle of one of an event\'s slots will do, for the root admin\'s confirm.');
+export type SlotResettlePreviewResponse = z.infer<typeof SlotResettlePreviewResponseSchema>;
+
+const SlotResettleResponseSchema = z.object({
+  seasonSlotId: z.uuid().describe('The Season slot re-settled (SportLeagueSeasonSlotDto.id).'),
+  consequence: SlotResettleConsequenceDtoSchema.describe('What the Re-settle does, worked out as previewEventSlotResettle offered it. Never null: a Re-settle always queues its job, or joins a correction\'s waiting under the same key.'),
+}).describe('What a root admin\'s Re-settle of a slot does. Its contests are settled again in background jobs.');
+export type SlotResettleResponse = z.infer<typeof SlotResettleResponseSchema>;
+
 registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
 registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);
 registerSchema('SetSlotStatusResponse', SetSlotStatusResponseSchema);
+registerSchema('SlotResettleConsequenceDto', SlotResettleConsequenceDtoSchema);
+registerSchema('SlotResettlePreviewResponse', SlotResettlePreviewResponseSchema);
+registerSchema('SlotResettleResponse', SlotResettleResponseSchema);

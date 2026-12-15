@@ -28,8 +28,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ContestResettleRepository, ResettleCandidate, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
+import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
@@ -67,23 +67,19 @@ export interface SlotResettleServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
-/** What a Re-settle reaches: the contests covering the slot, each closed year's listed as skipped. */
-export interface SlotResettlePlan {
-  seasonSlotId: string;
-  contests: ResettleCandidate[];
-  /** How many of them are settled again: those in a year still open. */
-  contestsReached: number;
+/** What a Re-settle of a slot will do, for the root admin's confirm (#3300). */
+export interface SlotResettlePreview {
   /**
    * Whether the slot can be re-settled: false when contests cover it and every one is in a closed
    * year, which the request refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can.
    */
   canResettle: boolean;
+  consequence: SlotResettleConsequence;
 }
 
-/** The plan for the contests covering a slot: the one place the reach and the closed-year refusal are decided. */
-function planOf(seasonSlotId: string, contests: ResettleCandidate[]): SlotResettlePlan {
-  const contestsReached = contests.filter((contest) => !contest.yearClosed).length;
-  return { seasonSlotId, contests, contestsReached, canResettle: contests.length === 0 || contestsReached > 0 };
+/** The one place the closed-year refusal is decided, from the consequence's counts. */
+function canResettleOf(consequence: SlotResettleConsequence): boolean {
+  return consequence.standsYearClosed.contests === 0 || consequence.resettles.contests > 0;
 }
 
 /** One contest's line in the root admins' email: settled again, standing for its closed year, or not settled again. */
@@ -97,6 +93,14 @@ function resettledSince(resettledAt: Date | null, requestedAt: Date): boolean {
   return resettledAt !== null && resettledAt.getTime() >= requestedAt.getTime();
 }
 
+/**
+ * Which contests covering the slot a Re-settle reaches: every one of a COMPLETED slot, and only the
+ * COMPLETED squares contests of a slot still in play (#2019).
+ */
+function candidateFilterOf(slot: { status: SeasonSlotStatus }): ResettleCandidateFilter | undefined {
+  return slot.status === SeasonSlotStatus.COMPLETED ? undefined : { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED };
+}
+
 export class SlotResettleService {
   constructor(private readonly deps: SlotResettleServiceDeps) {}
 
@@ -105,31 +109,34 @@ export class SlotResettleService {
   }
 
   /**
-   * The contests a Re-settle of the slot would reach, for the root admin's confirm. 404
-   * SEASON_SLOT_NOT_FOUND for a slot the event does not cover.
+   * What a Re-settle of the slot will do, for the root admin's confirm (#3300), worked out by the
+   * one function its request answers with. 404 SEASON_SLOT_NOT_FOUND for a slot the event does
+   * not cover.
    */
-  async preview(sportEventId: string, seasonSlotId: string): Promise<SlotResettlePlan> {
-    const slot = await this.requireSlot(sportEventId, seasonSlotId);
-    return planOf(seasonSlotId, await this.candidatesOf(slot));
+  async preview(sportEventId: string, seasonSlotId: string): Promise<SlotResettlePreview> {
+    const consequence = await this.consequenceOf(await this.requireSlot(sportEventId, seasonSlotId));
+    return { canResettle: canResettleOf(consequence), consequence };
   }
 
   /**
-   * Re-settles the slot: queues its job, as the root admin who asked, and answers the plan it
-   * carries out. 404 SEASON_SLOT_NOT_FOUND for a slot the event does not cover; 409
-   * SEASON_SLOT_NOT_COMPLETED for one not COMPLETED with no COMPLETED squares contest on its Games,
-   * which has nothing settled to correct; 409
-   * CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. A slot no contest
-   * covers is re-settled too: its findings resolve.
+   * Re-settles the slot: queues its job, as the root admin who asked, and answers what it does
+   * (#3300), as `preview` offered it. 404 SEASON_SLOT_NOT_FOUND for a slot the event does not
+   * cover; 409 SEASON_SLOT_NOT_COMPLETED for one not COMPLETED with no COMPLETED squares contest on
+   * its Games, which has nothing settled to correct; 409 CHAMPIONSHIP_YEAR_CLOSED when every
+   * contest covering it is in a closed year. A slot no contest covers is re-settled too: its
+   * findings resolve. The request writes nothing but the job, and its refusals read the counts, so
+   * the consequence is worked out once, before the job is queued; the job lists its contests by
+   * the same filter when it runs.
    */
-  async resettle(input: { sportEventId: string; seasonSlotId: string; actorUserId: string }): Promise<SlotResettlePlan> {
+  async resettle(input: { sportEventId: string; seasonSlotId: string; actorUserId: string }): Promise<SlotResettleConsequence> {
     const { sportEventId, seasonSlotId, actorUserId } = input;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
-    const candidates = await this.candidatesOf(slot);
-    if (slot.status !== SeasonSlotStatus.COMPLETED && candidates.length === 0) {
+    const consequence = await this.consequenceOf(slot);
+    const covering = consequence.resettles.contests + consequence.standsYearClosed.contests;
+    if (slot.status !== SeasonSlotStatus.COMPLETED && covering === 0) {
       throw new SportEventError(`Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED, and no squares contest on it has settled: it has nothing settled to correct.`, 'SEASON_SLOT_NOT_COMPLETED', 409);
     }
-    const plan = planOf(seasonSlotId, candidates);
-    if (!plan.canResettle) {
+    if (!canResettleOf(consequence)) {
       throw new SportEventError(`Every contest covering Season slot ${seasonSlotId} is in a championship year its league has closed.`, 'CHAMPIONSHIP_YEAR_CLOSED', 409);
     }
     // poolmaster-allow-direct-job: the Re-settle is its job; the request writes nothing else (18.B)
@@ -137,9 +144,9 @@ export class SlotResettleService {
     this.deps.logger?.info({
       action: 'events.slotResettle.requested',
       userId: actorUserId,
-      data: { sportEventId, seasonSlotId, contests: plan.contestsReached, skippedClosedYear: plan.contests.length - plan.contestsReached },
+      data: { sportEventId, seasonSlotId, contests: consequence.resettles.contests, skippedClosedYear: consequence.standsYearClosed.contests },
     }, 'A root admin re-settled a Season slot');
-    return plan;
+    return consequence;
   }
 
   /**
@@ -270,9 +277,18 @@ export class SlotResettleService {
    * COMPLETED squares contests of a slot still in play (#2019).
    */
   private candidatesOf(slot: { seasonSlotId: string; status: SeasonSlotStatus }) {
-    return slot.status === SeasonSlotStatus.COMPLETED
-      ? this.deps.resettles.findCandidates(slot.seasonSlotId)
-      : this.deps.resettles.findCandidates(slot.seasonSlotId, { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED });
+    return this.deps.resettles.findCandidates(slot.seasonSlotId, candidateFilterOf(slot));
+  }
+
+  /**
+   * What a Re-settle of the slot does (#3300): the contests `candidatesOf` lists, counted by the
+   * same filter, split by whether their league closed the year. The one function behind the
+   * preview and the request's answer. A Re-settle settles again what already settled, and that
+   * cannot be taken back.
+   */
+  private async consequenceOf(slot: SlotStatusState): Promise<SlotResettleConsequence> {
+    const reach = await this.deps.resettles.countCandidates(slot, candidateFilterOf(slot));
+    return { ...reach, undoable: false };
   }
 
   /**

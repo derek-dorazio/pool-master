@@ -90,12 +90,10 @@ const RESULT_CHANGED = finding({
   sportEvent: { id: 'event-1', name: 'NFL Week 3', weekName: null }, provider: null, providerValue: null, providerValueName: null,
   seasonSlot: { id: 'slot-3', name: null, slotKind: 'WEEK', weekNumber: 3 }, actions: ['RESETTLE', 'RESOLVE', 'WAIVE'],
 });
-/** A contest a Re-settle of week 3 reaches, as its preview lists it. */
-function resettleContest(contestId: string, overrides: { contestName?: string; yearClosed?: boolean } = {}) {
-  return {
-    contestId, contestName: overrides.contestName ?? `Pool ${contestId}`, contestType: 'PICKEM', leagueId: 'league-1', leagueName: 'Office League',
-    championshipYear: 2026, yearClosed: overrides.yearClosed ?? false, resettledAt: null,
-  };
+/** What a Re-settle of week 3 does, in the API's counts: contests settled again, and those whose closed year stands. */
+function resettlePreview(resettles: number, standsYearClosed = 0, canResettle = true) {
+  const reach = (contests: number) => ({ contests, leagues: contests === 0 ? 0 : 1 });
+  return { seasonSlotId: 'slot-3', canResettle, consequence: { resettles: reach(resettles), standsYearClosed: reach(standsYearClosed), undoable: false } };
 }
 const WAIVED = finding({
   id: 'finding-3', status: 'WAIVED', needsAction: false, providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',
@@ -363,20 +361,22 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
   });
 
-  it('reads a Re-settle\'s contests only once its confirm opens, lists each with the closed-year one marked, and queues it on confirm', async () => {
+  it('reads what a Re-settle will do only once its confirm opens, says it in the API\'s counts with the closed year\'s contests standing, and queues it on confirm', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    const plan = { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a', { contestName: 'Week pick\'em' }), resettleContest('contest-b', { yearClosed: true })], contestsReached: 1, canResettle: true };
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: plan });
-    mocks.resettleEventSlot.mockResolvedValue({ data: plan });
+    const preview = resettlePreview(2, 1);
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: preview });
+    mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', consequence: preview.consequence } });
     renderPage();
 
     await openFinding('finding-7');
     expect(mocks.previewEventSlotResettle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
 
-    expect(await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`)).toHaveTextContent('Week pick\'em · Office League · 2026');
-    expect(screen.getByTestId(`${DIALOG}-resettle-contest-contest-a`)).not.toHaveTextContent('Year closed');
-    expect(screen.getByTestId(`${DIALOG}-resettle-contest-contest-b`)).toHaveTextContent('Year closed: its results stand');
+    expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-consequence`)).toHaveTextContent(
+      'Re-settling settles 2 contests in 1 league again from the results stored now: where a result changed, standings, totals and finishes are rewritten and each league\'s commissioners are told. 1 contest in 1 league stand as they are: their leagues have closed the year. This cannot be undone.',
+    ));
+    expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled();
     expect(mocks.previewEventSlotResettle).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-3' } }));
     fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
 
@@ -385,24 +385,25 @@ describe('RootAdminSyncFindingsPage', () => {
     await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
   });
 
-  it('says a slot no contest covers re-settles only its findings, and still lets it be confirmed', async () => {
+  it('says a slot no contest covers settles no contest again, and still lets it be confirmed', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [], contestsReached: 0, canResettle: true } });
+    const preview = resettlePreview(0);
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: preview });
     renderPage();
 
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
 
-    expect(await screen.findByTestId(`${DIALOG}-resettle-none`)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-consequence`)).toHaveTextContent('Re-settling settles no contest again. This cannot be undone.'));
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled();
 
-    mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [], contestsReached: 0, canResettle: true } });
+    mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', consequence: preview.consequence } });
     fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
     await waitFor(() => expect(mocks.resettleEventSlot).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
   });
 
-  it('says the contests could not load, and offers nothing to confirm, when the Re-settle preview fails', async () => {
+  it('says what it will do could not be read, and offers nothing to confirm, when the Re-settle preview fails', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
     mocks.previewEventSlotResettle.mockResolvedValue({
       error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Sport event event-1 covers no Season slot slot-3.' } },
@@ -413,18 +414,18 @@ describe('RootAdminSyncFindingsPage', () => {
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
 
-    expect(await screen.findByTestId(`${DIALOG}-resettle-plan-error`)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-consequence`)).toHaveTextContent('Slot not found.'));
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
   });
 
   it('closes the Re-settle confirm on Cancel without queueing anything', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')], contestsReached: 1, canResettle: true } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(1) });
     renderPage();
 
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
-    await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`);
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled());
     fireEvent.click(within(screen.getByTestId(`${DIALOG}-resettle`)).getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
@@ -433,7 +434,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('keeps Re-settle off, and says why, when every contest on the slot is in a closed year', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-b', { yearClosed: true })], contestsReached: 0, canResettle: false } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(0, 1, false) });
     renderPage();
 
     await openFinding('finding-7');
@@ -445,7 +446,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('keeps the Re-settle confirm open with the server\'s reason when the slot is refused', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')], contestsReached: 1, canResettle: true } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(1) });
     mocks.resettleEventSlot.mockResolvedValue({
       error: { error: { code: 'SEASON_SLOT_NOT_COMPLETED', message: 'Season slot slot-3 is IN_PROGRESS, not COMPLETED.' } },
       response: { status: 409 },
@@ -454,7 +455,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
-    await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`);
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled());
     fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
 
     expect(await screen.findByTestId(`${DIALOG}-resettle-error`)).toBeInTheDocument();

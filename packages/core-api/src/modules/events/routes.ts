@@ -915,12 +915,13 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Preview a slot\'s Re-settle',
-      description: 'The contests a Re-settle of one of the event\'s slots would reach (18.B), for the root admin\'s confirm: every contest covering the slot but a draft, '
-        + 'each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. '
+      description: 'What a Re-settle of one of the event\'s slots will do (18.B, #3300), for the root admin\'s confirm: how many contests it settles again and how many '
+        + 'stand because their league closed the championship year, with the leagues they are in, counted by the filter the Re-settle\'s job lists them by; '
+        + 'and whether the slot can be re-settled. Counts only: no contest or league is named. Changes nothing. A fixed number of reads however many contests. '
         + '404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only.',
       operationId: 'previewEventSlotResettle',
       params: RESETTLE_PARAMS,
-      response: { 200: schemaRef('SlotResettleResponse'), ...errors(401, 403, 404) },
+      response: { 200: schemaRef('SlotResettlePreviewResponse'), ...errors(401, 403, 404) },
     },
     handler: handler.previewEventSlotResettle,
   });
@@ -934,7 +935,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, '
         + 'and its league\'s commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). '
         + 'The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, '
-        + 'the slot\'s open findings that Re-settle corrects resolve. The answer lists the contests it reaches. '
+        + 'the slot\'s open findings that Re-settle corrects resolve. The answer is what it does, as previewEventSlotResettle offered it: counts only. '
         + '404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, '
         + 'and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only.',
       operationId: 'resettleEventSlot',
