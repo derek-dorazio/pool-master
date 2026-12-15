@@ -209,6 +209,11 @@ that folder: the contract package's build leaves it out, it has its own entry
   pattern and gets an architecture review first (`workflow-rules.md` §2).
 - **Mutations stay hand-written in hook files**, on `useInvalidatingMutation`, because they
   carry the invalidation. The generator writes no mutation options.
+- When a mutation succeeds, name the reads it makes stale with `readsOf` (or a named list)
+  in `invalidates`, update the cache from the answer, or navigate away from stale state.
+- Prefer narrow invalidation keyed by entity identity. Broad invalidation is
+  acceptable only when the mutation truthfully affects the whole feature
+  collection.
 - **One key per read.** A read cached under a hand-written key and a generated key at once
   is two keys for one fact, so there is no hand-written key: no query-key factory and no
   key array.
@@ -223,12 +228,6 @@ that folder: the contract package's build leaves it out, it has its own entry
   or have the API add a field. `poolmaster/no-dto-shaped-local-types` enforces
   this (`rules/domain-model-conventions-rules.md` §17 *The web app holds no
   domain values*).
-- When a mutation succeeds, list the affected query keys explicitly in
-  `invalidateQueries`, update the cache from the authoritative mutation
-  response, or navigate away from stale state.
-- Prefer narrow invalidation keyed by entity identity. Broad invalidation is
-  acceptable only when the mutation truthfully affects the whole feature
-  collection.
 
 ### Query Defaults Must Be Intentional
 
