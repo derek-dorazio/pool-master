@@ -1306,9 +1306,11 @@ describe('ContestManagementService', () => {
     // effectiveTiers echo (plans/124 §5.3); empty here because this event
     // has no tiers defined.
     expect(result.sportEvents[0]?.effectiveTiers).toEqual([]);
+    // With no tiers yet the contest has no roster to count.
+    expect(result).toMatchObject({ tierCount: 0, rosterSize: null });
   });
 
-  it('pool-master-41t echoes the linked event\'s effective tiers read-only on the management detail', async () => {
+  it('pool-master-41t echoes the linked event\'s effective tiers read-only on the management detail, with the contest\'s tier count and roster size', async () => {
     const golfTierService = createSportEventTierServiceStub(2, true);
     const service = new ContestManagementService({
       now: () => new Date(),
@@ -1334,6 +1336,8 @@ describe('ContestManagementService', () => {
       // The set the contest picks from is its covered slots' (#2014).
       { coveredSlotDefinitionIds: ['definition-event-slot'], setKind: TierSetKind.FIELD },
     );
+    // The contest's tier count is its first event's, and its roster that many tiers times its picks per tier.
+    expect(result).toMatchObject({ tierCount: 2, rosterSize: 2 });
     expect(result.sportEvents[0]?.effectiveTiers).toEqual([
       {
         tierKey: 'tier-1',
@@ -1390,6 +1394,7 @@ describe('ContestManagementService', () => {
     const result = await service.getContest('league-1', 'contest-1');
 
     expect(tiers.getEffectiveTiersForSportEvents).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ tierCount: 0, rosterSize: null });
     expect(result.sportEvents).toEqual([
       { sportEventId: 'week-1', effectiveTiers: [], tieredRosterChoices: [] },
       { sportEventId: 'week-2', effectiveTiers: [], tieredRosterChoices: [] },

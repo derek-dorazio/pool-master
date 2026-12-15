@@ -17,7 +17,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { feedScopeOf, freshEventEdition, linkedProviderEvent } from '../../support/event-edition';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, getAppPrisma, asWriteRoute, integrationBackgroundJobs, withBackgroundJobsFailing } from '../helpers';
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -80,7 +80,7 @@ async function eventWithRosters(sportLeagueId: string, positions: { qb: string; 
 }
 
 const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) =>
-  writePlayerFieldRows(getAppPrisma(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents());
+  writePlayerFieldRows(integrationAdapters(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents());
 
 const playerRowsOf = (sportEventId: string) => getPrisma().sportEventParticipant.findMany({
   where: { sportEventId, teamSportEventParticipantId: { not: null } },
@@ -145,6 +145,16 @@ describe('the player rows write', () => {
     await expect(playerRowsOf(event.id)).resolves.toEqual(teams.flatMap((team) => team.playerIds.map((participantId) => (
       { participantId, teamSportEventParticipantId: team.rowId, status: SportEventParticipantStatus.ACTIVE }
     ))));
+  });
+
+  it('writes no player row when the league\'s rating job cannot be written with them, so the rows and their rating land together or not at all', async () => {
+    const { sportLeagueId, positions } = await playerLeague();
+    const { event } = await eventWithRosters(sportLeagueId, positions);
+    const withRatingJob = () => writePlayerFieldRows(integrationAdapters(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents({ queue: integrationBackgroundJobs().queue }));
+
+    await expect(withBackgroundJobsFailing('RATE_LEAGUE_PLAYERS', () => asWriteRoute(withRatingJob))).rejects.toThrow();
+
+    await expect(playerRowsOf(event.id)).resolves.toEqual([]);
   });
 
   it('writes no player row in a league with no Clutch Card template', async () => {
@@ -240,7 +250,7 @@ describe('a draft\'s field sync writes its players', () => {
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.DRAFT } });
     const findings = { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (..._input: unknown[]) => 0) };
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
     await persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(prisma, detail));
     const teamRows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } });
     expect(teamRows).toHaveLength(2);

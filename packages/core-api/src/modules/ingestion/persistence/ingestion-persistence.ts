@@ -1,5 +1,5 @@
 /**
- * IngestionPersistence — persists ingested data to the database via Prisma.
+ * IngestionPersistence — what a provider's feed writes: its participants and an event's field.
  *
  * Called by ingestion callbacks to upsert sport events, participants,
  * and event fields received from data providers.
@@ -7,10 +7,10 @@
 
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
-import { PrismaCompetitionFieldSource, type PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
-import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from '../../../adapters/slot-placement';
+import type { BracketSeatRepository, FedFieldRow, FedFieldValues, FedParticipantMapping, FedParticipantValues, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  CompetitionFieldSource,
   ParticipantStatus,
   type ProviderCode,
   ParticipantType,
@@ -32,15 +32,22 @@ import { summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
 import type { EventFieldCache } from '../../events/event-field-cache';
 import type { CdnInvalidator } from '../../../core/cdn-invalidator';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
-import { backgroundJobsInsert, insertBackgroundJobs } from '../../../adapters/prisma-background-job-repository';
-import { createParticipants, updateParticipant } from '../../../adapters/prisma-participant-repository';
-import { createFieldRowsAndReturn, updateFieldRow, updateFieldRowsWhere } from '../../../adapters/sport-event-participant-status';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import { seasonTeamIdsOfGames, writeSeasonTeams, type SeasonTeamWrite } from './season-teams';
-import { writePlayerFieldRows } from './player-field-rows';
-import { FIELD_ROWS, forgettingFieldRows } from '../../../adapters/field-rows';
+import { seasonTeamIdsOfGames, writeSeasonTeams, type SeasonTeamPorts, type SeasonTeamWrite } from './season-teams';
+import { writePlayerFieldRows, type PlayerFieldRowPorts } from './player-field-rows';
+
+/** What a provider's feed is written through (#3004). */
+export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
+  bracketSeats: SeasonTeamPorts & Pick<BracketSeatRepository, 'hasSeasonTeams'>;
+  participants: Pick<ParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants'>;
+  participantProviderMappings: Pick<ParticipantProviderMappingRepository, 'findFedMappings'>;
+  providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
+  sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'>;
+  sportEventParticipants: PlayerFieldRowPorts['sportEventParticipants'] & Pick<SportEventParticipantRepository, 'findTeamRows' | 'findTeamRowsWithFeedIds' | 'findRowsOfParticipants' | 'writeFedField'>;
+  sportLeagueSeasons: Pick<SportLeagueSeasonRepository, 'findLeagueOfSeason'>;
+}
 
 interface PersistenceDiagnosticsResult<T> {
   count: number;
@@ -58,7 +65,7 @@ export class IngestionPersistence {
    * (#1435, #1466).
    */
   constructor(
-    private readonly prisma: PrismaClient,
+    private readonly ports: IngestionPersistencePorts,
     private readonly domainEvents: Pick<DomainEvents, 'collect'>,
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
@@ -86,14 +93,11 @@ export class IngestionPersistence {
     scope: { sportLeagueSeasonId: string; providerId: string; playing: ReadonlySet<string> },
   ): Promise<{ created: number }> {
     if (teams.length === 0) return { created: 0 };
-    const season = await this.prisma.sportLeagueSeason.findUnique({
-      where: { id: scope.sportLeagueSeasonId },
-      select: { sportLeague: { select: { id: true, participantType: true } } },
-    });
-    if (season === null || season.sportLeague.participantType !== ParticipantType.TEAM) return { created: 0 };
-    const { sportLeague } = season;
-    const { participantIdByKey } = await this.persistParticipants(teams, { id: sportLeague.id, participantType: sportLeague.participantType });
-    const written = await writeSeasonTeams(this.prisma, {
+    const season = await this.ports.sportLeagueSeasons.findLeagueOfSeason(scope.sportLeagueSeasonId);
+    if (season === null || season.participantType !== ParticipantType.TEAM) return { created: 0 };
+    const sportLeague = { id: season.sportLeagueId, participantType: season.participantType };
+    const { participantIdByKey } = await this.persistParticipants(teams, sportLeague);
+    const written = await writeSeasonTeams(this.ports.bracketSeats, {
       sportLeagueId: sportLeague.id,
       sportLeagueSeasonId: scope.sportLeagueSeasonId,
       providerSourceId: scope.providerId,
@@ -109,7 +113,7 @@ export class IngestionPersistence {
 
   /** Whether the Season has any team row yet (#2907): until it has, the events sync reads its regular season for them. */
   async hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean> {
-    return (await this.prisma.sportLeagueSeasonTeam.findFirst({ where: { sportLeagueSeasonId }, select: { id: true } })) !== null;
+    return this.ports.bracketSeats.hasSeasonTeams(sportLeagueSeasonId);
   }
 
   /**
@@ -161,7 +165,7 @@ export class IngestionPersistence {
     const mappingByKey = new Map(mappings.map((mapping) => [providerKey(mapping), mapping]));
     const participantIdByKey = new Map(mappings.map((mapping) => [providerKey(mapping), mapping.participantId]));
 
-    const updates: Prisma.PrismaPromise<unknown>[] = [];
+    const changed: Array<{ participantId: string; values: FedParticipantValues }> = [];
     const unmapped: ProviderParticipant[] = [];
     for (const [key, participant] of latestByKey) {
       const mapping = mappingByKey.get(key);
@@ -170,31 +174,18 @@ export class IngestionPersistence {
         continue;
       }
       const values = participantValues(participant);
-      if (!participantValuesEqual(mapping.participant, values)) {
-        // The changed participants of one provider feed, each row its own value (waits on #2835).
-        updates.push(updateParticipant(this.prisma, mapping.participantId, values));
-      }
+      if (!participantValuesEqual(mapping.participant, values)) changed.push({ participantId: mapping.participantId, values });
     }
-    const changedCount = updates.length;
-    // Every mapped participant the feed listed was seen now (#1865), in one statement for the
-    // whole field, written with the changed values.
+    const changedCount = changed.length;
+    // Every mapped participant the feed listed was seen now (#1865), written with the changed values.
     const seenAt = this.now();
     if (mappings.length > 0) {
-      updates.push(this.prisma.participantProviderMapping.updateMany({
-        where: { id: { in: mappings.map((mapping) => mapping.id) } },
-        data: { lastSeenAt: seenAt },
-      }));
-    }
-    if (updates.length > 0) {
-      await this.prisma.$transaction(updates);
+      await this.ports.participants.refreshFedParticipants({ changed, seenMappingIds: mappings.map((mapping) => mapping.id), seenAt });
     }
 
     if (unmapped.length > 0) {
       // Each new participant's mapping is keyed to its Provider row (#2040), read once here.
-      const providerIds = new Map((await this.prisma.provider.findMany({
-        where: { code: { in: [...new Set(unmapped.map((participant) => requireProviderCodeOfSourceId(participant.providerId)))] } },
-        select: { id: true, code: true },
-      })).map((provider) => [provider.code, provider.id]));
+      const providerIds = await this.ports.providerSettings.findIdsByCodes(unmapped.map((participant) => requireProviderCodeOfSourceId(participant.providerId)));
       // Each participant's id is chosen here, so its mapping names it without leaning on the
       // order the insert returns rows in (rules/domain-model-conventions-rules.md §17).
       const withIds = unmapped.map((participant) => ({ participant, participantId: randomUUID(), providerRowId: requireProviderId(providerIds, participant.providerId) }));
@@ -209,32 +200,13 @@ export class IngestionPersistence {
         providerId: providerRowId,
         externalIds,
       })));
-      const created = await this.prisma.$transaction(async (tx) => {
-        await createParticipants(tx, withIds.map(({ participant, participantId }) => ({
-          id: participantId,
-          sportLeagueId: league.id,
-          participantType: league.participantType,
-          ...participantValues(participant),
-        })));
-        await tx.participantProviderMapping.createMany({
-          data: withIds.map(({ participant, participantId, providerRowId }) => ({
-            participantId,
-            sportLeagueId: league.id,
-            participantType: league.participantType,
-            providerId: providerRowId,
-            externalId: participant.externalId,
-            lastSeenAt: seenAt,
-          })),
-        });
-        await insertBackgroundJobs(tx, followUps.flatMap((followUp) => followUp.jobs));
-        return withIds.map(({ participant, participantId }) => ({
-          providerId: participant.providerId,
-          externalId: participant.externalId,
-          participantId,
-        }));
-      });
+      await this.ports.participants.addFedParticipants({
+        sportLeague: league,
+        participants: withIds.map(({ participant, participantId, providerRowId }) => ({ participantId, providerRowId, externalId: participant.externalId, values: participantValues(participant) })),
+        seenAt,
+      }, followUps.flatMap((followUp) => followUp.jobs));
       for (const followUp of followUps) followUp.queued();
-      for (const mapping of created) participantIdByKey.set(providerKey(mapping), mapping.participantId);
+      for (const { participant, participantId } of withIds) participantIdByKey.set(providerKey(participant), participantId);
     }
 
     this.logger?.info({ count: latestByKey.size, sportLeagueId: league.id, updated: changedCount, created: unmapped.length }, 'Persisted participants from ingestion');
@@ -248,23 +220,14 @@ export class IngestionPersistence {
    * with their participant, in one query. Each mapping is keyed to its Provider row (#2040), read here by the code of the adapter
    * that named the participant, and comes back under that adapter's id, as the feed names it.
    */
-  private async findMappings(participants: readonly ProviderParticipant[], league: LeagueOfEvent) {
+  private async findMappings(participants: readonly ProviderParticipant[], league: LeagueOfEvent): Promise<Array<FedParticipantMapping & { providerId: string }>> {
     const externalIdsByCode = new Map<ProviderCode, string[]>();
     for (const participant of participants) {
       const code = requireProviderCodeOfSourceId(participant.providerId);
       externalIdsByCode.set(code, [...(externalIdsByCode.get(code) ?? []), participant.externalId]);
     }
-    if (externalIdsByCode.size === 0) return [];
-    const rows = await this.prisma.participantProviderMapping.findMany({
-      // The league's own competitors only: a team league's rostered players (#2025) carry feed ids too.
-      where: {
-        sportLeagueId: league.id,
-        participantType: league.participantType,
-        OR: [...externalIdsByCode].map(([code, externalIds]) => ({ provider: { code }, externalId: { in: externalIds } })),
-      },
-      include: { participant: true, provider: { select: { code: true } } },
-    });
-    return rows.map(({ provider, ...mapping }) => ({ ...mapping, providerId: providerSourceIdOf(provider.code) }));
+    const rows = await this.ports.participantProviderMappings.findFedMappings(league, externalIdsByCode);
+    return rows.map((mapping) => ({ ...mapping, providerId: providerSourceIdOf(mapping.providerCode) }));
   }
 
   async persistEventDetailWithDiagnostics(detail: SportEventDetail, scope: { sportEventId: string }): Promise<PersistenceDiagnosticsResult<{
@@ -285,35 +248,7 @@ export class IngestionPersistence {
     if (providerCode === undefined) {
       this.logger?.warn({ providerId: detail.providerId, sportEventId: scope.sportEventId }, 'Event detail is from no known provider, so its field is not written');
     }
-    const persistedEvent = providerCode === undefined ? null : await this.prisma.sportEvent.findUnique({
-      where: { id: scope.sportEventId },
-      include: {
-        sportLeagueSeason: { select: { sportLeague: { select: { id: true, participantType: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
-        // Each slot's match format (#2008), whether this provider's games reach it as the rest of its
-        // phase (#2154), and the games a root admin confirmed in it (#2349).
-        slots: {
-          select: { seasonSlot: { select: {
-            definition: { select: {
-              matchFormat: true,
-              // Where its competition's field comes from (10h.2d): a seats-fed one takes no feed team.
-              competition: { select: { fieldSource: true } },
-              providerMappings: {
-                where: {
-                  matchType: { in: [...CONFIRMED_GAMES_MATCH_TYPES] },
-                  sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } },
-                },
-                select: { matchType: true },
-                take: 1,
-              },
-            } },
-            placedGames: {
-              where: { sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } },
-              select: { externalId: true },
-            },
-          } } },
-        },
-      },
-    });
+    const persistedEvent = providerCode === undefined ? null : await this.ports.sportEvents.findFieldSyncTarget(scope.sportEventId, providerCode);
     const detailRows: SyncWriteDetailRow[] = [];
 
     if (persistedEvent === null) {
@@ -328,16 +263,13 @@ export class IngestionPersistence {
 
     // The one event the sync is about (#2338): it is found by our id, never by the provider's.
     const eventsPersisted = 1;
-    const { sportLeague } = persistedEvent.sportLeagueSeason;
-    const { count: participantsPersisted, participantIdByKey } = await this.persistParticipants(detail.participants, {
-      id: sportLeague.id,
-      participantType: sportLeague.participantType,
-    });
+    const { sportLeague } = persistedEvent;
+    const { count: participantsPersisted, participantIdByKey } = await this.persistParticipants(detail.participants, sportLeague);
     // Each team's row in the event's Season, from the same team payload (#2052, #2336), for the teams
     // its games name (#2907): a field can list a team no game of it names (the edition's whole teams
     // list, a team on a bye). A league of individuals has no Season teams.
     if (sportLeague.participantType === ParticipantType.TEAM) {
-      const seasonTeams = await writeSeasonTeams(this.prisma, {
+      const seasonTeams = await writeSeasonTeams(this.ports.bracketSeats, {
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
         providerSourceId: detail.providerId,
@@ -380,7 +312,7 @@ export class IngestionPersistence {
       sportEventParticipantsPersisted = written.count;
       // A draft's players follow its teams (#2025); a released event keeps its rows, as for teams.
       if (persistedEvent.status === SportEventStatus.DRAFT) {
-        await writePlayerFieldRows(this.prisma, {
+        await writePlayerFieldRows(this.ports, {
           sportEventId: persistedEvent.id,
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
@@ -426,12 +358,9 @@ export class IngestionPersistence {
    * Writes the provider's field onto the event's rows, one row per mapped participant, and
    * returns how many (#1183). When the feed's teams are not the field (`fieldFromFeed` false: an
    * event placed by date window, #1715), it only refreshes the rows already on the event. The rows are read in one query; an unchanged row is not
-   * written, and the new and changed ones are written in one transaction, with the field sync's
+   * written, and the new and changed ones are written together in the caller's unit of work, with the field sync's
    * follow-up jobs. A field with no row to write still writes those jobs, on their own: the
    * provider's games may have changed when its field did not.
-   * A field row's status is the feed's, whatever it was: a row the feed no longer lists is
-   * WITHDRAWN and a listed one takes the feed's status (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES` is
-   * any to any).
    */
   private async persistEventField(
     detail: FieldFeed,
@@ -448,28 +377,20 @@ export class IngestionPersistence {
     }
     // A field that withdraws or reports the teams the feed no longer lists reads the whole field in
     // the same one read; one that reports them reads each team's name and feed id with it.
-    const rows: FieldRow[] = unlistedTeams === UnlistedTeams.REPORT
-      ? await this.prisma.sportEventParticipant.findMany({
-        // The team rows: a player row (#2025) is the player sync's, never a team the feed left out.
-        where: { sportEventId, ...FIELD_ROWS },
-        include: { participant: { select: {
-          name: true,
-          providerMappings: { where: { provider: { code: requireProviderCodeOfSourceId(detail.providerId) } }, select: { externalId: true }, take: 1 },
-        } } },
-      })
+    const rows: FedFieldRow[] = unlistedTeams === UnlistedTeams.REPORT
+      ? await this.ports.sportEventParticipants.findTeamRowsWithFeedIds(sportEventId, requireProviderCodeOfSourceId(detail.providerId))
       : unlistedTeams === UnlistedTeams.WITHDRAW
-        ? await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, ...FIELD_ROWS } })
-        : mapped.size === 0 ? [] : await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, participantId: { in: [...mapped.keys()] } } });
+        ? await this.ports.sportEventParticipants.findTeamRows(sportEventId)
+        : await this.ports.sportEventParticipants.findRowsOfParticipants(sportEventId, [...mapped.keys()]);
     const existingByParticipantId = new Map(rows.filter((row) => mapped.has(row.participantId)).map((row) => [row.participantId, row]));
     const unlistedRows = rows.filter((row) => !mapped.has(row.participantId) && row.status !== SportEventParticipantStatus.WITHDRAWN);
     const unlisted = unlistedTeams === UnlistedTeams.WITHDRAW ? unlistedRows.map((row) => row.id) : [];
     const reported = unlistedTeams === UnlistedTeams.REPORT
-      ? unlistedRows.flatMap(({ participant }) => {
-        const mapping = participant?.providerMappings.at(0);
+      ? unlistedRows.flatMap(({ team }) => (
         // A team with no feed id at this provider (test data, or a team mapped since removed) has
         // no feed id to name the finding by, so it is left out rather than raised nameless.
-        return participant === undefined || mapping === undefined ? [] : [{ externalId: mapping.externalId, name: participant.name }];
-      })
+        team === undefined || team.externalId === null ? [] : [{ externalId: team.externalId, name: team.name }]
+      ))
       : [];
 
     const onField = fieldFromFeed ? [...mapped] : [...mapped].filter(([participantId]) => existingByParticipantId.has(participantId));
@@ -490,12 +411,12 @@ export class IngestionPersistence {
       // stated fact (the team plays one of its games), as being unlisted is the one it withdraws
       // on, so a listed team is ACTIVE and a team whose game comes back returns.
       const status = participant.status ?? (unlistedTeams === UnlistedTeams.WITHDRAW ? SportEventParticipantStatus.ACTIVE : undefined);
-      const values = {
+      const values: FedFieldValues = {
         ...(status === undefined ? {} : { status }),
         ranking,
         // Odds are written only when the feed states them for this event (#2619); a feed that
         // sends none leaves the row's, a root admin's field edit included, as ranking above.
-        oddsToWin: readEventScopedOddsToWin(participant, detail.externalId) ?? decimalToNumber(existing?.oddsToWin ?? null),
+        oddsToWin: readEventScopedOddsToWin(participant, detail.externalId) ?? existing?.oddsToWin ?? null,
         seedNumber,
       };
       const before = existing ? normalizeSportEventParticipantRow(existing) : undefined;
@@ -513,25 +434,19 @@ export class IngestionPersistence {
 
     const toCreate = plans.filter((plan) => !plan.existing);
     const toUpdate = plans.filter((plan) => plan.existing && plan.disposition !== 'UNCHANGED');
-    let createdIdByParticipantId = new Map<string, string>();
+    let createdIdByParticipantId: ReadonlyMap<string, string>;
     if (toCreate.length > 0 || toUpdate.length > 0 || unlisted.length > 0) {
       // The field changed, so what follows it (the boards' rebuild, #1466) is written with it.
       const rebuild = await this.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-      const [created] = await forgettingFieldRows(() => this.prisma.$transaction([
-        createFieldRowsAndReturn(
-          this.prisma,
-          toCreate.map((plan) => ({ sportEventId, participantId: plan.participantId, ...plan.data })),
-          { id: true, participantId: true },
-        ),
-        // The changed rows of one event's field, each row its own value (waits on #2835).
-        ...toUpdate.map((plan) => updateFieldRow(this.prisma, (plan.existing as { id: string }).id, plan.data)),
-        ...(unlisted.length === 0 ? [] : [updateFieldRowsWhere(this.prisma, { id: { in: unlisted } }, { status: SportEventParticipantStatus.WITHDRAWN })]),
-        ...(rebuild.jobs.length > 0 || followUps.jobs.length > 0 ? [backgroundJobsInsert(this.prisma, [...rebuild.jobs, ...followUps.jobs])] : []),
-      ]));
+      createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({
+        sportEventId,
+        created: toCreate.map((plan) => ({ participantId: plan.participantId, values: plan.data })),
+        updated: toUpdate.map((plan) => ({ id: (plan.existing as FedFieldRow).id, values: plan.data })),
+        withdrawn: unlisted,
+      }, [...rebuild.jobs, ...followUps.jobs]);
       rebuild.queued();
-      createdIdByParticipantId = new Map(created.map((row) => [row.participantId, row.id]));
     } else {
-      await insertBackgroundJobs(this.prisma, followUps.jobs);
+      createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({ sportEventId, created: [], updated: [], withdrawn: [] }, followUps.jobs);
     }
 
     for (const plan of plans) {
@@ -560,11 +475,6 @@ export class IngestionPersistence {
 const UnlistedTeams = { KEEP: 'KEEP', WITHDRAW: 'WITHDRAW', REPORT: 'REPORT' } as const;
 type UnlistedTeams = (typeof UnlistedTeams)[keyof typeof UnlistedTeams];
 
-/** A row of an event's field, with its team's name and feed id when the whole field is read. */
-type FieldRow = Prisma.SportEventParticipantGetPayload<object> & {
-  participant?: { name: string; providerMappings: ReadonlyArray<{ externalId: string }> };
-};
-
 /** What a field write reads of a provider's event detail: whose field it is, and its participants. */
 type FieldFeed = Pick<SportEventDetail, 'providerId' | 'externalId' | 'participants'>;
 
@@ -581,19 +491,16 @@ type FieldFeed = Pick<SportEventDetail, 'providerId' | 'externalId' | 'participa
  */
 function feedOfEvent(
   detail: Pick<SportEventDetail, 'participants' | 'games'>,
-  slots: ReadonlyArray<{ seasonSlot: {
-    definition: { competition: { fieldSource: PrismaCompetitionFieldSource }; providerMappings: ReadonlyArray<{ matchType: PrismaSlotProviderMatchType }> };
-    placedGames: ReadonlyArray<{ externalId: string }>;
-  } }>,
+  slots: FieldSyncTarget['slots'],
 ): { participants: SportEventDetail['participants']; games: SportEventDetail['games']; fieldFromFeed: boolean; fromPlacedGames: boolean } {
   // A seats-fed field is its seats' (10h.2d); its games are the feed's, and the slate reads only those
   // its seated teams play after their seats were set (#3175).
-  if (slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS)) {
+  if (slots.some((slot) => slot.fieldSource === CompetitionFieldSource.SEATS)) {
     return { participants: detail.participants, games: detail.games, fieldFromFeed: false, fromPlacedGames: false };
   }
-  const restOfPhase = slots.some(({ seasonSlot }) => seasonSlot.definition.providerMappings.some((mapping) => placesByConfirmedGames(mapping.matchType)));
+  const restOfPhase = slots.some((slot) => slot.placesByConfirmedGames);
   if (!restOfPhase) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };
-  const placed = new Set(slots.flatMap(({ seasonSlot }) => seasonSlot.placedGames.map((game) => game.externalId)));
+  const placed = new Set(slots.flatMap((slot) => slot.placedGameIds));
   const games = (detail.games ?? []).filter((game) => game.games.some((each) => placed.has(each.providerGameId)));
   // A confirmed game listed before its teams are known (#3252) stays for its kickoff, and adds no team.
   const teams = new Set(games.flatMap((game) => (game.teams === null ? [] : [game.teams.homeExternalId, game.teams.awayExternalId])));
@@ -601,11 +508,8 @@ function feedOfEvent(
 }
 
 /** Whether an event's seeds are locked: a released bracket's are (#698), since the upset bonus reads them as they stood at release. */
-function seedsLockedOn(event: {
-  status: SportEventStatus;
-  slots: ReadonlyArray<{ seasonSlot: { definition: { matchFormat: MatchFormat } } }>;
-}): boolean {
-  return eventPlaysMatches({ slotDefinitions: event.slots.map(({ seasonSlot }) => seasonSlot.definition) }) && event.status !== SportEventStatus.DRAFT;
+function seedsLockedOn(event: { status: SportEventStatus; slots: ReadonlyArray<{ matchFormat: MatchFormat }> }): boolean {
+  return eventPlaysMatches({ slotDefinitions: event.slots.map(({ matchFormat }) => ({ matchFormat })) }) && event.status !== SportEventStatus.DRAFT;
 }
 
 /** The sport league an event's participants belong to (#1853), and the kind of participant it holds. */
@@ -677,26 +581,13 @@ function normalizeSportEventParticipantInput(input: {
   };
 }
 
-function normalizeSportEventParticipantRow(row: {
-  status: SportEventParticipantStatus;
-  ranking: number | null;
-  oddsToWin: Prisma.Decimal | number | null;
-  seedNumber: number | null;
-}): Record<string, unknown> {
+function normalizeSportEventParticipantRow(row: Pick<FedFieldRow, 'status' | 'ranking' | 'oddsToWin' | 'seedNumber'>): Record<string, unknown> {
   return {
     status: row.status,
     ranking: row.ranking,
-    oddsToWin: decimalToNumber(row.oddsToWin),
+    oddsToWin: row.oddsToWin,
     seedNumber: row.seedNumber,
   };
-}
-
-function decimalToNumber(value: Prisma.Decimal | number | null): number | null {
-  if (value === null) {
-    return null;
-  }
-
-  return typeof value === 'number' ? value : value.toNumber();
 }
 
 function stableJson(value: unknown): string {

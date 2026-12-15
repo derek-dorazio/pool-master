@@ -1,6 +1,7 @@
 import {
   type ContestScoring,
   type ContestScoringRequest,
+  type ContestTierCounts,
   type SportNoun,
   formatContestRules,
   formatEntriesPerTeamSentence,
@@ -18,14 +19,14 @@ import { scoringSettingsUiFor } from './contest-scoring-settings';
 export function membersWillSeeRules(
   configuration: ContestRulesDraft,
   { scoring, draft }: { scoring: ContestScoringRequest | null; draft: ContestScoring },
-  { participant, salaryCap, tierCount }: {
+  { participant, salaryCap, tiers }: {
     participant: SportNoun;
     salaryCap: number | null;
-    tierCount: number;
+    tiers: ContestTierCounts;
   },
 ) {
   return [
-    formatContestRules(configuration, draft, tierCount, participant, salaryCap),
+    formatContestRules(configuration, draft, tiers, participant, salaryCap),
     scoring ? scoringSettingsUiFor(scoring).describe(scoring, configuration.contestType) : null,
     `${formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad)}.`,
   ].filter((sentence) => sentence !== null).join(' ');

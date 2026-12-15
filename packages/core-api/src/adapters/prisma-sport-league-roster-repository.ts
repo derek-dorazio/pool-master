@@ -4,13 +4,23 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
+import type { RosteredPlayer, RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
 import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
 import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findPlayersOfTeams(input: { sportLeagueId: string; sportLeagueSeasonId: string; teamIds: readonly string[] }): Promise<RosteredPlayer[]> {
+    if (input.teamIds.length === 0) return [];
+    const rows = await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
+      // The teams' players, through each team's row in the Season (#2337).
+      where: { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, seasonTeam: { participantId: { in: [...input.teamIds] } } },
+      select: { participantId: true, seasonTeam: { select: { participantId: true } } },
+    });
+    return rows.map((row) => ({ playerParticipantId: row.participantId, teamId: row.seasonTeam.participantId }));
+  }
 
   async findPositionCodes(sportLeagueProviderMappingId: string): Promise<RosterPositionCode[]> {
     const rows = await this.prisma.sportLeaguePositionProviderMapping.findMany({

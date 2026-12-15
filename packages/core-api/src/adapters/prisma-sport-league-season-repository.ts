@@ -32,7 +32,7 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -79,6 +79,14 @@ const CONFIRM_WINDOW: SlotWindowStatusMove<typeof SlotWindowStatus.CONFIRMED> = 
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null> {
+    const season = await this.prisma.sportLeagueSeason.findUnique({
+      where: { id: sportLeagueSeasonId },
+      select: { sportLeague: { select: { id: true, participantType: true } } },
+    });
+    return season === null ? null : { sportLeagueId: season.sportLeague.id, participantType: season.sportLeague.participantType };
+  }
 
   async findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]> {
     const rows = await this.prisma.sportLeagueSeason.findMany({

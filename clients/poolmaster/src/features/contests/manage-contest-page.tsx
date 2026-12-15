@@ -157,12 +157,10 @@ export function ManageContestPage() {
   const isTiered = managedContest.picksByTier;
   const activeTeamCount = leagueQuery.data?.activeTeamCount ?? 0;
   const { configuration } = managedContest;
-  // Every event of a tiered contest has the same number of tiers; the server checks it.
-  const tierCount = managedContest.sportEvents.at(0)?.effectiveTiers.length ?? 0;
   const rules = formatContestRules(
     configuration,
     managedContest.scoring,
-    tierCount,
+    { tierCount: managedContest.tierCount, rosterSize: managedContest.rosterSize },
     sportVocabulary(event.sport).participant,
     managedContest.salaryCap,
   );
@@ -196,7 +194,7 @@ export function ManageContestPage() {
         teamCount={activeTeamCount}
         scoring={managedContest.scoring}
         tiebreaker={managedContest.tiebreaker}
-        tierCount={tierCount}
+        tierCount={managedContest.tierCount}
       />
 
       <SectionCard

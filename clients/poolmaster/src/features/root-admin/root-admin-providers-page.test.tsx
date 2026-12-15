@@ -155,7 +155,7 @@ describe('RootAdminProvidersPage', () => {
     expect(dialog.getByTestId('root-admin-provider-dialog-base-url')).toHaveTextContent('https://api.balldontlie.io');
     expect(dialog.getByTestId('root-admin-provider-dialog-poll')).toHaveTextContent('15 minutes');
     expect(dialog.queryByTestId('root-admin-provider-dialog-priority')).not.toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Change provider settings' })).toBeInTheDocument();
     await userEvent.click(dialog.getByTestId('root-admin-provider-dialog-help'));
     expect(await screen.findByText(/stay in Secrets Manager/)).toBeInTheDocument();
     expect(mocks.listProviders).toHaveBeenCalledTimes(1);
@@ -236,7 +236,7 @@ describe('RootAdminProvidersPage', () => {
 
     await userEvent.click(await screen.findByTestId('root-admin-provider-mock'));
     const dialog = within(await screen.findByTestId('root-admin-provider-dialog'));
-    expect(dialog.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Change provider settings' })).not.toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Check now' })).toBeInTheDocument();
   });
 

@@ -201,7 +201,7 @@ describe('Notifications page: the Emails grid', () => {
 });
 
 describe('Notifications page: an email\'s dialog', () => {
-  it('opens in view with its audience, when, plan, status and sends, and Close · Preview · Send me this email · Edit', async () => {
+  it('opens in view with its audience, when, plan, status and sends, and Close · Preview · Send me this email · Turn on or off', async () => {
     renderPage();
 
     const dialog = await openEmail('CONTEST_RESULTS');
@@ -211,7 +211,7 @@ describe('Notifications page: an email\'s dialog', () => {
     expect(within(dialog).getByTestId('root-admin-system-email-dialog-plan')).toHaveTextContent('Free');
     expect(within(dialog).getByTestId('root-admin-system-email-dialog-status')).toHaveTextContent('On');
     expect(within(dialog).getByTestId('root-admin-system-email-dialog-sent')).toHaveTextContent('42');
-    expect(footerButtons(dialog)).toEqual(['Close', 'Preview', 'Send me this email', 'Edit']);
+    expect(footerButtons(dialog)).toEqual(['Close', 'Preview', 'Send me this email', 'Turn on or off']);
   });
 
   it('previews the latest send in its own dialog, its HTML in a sandboxed frame, and Close comes back to the email', async () => {
@@ -322,7 +322,7 @@ describe('Notifications page: an email\'s dialog', () => {
 });
 
 describe('Notifications page: Email settings', () => {
-  it('opens in view with the settings every email obeys and who last changed them, and Close · Check delivery · Edit', async () => {
+  it('opens in view with the settings every email obeys and who last changed them, and Close · Check delivery · Change sending settings', async () => {
     getSettingsGroupMock.mockResolvedValue({
       data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-18T12:00:00.000Z', updatedBy: ADMIN, value: { ...EMAIL_DEFAULTS, allowedRecipients: ['@example.com'] } },
     });
@@ -338,7 +338,7 @@ describe('Notifications page: Email settings', () => {
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-rescheduleNoticeGapHours')).toHaveTextContent('At most one every 24 hours');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-weeklyDigestHour')).toHaveTextContent('Mondays at 3:00 AM Eastern');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-last-changed')).toHaveTextContent('Ada Admin on');
-    expect(footerButtons(dialog)).toEqual(['Close', 'Check delivery', 'Edit']);
+    expect(footerButtons(dialog)).toEqual(['Close', 'Check delivery', 'Change sending settings']);
   });
 
   it('Check delivery sends the test email to the admin\'s own address and says how it went', async () => {

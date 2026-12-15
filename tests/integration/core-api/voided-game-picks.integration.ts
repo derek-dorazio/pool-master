@@ -150,7 +150,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
     { sportEventId },
     {
       now: () => new Date(),
-      prisma: getAppPrisma(), ports: integrationAdapters(),
+      ports: integrationAdapters(),
       providerId: PROVIDER,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,

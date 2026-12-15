@@ -42,6 +42,7 @@ export function EmailSettingsDialog({ group, onClose }: { group: EmailSettingsGr
 
   return (
     <DetailEditModal
+      editLabel="Change sending settings"
       facts={facts}
       isPending={settings.saveMutation.isPending}
       mode={mode}

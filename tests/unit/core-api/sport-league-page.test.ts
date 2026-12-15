@@ -19,6 +19,7 @@ import {
   SportLeagueIssueType,
   SportLeagueSyncHealth,
   SportLeagueSyncMode,
+  SportLeagueSyncOffReason,
 } from '@poolmaster/shared/domain';
 import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageReader, SportLeaguePageRun } from '@poolmaster/shared/db';
 import {
@@ -124,6 +125,16 @@ describe('buildSportLeagueSyncs', () => {
 
     expect(off.map((sync) => sync.health)).toEqual([SportLeagueSyncHealth.OFF, SportLeagueSyncHealth.OFF, SportLeagueSyncHealth.OFF]);
     expect(unsynced.every((sync) => sync.health === SportLeagueSyncHealth.OFF)).toBe(true);
+  });
+
+  it('says why each sync is off: the league being off before a missing provider, and no reason while it runs', () => {
+    const offWithNoProvider = buildSportLeagueSyncs(league({ isActive: false, syncProviderId: null }), [], context);
+    const unsynced = buildSportLeagueSyncs(league({ syncProviderId: null }), [], context);
+    const synced = buildSportLeagueSyncs(league(), [], context);
+
+    expect(offWithNoProvider.every((sync) => sync.offReason === SportLeagueSyncOffReason.LEAGUE_OFF)).toBe(true);
+    expect(unsynced.every((sync) => sync.offReason === SportLeagueSyncOffReason.NO_PROVIDER)).toBe(true);
+    expect(synced.every((sync) => sync.offReason === null)).toBe(true);
   });
 
   it('sends each sync in the shape the contract declares', () => {

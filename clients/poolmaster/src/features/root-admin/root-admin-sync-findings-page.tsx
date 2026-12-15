@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { DataGrid, HelpTip, PageHeader, QueryState, SectionCard } from '@/features/shared/ui';
+import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { syncFindingColumns, syncFindingLeagueOptions } from './sync-finding-columns';
 import { SyncFindingDialog } from './sync-finding-dialog';
 import { SYNC_FINDINGS_GRID_KEY } from './sync-findings-links';
 import { useSyncFindingsQuery } from './use-sync-findings';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/providers/findings (#1999): the one list of problems the sync found, across every sport
@@ -20,16 +21,17 @@ export function RootAdminSyncFindingsPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-sync-findings-page">
-      <PageHeader
+      <ManagePageHeader
         testId="root-admin-sync-findings-header"
         title="Findings"
-        titleAside={(
-          <HelpTip label="About findings" testId="root-admin-sync-findings-help">
+        help={(
+          <>
             What the sync found that needs a look: a participant the feed sent that nothing maps, a
             provider set up wrongly. Each one is raised once and updated each time the sync sees it.
             Resolved findings are cleared after a while; open and waived ones are kept.
-          </HelpTip>
+          </>
         )}
+        helpLabel="About findings"
       />
       <SectionCard padded testId="root-admin-sync-findings" title="Sync findings">
         <QueryState

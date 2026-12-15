@@ -13,13 +13,18 @@ const columnHelper = createColumnHelper<ProviderLeagueRow>();
  * sorts in the sports' display order, which the API gives (`sportDisplayOrder`).
  */
 export const providerLeagueColumns = (sportOrder: ExplicitEnumOrder<string>) => [
+  columnHelper.accessor('name', {
+    header: 'League',
+    meta: { info: 'The provider\'s own name for the league; its code is what its API calls it.', pinned: 'start', type: { kind: 'text' } },
+  }),
+  columnHelper.accessor('isEnabled', {
+    header: 'On',
+    meta: { info: 'Whether the provider\'s adapter reads the league. A change takes effect when the servers next start.', type: { kind: 'boolean' } },
+    cell: ({ getValue }) => (getValue() ? 'On' : 'Off'),
+  }),
   columnHelper.accessor('providerName', {
     header: 'Provider',
     meta: { info: 'The provider whose league it is.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor('name', {
-    header: 'League',
-    meta: { info: 'The provider\'s own name for the league; its code is what its API calls it.', type: { kind: 'text' } },
   }),
   columnHelper.accessor('code', {
     header: 'Code',
@@ -32,11 +37,6 @@ export const providerLeagueColumns = (sportOrder: ExplicitEnumOrder<string>) => 
       type: { kind: 'enum', order: sportOrder, label: (sport) => enumLabel('Sport', sport as Sport) },
     },
     cell: ({ getValue }) => enumLabel('Sport', getValue()),
-  }),
-  columnHelper.accessor('isEnabled', {
-    header: 'On',
-    meta: { info: 'Whether the provider\'s adapter reads the league. A change takes effect when the servers next start.', type: { kind: 'boolean' } },
-    cell: ({ getValue }) => (getValue() ? 'On' : 'Off'),
   }),
   columnHelper.accessor('typicalGameMinutes', {
     header: 'Typical game (min)',
