@@ -95,7 +95,6 @@ import {
   scoreRankOf,
   contestHasEntryRoom,
   squadHasEntryRoom,
-  MatchStatus,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -130,8 +129,7 @@ import {
   type LeaderboardChanges,
   type LeaderboardRebuilds,
 } from './leaderboard-snapshots';
-import { gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameKickoff, weekGameSidesOf } from '../selections/week-games';
-import { byKickoffThenPlace } from '../selections/prediction-engines/prediction-engine';
+import { boardWeekGames, gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
 import { boardCurrentWeek, contestWeeksOf } from './contest-weeks';
 import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
@@ -1487,13 +1485,10 @@ export class ContestService {
         : [];
     }));
     const currentWeek = boardCurrentWeek(weeks);
-    // #3140 — the current week's games as its pick screen lists them, once it has started: its own
-    // slot's, cancelled ones left out, by kickoff then place, each side with its team and result.
+    // #3140 — the current week's games once it has started (`boardWeekGames`: postponed ones kept
+    // for their chip), each side with its team and result.
     const currentWeekMatches = currentWeek?.started
-      ? currentWeek.eventMatches
-        .filter((match) => match.slot.seasonSlotId === currentWeek.slot.seasonSlotId && match.status !== MatchStatus.CANCELLED)
-        .map((match) => ({ match, ...weekGameKickoff(match, currentWeek.event.startDate) }))
-        .sort(byKickoffThenPlace)
+      ? boardWeekGames(currentWeek.eventMatches, currentWeek.slot.seasonSlotId, currentWeek.event.startDate)
       : [];
     const gameRowIds = weekGameFieldRowIds(currentWeekMatches.map(({ match }) => match));
     const gameRows = gameRowIds.length === 0 ? [] : await this.deps.fieldRows.findByIds(gameRowIds);

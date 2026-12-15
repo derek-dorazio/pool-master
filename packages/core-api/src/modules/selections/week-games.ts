@@ -4,6 +4,7 @@
  * the same on both and no client joins the event's games, field and results itself.
  */
 import {
+  MatchStatus,
   matchHomeAwayOf,
   matchScoreOf,
   type HomeAway,
@@ -12,6 +13,7 @@ import {
   type SportEventParticipant,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
+import { byKickoffThenPlace } from './prediction-engines/prediction-engine';
 
 export interface GamePickTeam {
   sportEventParticipantId: string;
@@ -71,6 +73,24 @@ export function weekGameSidesOf(
     score: matchScoreOf(match, side.sideNumber),
     outcome: side.outcome,
   }));
+}
+
+/**
+ * The games a pick'em board shows for its current week (#3140): the week's own slot's games, never
+ * a cancelled one, by kickoff then place, each with its kickoff. Unlike the games an entry picks
+ * (`contestPickedGames`), which in a pool that voids picks leaves out a game postponed in the week,
+ * the board keeps a postponed game so it shows with its Postponed chip (#1791) while its picks are
+ * voided; a game moved to another week shows in that week's slot instead.
+ */
+export function boardWeekGames<Match extends Pick<SportEventRoundMatch, 'status' | 'slot' | 'scheduledDate' | 'matchNumber' | 'roundNumber'>>(
+  matches: readonly Match[],
+  seasonSlotId: string,
+  eventStart: Date,
+): Array<{ match: Match; kickoff: Date; kickoffScheduled: boolean }> {
+  return matches
+    .filter((match) => match.slot.seasonSlotId === seasonSlotId && match.status !== MatchStatus.CANCELLED)
+    .map((match) => ({ match, ...weekGameKickoff(match, eventStart) }))
+    .sort(byKickoffThenPlace);
 }
 
 /** When a game starts as a week's games show it: its scheduled time, else its event's start. */

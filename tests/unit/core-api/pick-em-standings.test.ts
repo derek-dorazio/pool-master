@@ -528,6 +528,19 @@ describe('ContestService.getPickEmLeaderboard', () => {
     expect(toCome.kickoffScheduled).toBe(true);
   });
 
+  it('keeps a postponed game among the current week\'s games, its kickoff the week\'s start and no longer scheduled once its time is cleared', async () => {
+    const context = setup();
+    context.setNow(new Date(WEEK_1.getTime() + HOUR));
+    const { g2 } = context.week1Games;
+    context.games.putMatches([{ ...expectDefined(context.games.matches.get(g2.id)), status: MatchStatus.POSTPONED, scheduledDate: null }]);
+
+    const leaderboard = await context.leaderboard();
+    const postponed = expectDefined(leaderboard.currentWeekGames.find((game) => game.sportEventRoundMatchId === g2.id));
+    expect(leaderboard.currentWeekGames).toHaveLength(3);
+    expect(postponed.status).toBe(MatchStatus.POSTPONED);
+    expect(postponed.kickoffScheduled).toBe(false);
+  });
+
   it('moves the current week on once the next week starts, leaving out an entry\'s picks on a week it left in draft', async () => {
     const context = setup();
     await settleWeek1(context);
