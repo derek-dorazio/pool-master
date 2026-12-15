@@ -176,7 +176,7 @@ describe('the kickoff fact', () => {
 
   it('reads back the kickoff it stored, instant and precision', () => {
     const value = timedAt('2027-01-12T01:00:00Z');
-    expect(kickoff.fromStored(kickoff.toStored(value))).toEqual(value);
+    expect(kickoff.fromStored(kickoff.toStored(value), 'override-1')).toEqual(value);
   });
 
   it('treats the same instant at a different precision as a different kickoff', () => {
@@ -184,9 +184,9 @@ describe('the kickoff fact', () => {
     expect(kickoff.equal(timedAt('2027-01-12T00:00:00Z'), timedAt('2027-01-12T00:00:00.000Z'))).toBe(true);
   });
 
-  it('refuses a stored form it never writes', () => {
-    expect(() => kickoff.fromStored({ at: 'not a time', precision: StartPrecision.DATE })).toThrow();
-    expect(() => kickoff.fromStored(['2027-01-12T01:00:00Z'])).toThrow();
+  it('refuses a stored form it never writes with an error naming the override that holds it, never reading it as no value', () => {
+    expect(() => kickoff.fromStored({ at: 'not a time', precision: StartPrecision.DATE }, 'override-7')).toThrow(/^Admin override override-7 holds a GAME_KICKOFF value its codec cannot read/);
+    expect(() => kickoff.fromStored(['2027-01-12T01:00:00Z'], 'override-7')).toThrow(/override-7/);
   });
 });
 
@@ -200,7 +200,7 @@ describe('the period scores fact', () => {
     const overtime = { kind: PeriodKind.OVERTIME, periodNumber: 1, score: 3 };
     const listedBackwards = [overtime, ...quarters(7, 3).reverse()];
     expect(periods.toStored(listedBackwards)).toEqual([...quarters(7, 3), overtime]);
-    expect(periods.fromStored(periods.toStored(listedBackwards))).toEqual([...quarters(7, 3), overtime]);
+    expect(periods.fromStored(periods.toStored(listedBackwards), 'override-1')).toEqual([...quarters(7, 3), overtime]);
   });
 
   it('treats the same periods in another order as equal, and one differing period as a different set', () => {
@@ -210,12 +210,12 @@ describe('the period scores fact', () => {
   });
 
   it('reads a score stored as the text "27" as the number 27, so it equals a fed 27', () => {
-    const read = periods.fromStored([{ kind: PeriodKind.REGULAR, periodNumber: '1', score: '27' }]);
+    const read = periods.fromStored([{ kind: PeriodKind.REGULAR, periodNumber: '1', score: '27' }], 'override-1');
     expect(periods.equal(read, quarters(27))).toBe(true);
   });
 
-  it('refuses a stored form it never writes', () => {
-    expect(() => periods.fromStored({ kind: PeriodKind.REGULAR })).toThrow();
-    expect(() => periods.fromStored([{ kind: 'HALF', periodNumber: 1, score: 3 }])).toThrow();
+  it('refuses a stored form it never writes with an error naming the override that holds it, never reading it as no periods', () => {
+    expect(() => periods.fromStored({ kind: PeriodKind.REGULAR }, 'override-7')).toThrow(/^Admin override override-7 holds a GAME_PERIOD_SCORES value its codec cannot read/);
+    expect(() => periods.fromStored([{ kind: 'HALF', periodNumber: 1, score: 3 }], 'override-7')).toThrow(/override-7/);
   });
 });

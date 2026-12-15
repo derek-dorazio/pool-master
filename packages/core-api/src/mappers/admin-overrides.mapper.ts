@@ -7,29 +7,29 @@ import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admi
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
 const PERIOD_SCORES = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
 
-function toValueDto(fact: AdminOverrideFact, stored: AdminOverrideStoredValue): AdminOverrideValueDto {
+function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOverrideStoredValue): AdminOverrideValueDto {
   switch (fact) {
     case AdminOverrideFact.GAME_KICKOFF: {
-      const kickoff = KICKOFF.fromStored(stored);
+      const kickoff = KICKOFF.fromStored(stored, overrideId);
       return { fact, kickoff: kickoff.at.toISOString(), precision: kickoff.precision };
     }
     case AdminOverrideFact.GAME_PERIOD_SCORES:
-      return { fact, periods: PERIOD_SCORES.fromStored(stored).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })) };
+      return { fact, periods: PERIOD_SCORES.fromStored(stored, overrideId).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })) };
   }
 }
 
-function toNullableValueDto(fact: AdminOverrideFact, stored: AdminOverrideStoredValue | null): AdminOverrideValueDto | null {
-  return stored === null ? null : toValueDto(fact, stored);
+function toNullableValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOverrideStoredValue | null): AdminOverrideValueDto | null {
+  return stored === null ? null : toValueDto(fact, overrideId, stored);
 }
 
-function toConsequenceDto(fact: AdminOverrideFact, consequence: AdminOverrideConsequence): AdminOverrideConsequenceDto {
+function toConsequenceDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideConsequence): AdminOverrideConsequenceDto {
   switch (consequence.action) {
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
-      return { action: consequence.action, clearsValue: consequence.clearsValue, feedValue: toNullableValueDto(fact, consequence.feedValue), resettles: consequence.resettles };
+      return { action: consequence.action, clearsValue: consequence.clearsValue, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), resettles: consequence.resettles };
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
-      return { action: consequence.action, keptAgainst: toValueDto(fact, consequence.keptAgainst) };
+      return { action: consequence.action, keptAgainst: toValueDto(fact, overrideId, consequence.keptAgainst) };
     case ProviderSyncFindingAction.PUT_VALUE_BACK:
-      return { action: consequence.action, valueBecomes: toValueDto(fact, consequence.valueBecomes), replaces: toNullableValueDto(fact, consequence.replaces), resettles: consequence.resettles };
+      return { action: consequence.action, valueBecomes: toValueDto(fact, overrideId, consequence.valueBecomes), replaces: toNullableValueDto(fact, overrideId, consequence.replaces), resettles: consequence.resettles };
     case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
       return { action: consequence.action };
   }
@@ -37,7 +37,7 @@ function toConsequenceDto(fact: AdminOverrideFact, consequence: AdminOverrideCon
 
 export function toAdminOverrideResponse({ override, value, consequences }: AdminOverrideView): AdminOverrideResponse {
   const differing = override.fact === AdminOverrideFact.GAME_PERIOD_SCORES && value !== null && override.heldFeedValue !== null
-    ? periodsThatDiffer(PERIOD_SCORES.fromStored(value), PERIOD_SCORES.fromStored(override.heldFeedValue))
+    ? periodsThatDiffer(PERIOD_SCORES.fromStored(value, override.id), PERIOD_SCORES.fromStored(override.heldFeedValue, override.id))
     : [];
   return {
     adminOverride: {
@@ -51,18 +51,18 @@ export function toAdminOverrideResponse({ override, value, consequences }: Admin
       note: override.note,
       enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
       enteredAt: override.enteredAt.toISOString(),
-      value: toNullableValueDto(override.fact, value),
-      heldFeedValue: toNullableValueDto(override.fact, override.heldFeedValue),
+      value: toNullableValueDto(override.fact, override.id, value),
+      heldFeedValue: toNullableValueDto(override.fact, override.id, override.heldFeedValue),
       heldFeedValueAt: override.heldFeedValueAt?.toISOString() ?? null,
       periodsDifferingFromFeed: differing,
-      keptAgainstFeedValue: toNullableValueDto(override.fact, override.keptAgainstFeedValue),
+      keptAgainstFeedValue: toNullableValueDto(override.fact, override.id, override.keptAgainstFeedValue),
       closeReason: override.closeReason,
-      closedValue: toNullableValueDto(override.fact, override.closedValue),
-      actions: consequences.map((consequence) => toConsequenceDto(override.fact, consequence)),
+      closedValue: toNullableValueDto(override.fact, override.id, override.closedValue),
+      actions: consequences.map((consequence) => toConsequenceDto(override.fact, override.id, consequence)),
     },
   };
 }
 
 export function toAdminOverrideActionResponse(result: AdminOverrideActionResult): AdminOverrideActionResponse {
-  return { adminOverrideId: result.adminOverrideId, sportEventId: result.sportEventId, consequence: toConsequenceDto(result.fact, result.consequence) };
+  return { adminOverrideId: result.adminOverrideId, sportEventId: result.sportEventId, consequence: toConsequenceDto(result.fact, result.adminOverrideId, result.consequence) };
 }

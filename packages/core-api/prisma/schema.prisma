@@ -7174,11 +7174,15 @@ model AdminOverride {
   /// Source: ADMIN (keep over the feed). Write: UPDATED.
   keptNote                             String?                         @map("kept_note")
   /// The feed's value the admin decided against, in the fact's stored form (its codec): the
-  /// service copies `heldFeedValue` here on "keep mine"; no caller sends it.
+  /// service copies `heldFeedValue` here on "keep mine"; no caller sends it. An envelope by `fact`,
+  /// read and written only through the fact's codec (`modules/admin-overrides/fact-policies.ts`);
+  /// its one writer is the owner adapter's `keepOverFeed`.
   /// Source: COPY (AdminOverride.heldFeedValue, at keep over the feed). Write: UPDATED.
   keptAgainstFeedValue                 Json?                           @map("kept_against_feed_value")
   /// What the feed last said while this correction held it out, in the fact's stored form; null
-  /// until a sync holds a differing value out, and always null on a FILL. Kept at close.
+  /// until a sync holds a differing value out, and always null on a FILL. Kept at close. An envelope
+  /// by `fact`, read and written only through the fact's codec (`modules/admin-overrides/fact-policies.ts`);
+  /// its one writer is the owner adapter's `applyAdminOverrideSyncEffects`.
   /// Source: FEED (the held-out value, written only by the owner adapter in the sync's transaction). Write: UPDATED.
   heldFeedValue                        Json?                           @map("held_feed_value")
   /// When the feed first sent the value now held out (a run that repeats it writes nothing); set
@@ -7187,7 +7191,9 @@ model AdminOverride {
   heldFeedValueAt                      DateTime?                       @map("held_feed_value_at") @db.Timestamptz
   /// What the override held when it closed, in the fact's stored form, at every close after which
   /// the fact's column no longer holds it (a fill replaced, a removal, a newer entry); null where
-  /// the feed came to agree, and always null while the override stands.
+  /// the feed came to agree, and always null while the override stands. An envelope by `fact`, read
+  /// and written only through the fact's codec (`modules/admin-overrides/fact-policies.ts`); its
+  /// writers are the owner adapter's `closeByAdmin` and `applyAdminOverrideSyncEffects`.
   /// Source: COPY (the fact's column at close, written by the owner adapter). Write: ONCE.
   closedValue                          Json?                           @map("closed_value")
   /// Source: SYSTEM (the close). Write: ONCE.

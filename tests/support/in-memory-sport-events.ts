@@ -1159,7 +1159,6 @@ export class InMemorySportEvents {
     });
     return {
       // In memory a Provider is named by its code alone, which stands for its id.
-      findProviderIdsOfGame: unexercised('SportEventRoundMatchGameRepository.findProviderIdsOfGame'),
       // In memory a side result has no id of its own: nothing here hangs an override on one.
       findSideResultIds: unexercised('SportEventRoundMatchGameRepository.findSideResultIds'),
       findBySportEvent: async (sportEventId, providerCode) => this.gameRows

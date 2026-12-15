@@ -67,8 +67,8 @@ export class RootAdminPeriodEntry {
     let entered = 0;
     for (const { sideNumber } of input) {
       const sideResult = sideResults.find((each) => each.sideNumber === sideNumber);
-      // The score's own write refused a Game with a side not set; a side with no result row has nothing to hang an entry on.
-      if (sideResult === undefined) throw new SportEventError(`Side ${String(sideNumber)} of the game has no result to enter periods on.`, 'ADMIN_OVERRIDE_NO_SUBJECT', 409);
+      // The score's own write refused a Game with a side not set and wrote each side's result row, so a side without one is a broken write, not a request to refuse.
+      if (sideResult === undefined) throw new Error(`Game ${after.gameId} has no result row for side ${String(sideNumber)} after its period score was saved.`);
       const subject = { fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: sideResult.id } as const;
       // One read per side of the one Game the entry is about: two, never a batch.
       const held = before.ofSide(sideNumber);

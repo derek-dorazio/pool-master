@@ -289,8 +289,6 @@ export interface SportEventRoundMatchGameRepository {
    * - of-provider-league: the ids at every league's selected mapping of one provider league, as a webhook names it
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
-  /** The provider ids a Game is mapped to, at every Provider (#2476): one read. */
-  findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]>;
   /** One score sync's writes, all or none, with the jobs that follow them. */
   applySync(sync: SportEventRoundMatchGameSync, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Records when a provider's notification about each of these Games arrived (#1499). */

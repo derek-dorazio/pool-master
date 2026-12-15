@@ -10,7 +10,6 @@ import {
   StartPrecision,
   type AdminOverrideRecord,
 } from '@poolmaster/shared/domain';
-import { AdminOverrideActionResponseSchema, AdminOverrideResponseSchema } from '@poolmaster/shared/dto';
 import { toAdminOverrideActionResponse, toAdminOverrideResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
 
 // A root admin's override as the API answers it (#3281): each stored value read by its fact's
@@ -57,7 +56,6 @@ describe('toAdminOverrideResponse', () => {
       ],
     });
 
-    expect(AdminOverrideResponseSchema.safeParse(response).success).toBe(true);
     expect(response.adminOverride).toEqual({
       id: override.id,
       fact: AdminOverrideFact.GAME_PERIOD_SCORES,
@@ -99,7 +97,6 @@ describe('toAdminOverrideResponse', () => {
     });
 
     const kickoff = { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: KICKOFF.at, precision: StartPrecision.DATE_TIME };
-    expect(AdminOverrideResponseSchema.safeParse(response).success).toBe(true);
     expect(response.adminOverride).toMatchObject({
       enteredBy: null, value: null, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: kickoff,
       actions: [{ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: kickoff, replaces: null, resettles: false }, { action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }],
@@ -123,7 +120,6 @@ describe('toAdminOverrideActionResponse', () => {
       consequence: { action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: quarters(7), replaces: quarters(3), resettles: true },
     });
 
-    expect(AdminOverrideActionResponseSchema.safeParse(response).success).toBe(true);
     expect(response).toEqual({
       adminOverrideId: '11111111-1111-4111-8111-111111111111',
       sportEventId: '44444444-4444-4444-8444-444444444444',

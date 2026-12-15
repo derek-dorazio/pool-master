@@ -82,10 +82,10 @@ export function decideAutoWrite<Value>(
   // over stays quiet; a new one puts the kept override back to OPEN, flagged.
   const ruledOn = standing.status === AdminOverrideStatus.KEPT_OVER_FEED
     && standing.keptAgainstFeedValue !== null
-    && fact.equal(incoming, fact.fromStored(standing.keptAgainstFeedValue));
+    && fact.equal(incoming, fact.fromStored(standing.keptAgainstFeedValue, standing.id));
   const reopens = standing.status === AdminOverrideStatus.KEPT_OVER_FEED && !ruledOn;
   // A run that repeats the value already held has nothing to record on the override.
-  const alreadyHeld = standing.heldFeedValue !== null && fact.equal(incoming, fact.fromStored(standing.heldFeedValue));
+  const alreadyHeld = standing.heldFeedValue !== null && fact.equal(incoming, fact.fromStored(standing.heldFeedValue, standing.id));
   return {
     decision: AutoWriteDecision.KEEP_ENTRY,
     effect: alreadyHeld && !reopens ? null : { overrideId: standing.id, effect: 'HOLD', heldFeedValue: fact.toStored(incoming), reopens },

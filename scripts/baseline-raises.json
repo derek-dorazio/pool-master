@@ -3245,6 +3245,24 @@
       "key": "lineupSpend",
       "now": 0,
       "reason": "retired by #3140"
+    },
+    {
+      "file": "scripts/schema-shapes.json",
+      "key": "json:AdminOverride.closedValue",
+      "now": 1,
+      "reason": "new column of #3281: a value envelope discriminated by the row's fact and read through one codec, allowed by the architecture ruling of 2026-12-15 on #3281"
+    },
+    {
+      "file": "scripts/schema-shapes.json",
+      "key": "json:AdminOverride.heldFeedValue",
+      "now": 1,
+      "reason": "new column of #3281: a value envelope discriminated by the row's fact and read through one codec, allowed by the architecture ruling of 2026-12-15 on #3281"
+    },
+    {
+      "file": "scripts/schema-shapes.json",
+      "key": "json:AdminOverride.keptAgainstFeedValue",
+      "now": 1,
+      "reason": "new column of #3281: a value envelope discriminated by the row's fact and read through one codec, allowed by the architecture ruling of 2026-12-15 on #3281"
     }
   ]
 }

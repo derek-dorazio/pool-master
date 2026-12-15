@@ -9,7 +9,7 @@ import type { SportDataProvider } from '../../../packages/core-api/src/modules/i
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import { AdminOverrideActionResponseSchema, AdminOverrideResponseSchema, type AdminOverrideResponse, type GameScoreUpdate, type LiveScoreResult } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
@@ -1199,7 +1199,7 @@ describe('period scores from the feed (#2476)', () => {
         where: { status, sideResult: { game: { sportEventId: eventId }, side: { sideNumber } } }, select: { id: true }, orderBy: { enteredAt: 'asc' },
       })).map((row) => row.id);
       const onlyOverride = async (eventId: string, sideNumber: number, status: AdminOverrideStatus) => expectDefined((await overrideIds(eventId, sideNumber, status)).at(-1), 'the side\'s override');
-      const read = async (admin: { headers: Record<string, string> }, overrideId: string) => AdminOverrideResponseSchema.parse((await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json()).adminOverride;
+      const read = async (admin: { headers: Record<string, string> }, overrideId: string) => (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json<AdminOverrideResponse>().adminOverride;
       const act = (admin: { headers: Record<string, string>; accessToken: string }, overrideId: string, action: 'removal' | 'keep' | 'put-back' | 'acknowledgement', note?: string) => getApp().inject({
         method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: `Bearer ${admin.accessToken}` } } : { headers: admin.headers, payload: { note } }),
       });
@@ -1224,7 +1224,7 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }]);
         expect(response.statusCode).toBe(200);
-        expect(AdminOverrideActionResponseSchema.parse(response.json())).toEqual({ adminOverrideId: overrideId, sportEventId: event.id, consequence: before.actions[0] });
+        expect(response.json<AdminOverrideActionResponse>()).toEqual({ adminOverrideId: overrideId, sportEventId: event.id, consequence: before.actions[0] });
         expect([await pointsOf(HOME_SIDE), await pointsOf(AWAY_SIDE)]).toEqual([[], [0]]);
         expect(await overrides()).toEqual([
           standing(AWAY_SIDE, 'FILL'),
@@ -1253,7 +1253,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(before.periodsDifferingFromFeed).toEqual([{ kind: PeriodKind.REGULAR, periodNumber: 1 }]);
         expect(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ clearsValue: false, resettles: false });
         expect(response.statusCode).toBe(200);
-        expect(AdminOverrideActionResponseSchema.parse(response.json()).consequence).toEqual(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE));
+        expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE));
         // A league no provider syncs has no feed to bring the value back: the removal is refused whole.
         expect([notSynced.statusCode, notSynced.json<{ error: { code: string } }>().error.code, afterRefusal]).toEqual([409, 'EVENT_NOT_LINKED', [standing(HOME_SIDE, 'CORRECTION', [3])]]);
         expect(asked).toBe(1);
@@ -1309,7 +1309,7 @@ describe('period scores from the feed (#2476)', () => {
         ]]);
         expect(before.actions.map((each) => each.action)).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
         expect([putBack.statusCode, acknowledged.statusCode, again.statusCode]).toEqual([200, 200, 409]);
-        expect(AdminOverrideActionResponseSchema.parse(putBack.json()).consequence).toEqual(before.actions[0]);
+        expect(putBack.json<AdminOverrideActionResponse>().consequence).toEqual(before.actions[0]);
         expect(again.json<{ error: { code: string } }>().error.code).toBe('ADMIN_OVERRIDE_ACTION_NOT_OFFERED');
         // The feed's one quarter no longer replaces Duke's three: they are a correction now, and the feed's set is held out.
         expect([await pointsOf(HOME_SIDE), await pointsOf(AWAY_SIDE)]).toEqual([ADMIN_HOME, [0]]);
@@ -1346,7 +1346,7 @@ describe('period scores from the feed (#2476)', () => {
           route: 'GET /api/v1/admin-overrides/{overrideId}',
           fixedBy: 'the actions an override offers, each a member of the finding action enum',
           call: () => getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers }),
-          rowsShown: (response) => AdminOverrideResponseSchema.parse(response.json()).adminOverride.actions.length,
+          rowsShown: (response) => response.json<AdminOverrideResponse>().adminOverride.actions.length,
           statements: 15,
         });
       });
@@ -1497,13 +1497,6 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     expect(elsewhere.map((each) => each.game.id)).not.toContain(g1);
   });
 
-  it('reads the provider ids a Game is mapped to, and not another Game\'s', async () => {
-    const { g1 } = await semifinalGames();
-
-    await expect(new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).findProviderIdsOfGame(g1))
-      .resolves.toEqual([{ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'g1' }]);
-  });
-
   it('records a game\'s notification on the Games it names and leaves the event\'s other Games unmarked', async () => {
     const { event, g1, g2 } = await semifinalGames();
     const receivedAt = new Date('2027-04-03T23:00:00.000Z');
@@ -1601,7 +1594,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(games.findSideResultIds(randomUUID())).resolves.toEqual([]);
   });
 
-  it('[leaves-others] resolves the open findings of a kind about the overrides named (PrismaProviderSyncFindingRepository.resolveOpenOfOverrides), by-sync with no one named and by-admin in the admin\'s name, leaving another override\'s and another kind\'s open, and says whether an override has an open one (hasOpenOfOverride)', async () => {
+  it('[leaves-others] resolves the open findings of a kind about the overrides named (PrismaProviderSyncFindingRepository.resolveOpenOfOverrides), [by-sync] with no one named and [by-admin] in the admin\'s name, leaving another override\'s and another kind\'s open, and says whether an override has an open one (hasOpenOfOverride)', async () => {
     const { event, admin, first, second } = await gamesWithSides();
     const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
     const [bySync, byAdmin, other] = [
@@ -1751,7 +1744,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(rowOf(mine.id)).resolves.toMatchObject({ closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN });
   });
 
-  it('[leaves-others] applyAdminOverrideSyncEffects records a held feed value on a standing correction without moving its status, puts a kept one back to open, closes one the feed agreed with, and leaves an override it names no effect for as it was', async () => {
+  it('[leaves-others] applyAdminOverrideSyncEffects records a held feed value on a standing correction without moving its status (writeHeldFeedValue), puts a kept one back to open, closes one the feed agreed with, and leaves an override it names no effect for as it was', async () => {
     const { admin, first, second } = await gamesWithSides();
     const [held, kept, agreed, untouched] = await Promise.all([...first.sideResultIds, ...second.sideResultIds].map((sideResultId) => overrides().open(entryBy(admin.id, periodsOf(sideResultId)))));
     const [heldId, keptId, agreedId, untouchedId] = [expectDefined(held, 'held').id, expectDefined(kept, 'kept').id, expectDefined(agreed, 'agreed').id, expectDefined(untouched, 'untouched').id];

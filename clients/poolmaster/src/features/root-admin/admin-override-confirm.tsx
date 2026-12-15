@@ -17,7 +17,7 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
 };
 
 /** A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as their points in order. */
-export function AdminOverrideValue({ value }: { value: AdminOverrideValueDto }) {
+function AdminOverrideValue({ value }: { value: AdminOverrideValueDto }) {
   switch (value.fact) {
     case AdminOverrideFact.GAME_KICKOFF:
       return <DateDisplay value={value.kickoff} />;

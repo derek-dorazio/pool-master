@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, MatchStatus, ProviderSyncFindingAction, Sport, StartPrecision } from '@poolmaster/shared/domain';
-import { AdminOverrideActionResponseSchema, AdminOverrideResponseSchema } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, ProviderSyncFindingAction, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
@@ -11,8 +10,8 @@ import {
   removeAdminOverride,
 } from '@poolmaster/shared/generated/hey-api';
 import { linkedProviderEvent } from '../support/event-edition';
-import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
+import { createMatchRow } from '../support/match-rows';
 import { setProviderCatalogFromRows } from '../support/provider-catalog';
 import { syncLeagueTo } from '../support/league-sync';
 import { sportPlay } from '../support/sport-play';
@@ -22,7 +21,7 @@ import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 
 // A root admin's override of a fact the feed also writes (#3281), through the SDK: a kickoff the
-// feed sent as a day only is filled with a note, Upcoming starts names the override, the override
+// feed has not sent is filled with a note, Upcoming starts names the override, the override
 // says what removing it would do, and removing it does exactly that.
 
 const HOUR = 60 * 60 * 1000;
@@ -42,8 +41,8 @@ afterAll(async () => {
   await disconnectFunctionalPrisma();
 });
 
-/** A synced league's Game starting in two hours, whose kickoff the feed sent as a day only. */
-async function gameWithDayOnlyKickoff() {
+/** A synced league's Game in a slot starting in two hours, whose kickoff the feed has not sent. */
+async function gameWithNoKickoff() {
   const database = getFunctionalPrisma();
   // The event is written through the app's repository, which names its sync provider from the provider rows.
   await setProviderCatalogFromRows(database);
@@ -58,30 +57,24 @@ async function gameWithDayOnlyKickoff() {
   const slot = await database.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
   await dateSyncedSlot(database, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: new Date(startsAt.getTime() + 4 * HOUR) });
   const round = await database.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
-  const day = new Date(Date.UTC(startsAt.getUTCFullYear(), startsAt.getUTCMonth(), startsAt.getUTCDate()));
-  // poolmaster-allow-computed-write: a Match as the feed's Game sync leaves it, which is not under test
-  const match = await database.sportEventRoundMatch.create({
-    data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: day, scheduledDatePrecision: StartPrecision.DATE, status: MatchStatus.SCHEDULED },
-  });
-  const game = await database.sportEventRoundMatchGame.create({
-    data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: slot.id, gameNumber: 1, status: MatchStatus.SCHEDULED },
-  });
+  const match = await createMatchRow(database, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: slot.id, matchNumber: 1, teams: [null, null], isNeutralSite: false, scheduledDate: null });
+  const game = await database.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id, gameNumber: 1 }, select: { id: true } });
   return { eventId: event.id, gameId: game.id, kickoff: new Date(startsAt.getTime() + HOUR / 2) };
 }
 
 describe('SDK Functional: a root admin\'s override of a fed value', () => {
-  it('fills a day-only kickoff with a note, reads the override Upcoming starts names with what removing it would do, and removing it clears the kickoff and answers that same consequence', async () => {
+  it('fills a kickoff the feed has not sent with a note, reads the override Upcoming starts names with what removing it would do, and removing it clears the kickoff and answers that same consequence', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Override Root Admin' });
     await promoteToRootAdmin(admin);
-    const { eventId, gameId, kickoff } = await gameWithDayOnlyKickoff();
+    const { eventId, gameId, kickoff } = await gameWithNoKickoff();
 
     await enterGameKickoff({ client: admin.client, path: { eventId, gameId }, body: { kickoff: kickoff.toISOString(), note: 'The league published it.' } });
     const starts = await listUpcomingStarts({ client: admin.client });
     const row = starts.data.slots.flatMap((slot) => slot.games).find((game) => game.id === gameId);
     const overrideId = row?.kickoffOverrideId ?? '';
-    const read = expectMatchesSchema(AdminOverrideResponseSchema, (await getAdminOverride({ client: admin.client, path: { overrideId } })).data).adminOverride;
-    const removed = expectMatchesSchema(AdminOverrideActionResponseSchema, (await removeAdminOverride({ client: admin.client, path: { overrideId } })).data);
-    const after = expectMatchesSchema(AdminOverrideResponseSchema, (await getAdminOverride({ client: admin.client, path: { overrideId } })).data).adminOverride;
+    const read = (await getAdminOverride({ client: admin.client, path: { overrideId } })).data.adminOverride;
+    const removed = (await removeAdminOverride({ client: admin.client, path: { overrideId } })).data;
+    const after = (await getAdminOverride({ client: admin.client, path: { overrideId } })).data.adminOverride;
 
     expect(row).toMatchObject({ kickoff: kickoff.toISOString(), kickoffOverrideId: read.id });
     expect(read).toMatchObject({
@@ -102,7 +95,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     const admin = await buildRegisteredUser({ displayName: 'Override Root Admin' });
     await promoteToRootAdmin(admin);
     const member = await buildRegisteredUser({ displayName: 'Override Member' });
-    const { eventId, gameId, kickoff } = await gameWithDayOnlyKickoff();
+    const { eventId, gameId, kickoff } = await gameWithNoKickoff();
     await enterGameKickoff({ client: admin.client, path: { eventId, gameId }, body: { kickoff: kickoff.toISOString(), note: 'The league published it.' } });
     const { id: overrideId } = await getFunctionalPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameId }, select: { id: true } });
     const forbidden = await removeAdminOverride({ throwOnError: false, client: member.client, path: { overrideId } });

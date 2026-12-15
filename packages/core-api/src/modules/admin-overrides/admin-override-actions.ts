@@ -29,7 +29,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
 
-export class AdminOverrideError extends Error {
+class AdminOverrideError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'AdminOverrideError';
@@ -62,7 +62,8 @@ export type AdminOverrideFactAccesses = { readonly [Fact in AdminOverrideFact]: 
 /** A fact's policy and access with its value in stored form, so one code path serves every fact. */
 export interface StoredFactAccess {
   policy: AdminOverridePolicy;
-  equal(a: AdminOverrideStoredValue, b: AdminOverrideStoredValue): boolean;
+  /** Whether two stored values of the override are the same value, by the fact's one equality. */
+  equal(override: AdminOverrideRecord, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue): boolean;
   read(override: AdminOverrideRecord): Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
   write(override: AdminOverrideRecord, value: AdminOverrideStoredValue | null, source: AdminSource, at: Date): Promise<void>;
   syncKinds: readonly EventSyncKind[];
@@ -72,12 +73,12 @@ export interface StoredFactAccess {
 function storedFactAccess<Value>(policy: AdminOverrideFactPolicy<Value>, access: AdminOverrideFactAccess<Value>): StoredFactAccess {
   return {
     policy: policy.policy,
-    equal: (a, b) => policy.equal(policy.fromStored(a), policy.fromStored(b)),
+    equal: (override, a, b) => policy.equal(policy.fromStored(a, override.id), policy.fromStored(b, override.id)),
     read: async (override) => {
       const { value, resettles } = await access.read(override);
       return { value: value === null ? null : policy.toStored(value), resettles };
     },
-    write: (override, value, source, at) => access.write(override, value === null ? null : policy.fromStored(value), source, at),
+    write: (override, value, source, at) => access.write(override, value === null ? null : policy.fromStored(value, override.id), source, at),
     syncKinds: access.syncKinds,
   };
 }
@@ -245,7 +246,7 @@ export class AdminOverrideActions {
     if (override.closeReason !== AdminOverrideCloseReason.FEED_STATED || override.closedValue === null) return [];
     if (!await this.deps.findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, override.id)) return [];
     const consequences: AdminOverrideConsequence[] = [];
-    const differs = value === null || !fact.equal(override.closedValue, value);
+    const differs = value === null || !fact.equal(override, override.closedValue, value);
     if (fact.policy === AdminOverridePolicy.CORRECT && differs && await this.deps.overrides.standingOverride(adminOverrideSubjectOf(override)) === null) {
       consequences.push({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: override.closedValue, replaces: value, resettles: await resettles() });
     }

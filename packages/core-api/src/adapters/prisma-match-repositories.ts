@@ -491,16 +491,6 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return rows.map(toProviderMappedGame);
   }
 
-  async findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]> {
-    const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
-      where: { sportEventRoundMatchGameId: gameId },
-      select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } },
-    });
-    // Two mappings of one provider can hold the same id (a same-provider switch copies them): one each.
-    const ids = rows.map((row) => ({ providerId: row.sportLeagueProviderMapping.providerLeague.providerId, externalId: row.externalId }));
-    return ids.filter((id, index) => ids.findIndex((each) => each.providerId === id.providerId && each.externalId === id.externalId) === index);
-  }
-
   /** A scored Game's status is the feed's value, moved by `match-status.ts`. */
   async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods, enterableFacts }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     const overrideEffects = enterableFacts?.overrideEffects ?? [];

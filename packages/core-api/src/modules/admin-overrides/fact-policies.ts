@@ -44,8 +44,12 @@ export interface AdminOverrideFactPolicy<Value> {
   equal(a: Value, b: Value): boolean;
   /** The value in the form an override stores it. */
   toStored(value: Value): AdminOverrideStoredValue;
-  /** The value read back from an override; throws on a stored form this fact never writes. */
-  fromStored(stored: AdminOverrideStoredValue): Value;
+  /**
+   * The value read back from the override with this id. A stored form this fact never writes is an
+   * error naming that override, never a fallback or a skipped row: this codec is the one reader and
+   * writer of an override's value columns.
+   */
+  fromStored(stored: AdminOverrideStoredValue, overrideId: string): Value;
 }
 
 /** A kickoff as an override stores it. */
@@ -57,13 +61,20 @@ const storedKickoff = z.object({ at: z.coerce.date(), precision: z.enum(StartPre
  */
 const storedPeriodScores = z.array(z.object({ kind: z.enum(PeriodKind), periodNumber: z.coerce.number().int(), score: z.coerce.number().int() }));
 
+/** A stored value read by its fact's schema, or the error that names the override holding it. */
+function readStored<Value>(schema: z.ZodType<Value>, fact: AdminOverrideFact, stored: AdminOverrideStoredValue, overrideId: string): Value {
+  const read = schema.safeParse(stored);
+  if (!read.success) throw new Error(`Admin override ${overrideId} holds a ${fact} value its codec cannot read: ${read.error.message}`);
+  return read.data;
+}
+
 const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
   policy: AdminOverridePolicy.FILL,
   isFull: (value) => value.precision === StartPrecision.DATE_TIME,
   // The same instant at another precision is another value: a day is not that day's midnight kickoff.
   equal: (a, b) => a.at.getTime() === b.at.getTime() && a.precision === b.precision,
   toStored: (value) => ({ at: value.at.toISOString(), precision: value.precision }),
-  fromStored: (stored) => storedKickoff.parse(stored),
+  fromStored: (stored, overrideId) => readStored(storedKickoff, AdminOverrideFact.GAME_KICKOFF, stored, overrideId),
 };
 
 const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
@@ -72,7 +83,7 @@ const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   // The whole set agrees or it does not: the same periods, each with the same points.
   equal: (a, b) => JSON.stringify(canonicalPeriods(a)) === JSON.stringify(canonicalPeriods(b)),
   toStored: (value) => canonicalPeriods(value).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })),
-  fromStored: (stored) => canonicalPeriods(storedPeriodScores.parse(stored)),
+  fromStored: (stored, overrideId) => canonicalPeriods(readStored(storedPeriodScores, AdminOverrideFact.GAME_PERIOD_SCORES, stored, overrideId)),
 };
 
 /** The one table: every enterable fact, exhaustively. */
@@ -82,7 +93,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
 };
 
 /** A side's periods in the one canonical order: by kind as played, then by number. */
-export function canonicalPeriods(periods: readonly SidePeriodScore[]): SidePeriodScore[] {
+function canonicalPeriods(periods: readonly SidePeriodScore[]): SidePeriodScore[] {
   return periods.map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })).sort((a, b) => PeriodKindOrder.orderIndex[a.kind] - PeriodKindOrder.orderIndex[b.kind] || a.periodNumber - b.periodNumber);
 }
 

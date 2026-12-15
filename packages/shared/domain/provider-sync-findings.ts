@@ -225,7 +225,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
 const OVERRIDE_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingKind.ADMIN_FILL_REPLACED];
 
 /** Whether the kind is about a root admin's override, so only its own actions close it. */
-export function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
+function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
   return OVERRIDE_FINDING_KINDS.includes(kind);
 }
 

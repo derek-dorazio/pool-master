@@ -1009,7 +1009,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'Both sides\' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. '
         + 'It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. '
         + `${PERIOD_REFUSALS} 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. `
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a synced Game already has that score on both sides. 409 ADMIN_OVERRIDE_NO_SUBJECT when a side has no result to enter periods on. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a synced Game already has that score on both sides. '
         + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
       operationId: 'recordEventMatchPeriodScore',
       params: PERIOD_PARAMS,

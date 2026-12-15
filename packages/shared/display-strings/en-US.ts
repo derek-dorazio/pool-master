@@ -1274,7 +1274,6 @@ export const enUS = {
     ADMIN_OVERRIDE_ACTION_NOT_OFFERED: 'That is no longer possible for this entry. Reload to see where it stands.',
     ADMIN_OVERRIDE_NOTE_REQUIRED: 'Add a note saying why you are entering this over the feed.',
     ADMIN_OVERRIDE_NOT_FOUND: 'That entry was not found.',
-    ADMIN_OVERRIDE_NO_SUBJECT: 'This game has no result for that side yet, so there is nothing to enter periods on.',
     ADMIN_OVERRIDE_SAME_AS_FEED: 'The game already has that value.',
     AUTH_ACCESS_TOKEN_INVALID: 'Your session has expired. Sign in again.',
     AUTH_CSRF_INVALID: 'Your session could not be checked. Reload the page and try again.',

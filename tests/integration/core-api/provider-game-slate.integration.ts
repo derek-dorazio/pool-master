@@ -15,7 +15,7 @@ import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, sideNumberOfMatchSide } from '../../support/match-sides';
 import { rowSideTeam, testMatchResults } from '../../support/match-rows';
-import { SeasonSlotBracketSeatsResponseSchema, AdminOverrideActionResponseSchema, AdminOverrideResponseSchema, type ProviderSyncFindingListResponse } from '@poolmaster/shared/dto';
+import { SeasonSlotBracketSeatsResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type ProviderSyncFindingListResponse } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
 import { post, reg } from '../../support/provider-places';
@@ -409,7 +409,7 @@ describe('Provider game slate (#1728)', () => {
 
     describe('what the admin then does with the override', () => {
       const overrideIdOf = async (gameId: string) => (await getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameId }, select: { id: true } })).id;
-      const read = async (admin: { headers: Record<string, string> }, overrideId: string) => AdminOverrideResponseSchema.parse((await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json()).adminOverride;
+      const read = async (admin: { headers: Record<string, string> }, overrideId: string) => (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json<AdminOverrideResponse>().adminOverride;
       const act = (admin: { headers: Record<string, string>; accessToken: string }, overrideId: string, action: 'removal' | 'put-back' | 'acknowledgement', note?: string) => getApp().inject({
         method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: `Bearer ${admin.accessToken}` } } : { headers: admin.headers, payload: { note } }),
       });
@@ -427,7 +427,7 @@ describe('Provider game slate (#1728)', () => {
         expect(before).toMatchObject({ fact: AdminOverrideFact.GAME_KICKOFF, kind: 'FILL', value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: entered.toISOString(), precision: 'DATE_TIME' } });
         expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }]);
         expect(response.statusCode).toBe(200);
-        expect(AdminOverrideActionResponseSchema.parse(response.json()).consequence).toEqual(before.actions[0]);
+        expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(before.actions[0]);
         expect(cleared).toBeNull();
         expect(await kickoff()).toBe(day.toISOString());
         expect(await overrides()).toEqual([['FILL', 'CLOSED', 'RELEASED_BY_ADMIN', { at: entered.toISOString(), precision: 'DATE_TIME' }]]);

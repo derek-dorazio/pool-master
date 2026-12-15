@@ -80,7 +80,7 @@ const AdminOverrideDtoSchema = z.object({
   actions: z.array(AdminOverrideConsequenceDtoSchema).describe('Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with.'),
 }).describe('One root admin override of a fact the feed also writes.');
 
-export const AdminOverrideResponseSchema = z.object({
+const AdminOverrideResponseSchema = z.object({
   adminOverride: AdminOverrideDtoSchema,
 }).describe('One root admin override.');
 export type AdminOverrideResponse = z.infer<typeof AdminOverrideResponseSchema>;
@@ -90,7 +90,7 @@ const AdminOverrideNoteRequestSchema = z.object({
 }).describe('A root admin\'s reason for keeping a correction over the feed, or for putting a replaced value back.');
 export type AdminOverrideNoteRequest = z.infer<typeof AdminOverrideNoteRequestSchema>;
 
-export const AdminOverrideActionResponseSchema = z.object({
+const AdminOverrideActionResponseSchema = z.object({
   adminOverrideId: z.uuid().describe('The override the action was taken on.'),
   sportEventId: z.uuid().describe('Its event: what a screen reads again.'),
   consequence: AdminOverrideConsequenceDtoSchema,

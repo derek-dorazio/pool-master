@@ -126,7 +126,7 @@ describe('a side\'s period scores, for the override actions', () => {
     expect((await periods.read(override(ofSide(9)))).value).toBeNull();
   });
 
-  it('writes the side\'s whole set through the match results\' one-side write, an empty set for none, and refuses an override naming no side with 409', async () => {
+  it('writes the side\'s whole set through the match results\' one-side write, an empty set for none, and fails for an override naming no side, which the database never holds', async () => {
     const { accesses, override, saveSidePeriodScores } = setup();
     const periods = accesses[AdminOverrideFact.GAME_PERIOD_SCORES];
     const one = override(ofSide(1));
@@ -135,7 +135,7 @@ describe('a side\'s period scores, for the override actions', () => {
     await periods.write(one, null, ADMIN, AT);
 
     expect(saveSidePeriodScores.mock.calls).toEqual([[EVENT_ID, one.gameId, 1, QUARTERS], [EVENT_ID, one.gameId, 1, []]]);
-    await expect(periods.write(override(ofSide(null)), QUARTERS, ADMIN, AT)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NO_SUBJECT', statusCode: 409 });
+    await expect(periods.write(override(ofSide(null)), QUARTERS, ADMIN, AT)).rejects.toThrow(/override-1 of a side's period scores names no side/);
   });
 
   it('asks the match results whether the side\'s write settles again with the match its read already holds, only when asked, and waits on the scores sync', async () => {

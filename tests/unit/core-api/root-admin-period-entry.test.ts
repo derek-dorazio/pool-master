@@ -140,11 +140,11 @@ describe('RootAdminPeriodEntry', () => {
     expect(opened).toEqual([]);
   });
 
-  it('refuses a side with no result row to hang its entry on with 409 ADMIN_OVERRIDE_NO_SUBJECT', async () => {
+  it('fails, opening no override, when the saved Game has no result row for a side, which the write itself always leaves', async () => {
     const { periodEntry, findSideResultIds, opened } = entry();
     findSideResultIds.mockResolvedValueOnce([{ sideNumber: 2, id: 'side-result-2' }]);
 
-    await expect(periodEntry.record(EVENT_ID, PLACE, 1, SIDES, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NO_SUBJECT', statusCode: 409 });
+    await expect(periodEntry.record(EVENT_ID, PLACE, 1, SIDES, ADMIN)).rejects.toThrow(/has no result row for side 1 after its period score was saved/);
     expect(opened).toEqual([]);
   });
 });
