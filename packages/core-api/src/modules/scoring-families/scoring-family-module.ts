@@ -35,6 +35,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportLeagueSeasonRepository,
+  AdminOverrideRepository,
 } from '@poolmaster/shared/db';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
@@ -45,6 +46,7 @@ export type FieldScoringEvent = ScoringFamilyEvent & Pick<SportEvent, 'roundCoun
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {
+  readonly adminOverrides: AdminOverrideRepository;
   readonly contests: ContestRepository;
   readonly fieldGames: FieldGameRepository;
   readonly participantProviderMappings: ParticipantProviderMappingRepository;
@@ -65,9 +67,9 @@ export interface LiveScoreWriteDeps {
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /**
    * Where a write raises what a root admin must look at: a result corrected after its slot
-   * completed (18.B); and which of a game's findings a root admin waived (#2476).
+   * completed (18.B).
    */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise'>;
   /**
    * The event's derived facts (#3111): the score publisher runs them once after a family's write.
    * The family's writers take them only to build their result services, and run none themselves.

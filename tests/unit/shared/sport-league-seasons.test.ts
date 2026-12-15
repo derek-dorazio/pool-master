@@ -6,6 +6,8 @@
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
+  isSeasonMissing,
+  lastProviderMappedSeason,
   currentSeasonOf,
   eventDatesFromSlots,
   isNextSeasonNeeded,
@@ -419,5 +421,31 @@ describe('isNextSeasonNeeded (#3303)', () => {
 
   it('is not needed for a league with no Season still to end: SEASON_MISSING holds that one, and one problem holds one finding', () => {
     expect(isNextSeasonNeeded([], NOW, 60)).toBe(false);
+  });
+});
+
+describe('isSeasonMissing, the SEASON_MISSING setup check (#3303)', () => {
+  const NOW = new Date('2027-06-01T00:00:00Z');
+  const season = (providerSeasonId: string | null, endsAt: string) => ({ providerSeasonId, endsAt: new Date(endsAt) });
+
+  it('passes while the last Season the provider has an id for has not ended, ending at this moment included', () => {
+    expect(isSeasonMissing([season('2026', '2026-12-31T00:00:00Z'), season('2027', '2027-06-01T00:00:00Z')], NOW)).toBe(false);
+  });
+
+  it('fails once that Season has ended, even when a later Season the provider has no id for runs on', () => {
+    expect(isSeasonMissing([season('2026', '2027-05-31T23:59:59Z'), season(null, '2028-06-01T00:00:00Z')], NOW)).toBe(true);
+  });
+
+  it('fails for a league with no Season the provider has an id for, or none at all', () => {
+    expect(isSeasonMissing([season(null, '2028-01-01T00:00:00Z')], NOW)).toBe(true);
+    expect(isSeasonMissing([], NOW)).toBe(true);
+  });
+});
+
+describe('lastProviderMappedSeason (#3303)', () => {
+  it('names the last Season the provider has an id for, passing over a later one it has none for, and none when no Season has one', () => {
+    const seasons = [{ id: 'a', providerSeasonId: '2026' }, { id: 'b', providerSeasonId: '2027' }, { id: 'c', providerSeasonId: null }];
+    expect(lastProviderMappedSeason(seasons)?.id).toBe('b');
+    expect(lastProviderMappedSeason([{ id: 'c', providerSeasonId: null }])).toBeUndefined();
   });
 });

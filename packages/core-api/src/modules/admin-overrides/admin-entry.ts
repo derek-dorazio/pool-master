@@ -1,0 +1,72 @@
+/**
+ * A root admin's entry of a fact a feed also writes (#3281; rules/domain-model-conventions-rules.md
+ * §17 *A fed value and an admin's override*, the case table A1 to A6): the one decision of what
+ * the entry is, and the one recorder of its override row. The fact's own writer saves the value;
+ * the decision, the value and the row belong to one unit of work.
+ */
+
+import type { AdminOverrideRepository } from '@poolmaster/shared/db';
+import {
+  AdminOverrideCloseReason,
+  AdminOverrideKind,
+  type AdminOverrideStoredValue,
+  type AdminOverrideSubject,
+  type FactSource,
+  type StandingAdminOverride,
+} from '@poolmaster/shared/domain';
+import { AdminOverridePolicy, type AdminOverrideFactPolicy } from './fact-policies';
+
+/** Why an admin's entry is refused. */
+export const AdminEntryRefusal = {
+  /** The value entered is the one the fact already holds: the feed's, or the standing override's (A3). */
+  SAME_VALUE: 'SAME_VALUE',
+  /** The feed states the full value of a fact an admin may only fill in (A4), or of one no admin writes. */
+  FEED_STATES_IT: 'FEED_STATES_IT',
+} as const;
+export type AdminEntryRefusal = (typeof AdminEntryRefusal)[keyof typeof AdminEntryRefusal];
+
+export type AdminEntryDecision =
+  | { refused: AdminEntryRefusal }
+  | {
+    refused: null;
+    /** A fill where the feed stated none or less than a full value; a correction where it stated one. */
+    kind: AdminOverrideKind;
+    /** The standing override the entry replaces (A5); null when none stands. */
+    supersedes: StandingAdminOverride | null;
+    /** What the fact held before the entry, in its stored form: the feed's value a correction replaces, or the superseded entry's. */
+    replaced: AdminOverrideStoredValue | null;
+  };
+
+/**
+ * Decides an admin's entry of one value: `stored` is what the fact holds now, the feed's unless an
+ * override stands. Pure, and the same for every fact.
+ */
+export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, standing: StandingAdminOverride | null, stored: Value | null, entered: Value): AdminEntryDecision {
+  if (stored !== null && fact.equal(entered, stored)) return { refused: AdminEntryRefusal.SAME_VALUE };
+  const replaced = stored === null ? null : fact.toStored(stored);
+  // A newer entry on a fact an admin already holds keeps its kind: what the feed states has not changed.
+  if (standing !== null) return { refused: null, kind: standing.kind, supersedes: standing, replaced };
+  const fedInFull = stored !== null && fact.isFull(stored);
+  if (fact.policy === AdminOverridePolicy.FEED_ONLY || (fedInFull && fact.policy === AdminOverridePolicy.FILL)) return { refused: AdminEntryRefusal.FEED_STATES_IT };
+  return { refused: null, kind: fedInFull ? AdminOverrideKind.CORRECTION : AdminOverrideKind.FILL, supersedes: null, replaced };
+}
+
+export interface AdminOverrideEntriesDeps {
+  overrides: Pick<AdminOverrideRepository, 'open' | 'closeByAdmin'>;
+}
+
+/** Records the override row of an entry the decision accepted, beside the value's own write. */
+export class AdminOverrideEntries {
+  constructor(private readonly deps: AdminOverrideEntriesDeps) {}
+
+  /**
+   * Closes the override the entry replaces as superseded, carrying what it held, and opens the new
+   * one with who, when and why. Rows are history: the replaced row is never edited again.
+   */
+  async record(subject: AdminOverrideSubject, decision: Extract<AdminEntryDecision, { refused: null }>, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<StandingAdminOverride> {
+    if (decision.supersedes !== null) {
+      await this.deps.overrides.closeByAdmin(decision.supersedes.id, { reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: source.userId, closedAt: at, closedValue: decision.replaced });
+    }
+    return this.deps.overrides.open({ subject, kind: decision.kind, enteredByUserId: source.userId, enteredAt: at, note: source.note });
+  }
+}

@@ -68,11 +68,15 @@ import {
   sidesSetAt,
   CompetitionFieldSource,
   PeriodKind,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  type AdminOverrideSyncEffect,
   type GamePeriodScore,
 } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  AdminOverrideRepository,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchStatusWrite,
@@ -88,9 +92,10 @@ import { SportEventError } from '../../events/errors';
 import { combineJobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult } from '../../ingestion/core/score-publisher';
-import { summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
+import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
+import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
-import type { ProviderSyncFindingService } from '../../ingestion/findings/provider-sync-finding-service';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { holdsResult, storedResultSides, type MatchResultService } from './match-result-service';
 
@@ -101,8 +106,8 @@ export interface GameScoreWriterDeps {
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResult'>;
-  /** Which of the event's PERIOD_SCORES_DISAGREE findings a root admin waived (#2476): read once for the games with periods, whose periods are then the admin's. */
-  findings: Pick<ProviderSyncFindingService, 'waivedValuesOfSource'>;
+  /** The standing overrides of the batch's period scores (#3281): read once for the games with periods, each side's decided by `decideAutoWrite`. */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /** What follows a Game moved out of its event (#2048): the app's one map. */
@@ -198,7 +203,7 @@ export async function writeGameScores(
     return [{ write: { id: gameId, ...write }, winnerSideNumber }];
   });
   const scores = scored.map((each) => each.write);
-  const periods = await gamePeriods(deps, sportEventId, placed, sidesOf, teamsOf);
+  const periods = await gamePeriods(deps, placed, sidesOf, teamsOf);
   // A decided Game's periods changing may move a settled squares contest's box (#2019), raised before the write.
   await deps.settledSlots.raiseIfSettled(sportEventId, [], periods.decided.map(({ gameId, match }) => ({ id: gameId, seasonSlotId: match.slot.seasonSlotId })));
   const decidedAt = deps.now();
@@ -215,7 +220,9 @@ export async function writeGameScores(
       deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
     ]),
   ]));
-  await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, rescheduled: [], scores, periods: periods.writes }, gamesChanged.jobs);
+  await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, rescheduled: [], scores, periods: periods.writes,
+    enterableFacts: { source: { kind: 'FEED', providerCode }, at: decidedAt, overrideEffects: periods.overrideEffects },
+  }, gamesChanged.jobs);
   gamesChanged.queued();
 
   const series = seriesStandings(deps, sportEventId, placed, placement.overLength, storedGames, scored);
@@ -312,9 +319,11 @@ export async function writeGameScores(
     // A result recorded or a live status moved moves the event's slots (#2013): the publisher derives them after the batch (#3111).
     statusMoved: resultsRecorded || live.length > 0,
     updatesSkipped: games.length - persisted,
-    writeDiagnostics: summarizeSyncWriteRows(rows),
+    writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows]),
     gameFindings: [...placement.findings, ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue }))],
     resolvedGameFindings: periods.agree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue })),
+    overrideFlags: periods.overrideFlags,
+    closedOverrideIds: periods.overrideEffects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
   };
 }
 
@@ -338,23 +347,36 @@ interface GamePeriodsPlan {
   disagree: string[];
   /** The provider's ids of the final games whose periods fit them. */
   agree: string[];
+  /** What the write does to the standing overrides of the sides it reached, written with it. */
+  overrideEffects: AdminOverrideSyncEffect[];
+  /** The overrides the findings list hears about: a correction the feed differs from, a fill it replaced. */
+  overrideFlags: AdminOverrideFlagRaise[];
+  /** One change row per side whose override the write kept, agreed with or replaced. */
+  overrideRows: SyncWriteDetailRow[];
 }
+
+const PERIOD_SCORES = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
 
 /**
  * Each placed game's periods (#2476), as the feed says they stand: those over while it is played,
  * and every one once it is final where they fit the Game, the feed being the source; none for a
- * final whose periods do not fit, so a squares contest waits rather than settling on a wrong box.
- * A Game whose PERIOD_SCORES_DISAGREE finding a root admin waived keeps its periods as the admin
- * entered them, live or final (the one-off remediation domain-model-concepts §4 *Not in the model* allows), until the finding is
- * reopened or resolved. Each is on the match's sides through the same team mapping as its score.
- * A final the feed sends no periods for, on a slot that takes squares, counts as having none, so it
- * does not fit and is raised. A Game whose periods are unchanged is not written; neither is any
- * other game the feed sends no periods for, one whose teams are not the match's, one of a slot kept by no period, or a decided Game the
- * feed still calls in play. The event's waived findings are read once, for the games with periods.
+ * final whose periods do not fit, so a squares contest waits rather than settling on a wrong box,
+ * and PERIOD_SCORES_DISAGREE is raised about the feed. Each is on the match's sides through the
+ * same team mapping as its score. A final the feed sends no periods for, on a slot that takes
+ * squares, counts as having none, so it does not fit and is raised. A Game whose periods are
+ * unchanged is not written; neither is any other game the feed sends no periods for, one whose
+ * teams are not the match's, one of a slot kept by no period, or a decided Game the feed still
+ * calls in play.
+ *
+ * A side whose period scores a root admin entered (#3281) is decided by `decideAutoWrite`, side by
+ * side: a correction stands while the feed's whole set for the side differs (the feed's set is
+ * held out on the override, a set that does not fit the Game like any other), and closes when it
+ * agrees; a fill is replaced by the feed's set, and left where the feed's final set does not fit
+ * the Game, which is less than a full value. The standing overrides are read once, for the games
+ * with periods.
  */
 async function gamePeriods(
   deps: GameScoreWriterDeps,
-  sportEventId: string,
   placed: readonly PlacedGame[],
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
@@ -369,29 +391,44 @@ async function gamePeriods(
     if (!final && (feed.state !== ProviderGameState.IN_PROGRESS || stored?.status === MatchStatus.COMPLETED)) return [];
     return [{ placed: each, sides, periods, final, fits: final && periodsFit(feed, periods, match) }];
   });
-  const waived = candidates.length === 0
-    ? new Set<string>()
-    : await deps.findings.waivedValuesOfSource(deps.providerId, {
-      kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId, providerValues: candidates.map((each) => each.placed.feed.providerGameId),
-    });
-  const feedOwned = candidates.filter((each) => !waived.has(each.placed.feed.providerGameId));
+  const standing = candidates.length === 0
+    ? []
+    : await deps.overrides.standingOverridesForGames(candidates.map((each) => each.placed.gameId), [AdminOverrideFact.GAME_PERIOD_SCORES]);
+  const standingOf = (gameId: string, sideNumber: number) => standing.find((override) => override.gameId === gameId && override.sideNumber === sideNumber) ?? null;
   const plan: GamePeriodsPlan = {
     writes: [],
     decided: [],
-    disagree: feedOwned.filter((each) => each.final && !each.fits).map((each) => each.placed.feed.providerGameId),
-    agree: feedOwned.filter((each) => each.fits).map((each) => each.placed.feed.providerGameId),
+    disagree: candidates.filter((each) => each.final && !each.fits).map((each) => each.placed.feed.providerGameId),
+    agree: candidates.filter((each) => each.fits).map((each) => each.placed.feed.providerGameId),
+    overrideEffects: [],
+    overrideFlags: [],
+    overrideRows: [],
   };
-  for (const { placed: each, sides, periods, final, fits } of feedOwned) {
-    const kept = final && !fits ? [] : periods;
-    const write: GamePeriodScoresWrite = {
-      sportEventRoundMatchId: each.match.id,
-      gameId: each.gameId,
-      sides: [
-        { sideNumber: sides.home, periodScores: kept.map(({ kind, periodNumber, home }) => ({ kind, periodNumber, score: home })) },
-        { sideNumber: sides.away, periodScores: kept.map(({ kind, periodNumber, away }) => ({ kind, periodNumber, score: away })) },
-      ],
-    };
-    if (holdsPeriods(each.stored, write)) continue;
+  for (const { placed: each, sides, periods, final, fits } of candidates) {
+    const unfit = final && !fits;
+    const fed = [
+      { sideNumber: sides.home, periodScores: periods.map(({ kind, periodNumber, home }) => ({ kind, periodNumber, score: home })) },
+      { sideNumber: sides.away, periodScores: periods.map(({ kind, periodNumber, away }) => ({ kind, periodNumber, score: away })) },
+    ];
+    const feedWrites = fed.flatMap(({ sideNumber, periodScores }) => {
+      const override = standingOf(each.gameId, sideNumber);
+      const stored = (each.stored?.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
+      // The feed states none this run when it sends no period, and less than a full value to a fill when its final set does not fit the Game.
+      const incoming = periodScores.length === 0 || (unfit && override?.kind === AdminOverrideKind.FILL) ? null : periodScores;
+      const outcome = decideAutoWrite(PERIOD_SCORES, override, stored, incoming);
+      if (outcome.effect !== null) plan.overrideEffects.push(outcome.effect);
+      if (override !== null && outcome.flag !== null) plan.overrideFlags.push({ overrideId: override.id, flag: outcome.flag });
+      if (override !== null && incoming !== null) {
+        plan.overrideRows.push({
+          id: override.id, entityType: 'AdminOverride', providerId: deps.providerId, externalId: each.feed.providerGameId, internalId: each.gameId,
+          before: { periodScores: PERIOD_SCORES.toStored(stored) }, after: { periodScores: PERIOD_SCORES.toStored(incoming) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+        });
+      }
+      const writes = outcome.decision === AutoWriteDecision.WRITE || outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE;
+      return writes ? [{ sideNumber, periodScores: unfit ? [] : periodScores }] : [];
+    });
+    const write: GamePeriodScoresWrite = { sportEventRoundMatchId: each.match.id, gameId: each.gameId, sides: feedWrites };
+    if (write.sides.length === 0 || holdsPeriods(each.stored, write)) continue;
     plan.writes.push(write);
     if (each.stored?.status === MatchStatus.COMPLETED) plan.decided.push(each);
   }

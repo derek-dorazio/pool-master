@@ -26,7 +26,7 @@ const NOW = new Date('2026-05-02T22:30:00.000Z');
 /** The session types the event's league plays as Rounds, as its session type mappings name them. */
 let playedSessionTypes: string[] = ['Race'];
 
-async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots = NO_SETTLED_SLOTS.settledSlots) {
+async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeof NO_SETTLED_SLOTS.settledSlots, 'raiseIfSettled'> = NO_SETTLED_SLOTS.settledSlots) {
   const store = new InMemorySportEvents();
   const sportRow = store.addSport(sport);
   const event = store.addEvent({ sport });

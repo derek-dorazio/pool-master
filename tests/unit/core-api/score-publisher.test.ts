@@ -55,7 +55,8 @@ function recordingFindings() {
     // A live score write raises a corrected result through the Match result writer, tested beside it.
     raise: async () => undefined,
     raiseOfSource: async (...args: Parameters<LiveScorePublisherDeps['findings']['raiseOfSource']>) => { raisedOfSource.push(args); },
-    waivedValuesOfSource: async () => new Set<string>(),
+    raiseOverrideFlags: async () => undefined,
+    resolveOfClosedOverrides: async () => 0,
     resolvedOfSource,
     resolveOfEventValuesOfSource: async (...args: Parameters<LiveScorePublisherDeps['findings']['resolveOfEventValuesOfSource']>) => { resolvedOfSource.push(args); return 0; },
   };

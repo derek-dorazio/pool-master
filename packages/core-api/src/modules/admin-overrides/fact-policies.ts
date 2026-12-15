@@ -1,0 +1,116 @@
+/**
+ * Each fact a root admin may enter that an automatic writer also writes (#3281; rules/
+ * domain-model-conventions-rules.md §17 *A fed value and an admin's override*): its policy, the
+ * one form its value is stored in on an override (its codec), and its one equality. A fact with
+ * no row here has no `AdminOverrideFact` value, so it can hold no override. This is a rule about
+ * our own columns, not about a sport or a league. It is backend logic: the web is sent each
+ * value's source and its allowed actions, never this table.
+ */
+
+import { z } from 'zod';
+import { AdminOverrideFact, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
+
+/** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
+export const AdminOverridePolicy = {
+  /** An admin never writes it; the feed's value is always written. */
+  FEED_ONLY: 'FEED_ONLY',
+  /** An admin writes it only while the feed states none, or less than a full value; the feed's full value replaces the entry. */
+  FILL: 'FILL',
+  /** An admin writes it at any time, with a note; the feed's differing value is held out until it agrees or the admin removes the entry. */
+  CORRECT: 'CORRECT',
+} as const;
+export type AdminOverridePolicy = (typeof AdminOverridePolicy)[keyof typeof AdminOverridePolicy];
+
+/** One period's points for one side, named by its kind and number, never by its place in a list. */
+export interface SidePeriodScore {
+  kind: PeriodKind;
+  periodNumber: number;
+  score: number;
+}
+
+/** The value of each fact, as its writer and the decision function hold it. */
+export interface AdminOverrideFactValues {
+  [AdminOverrideFact.GAME_KICKOFF]: StartWithPrecision;
+  /** One side's whole set of period scores in one Game. */
+  [AdminOverrideFact.GAME_PERIOD_SCORES]: readonly SidePeriodScore[];
+}
+
+/** One fact's policy, codec and equality. */
+export interface AdminOverrideFactPolicy<Value> {
+  policy: AdminOverridePolicy;
+  /** Whether the value is a full one: a feed's value that is less (a day with no time) leaves a fill standing. */
+  isFull(value: Value): boolean;
+  /** The one equality: the feed's value against the stored one, and against the one an admin kept theirs over. */
+  equal(a: Value, b: Value): boolean;
+  /** The value in the form an override stores it. */
+  toStored(value: Value): AdminOverrideStoredValue;
+  /**
+   * The value read back from the override with this id. A stored form this fact never writes is an
+   * error naming that override, never a fallback or a skipped row: this codec is the one reader and
+   * writer of an override's value columns.
+   */
+  fromStored(stored: AdminOverrideStoredValue, overrideId: string): Value;
+}
+
+/** A kickoff as an override stores it. */
+const storedKickoff = z.object({ at: z.coerce.date(), precision: z.enum(StartPrecision) });
+
+/**
+ * A side's period scores as an override stores them. A number read back as text (`"27"`) is the
+ * number: the one equality is over the value, never over how a document spelled it.
+ */
+const storedPeriodScores = z.array(z.object({ kind: z.enum(PeriodKind), periodNumber: z.coerce.number().int(), score: z.coerce.number().int() }));
+
+/** A stored value read by its fact's schema, or the error that names the override holding it. */
+function readStored<Value>(schema: z.ZodType<Value>, fact: AdminOverrideFact, stored: AdminOverrideStoredValue, overrideId: string): Value {
+  const read = schema.safeParse(stored);
+  if (!read.success) throw new Error(`Admin override ${overrideId} holds a ${fact} value its codec cannot read: ${read.error.message}`);
+  return read.data;
+}
+
+const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
+  policy: AdminOverridePolicy.FILL,
+  isFull: (value) => value.precision === StartPrecision.DATE_TIME,
+  // The same instant at another precision is another value: a day is not that day's midnight kickoff.
+  equal: (a, b) => a.at.getTime() === b.at.getTime() && a.precision === b.precision,
+  toStored: (value) => ({ at: value.at.toISOString(), precision: value.precision }),
+  fromStored: (stored, overrideId) => readStored(storedKickoff, AdminOverrideFact.GAME_KICKOFF, stored, overrideId),
+};
+
+const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
+  policy: AdminOverridePolicy.CORRECT,
+  isFull: (value) => value.length > 0,
+  // The whole set agrees or it does not: the same periods, each with the same points.
+  equal: (a, b) => JSON.stringify(canonicalPeriods(a)) === JSON.stringify(canonicalPeriods(b)),
+  toStored: (value) => canonicalPeriods(value).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })),
+  fromStored: (stored, overrideId) => canonicalPeriods(readStored(storedPeriodScores, AdminOverrideFact.GAME_PERIOD_SCORES, stored, overrideId)),
+};
+
+/** The one table: every enterable fact, exhaustively. */
+export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
+  [AdminOverrideFact.GAME_KICKOFF]: kickoff,
+  [AdminOverrideFact.GAME_PERIOD_SCORES]: periodScores,
+};
+
+/** A side's periods in the one canonical order: by kind as played, then by number. */
+function canonicalPeriods(periods: readonly SidePeriodScore[]): SidePeriodScore[] {
+  return periods.map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })).sort((a, b) => PeriodKindOrder.orderIndex[a.kind] - PeriodKindOrder.orderIndex[b.kind] || a.periodNumber - b.periodNumber);
+}
+
+/** The periods whose points differ between two sets of a side's period scores, or that only one set has, in the canonical order. */
+export function periodsThatDiffer(a: readonly SidePeriodScore[], b: readonly SidePeriodScore[]): Pick<SidePeriodScore, 'kind' | 'periodNumber'>[] {
+  const scoreIn = (set: readonly SidePeriodScore[], period: Pick<SidePeriodScore, 'kind' | 'periodNumber'>) => set.find((each) => each.kind === period.kind && each.periodNumber === period.periodNumber)?.score ?? null;
+  const every = canonicalPeriods([...a, ...b.filter((period) => scoreIn(a, period) === null)]);
+  return every.filter((period) => scoreIn(a, period) !== scoreIn(b, period)).map(({ kind, periodNumber }) => ({ kind, periodNumber }));
+}
+
+/**
+ * What a root admin can do with a finding now: its kind's actions (`providerSyncFindingActions`),
+ * less putting a replaced fill's value back where the override's fact is one an admin may only
+ * fill in, since the feed now states it.
+ */
+export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'adminOverride'>): ProviderSyncFindingAction[] {
+  const actions = providerSyncFindingActions(finding);
+  if (finding.adminOverride === null || ADMIN_OVERRIDE_FACT_POLICIES[finding.adminOverride.fact].policy === AdminOverridePolicy.CORRECT) return actions;
+  return actions.filter((action) => action !== ProviderSyncFindingAction.PUT_VALUE_BACK);
+}

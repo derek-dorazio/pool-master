@@ -93,6 +93,8 @@ export class TestSeriesGameService {
         sides: body.sides.map(({ sideNumber, score, homeAway }) => ({ sideNumber, score, homeAway, shootoutScore: null })),
       }],
       periods: [],
+      // A test Game's score: neither of the facts a feed and an admin both write.
+      enterableFacts: null,
     }, followUps.jobs);
     followUps.queued();
     await this.deps.derivations.afterWrite(sportEventId);

@@ -62,6 +62,7 @@ import type {
   ProviderSyncRunRepository,
   RefreshTokenRepository,
   SeasonCompetitionStatusRepository,
+  AdminOverrideRepository,
   SlotNamePatternRepository,
   SlotStatusRepository,
   SlotTiebreakerRepository,
@@ -145,6 +146,7 @@ import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-se
 import { PrismaProviderSyncFindingRepository } from '../adapters/prisma-provider-sync-finding-repository';
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
 import { PrismaSeasonCompetitionStatusRepository } from '../adapters/prisma-season-competition-status-repository';
+import { PrismaAdminOverrideRepository } from '../adapters/prisma-admin-override-repository';
 import { PrismaSlotNamePatternRepository } from '../adapters/prisma-slot-name-pattern-repository';
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
@@ -244,6 +246,7 @@ export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: B
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(prisma);
   const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(prisma);
+  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(prisma);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
@@ -330,6 +333,7 @@ export function buildAdapters(prisma: PrismaClient, { leagueMembershipCache }: B
     fieldGames,
     bracketSeats,
     seasonCompetitionStatuses,
+    adminOverrides,
     slotStatuses,
     slotTiebreakers,
     slotNamePatterns,

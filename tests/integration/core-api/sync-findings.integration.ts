@@ -418,23 +418,28 @@ describe('the sync findings table', () => {
     await expect(prisma.providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: slot } })).rejects.toThrow(/provider_sync_findings_season_slot_id_fkey/);
   });
 
-  it('counts the open findings of the severities asked, across leagues, leaving out a resolved or waived one and another severity', async () => {
-    const [league, otherLeague] = [await golfLeague(), await golfLeague()];
+  it('counts the open findings of the severities asked per sport league, leaving out a resolved or waived one, another severity and a league with none of them', async () => {
+    const [league, otherLeague, infoOnlyLeague] = [await golfLeague(), await golfLeague(), await golfLeague()];
     const provider = await balldontlie();
     const { ERROR, WARNING, INFO } = ProviderSyncFindingSeverity;
-    const before = { actionable: await repository().countOpenOfSeverities([ERROR, WARNING]), info: await repository().countOpenOfSeverities([INFO]) };
     await repository().raise([
       unmapped(league.id, provider.id, 'g-error', ERROR),
+      unmapped(league.id, provider.id, 'g-warning', WARNING),
       unmapped(otherLeague.id, provider.id, 'g-warning', WARNING),
       unmapped(league.id, provider.id, 'g-info', INFO),
+      unmapped(infoOnlyLeague.id, provider.id, 'g-info', INFO),
     ], NOW);
     const [resolved] = await repository().raise([unmapped(league.id, provider.id, 'g-resolved', ERROR)], NOW);
-    const [waived] = await repository().raise([unmapped(league.id, provider.id, 'g-waived', WARNING)], NOW);
+    const [waived] = await repository().raise([unmapped(otherLeague.id, provider.id, 'g-waived', WARNING)], NOW);
     await getPrisma().providerSyncFinding.update({ where: { id: resolved.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
     await getPrisma().providerSyncFinding.update({ where: { id: waived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'expected' } });
+    const ours = new Set([league.id, otherLeague.id, infoOnlyLeague.id]);
+    const countsOf = async (severities: ProviderSyncFindingSeverity[]) => (await repository().countOpenOfSeveritiesByLeague(severities)).filter((entry) => ours.has(entry.sportLeagueId));
 
-    expect(await repository().countOpenOfSeverities([ERROR, WARNING]) - before.actionable).toBe(2);
-    expect(await repository().countOpenOfSeverities([INFO]) - before.info).toBe(1);
+    expect(await countsOf([ERROR, WARNING])).toEqual(expect.arrayContaining([{ sportLeagueId: league.id, count: 2 }, { sportLeagueId: otherLeague.id, count: 1 }]));
+    expect(await countsOf([ERROR, WARNING])).toHaveLength(2);
+    expect(await countsOf([INFO])).toEqual(expect.arrayContaining([{ sportLeagueId: league.id, count: 1 }, { sportLeagueId: infoOnlyLeague.id, count: 1 }]));
+    expect(await countsOf([INFO])).toHaveLength(2);
   });
 
   it('refuses a waived finding with no note, as its check constraint says', async () => {
@@ -674,7 +679,7 @@ describe('the sync findings routes (contract)', () => {
     expect(memberRes.statusCode).toBe(403);
   });
 
-  it('counts the open findings that need an action across every league, an error and a warning but not an information-only, a resolved or a waived one, marks each listed finding so and lists errors first; a member is refused', async () => {
+  it('counts the open findings that need an action across every league and per league, an error and a warning but not an information-only, a resolved or a waived one, gives each league that count as its Sports Issues number, marks each listed finding so and lists errors first; a member is refused', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const member = await createTestUser({});
     const league = await golfLeague();
@@ -695,9 +700,16 @@ describe('the sync findings routes (contract)', () => {
     const countRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: rootAdmin.headers });
     const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: rootAdmin.headers });
     const memberRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: member.headers });
+    const overviewRes = await getApp().inject({ method: 'GET', url: '/api/v1/sport-leagues/overview', headers: rootAdmin.headers });
 
     expect(countRes.statusCode).toBe(200);
-    expect(ProviderSyncFindingCountsResponseSchema.parse(countRes.json())).toEqual({ needsAction: 2 });
+    expect(ProviderSyncFindingCountsResponseSchema.parse(countRes.json())).toEqual({
+      needsAction: 2,
+      sportLeagues: [{ sportLeagueId: league.id, count: 1 }, { sportLeagueId: otherLeague.id, count: 1 }].sort((a, b) => a.sportLeagueId.localeCompare(b.sportLeagueId)),
+    });
+    // The Sports page's Issues number is the same read's entry for its league (#3303): never counted apart.
+    const issueCounts = new Map(SportLeagueOverviewListResponseSchema.parse(overviewRes.json()).sportLeagues.map((row) => [row.id, row.issueCount]));
+    expect([issueCounts.get(league.id), issueCounts.get(otherLeague.id)]).toEqual([1, 1]);
     const listed = ProviderSyncFindingListResponseSchema.parse(listRes.json()).findings;
     const needsAction = new Map(listed.map((finding) => [finding.id, finding.needsAction]));
     expect(Object.fromEntries([error, warning, info, resolved, waived].map((finding) => [finding.id, needsAction.get(finding.id)]))).toEqual({

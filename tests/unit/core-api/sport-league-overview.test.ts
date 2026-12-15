@@ -54,7 +54,7 @@ function failedSync(syncKind: ProviderSyncKind, overrides: Partial<SportLeagueFa
 const SYNCED = { leaguesWithSyncRuns: new Set(['mlb']) };
 
 function only(input: SportLeagueOverviewFacts) {
-  const row = buildSportLeagueOverviews(input).at(0);
+  const row = buildSportLeagueOverviews(input, []).at(0);
   if (row === undefined) throw new Error('no overview row');
   return row;
 }
@@ -193,7 +193,7 @@ describe('sport league overview order', () => {
         league(),
         league({ id: 'nfl', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0, name: 'NFL' }),
       ],
-    }));
+    }), []);
 
     expect(rows.map((row) => row.id)).toEqual(['nfl', 'mlb', 'ncaa', 'pga']);
   });
@@ -202,16 +202,25 @@ describe('sport league overview order', () => {
 describe('SportLeagueOverviewService', () => {
   it('reads the facts as of its clock and builds every row from them', async () => {
     const readFacts = jest.fn(async (_now: Date) => facts());
-    const service = new SportLeagueOverviewService({ reader: { readFacts }, now: () => NOW });
+    const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) }, now: () => NOW });
 
     await expect(service.listOverviews()).resolves.toHaveLength(1);
     expect(readFacts).toHaveBeenCalledWith(NOW);
   });
 
+  it('gives each league as its Issues number its count from the findings-needing-action read, and 0 to a league that read leaves out', async () => {
+    const readFacts = jest.fn(async (_now: Date) => facts({ leagues: [league(), league({ id: 'nfl', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0, name: 'NFL' })] }));
+    const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 3, sportLeagues: [{ sportLeagueId: 'mlb', count: 3 }] }) }, now: () => NOW });
+
+    const rows = await service.listOverviews();
+
+    expect(rows.map((row) => [row.id, row.issueCount])).toEqual([['nfl', 0], ['mlb', 3]]);
+  });
+
   it('reads as of the current time when given no clock', async () => {
     const readFacts = jest.fn(async (_now: Date) => facts());
 
-    await new SportLeagueOverviewService({ now: () => new Date(), reader: { readFacts } }).listOverviews();
+    await new SportLeagueOverviewService({ now: () => new Date(), reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) } }).listOverviews();
 
     expect(readFacts.mock.calls[0]?.[0]).toBeInstanceOf(Date);
   });

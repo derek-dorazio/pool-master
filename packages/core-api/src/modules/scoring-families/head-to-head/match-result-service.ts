@@ -45,6 +45,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   MatchEnding,
+  type FactSource,
   describeMatchPlace,
   isAtPlace,
   type MatchPlace,
@@ -82,7 +83,7 @@ import { SportEventError } from '../../events/errors';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvent, type DomainEvents } from '../../domain-events';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
-import type { SettledSlotCorrections } from '../settled-slot-corrections';
+import type { ChangedGame, SettledSlotCorrections } from '../settled-slot-corrections';
 
 /** One side's part of a result: its score (games won, for a series) and its shoot-out kicks scored. */
 interface SideResultInput {
@@ -113,11 +114,11 @@ export interface MatchResultServiceDeps {
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
-  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
+  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'settledOf'>;
   /**
-   * Writes the event's derived facts (slot dates, locks, tiebreakers, slot, event, competition and
-   * phase status) in the same unit of work as an admin's result (#3111). The feed's results derive
-   * once per batch in the score publisher instead.
+   * Writes the event's derived statuses (slot, event, competition and phase) in the same unit of
+   * work as an admin's result (#3111). The feed's results derive once per batch in the score
+   * publisher instead.
    */
   derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
@@ -446,7 +447,7 @@ export class MatchResultService {
    * side waits for its team; 409 MATCH_CANCELLED for a cancelled game; 422 MATCH_PERIOD_SCORE_INVALID
    * for a score below an earlier period's or above a later one's or the final score.
    */
-  async recordPeriodScore(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput): Promise<SportEventRoundMatch[]> {
+  async recordPeriodScore(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
     const { match, periods } = await this.requirePeriod(sportEventId, place, periodNumber);
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place, periodNumber }, 'Refused a period score for a game whose teams are not both known');
@@ -477,10 +478,41 @@ export class MatchResultService {
     const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
       ? decidedEvents(sportEventId, match.id, [write.gameId], now)
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
-    await this.deps.matches.saveGamePeriodScores(write, jobs.jobs);
+    await this.deps.matches.saveGamePeriodScores({ ...write, source }, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
     return this.deps.matches.findBySportEvent(sportEventId);
+  }
+
+  /**
+   * Writes one side's whole set of period scores of a Game, an empty set clearing it (#3281): a
+   * root admin's removed fill, or a value put back, each the side's periods as a whole. The same
+   * write and follow-ups as one period's entry (`recordPeriodScore`), and the same step before a
+   * decided Game's periods change (a settled squares contest's box may move, #2019). The scores
+   * are the caller's, already a set this Game held. 404 BRACKET_MATCH_NOT_FOUND for no such Game.
+   */
+  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<void> {
+    const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
+    if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (match.status === MatchStatus.COMPLETED) {
+      await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, gameId));
+    }
+    const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
+      ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
+      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+    await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }], source }, jobs.jobs);
+    jobs.queued();
+    this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
+  }
+
+  /**
+   * Whether writing a side's period scores of the Game now leaves a settled contest behind (#3281):
+   * what `saveSidePeriodScores` raises by, answered before the write so a root admin is told.
+   * The match is the caller's, already read with the Game's value, so the bracket is read once.
+   */
+  async sidePeriodScoresResettle(match: SportEventRoundMatch, gameId: string): Promise<boolean> {
+    if (match.status !== MatchStatus.COMPLETED) return false;
+    return (await this.deps.settledSlots.settledOf(match.sportEventId, [], periodsChangedOn(match, gameId))).length > 0;
   }
 
   /** A released event's game, of a sport with periods, and a period of it before the last. */
@@ -797,4 +829,9 @@ function decidedEvents(sportEventId: string, sportEventRoundMatchId: string, gam
     { type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt },
     ...gameIds.map((sportEventRoundMatchGameId) => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })),
   ];
+}
+
+/** The one Game whose periods a side's write changes, as the settled-slot rule names a changed Game. */
+function periodsChangedOn(match: SportEventRoundMatch, gameId: string): ChangedGame[] {
+  return [{ id: gameId, seasonSlotId: match.slot.seasonSlotId }];
 }
