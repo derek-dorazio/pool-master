@@ -82,6 +82,8 @@ describe('useSportLeaguesUsedQuery', () => {
     await refreshAfterWrite(queryClient, sportLeaguesUsedReads('league-1'));
 
     await waitFor(() => expect(listSportLeaguesUsedMock).toHaveBeenCalledTimes(5));
-    expect(listSportLeaguesUsedMock).not.toHaveBeenLastCalledWith(expect.objectContaining({ path: { id: 'league-2' } }));
+    // Both reads again (calls 4 and 5) are league-1's.
+    expect(listSportLeaguesUsedMock).toHaveBeenNthCalledWith(4, expect.objectContaining({ path: { id: 'league-1' } }));
+    expect(listSportLeaguesUsedMock).toHaveBeenNthCalledWith(5, expect.objectContaining({ path: { id: 'league-1' } }));
   });
 });

@@ -145,7 +145,6 @@ export const QueryKeys = {
     /** One team (#1165). Under `byLeague`, so a write that refreshes the list refreshes it too. */
     detail: (leagueId: QueryKeyId, squadId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId, squadId] as const,
   },
-  /** Every plan's caps and features: the commissioner's comparison table (#945). */
   leagueInvitations: {
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-invitations', leagueId] as const,
   },
