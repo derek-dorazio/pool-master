@@ -6226,6 +6226,105 @@ export type ReleaseEventResponse = {
 };
 
 /**
+ * What moving one field row to a status by hand does.
+ */
+export type FieldRowStatusConsequenceDto = {
+    /**
+     * The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+     */
+    toStatus: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    /**
+     * The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says.
+     */
+    rebuildsBoards: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * Whether a root admin can take the action back afterwards.
+     */
+    undoable: boolean;
+};
+
+/**
+ * The status moves a root admin may make of a field row, for its confirm.
+ */
+export type FieldRowStatusMovesResponse = {
+    /**
+     * The field row (SportEventParticipantDto.id).
+     */
+    sportEventParticipantId: string;
+    /**
+     * One per status the row's status may move to, each with what the move does.
+     */
+    moves: Array<{
+        /**
+         * The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+         */
+        toStatus: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        /**
+         * The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says.
+         */
+        rebuildsBoards: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    }>;
+};
+
+/**
+ * What a root admin's move of a field row's status did. The field as it stands after is read through listEventParticipants.
+ */
+export type SetFieldRowStatusResponse = {
+    /**
+     * The field row (SportEventParticipantDto.id).
+     */
+    sportEventParticipantId: string;
+    /**
+     * What the move did, worked out as listEventParticipantStatusMoves offered it; null when the row already had that status, which writes nothing.
+     */
+    consequence: {
+        /**
+         * The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+         */
+        toStatus: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        /**
+         * The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says.
+         */
+        rebuildsBoards: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * Whether a root admin can take the action back afterwards.
+         */
+        undoable: boolean;
+    } | null;
+};
+
+/**
  * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
  */
 export type MatchStatusDto = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
@@ -15813,9 +15912,9 @@ export type UpdateSportEventParticipantsRequest = {
     participants: Array<{
         sportEventParticipantId: string;
         /**
-         * The field row's place in its event (#2184): ACTIVE while it competes; WITHDRAWN, ELIMINATED (a missed cut or a knock-out) or DISQUALIFIED once it is out.
+         * Not set here: a field row's status moves one row at a time through setEventParticipantStatus, which answers what the move does (#3300). A save that sends it is refused with 400.
          */
-        status?: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        status?: unknown;
         ranking?: number | null;
         seedNumber?: number | null;
         /**
@@ -15831,6 +15930,16 @@ export type UpdateSportEventParticipantsRequest = {
          */
         tierKey?: string;
     }>;
+};
+
+/**
+ * A root admin moves one field row's status by hand (#3300).
+ */
+export type SetFieldRowStatusRequest = {
+    /**
+     * The status to move the row to: one of the moves listEventParticipantStatusMoves offers.
+     */
+    toStatus: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
 };
 
 /**
@@ -50408,6 +50517,94 @@ export type RefreshEventParticipantsResponses = {
 };
 
 export type RefreshEventParticipantsResponse = RefreshEventParticipantsResponses[keyof RefreshEventParticipantsResponses];
+
+export type ListEventParticipantStatusMovesData = {
+    body?: never;
+    path: {
+        eventId: string;
+        sportEventParticipantId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/participants/{sportEventParticipantId}/status-moves';
+};
+
+export type ListEventParticipantStatusMovesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventParticipantStatusMovesError = ListEventParticipantStatusMovesErrors[keyof ListEventParticipantStatusMovesErrors];
+
+export type ListEventParticipantStatusMovesResponses = {
+    /**
+     * The status moves a root admin may make of a field row, for its confirm.
+     */
+    200: FieldRowStatusMovesResponse;
+};
+
+export type ListEventParticipantStatusMovesResponse = ListEventParticipantStatusMovesResponses[keyof ListEventParticipantStatusMovesResponses];
+
+export type SetEventParticipantStatusData = {
+    body: SetFieldRowStatusRequest;
+    path: {
+        eventId: string;
+        sportEventParticipantId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/participants/{sportEventParticipantId}/status';
+};
+
+export type SetEventParticipantStatusErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type SetEventParticipantStatusError = SetEventParticipantStatusErrors[keyof SetEventParticipantStatusErrors];
+
+export type SetEventParticipantStatusResponses = {
+    /**
+     * What a root admin's move of a field row's status did. The field as it stands after is read through listEventParticipants.
+     */
+    200: SetFieldRowStatusResponse;
+};
+
+export type SetEventParticipantStatusResponse = SetEventParticipantStatusResponses[keyof SetEventParticipantStatusResponses];
 
 export type RemoveEventParticipantData = {
     body?: never;

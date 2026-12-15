@@ -15,6 +15,9 @@ import { roundSlot } from '../../support/round-slots';
 // The field's rules against an in-memory store: the one read every field screen uses,
 // seeding from the sport league, adding anyone, the all-or-none grid save, and removal.
 
+/** What an event's rebuild reaches: two contests with boards, in one league. */
+const BOARDS = { countContestsWithBoardsOnEvent: async () => ({ contests: 2, leagues: 1 }) };
+
 function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEventStatus.DRAFT) {
   const store = new InMemorySportEvents();
   const sport = store.addSport(sportName);
@@ -28,7 +31,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
-    matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined,
+    matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
     domainEvents,
   });
   return { store, service, sport, sportLeague, event, domainEvents };
@@ -94,7 +97,7 @@ describe('SportEventParticipantService — the field viewers share', () => {
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
-      matches: context.store.matchRepo(), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined,
+      matches: context.store.matchRepo(), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
       fieldCache,
       now: () => now,
     });
@@ -244,13 +247,13 @@ describe('SportEventParticipantService — changing the field', () => {
     const updateMany = jest.spyOn(field, 'updateMany');
     const service = new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
-      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined,
+      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
     });
     const same = store.addToField(event.id, store.addParticipant(sport.id, 'Same').id, { ranking: 4, oddsToWin: 20 });
     const moved = store.addToField(event.id, store.addParticipant(sport.id, 'Moved').id, { ranking: 5, oddsToWin: 30 });
 
     await service.updateParticipants(event.id, [
-      { sportEventParticipantId: same.id, ranking: 4, oddsToWin: 20, status: SportEventParticipantStatus.ACTIVE },
+      { sportEventParticipantId: same.id, ranking: 4, oddsToWin: 20 },
       { sportEventParticipantId: moved.id, ranking: 2, oddsToWin: 30, seedNumber: null },
     ]);
 
@@ -333,15 +336,15 @@ describe('SportEventParticipantService — changing the field', () => {
     });
   });
 
-  it('still saves rank, odds, seed and withdrawals in the grid after the event is released', async () => {
+  it('still saves rank, odds and seed in the grid after the event is released', async () => {
     const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
 
     const [view] = await service.updateParticipants(event.id, [
-      { sportEventParticipantId: entry.id, ranking: 1, oddsToWin: 12.5, seedNumber: 3, status: SportEventParticipantStatus.WITHDRAWN },
+      { sportEventParticipantId: entry.id, ranking: 1, oddsToWin: 12.5, seedNumber: 3 },
     ]);
 
-    expect(view.entry).toMatchObject({ ranking: 1, oddsToWin: 12.5, seedNumber: 3, status: SportEventParticipantStatus.WITHDRAWN });
+    expect(view.entry).toMatchObject({ ranking: 1, oddsToWin: 12.5, seedNumber: 3, status: SportEventParticipantStatus.ACTIVE });
   });
 
   it('removes a field row, refusing one a contest entry has picked (409) or one on another event (404)', async () => {
@@ -430,9 +433,9 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.SCHEDULED);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { seedNumber: 1, ranking: 1 });
 
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 1, ranking: 2, status: SportEventParticipantStatus.WITHDRAWN }]);
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 1, ranking: 2 }]);
 
-    expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2, status: SportEventParticipantStatus.WITHDRAWN });
+    expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
   });
 
   it('refuses any seed change on a synced event (409 SPORT_EVENT_SEEDS_FROM_FEED), draft or not, since its seeds come only from its feed (#2182)', async () => {
@@ -447,7 +450,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
       now: () => new Date(),
       fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(),
-      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, domainEvents: new RecordingDomainEvents(),
+      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS, domainEvents: new RecordingDomainEvents(),
     });
     const okc = store.addToField(event.id, store.addParticipant(sport.id, 'Thunder').id, { seedNumber: 1, ranking: 1 });
 
@@ -518,5 +521,49 @@ describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
 
     expect(store.backgroundJobs).toEqual([]);
     expect(domainEvents.handedOutSportEventIds).toEqual([]);
+  });
+});
+
+describe('SportEventParticipantService status moves (#3300)', () => {
+  it('offers each status a field row may move to with what the move does, and the move answers the same consequence it offered', async () => {
+    const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
+    const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
+
+    const moves = await service.statusMoves(event.id, entry.id);
+    expect(moves.map((move) => move.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
+    const offered = moves.find((move) => move.toStatus === SportEventParticipantStatus.WITHDRAWN);
+    expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true });
+
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN)).resolves.toEqual(offered);
+    expect(entry.status).toBe(SportEventParticipantStatus.WITHDRAWN);
+  });
+
+  it('returns a withdrawn row to the field as its move back offered, rebuilding the event\'s boards with the write', async () => {
+    const { store, service, sport, event, domainEvents } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
+    const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { status: SportEventParticipantStatus.WITHDRAWN });
+
+    const back = (await service.statusMoves(event.id, entry.id)).find((move) => move.toStatus === SportEventParticipantStatus.ACTIVE);
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE)).resolves.toEqual(back);
+
+    expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
+    expect(domainEvents.collected.map((collected) => collected.type)).toContain('SPORT_EVENT_RESULTS_CHANGED');
+  });
+
+  it('answers null and writes nothing for the status the row already has', async () => {
+    const { store, service, sport, event, domainEvents } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
+    const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
+
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE)).resolves.toBeNull();
+    expect(domainEvents.collected).toEqual([]);
+  });
+
+  it('refuses a row on another event\'s field with 404 EVENT_PARTICIPANT_NOT_FOUND, writing nothing', async () => {
+    const { store, service, sport, event, sportLeague } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
+    const other = store.addSlottedEvent({ sportLeagueId: sportLeague.id, sport: Sport.GOLF, status: SportEventStatus.SCHEDULED });
+    const entry = store.addToField(other.id, store.addParticipant(sport.id, 'A').id);
+
+    await expect(service.statusMoves(event.id, entry.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
   });
 });

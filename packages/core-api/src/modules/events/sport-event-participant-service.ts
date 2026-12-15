@@ -20,6 +20,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
+  ContestLeaderboardSnapshotRepository,
   ParticipantRepository,
   SportEventParticipantPatch,
   SportEventRoundMatchRepository,
@@ -31,7 +32,10 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   areEventSeedsLocked,
+  type FieldRowStatusConsequence,
   isProviderSyncedEvent,
+  SPORT_EVENT_PARTICIPANT_STATUS_MOVES,
+  type SportEventParticipantStatus,
   ParticipantStatus,
   SportEventStatus,
   type Participant,
@@ -58,7 +62,11 @@ export interface AddFieldResult {
   total: number;
 }
 
-export interface FieldEntryUpdate extends SportEventParticipantPatch {
+/**
+ * One row of a root admin's field grid save. A row's status is not in it: it moves one row at a
+ * time through `setStatus`, which answers what the move does (#3300).
+ */
+export interface FieldEntryUpdate extends Omit<SportEventParticipantPatch, 'status'> {
   sportEventParticipantId: string;
   price?: number | null;
   /** A manual move into this tier, placed last in it. */
@@ -66,9 +74,8 @@ export interface FieldEntryUpdate extends SportEventParticipantPatch {
 }
 
 /** The values of `patch` that differ from the field row's, so a value sent unchanged is not written again. */
-function changedValues(entry: SportEventParticipant, patch: SportEventParticipantPatch): SportEventParticipantPatch {
+function changedValues(entry: SportEventParticipant, patch: Omit<SportEventParticipantPatch, 'status'>): SportEventParticipantPatch {
   const changed: SportEventParticipantPatch = {};
-  if (patch.status !== undefined && patch.status !== entry.status) changed.status = patch.status;
   if (patch.ranking !== undefined && patch.ranking !== (entry.ranking ?? null)) changed.ranking = patch.ranking;
   if (patch.oddsToWin !== undefined && patch.oddsToWin !== (entry.oddsToWin ?? null)) changed.oddsToWin = patch.oddsToWin;
   if (patch.seedNumber !== undefined && patch.seedNumber !== (entry.seedNumber ?? null)) changed.seedNumber = patch.seedNumber;
@@ -88,6 +95,8 @@ export interface SportEventParticipantServiceDeps {
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
   /** The fields read lately: the app's one cache, which every field write forgets. */
   fieldCache: EventFieldCache;
+  /** The contests on an event whose boards a field row's status move rebuilds, for its consequence (#3300). */
+  boards: Pick<ContestLeaderboardSnapshotRepository<unknown>, 'countContestsWithBoardsOnEvent'>;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /**
@@ -261,9 +270,58 @@ export class SportEventParticipantService implements EventFieldReads {
       };
     }), rebuild.jobs);
     rebuild.queued();
-    // A team withdrawn or back takes its players with it.
-    if (updates.some((update) => update.status !== undefined)) await this.followRoster(event);
     return this.listEventParticipants(sportEventId);
+  }
+
+  /**
+   * The status moves a root admin may make of one field row, each with what it will do (#3300):
+   * one per status its status may move to (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`), worked out by
+   * the one function `setStatus` answers with. 404 EVENT_NOT_FOUND, 404 EVENT_PARTICIPANT_NOT_FOUND
+   * for a row not on the event's field.
+   */
+  async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<FieldRowStatusConsequence[]> {
+    const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
+    return this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]);
+  }
+
+  /**
+   * Moves one field row to a status by hand (#3300), through the field rows' one writer, with the
+   * rebuild of the event's boards; a team withdrawn or back takes its players with it on a draft.
+   * Answers what the move did, as `statusMoves` offered it, or null when the row already has the
+   * status, which writes nothing. Any status may follow any (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`).
+   * A synced event's next field sync writes the feed's status over it (#3286).
+   */
+  async setStatus(sportEventId: string, sportEventParticipantId: string, toStatus: SportEventParticipantStatus): Promise<FieldRowStatusConsequence | null> {
+    const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
+    if (row.status === toStatus) return null;
+    const event = await this.requireEvent(sportEventId);
+    const [consequence] = await this.consequencesOf(sportEventId, [toStatus]);
+    const rebuild = await this.rebuild(sportEventId);
+    await this.deps.field.updateMany([{ id: row.id, updates: { status: toStatus } }], rebuild.jobs);
+    rebuild.queued();
+    await this.followRoster(event);
+    this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus: row.status, toStatus } }, 'A root admin moved a field row\'s status');
+    return consequence;
+  }
+
+  /**
+   * What moving a row of the event's field to each status does (#3300): the read offering the
+   * moves and the move itself both answer from here. The boards rebuilt are the same for every
+   * move, so they are counted once. Every move can be taken back: the move back to the row's
+   * status is in the same table, and rewrites the same columns and boards.
+   */
+  private async consequencesOf(sportEventId: string, toStatuses: readonly SportEventParticipantStatus[]): Promise<FieldRowStatusConsequence[]> {
+    const rebuildsBoards = await this.deps.boards.countContestsWithBoardsOnEvent(sportEventId);
+    return toStatuses.map((toStatus) => ({ toStatus, rebuildsBoards, undoable: true }));
+  }
+
+  /** The row, on the event's field (404 EVENT_PARTICIPANT_NOT_FOUND otherwise, a missing event included). */
+  private async requireFieldRow(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant> {
+    const row = await this.deps.field.findById(sportEventParticipantId);
+    if (row === null || row.sportEventId !== sportEventId) {
+      throw new SportEventError(`Not on sport event ${sportEventId}'s field: ${sportEventParticipantId}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
+    }
+    return row;
   }
 
   /**

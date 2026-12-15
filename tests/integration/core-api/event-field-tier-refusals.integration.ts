@@ -104,7 +104,7 @@ describe('a root admin\'s field saves refused (#2683)', () => {
     const before = await fieldAndTiers(event.id);
     const patch = (participants: unknown[]) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants } });
 
-    expect(errorOf(await patch([{ sportEventParticipantId: randomUUID(), status: 'WITHDRAWN' }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
+    expect(errorOf(await patch([{ sportEventParticipantId: randomUUID(), ranking: 3 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
     expect(errorOf(await patch([{ sportEventParticipantId: entryId, tierKey: 'Z' }]))).toEqual([422, 'UNKNOWN_TIER_KEY']);
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
   });

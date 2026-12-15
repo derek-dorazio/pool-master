@@ -5450,6 +5450,63 @@ export const zReleaseEventResponse = z.object({
 });
 
 /**
+ * What moving one field row to a status by hand does.
+ */
+export const zFieldRowStatusConsequenceDto = z.object({
+    toStatus: z.enum([
+        'ACTIVE',
+        'WITHDRAWN',
+        'ELIMINATED',
+        'DISQUALIFIED'
+    ]),
+    rebuildsBoards: z.object({
+        contests: z.int().gte(0).lte(9007199254740991),
+        leagues: z.int().gte(0).lte(9007199254740991)
+    }),
+    undoable: z.boolean()
+});
+
+/**
+ * The status moves a root admin may make of a field row, for its confirm.
+ */
+export const zFieldRowStatusMovesResponse = z.object({
+    sportEventParticipantId: z.uuid(),
+    moves: z.array(z.object({
+        toStatus: z.enum([
+            'ACTIVE',
+            'WITHDRAWN',
+            'ELIMINATED',
+            'DISQUALIFIED'
+        ]),
+        rebuildsBoards: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        undoable: z.boolean()
+    }))
+});
+
+/**
+ * What a root admin's move of a field row's status did. The field as it stands after is read through listEventParticipants.
+ */
+export const zSetFieldRowStatusResponse = z.object({
+    sportEventParticipantId: z.uuid(),
+    consequence: z.object({
+        toStatus: z.enum([
+            'ACTIVE',
+            'WITHDRAWN',
+            'ELIMINATED',
+            'DISQUALIFIED'
+        ]),
+        rebuildsBoards: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        undoable: z.boolean()
+    }).nullable()
+});
+
+/**
  * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
  */
 export const zMatchStatusDto = z.enum([
@@ -10858,18 +10915,25 @@ export const zAddSportEventParticipantsResponse = z.object({
 export const zUpdateSportEventParticipantsRequest = z.object({
     participants: z.array(z.object({
         sportEventParticipantId: z.uuid(),
-        status: z.enum([
-            'ACTIVE',
-            'WITHDRAWN',
-            'ELIMINATED',
-            'DISQUALIFIED'
-        ]).optional(),
+        status: z.unknown().optional(),
         ranking: z.int().gte(1).lte(2147483647).nullish(),
         seedNumber: z.int().gte(1).lte(2147483647).nullish(),
         oddsToWin: z.number().nullish(),
         price: z.number().nullish(),
         tierKey: z.string().min(1).optional()
     })).min(1)
+});
+
+/**
+ * A root admin moves one field row's status by hand (#3300).
+ */
+export const zSetFieldRowStatusRequest = z.object({
+    toStatus: z.enum([
+        'ACTIVE',
+        'WITHDRAWN',
+        'ELIMINATED',
+        'DISQUALIFIED'
+    ])
 });
 
 /**
