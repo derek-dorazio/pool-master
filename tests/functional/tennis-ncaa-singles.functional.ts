@@ -7,7 +7,7 @@ import {
   listEventRounds,
   listEvents,
   listSportLeagues,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';

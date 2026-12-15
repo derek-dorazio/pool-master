@@ -3,10 +3,8 @@
  * overtime aside. A slot with no unit keeps no score by period (a race, a tennis match). Every
  * reader takes the periods from the game's slot, never from its sport or league.
  */
-import { displayString } from '../display-strings/display-strings';
-import { assertNever } from './assert-never';
-import { PeriodUnit } from './enums';
-import type { SportNoun } from './sports';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { assertNever, PeriodUnit, type SportNoun } from '@poolmaster/contract';
 
 /** A slot's periods: four quarters, two halves, nine innings, eighteen holes. */
 export interface SlotPeriods {

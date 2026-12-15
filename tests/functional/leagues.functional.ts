@@ -19,7 +19,7 @@ import {
   listLeagueSquads,
   updateLeagueCupSettings,
   updateLeagueDetails,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { ContestType, TeamIconKey } from '@poolmaster/shared/domain';

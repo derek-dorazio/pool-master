@@ -1,10 +1,4 @@
-import type { Sport } from '../enums';
-
-/** A noun in its singular and plural, as the audience says it, read from the display strings. */
-export interface SportNoun {
-  one: string;
-  many: string;
-}
+import type { Sport } from '@poolmaster/contract';
 
 /**
  * Everything that differs between sports and is data rather than behaviour. Behaviour that

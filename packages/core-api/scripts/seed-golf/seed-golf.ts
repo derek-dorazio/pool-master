@@ -39,63 +39,8 @@
  */
 
 import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { addEventParticipants, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, recordEventMatchPeriodScore, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
-import type {
-  AutoAssignSportEventPricesRequest,
-  LoadSportEventBracketRequest,
-  SeasonSlotBracketSeatsDto,
-  SportEventBracketResponse,
-  SportEventDto,
-  SportLeagueDto,
-  SportEventParticipantResponse,
-  UpdateSportEventParticipantsRequest,
-  UpdateSportEventRequest,
-} from '@poolmaster/shared/generated/hey-api';
-import {
-  addEventParticipants,
-  applyEventGolfRoundScores,
-  applyEventRaceResults,
-  bindParticipantProviderMapping,
-  autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
-  cancelEventMatch,
-  createEvent,
-  createParticipant,
-  createTestSlot,
-  getSeasonSeedGroups,
-  getSeasonSlotBracketSeats,
-  getSportLeagueStructure,
-  getEvent,
-  getEventBracket,
-  listEventParticipants,
-  listEventPlayerField,
-  listEvents,
-  listParticipants,
-  listSportLeagueConferences,
-  listSportLeagueTestParticipants,
-  listPlatformPricingProfiles,
-  listProviders,
-  listSportLeagues,
-  listSportLeagueProviderMappings,
-  listSportLeagueSeasons,
-  listSports,
-  loadEventBracket,
-  proposeEventRoundMatchups,
-  recordEventMatchPeriodScore,
-  recordEventMatchResult,
-  writeTestSeriesGame,
-  releaseEvent,
-  removeEventParticipant,
-  setEventRoundMatchups,
-  setEventSlotStatus,
-  setSeasonSlotBracketSeats,
-  setSeasonSlotPlayInLinks,
-  setSeasonTeams,
-  updateEvent,
-  updateEventParticipants,
-  writeEventGameBoxScore,
-} from '@poolmaster/shared/generated/hey-api';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import {
   boxScoreWrites,

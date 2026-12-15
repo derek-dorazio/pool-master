@@ -5,5 +5,5 @@
     "outDir": "dist"
   },
   "include": ["src/**/*", "types/**/*.d.ts"],
-  "references": [{ "path": "../shared" }]
+  "references": [{ "path": "../contract" }, { "path": "../shared" }]
 }

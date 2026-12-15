@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { LeaguePlan, PlanFeature, PlanFeatureGroup, type PlanCap } from '../domain/enums';
+import { LeaguePlan, PlanFeature, PlanFeatureGroup, type PlanCap } from '@poolmaster/contract';
 import { BillingConfigSchema } from './config.dto';
 
 const PlanLimitSchema = z.number().int().nullable().describe('The most the plan allows, or null for unlimited.');

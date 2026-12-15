@@ -4,8 +4,7 @@
  * sends rankings, seeds and results by id. A functional test names its own participants, so the
  * name lookup lives here, in test code, and the API is sent ids.
  */
-import { listEventParticipants, updateEventParticipants } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { listEventParticipants, updateEventParticipants, type Client } from '@poolmaster/contract/sdk';
 import type { UpdateSportEventParticipantsRequest } from '@poolmaster/shared/dto/events.dto';
 
 type FieldRowPatch = Omit<UpdateSportEventParticipantsRequest['participants'][number], 'sportEventParticipantId'>;

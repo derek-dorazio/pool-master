@@ -80,6 +80,7 @@ const EVERYTHING_FILES = [
 const SERVICE_PREFIXES = [
   'packages/core-api/',
   'packages/shared/',
+  'packages/contract/',
   'packages/mock-contest-feed-provider/',
   'tests/',
   'eslint-rules/',
@@ -90,14 +91,17 @@ const CLIENT_PREFIXES = [
   // packages/shared is in BOTH lists deliberately: the client consumes it through the generated
   // SDK, so a shared change can break client code. It was service-only until #303, whose
   // packages/shared/domain change skipped poolmaster-unit-tests -- the first qualifying PR found
-  // the gap, so the gap is widened rather than documented.
+  // the gap, so the gap is widened rather than documented. packages/contract is what the client
+  // and the service both name, so it is in both lists for the same reason.
   'packages/shared/',
+  'packages/contract/',
 ];
 
 // What the full-season suite plays through: the API, what it shares with the web app, and the suite.
 const SEASON_PREFIXES = [
   'packages/core-api/',
   'packages/shared/',
+  'packages/contract/',
   'tests/season/',
 ];
 

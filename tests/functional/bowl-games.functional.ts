@@ -18,7 +18,7 @@ import {
   runContestDraw,
   saveGamePicks,
   submitGamePicks,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';

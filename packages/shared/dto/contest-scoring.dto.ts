@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { ScoringDefinition } from '../domain/enums';
+import { ScoringDefinition } from '@poolmaster/contract';
 import { ContestScoringSettingsSchema, CorrectPickSettingsSchema } from '../domain/contest-scoring';
 
 export const ContestScoringDtoSchema = z.union([

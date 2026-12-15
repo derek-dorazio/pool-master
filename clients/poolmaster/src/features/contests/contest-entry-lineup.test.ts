@@ -48,12 +48,13 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
 const budget = LINEUP_RULES[ContestType.BUDGET_PICK];
 
 describe('budget lineup rules on the entry page', () => {
-  it('adds a golfer at once but keeps the server\'s spend until the pick\'s answer brings the next one', () => {
+  it('adds a golfer at once but keeps the server\'s spend and completeness until the room is read again', () => {
     const room = budgetRoom(['a']);
     const next = budget.applySelection(room, 'b', 'entry-1');
 
     expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a', 'b']);
-    expect(next.isComplete).toBe(true);
+    // Two picks fill the roster, but the room's completeness is the server's until it is read again.
+    expect(next.isComplete).toBe(false);
     expect(next.lineupSummary).toEqual(room.lineupSummary);
   });
 
@@ -154,14 +155,16 @@ describe('merging one pick change\'s answer into the room', () => {
     };
   }
 
-  it('marks the entry\'s picks as the server kept them, with its status, its summary and a recount of completeness', () => {
-    const merged = mergePickChange(viewedRoom(['a', 'b']), answer(['b']));
+  it('marks the entry\'s picks as the server kept them, with its status and its summary, and recounts no completeness of its own', () => {
+    const room = viewedRoom(['a', 'b']);
+    const merged = mergePickChange(room, answer(['b']));
 
     const field = merged.selectionGroups?.[0];
     expect(field?.selectedParticipantIds).toEqual(['b']);
     expect(field?.participants.filter((participant) => participant.isSelected).map((participant) => participant.sportEventParticipantId))
       .toEqual(['b']);
-    expect(merged.isComplete).toBe(false);
+    // One pick left, but the room's completeness stays as the server last sent it.
+    expect(merged.isComplete).toBe(true);
     expect(merged.entries.find((entry) => entry.id === 'entry-1')?.status).toBe('DRAFT');
     expect(merged.lineupSummary).toMatchObject({ spent: 40.01, openSlots: 1, cheapestFill: 40.01 });
   });

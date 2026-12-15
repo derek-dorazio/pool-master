@@ -7,7 +7,7 @@
  */
 
 import type { BackgroundJobStarter } from './background-jobs';
-import { AdminOverrideFact, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type ProviderCode } from './enums';
+import { AdminOverrideFact, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type ProviderCode } from '@poolmaster/contract';
 
 /** A value as an override stores it: the fact's own stored form, written and read only by its codec. */
 export type AdminOverrideStoredValue = string | number | boolean | null | readonly AdminOverrideStoredValue[] | { readonly [key: string]: AdminOverrideStoredValue | undefined };

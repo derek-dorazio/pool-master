@@ -68,13 +68,6 @@ export function getNextBudgetSelectedParticipantIds(group: SelectionGroup, parti
     : [...group.selectedParticipantIds, participantId];
 }
 
-/** Whether every group holds its picks, counted as the server counts `isComplete`. */
-function isLineupComplete(selectionGroups: SelectionGroup[]): boolean {
-  const totalSelections = selectionGroups.reduce((sum, group) => sum + group.selectedParticipantIds.length, 0);
-  const requiredSelections = selectionGroups.reduce((sum, group) => sum + group.picksFromGroup, 0);
-  return requiredSelections > 0 && totalSelections >= requiredSelections;
-}
-
 /** A group with exactly `isSelected` picked, listed in the group's own order as the server lists them. */
 function withSelected(group: SelectionGroup, isSelected: (participantId: string) => boolean): SelectionGroup {
   const participants = group.participants.map((participant) => ({
@@ -90,7 +83,7 @@ function withSelected(group: SelectionGroup, isSelected: (participantId: string)
   };
 }
 
-/** The room with the group holding `participantId` re-picked, and `isComplete` recounted. */
+/** The room with the group holding `participantId` re-picked; the room's `isComplete` stays the server's. */
 function withGroupSelection(
   selectionState: SelectionState,
   participantId: string,
@@ -106,7 +99,6 @@ function withGroupSelection(
   return {
     ...selectionState,
     selectionGroups: nextSelectionGroups,
-    isComplete: isLineupComplete(nextSelectionGroups),
   };
 }
 
@@ -139,7 +131,6 @@ export function mergePickChange(selectionState: SelectionState, change: Selectio
   return {
     ...merged,
     selectionGroups,
-    isComplete: isLineupComplete(selectionGroups),
     lineupSummary: change.lineupSummary,
   };
 }

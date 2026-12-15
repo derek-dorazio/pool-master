@@ -1,4 +1,4 @@
-import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, type JobErrorType, type JobTrigger, type PersonJobTrigger } from './enums';
+import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, type JobErrorType, type JobTrigger } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -281,3 +281,9 @@ export interface BackgroundJobActivityFilter {
   createdFrom: Date;
   createdTo: Date;
 }
+
+/**
+ * The triggers that name a person (#1861): the role the route they acted through requires, not
+ * their highest role, so a root admin using a league's commissioner tools is a COMMISSIONER.
+ */
+export type PersonJobTrigger = typeof JobTrigger.ADMIN | typeof JobTrigger.COMMISSIONER;

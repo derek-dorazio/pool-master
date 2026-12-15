@@ -1,4 +1,4 @@
-import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TierSetKind } from './enums';
+import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/contract';
 import { isLocked } from './lock-time';
 import type { SportEventTierSlot } from './sport-catalog-types';
 

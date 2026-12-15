@@ -3,7 +3,7 @@
  * field, its tiers and valuations. Each carries its contract code and HTTP status, so a
  * handler maps any of them the same way.
  */
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 export class SportEventError extends Error {
   constructor(
     message: string,

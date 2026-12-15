@@ -12,7 +12,7 @@
  * window holds it when its teams are seated there (#2012).
  */
 
-import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type SlotKind, type StartPrecision } from './enums';
+import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type StartPrecision, type SlotKind } from '@poolmaster/contract';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
 

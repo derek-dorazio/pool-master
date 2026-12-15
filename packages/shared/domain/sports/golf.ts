@@ -1,6 +1,6 @@
 /** Golf's registry entry: its contest types and scoring definition. */
 
-import { Sport } from '../enums';
+import { Sport } from '@poolmaster/contract';
 import type { SportDefinition } from './sport-definition';
 
 export const golfSportDefinition: SportDefinition = {

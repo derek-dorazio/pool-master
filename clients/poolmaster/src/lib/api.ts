@@ -1,24 +1,9 @@
-import { createConfig } from '@poolmaster/shared/generated/hey-api/client';
-import type { ClientOptions } from '@poolmaster/shared/generated/hey-api';
-import { client } from '@poolmaster/shared/generated/hey-api/client.gen';
+import { client, createConfig, refreshToken, type ClientOptions, type ResolvedRequestOptions } from '@poolmaster/contract/sdk';
 import { poolMasterConfig } from './config';
 import { readCookie } from './cookies';
-import { refreshToken } from '@poolmaster/shared/generated/hey-api/sdk.gen';
-import type { ResolvedRequestOptions } from '@poolmaster/shared/generated/hey-api/client';
 import { ApiError, ApiUnexpectedAnswerError, isErrorEnvelope } from './errors';
 import { getOrCreateClientTraceId } from './logger';
 import { createCorrelationId } from './logger/client-trace-id';
-
-declare module '@poolmaster/shared/generated/hey-api/core/types.gen' {
-  interface ClientMeta {
-    /** A login, logout, register or refresh call: its 401 is its answer, never a cue to refresh. */
-    authLifecycle?: true;
-  }
-  /** The SDK passes each call's `meta` through to the interceptors, which read it here. */
-  interface Config {
-    meta?: ClientMeta;
-  }
-}
 
 /** The `meta` an auth-lifecycle SDK call passes. */
 export const AUTH_LIFECYCLE = { authLifecycle: true } as const;
@@ -189,6 +174,6 @@ client.interceptors.response.use(refreshExpiredSession);
 client.interceptors.response.use(refuseMissingBody);
 client.interceptors.error.use(toCodedError);
 
-export * from '@poolmaster/shared/generated/hey-api/index';
+export * from '@poolmaster/contract/sdk';
 // One query options object and one query key per read, generated beside the SDK call each one makes.
-export * from '@poolmaster/shared/generated/hey-api/@tanstack/react-query.gen';
+export * from '@poolmaster/contract/sdk/query-options';

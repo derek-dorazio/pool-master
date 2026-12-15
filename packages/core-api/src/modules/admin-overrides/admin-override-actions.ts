@@ -10,7 +10,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository } from '@poolmaster/shared/db';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import {
   adminOverrideSubjectOf,
   AdminOverrideCloseReason,

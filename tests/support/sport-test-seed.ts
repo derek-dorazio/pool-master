@@ -16,7 +16,7 @@ import {
   recordEventMatchResult,
   setEventRoundMatchups,
   writeTestSeriesGame,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { describeMatchPlace, isAtPlace, MatchStatus, type MatchPlace, matchPlaceOf } from '@poolmaster/shared/domain';
 import {
   parseSportDataFile,

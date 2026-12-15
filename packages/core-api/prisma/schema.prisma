@@ -523,7 +523,7 @@ enum GameSideStatus {
 
 // #186: the lifecycle and discriminator columns below were free text until each
 // got a Postgres enum. Members mirror the domain const of the same name in
-// packages/shared/domain/enums.ts (without the Prisma prefix).
+// packages/contract/enums.ts (without the Prisma prefix).
 
 enum PrismaContestStatus {
   DRAFT

@@ -4,7 +4,7 @@ import {
   mapProviderSyncFindingParticipant,
   queueProviderRemap,
   updateSportLeague,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import {
   BackgroundJobStatus,
   BackgroundJobType,

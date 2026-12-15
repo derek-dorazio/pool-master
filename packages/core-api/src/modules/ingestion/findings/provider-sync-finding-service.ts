@@ -29,7 +29,7 @@ import {
   type ProviderSyncRun,
   type SportLeague,
 } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ParticipantService } from '../../participants/service';
 import { providerByCode } from '../provider-settings-store';
 import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';

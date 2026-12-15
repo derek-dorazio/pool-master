@@ -42,10 +42,10 @@ const OpenApiDocSchema = z.object({
 type OpenApiDoc = z.infer<typeof OpenApiDocSchema>;
 
 const openapi = OpenApiDocSchema.parse(JSON.parse(
-  readFileSync(join(ROOT, 'packages/shared/generated/openapi.json'), 'utf8'),
+  readFileSync(join(ROOT, 'packages/contract/generated/openapi.json'), 'utf8'),
 ));
 const generatedTypes = readFileSync(
-  join(ROOT, 'packages/shared/generated/hey-api/types.gen.ts'),
+  join(ROOT, 'packages/contract/generated/hey-api/types.gen.ts'),
   'utf8',
 );
 

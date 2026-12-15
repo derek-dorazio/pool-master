@@ -32,7 +32,8 @@ import ts from 'typescript';
 
 export const BASELINE_FILE = 'scripts/web-shared-imports-baseline.json';
 const WEB_SOURCE = 'clients/poolmaster/src';
-const SHARED_SOURCE = 'packages/shared';
+/** Where the names the web app imports are declared: the shared package, and the contract it re-exports. */
+const DECLARATION_SOURCES = ['packages/shared', 'packages/contract'];
 
 /** The shared modules whose imports are judged: the package root, the domain folder and the DTOs. */
 export function isJudgedModule(specifier) {
@@ -86,10 +87,10 @@ function listSharedSource(dir) {
   });
 }
 
-/** Every shared enum value, mapped to the names of the enums that hold it, read from the shared domain on disk. */
+/** Every shared enum value, mapped to the names of the enums that hold it, read from the contract and the shared domain on disk. */
 export function sharedEnumValuesOnDisk(repoRoot) {
   const values = new Map();
-  for (const path of listSharedSource(resolve(repoRoot, SHARED_SOURCE, 'domain'))) {
+  for (const path of ['packages/contract', 'packages/shared/domain'].flatMap((source) => listSharedSource(resolve(repoRoot, source)))) {
     for (const [name, members] of sharedDeclarations(path, readFileSync(path, 'utf8')).enumValues) {
       for (const value of members) {
         if (!values.has(value)) values.set(value, []);
@@ -178,8 +179,8 @@ function listFiles(repoRoot, root) {
 /** Counts every disallowed name the web app imports, with the files that import it. */
 export function countDisallowed(repoRoot, allowed) {
   const declarations = { enums: new Set(), types: new Set() };
-  for (const path of listFiles(repoRoot, SHARED_SOURCE)) {
-    if (!/\.ts$/.test(path) || /^packages\/shared\/(generated|dist)\//.test(path) || /\.test\.ts$/.test(path)) continue;
+  for (const path of DECLARATION_SOURCES.flatMap((source) => listFiles(repoRoot, source))) {
+    if (!/\.ts$/.test(path) || /^packages\/(shared|contract)\/(generated|dist)\//.test(path) || /\.test\.ts$/.test(path)) continue;
     const found = sharedDeclarations(path, readFileSync(join(repoRoot, path), 'utf8'));
     found.enums.forEach((name) => declarations.enums.add(name));
     found.types.forEach((name) => declarations.types.add(name));

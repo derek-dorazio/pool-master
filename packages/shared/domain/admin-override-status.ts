@@ -7,7 +7,7 @@
  * owner adapter in core-api is the one writer.
  */
 
-import { AdminOverrideStatus } from './enums';
+import { AdminOverrideStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 export const ADMIN_OVERRIDE_STATUS_MOVES = {

@@ -24,7 +24,7 @@
 import rateLimit from '@fastify/rate-limit';
 import fp from 'fastify-plugin';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { admitsWithoutSession, REQUEST_LIMITS, type RequestLimit, type RouteAccess } from './route-access';
 

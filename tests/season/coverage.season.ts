@@ -16,7 +16,7 @@
 import { appendFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
+import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues, updateSportLeague } from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { COVERED, PENDING } from './rows';
 import { SeasonRun } from './run';

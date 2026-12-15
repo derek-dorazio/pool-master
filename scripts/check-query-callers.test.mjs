@@ -122,7 +122,7 @@ describe('queryKeysOfSource', () => {
 
   it('counts only a call of the function imported from the SDK, not a same-named method', () => {
     assert.deepEqual(sentBy("const page = { listParticipants(id) {} }; page.listParticipants(id);"), {});
-    assert.deepEqual(sentBy("import { listParticipants as list } from '@poolmaster/shared/generated/hey-api'; list({ client, query: { sportLeagueId } });"), { listParticipants: ['sportLeagueId'] });
+    assert.deepEqual(sentBy("import { listParticipants as list } from '@poolmaster/contract/sdk'; list({ client, query: { sportLeagueId } });"), { listParticipants: ['sportLeagueId'] });
   });
 
   it('collects the keys of both arms of a conditional spread in a query', () => {

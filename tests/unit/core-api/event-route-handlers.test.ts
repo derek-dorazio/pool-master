@@ -3,12 +3,13 @@
  * the root admin's counts, the dates a body's ISO strings become, what each write answers with,
  * and the status each provider sync refusal is sent with.
  */
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { homeAwayPeriod, legacyMatch, MatchSide } from '../../support/match-sides';
 import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { ContestStatus, StartPrecision, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -144,6 +145,7 @@ function fakes() {
       requireEvent: fn(sportEvent()),
       requireReleasedEvent: fn(sportEvent()),
       requireTestEvent: fn(undefined),
+      requireTestDataSource: fn(TEST_DATA_SOURCE),
       createEvent: fn(adminSummary),
       updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
@@ -574,13 +576,15 @@ describe('bracket', () => {
   it('edits a game, its date cleared, set or left alone', async () => {
     const { services, handlers } = fakes();
 
-    const edited = await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: null } }));
-    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: ISO } }));
-    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true } }));
+    const edited = await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: null }, authUser: admin }));
+    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: ISO }, authUser: admin }));
+    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true }, authUser: admin }));
 
+    // The kickoff is written as the test event's source, which the test-event check gives, and as a time of day.
+    expect(services.sportEvents.requireTestDataSource).toHaveBeenCalledWith(EVENT_ID, admin.userId);
     expect(services.bracket.updateMatch.mock.calls).toEqual([
-      [EVENT_ID, place, { scheduledDate: null }],
-      [EVENT_ID, place, { scheduledDate: AT }],
+      [EVENT_ID, place, { kickoff: { scheduled: null, source: TEST_DATA_SOURCE } }],
+      [EVENT_ID, place, { kickoff: { scheduled: { at: AT, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }],
       [EVENT_ID, place, { isNeutralSite: true }],
     ]);
     expect(edited.body).toMatchObject({ match: { id: 'm1', scheduledDate: null } });
@@ -635,10 +639,12 @@ describe('admin result writes on a test event only (#2074)', () => {
     const { services, handlers } = fakes();
     const notTest = new SportEventError('covers no test slot', 'SPORT_EVENT_NOT_TEST_DATA', 409);
     services.sportEvents.requireTestEvent.mockRejectedValue(notTest);
+    // A match edit makes the same check for the source it writes a kickoff as.
+    services.sportEvents.requireTestDataSource.mockRejectedValue(notTest);
 
     const writes = [
       [handlers.loadEventBracket, stubRequest({ params, body: { matches: [] } })],
-      [handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true } })],
+      [handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true }, authUser: admin })],
       [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
       [handlers.setEventRoundMatchups, stubRequest({ params: roundParams, body: { matches: [] } })],
@@ -650,8 +656,9 @@ describe('admin result writes on a test event only (#2074)', () => {
       await expect(callHandler(handler, request)).rejects.toBe(notTest);
     }
 
-    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledTimes(writes.length);
-    expect(services.sportEvents.requireTestEvent.mock.calls.every(([eventId]) => eventId === EVENT_ID)).toBe(true);
+    const checks = [...services.sportEvents.requireTestEvent.mock.calls, ...services.sportEvents.requireTestDataSource.mock.calls];
+    expect(checks).toHaveLength(writes.length);
+    expect(checks.every(([eventId]) => eventId === EVENT_ID)).toBe(true);
     for (const write of [
       services.bracket.loadBracket, services.bracket.updateMatch, services.bracket.setRoundMatchups,
       services.matchResults.enterResult, services.matchResults.recordPeriodScore, services.matchResults.cancelMatch,

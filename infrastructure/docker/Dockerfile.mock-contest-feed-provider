@@ -5,11 +5,13 @@ WORKDIR /app
 COPY package*.json ./
 COPY tsconfig.base.json ./
 COPY types/ ./types/
+COPY packages/contract/package*.json ./packages/contract/
 COPY packages/shared/package*.json ./packages/shared/
 COPY packages/mock-contest-feed-provider/package*.json ./packages/mock-contest-feed-provider/
 
 RUN npm ci
 
+COPY packages/contract ./packages/contract
 COPY packages/shared ./packages/shared
 COPY packages/mock-contest-feed-provider ./packages/mock-contest-feed-provider
 

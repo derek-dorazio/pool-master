@@ -10,7 +10,7 @@
  * GAME_POSTPONED_NO_DATE in its place. Only the feed's POSTPONED makes a Game postponed: silence
  * leaves it scheduled, so it is overdue instead.
  */
-import { MatchStatus } from './enums';
+import { MatchStatus } from '@poolmaster/contract';
 
 /** How long after its expected end a Game's missing result counts as overdue: 4 hours (Derek, 2026-11-18). */
 export const OVERDUE_AFTER_MS = 4 * 60 * 60 * 1000;

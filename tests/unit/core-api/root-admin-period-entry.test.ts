@@ -74,7 +74,7 @@ describe('RootAdminPeriodEntry', () => {
 
     await expect(periodEntry.record(EVENT_ID, PLACE, 1, SIDES, { userId: 'admin-1', note: null })).resolves.toBe(written);
 
-    expect(recordPeriodScore).toHaveBeenCalledWith(EVENT_ID, PLACE, 1, SIDES);
+    expect(recordPeriodScore).toHaveBeenCalledWith(EVENT_ID, PLACE, 1, SIDES, { kind: 'TEST_DATA', userId: 'admin-1' });
     expect(opened).toEqual([]);
   });
 
@@ -83,7 +83,7 @@ describe('RootAdminPeriodEntry', () => {
 
     await expect(periodEntry.record(EVENT_ID, PLACE, 1, SIDES, ADMIN)).resolves.toBe(written);
 
-    expect(recordPeriodScore).toHaveBeenCalledWith(EVENT_ID, PLACE, 1, SIDES);
+    expect(recordPeriodScore).toHaveBeenCalledWith(EVENT_ID, PLACE, 1, SIDES, { kind: 'ADMIN', ...ADMIN });
     expect(findSideResultIds).toHaveBeenCalledWith(gameId);
     const entered = { kind: AdminOverrideKind.FILL, enteredByUserId: 'admin-1', enteredAt: NOW, note: ADMIN.note };
     expect(opened).toEqual([{ subject: subjectOf('side-result-1'), ...entered }, { subject: subjectOf('side-result-2'), ...entered }]);

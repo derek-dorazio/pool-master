@@ -5,7 +5,7 @@ import {
   listEventRounds,
   listParticipants,
   listSportLeagues,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAtPlace, MatchStatus, PeriodUnit, ProviderCode, Sport } from '@poolmaster/shared/domain';

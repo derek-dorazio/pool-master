@@ -20,7 +20,7 @@ import {
   inactivateLeagueSquad,
   listLeagueSquads,
   updateLeagueSquad,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import type { RegisteredUserContext } from './builders';
 import {

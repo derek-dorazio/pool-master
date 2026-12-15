@@ -63,7 +63,7 @@ describe('RootAdminKickoffEntry', () => {
 
     await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toBe(bracket);
 
-    expect(updateMatch).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME });
+    expect(updateMatch).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } });
     expect(applySync).not.toHaveBeenCalled();
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameOneId }, kind: AdminOverrideKind.FILL, enteredByUserId: 'admin-1', enteredAt: NOW, note: ADMIN.note }]);
     expect(closed).toEqual([]);

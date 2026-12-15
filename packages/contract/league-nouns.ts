@@ -1,7 +1,6 @@
-import { displayString } from '../../display-strings/display-strings';
-import { SportLeagueNoun, type Sport } from '../enums';
-import type { SportNoun } from './sport-definition';
-import { sportNoun } from './sport-vocabulary';
+import { displayString } from './display-strings/display-strings';
+import { SportLeagueNoun, type Sport } from './enums';
+import { sportNoun, type SportNoun } from './sport-vocabulary';
 
 /**
  * What screens call one sport league: its own noun where it has one (#834: the NCAA's tennis

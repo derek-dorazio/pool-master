@@ -7,7 +7,7 @@
  */
 
 import type { EventBracketSeats, PlayInMatchAdvances, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { isMatchDecided, PlayInLinkTargetKind, PlayInOutcome, SlotKind, type PlayInLink, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 
 /** One play-in link as a root admin sends it: one target, a seat or a match and side, each checked here. */

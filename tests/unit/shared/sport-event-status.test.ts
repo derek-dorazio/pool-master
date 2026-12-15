@@ -9,14 +9,15 @@ import {
   isSportEventStatusFinished,
   NOT_OVER_SPORT_EVENT_STATUSES,
   SportEventStatus,
-  STARTED_SPORT_EVENT_STATUSES,
 } from '@poolmaster/shared/domain';
 
 const ALL = Object.values(SportEventStatus);
 
 describe('sport event status sets', () => {
   it('counts an event under way, completed or cancelled as started, and a draft, scheduled or postponed one as not', () => {
-    expect([...STARTED_SPORT_EVENT_STATUSES].sort()).toEqual(['CANCELLED', 'COMPLETED', 'IN_PROGRESS']);
+    const startAhead = { startDate: new Date('2026-04-10T12:00:00.000Z') };
+    const now = new Date('2026-04-01T12:00:00.000Z');
+    expect(ALL.filter((status) => hasSportEventStarted({ status, ...startAhead }, now)).sort()).toEqual(['CANCELLED', 'COMPLETED', 'IN_PROGRESS']);
   });
 
   it('counts only completed and cancelled as finished', () => {

@@ -3,7 +3,7 @@ import {
   getUser,
   logoutUser,
   refreshToken,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { randomUUID } from 'node:crypto';
 import { buildRegisteredUser } from './builders';
 import {

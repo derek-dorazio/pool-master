@@ -8,7 +8,7 @@ import {
   listUpcomingStarts,
   putBackAdminOverrideValue,
   removeAdminOverride,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { linkedProviderEvent } from '../support/event-edition';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { createMatchRow } from '../support/match-rows';

@@ -3293,6 +3293,12 @@
       "key": "testDataSourceOf",
       "now": 6,
       "reason": "retired by #3290: the one maker of TestDataFactSource"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isLineupComplete",
+      "now": 0,
+      "reason": "retired by #3162"
     }
   ]
 }
