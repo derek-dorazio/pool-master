@@ -27,7 +27,10 @@ function requestLoggingContextPlugin(fastify: FastifyInstance): void {
   });
 }
 
+/** The plugin's name: a plugin whose hooks log on `request.contextLogger` lists it in its `dependencies`, so the app refuses to start without it. */
+export const REQUEST_LOGGING_CONTEXT = 'request-logging-context';
+
 export const requestLoggingContext = fp(requestLoggingContextPlugin, {
-  name: 'request-logging-context',
+  name: REQUEST_LOGGING_CONTEXT,
   fastify: '5.x',
 });

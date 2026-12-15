@@ -1,6 +1,7 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
 import { REQUEST_QUERY_BUDGET, RequestQueryUsage, runWithQueryUsage } from '../core/request-query-usage';
+import { REQUEST_LOGGING_CONTEXT } from './request-logging-context';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -29,7 +30,7 @@ function requestQueryUsagePlugin(fastify: FastifyInstance): void {
   fastify.addHook('onResponse', (request, _reply, done) => {
     const usage = request.queryUsage;
     if (usage?.overBudget === true) {
-      (request.contextLogger).warn({
+      request.contextLogger.warn({
         action: 'request.queryBudget.exceeded',
         data: { queryCount: usage.queryCount, dbMs: usage.dbMs, budget: REQUEST_QUERY_BUDGET },
       }, 'Request ran more queries than its budget');
@@ -41,4 +42,6 @@ function requestQueryUsagePlugin(fastify: FastifyInstance): void {
 export const requestQueryUsage = fp(requestQueryUsagePlugin, {
   name: 'request-query-usage',
   fastify: '5.x',
+  // Its hooks log on the request's context logger, which has no fallback (#3313).
+  dependencies: [REQUEST_LOGGING_CONTEXT],
 });

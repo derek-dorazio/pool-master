@@ -5,13 +5,12 @@ import { createFastifyLoggerOptions } from '../../../packages/core-api/src/core/
 import { countingQueries, outsideQueryUsage, REQUEST_QUERY_BUDGET, type RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { separateRelationLoads } from '../../../packages/core-api/src/core/relation-load-strategy';
 import { memoizedRead } from '../../../packages/core-api/src/core/request-read-memo';
-import { requestLoggingContext } from '../../../packages/core-api/src/plugins/request-logging-context';
 import { requestQueryUsage } from '../../../packages/core-api/src/plugins/request-query-usage';
 import { requestReadMemo } from '../../../packages/core-api/src/plugins/request-read-memo';
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { EMAIL_SETTINGS, EmailSender } from '../../../packages/core-api/src/modules/email';
 import { queryBudgetViolation } from '../../support/query-budget';
-import { bareTestFastify } from '../../support/test-fastify';
+import { buildTestFastify } from '../../support/test-fastify';
 import { z } from 'zod';
 
 // The per-request query budget against Postgres (#1244): each request counts the Prisma queries
@@ -51,10 +50,9 @@ beforeAll(async () => {
       done();
     },
   });
-  app = bareTestFastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
+  app = buildTestFastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
   await app.register(requestReadMemo);
   await app.register(requestQueryUsage);
-  await app.register(requestLoggingContext);
   app.addHook('onResponse', (request, _reply, done) => {
     lastUsage = request.queryUsage;
     usageByUrl.set(request.url, request.queryUsage);
