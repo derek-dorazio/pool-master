@@ -32,7 +32,7 @@ import { toBracketLeaderboardSnapshotResponse } from '../../mappers/bracket-lead
 import { toPickEmLeaderboardSnapshotResponse } from '../../mappers/pick-em-leaderboard.mapper';
 import { toSurvivorLeaderboardSnapshotResponse } from '../../mappers/survivor-leaderboard.mapper';
 import { createRequestContextLogger } from '../../core/logger';
-import { sendError } from '../../core/error-handler';
+import { issueDetails, sendError } from '../../core/error-handler';
 import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
 import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
 import { planChangePreviews } from '../plans/plan-change-preview';
@@ -511,18 +511,21 @@ export function createCreateContestHandler(
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
-    // Fastify has already validated the structure against the published schema, so the one
-    // failure left for zod is the refine: neither a template nor a configuration.
+    // Fastify has already validated the structure against the published schema, so the failures
+    // left for zod are the refines it cannot carry: neither a template nor a configuration
+    // (CONTEST_CONFIGURATION_REQUIRED), or finishing places out of order or scoring more as they
+    // fall (FST_ERR_VALIDATION, its details naming the field).
     const parsed = CreateContestRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       const issue = parsed.error.issues.at(0);
-      const isPairingRule = issue?.code === 'custom';
+      const isPairingRule = issue?.code === 'custom' && issue.params?.['code'] === CONTEST_CONFIGURATION_REQUIRED;
       logger.warn({ leagueId: request.params.id, isPairingRule }, 'contest create route rejected');
       return sendError(
         reply,
         400,
         isPairingRule ? CONTEST_CONFIGURATION_REQUIRED : 'FST_ERR_VALIDATION',
         issue?.message ?? 'Invalid contest create request.',
+        issueDetails(parsed.error),
       );
     }
     try {

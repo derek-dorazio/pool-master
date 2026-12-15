@@ -90,3 +90,5 @@ export const EVENT_NAME_FIELDS = {
 
 export const EventSyncKindSchema = z.enum(EVENT_SYNC_KINDS)
   .describe('What an event sync syncs: the event\'s FIELD or its SCORES. A sport league\'s EVENTS are synced by league, not by event.');
+
+registerSchema('EventSyncKind', EventSyncKindSchema);

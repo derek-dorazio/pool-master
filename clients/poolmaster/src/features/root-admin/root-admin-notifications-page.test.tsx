@@ -403,7 +403,7 @@ describe('Notifications page: Email settings', () => {
     }));
   });
 
-  it('saves the allow list one address or @domain per line, lowercased, skipping blank lines', async () => {
+  it('saves the allow list one address or @domain per line, trimmed and in the case typed (the API lower-cases it), skipping blank lines', async () => {
     updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
     renderPage();
     await openEmailSettingsEdit();
@@ -415,7 +415,7 @@ describe('Notifications page: Email settings', () => {
 
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
     const request = z.object({ body: z.object({ value: z.object({ allowedRecipients: z.array(z.string()) }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.allowedRecipients).toEqual(['derek+alice@gmail.com', '@simulator.amazonses.com']);
+    expect(request.body.value.allowedRecipients).toEqual(['Derek+Alice@Gmail.com', '@simulator.amazonses.com']);
   });
 
   it('saves the send rate as a number', async () => {

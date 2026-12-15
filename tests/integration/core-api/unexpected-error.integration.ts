@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -51,7 +51,7 @@ describe('an unexpected failure', () => {
     });
 
     expect(res.statusCode).toBe(500);
-    expect(ErrorEnvelopeSchema.parse(res.json()).error).toEqual({ code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' });
+    expect(zErrorEnvelope.parse(res.json()).error).toEqual({ code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' });
     expect(res.body).not.toContain('probe fault');
     expect(await getPrisma().league.count({ where: { name: { startsWith: PROBE } } })).toBe(0);
   });

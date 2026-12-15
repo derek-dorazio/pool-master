@@ -4785,6 +4785,11 @@ export interface components {
             /** @description The week's number in its phase, from 1. */
             weekNumber: number;
         };
+        /**
+         * @description What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event.
+         * @enum {string}
+         */
+        EventSyncKind: "FIELD" | "SCORES";
         /** @description Version metadata for one deployed component. */
         VersionComponent: {
             /** @description Package or runtime component name. */
@@ -5361,6 +5366,15 @@ export interface components {
             /** @description What expanding a contest to this band costs, in US cents. */
             priceCents: number;
         };
+        /** @description The plan's bands, smallest first; each band and each price above the one before. A band at or below the plan's included entries (PLAN_CONFIG's ENTRIES_PER_CONTEST cap) is never offered. */
+        ExpansionPriceList: {
+            /** @description The band: the most entries an expanded contest takes. */
+            entriesPerContest: number;
+            /** @description What expanding a contest to this band costs, in US cents. */
+            priceCents: number;
+        }[];
+        /** @description An email address, or @domain for every address at that domain. */
+        EmailRecipientPattern: string;
         /** @description What a plan costs a year and a month, in US cents. Nothing charges it while payments are off. */
         PlanPrice: {
             /** @description A year of the plan, in US cents. */
@@ -8650,6 +8664,37 @@ export interface components {
                 /** @description The highest value taken. */
                 max: number;
             };
+        };
+        /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+        FinishPositionPointsSettings: {
+            /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+            places: {
+                /** @description The finishing place, 1 the winner. */
+                place: number;
+                /** @description What that place scores. */
+                points: number;
+            }[];
+            /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+            didNotFinishPoints: number;
+        };
+        /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+        KnockoutRoundPointsSettings: {
+            /** @description What a win in the contest's first covered round scores. */
+            pointsPerWin: number;
+            /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+            roundMultiplier: number;
+            /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+            upsetBonusPerSeed: number;
+        };
+        /** @description Pick'em settings: what a correct pick scores and what it names. */
+        CorrectPickSettings: {
+            /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+            pointsPerWin: number;
+            /**
+             * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             * @enum {string}
+             */
+            pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
         };
         /**
          * @description Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
@@ -19670,6 +19715,72 @@ export interface components {
                 } | null;
             };
         };
+        /** @description Tiered rules: pick the same number of golfers from every tier of the event. */
+        TieredContestRules: {
+            /** @enum {string} */
+            contestType: "TIERED";
+            /** @description How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this. */
+            picksPerTier: number;
+            /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
+            countedScores: number;
+        };
+        /** @description Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game. */
+        ClutchCardContestRules: {
+            /** @enum {string} */
+            contestType: "CLUTCH_CARD";
+            /** @description How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this. */
+            picksPerTier: number;
+            /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
+            countedScores: number;
+        };
+        /** @description Budget rules: pick a roster of golfers whose prices fit under the event's salary cap. */
+        BudgetContestRules: {
+            /** @enum {string} */
+            contestType: "BUDGET_PICK";
+            /** @description How many golfers an entry picks, from anywhere in the field. */
+            rosterSize: number;
+            /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
+            countedScores: number;
+        };
+        /** @description Random-draw rules: the commissioner's draw deals every entry the same number of the field at random. */
+        RandomDrawContestRules: {
+            /** @enum {string} */
+            contestType: "RANDOM_DRAW";
+            /** @description How many members of the field the draw deals each entry. */
+            picksPerEntry: number;
+            /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
+            countedScores: number;
+        };
+        /** @description Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018). */
+        PickEmContestRules: {
+            /** @enum {string} */
+            contestType: "PICK_EM";
+            /**
+             * @description STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
+             * @enum {string}
+             */
+            mode: "STRAIGHT_UP" | "CONFIDENCE";
+            /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Null: every game of the week. */
+            rankedTopN: number | null;
+        };
+        /** @description Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win. */
+        SurvivorContestRules: {
+            /** @enum {string} */
+            contestType: "SURVIVOR";
+            /** @description How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. */
+            lives: number;
+            /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. */
+            reuseTeamsOnceAllUsed: boolean;
+        };
+        /** @description Squares rules: claim boxes of a 10x10 grid on one game; the digits are drawn along each side, and the box at each scoring moment's last digits wins it. */
+        SquaresContestRules: {
+            /** @enum {string} */
+            contestType: "SQUARES";
+            /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
+            maxSquaresPerEntry: number;
+        };
+        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
+        MaxEntriesPerSquad: number | null;
         /** @description Request payload for creating a contest. */
         CreateContestRequest: {
             /** @description Contest name shown to commissioners and members. */
@@ -30974,6 +31085,31 @@ export interface components {
                  */
                 counting: "ALL_FINISHES" | "CUP_CONTESTS";
             }[];
+        };
+        /** @description The seeds or ranks one tier takes. */
+        TierRange: {
+            /** @description The tier, from 1. */
+            tierNumber: number;
+            /** @description The lowest seed or rank the tier takes. */
+            fromValue: number;
+            /** @description The highest seed or rank the tier takes. Null: everyone from fromValue on, which only the last tier may be. */
+            toValue: number | null;
+        };
+        /** @description Tiers of equal size, filled in the field's order. */
+        EqualGroupsLayout: {
+            /** @enum {string} */
+            type: "EQUAL_GROUPS";
+            /** @description How many tiers a new event starts with. */
+            tierCount: number;
+            /** @description How many participants auto-tiering puts in each tier before the last. */
+            tierSize: number;
+            /**
+             * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
+             * @enum {string}
+             */
+            lastTier: "ALL_REMAINING" | "CAPPED";
+            /** @description The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING. */
+            lastTierMax: number | null;
         };
         /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
         EventPageNextSlotDto: {

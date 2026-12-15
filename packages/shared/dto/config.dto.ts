@@ -150,9 +150,13 @@ export const EmailTemplateKeySchema = z.enum(EmailTemplateKey).describe('A syste
 
 const templateSwitch = z.boolean().describe('Whether this email is sent.');
 
-/** A whole address, or `@domain` for every address at that domain. Compared case-insensitively. */
-export const EmailRecipientPatternSchema = z.string().trim().toLowerCase().max(254).regex(
-  /^([^\s@]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$/,
+/**
+ * A whole address, or `@domain` for every address at that domain. Compared case-insensitively:
+ * stored lower-cased. The pattern takes either case, so the published schema (which cannot say
+ * the value is lower-cased first) accepts what the API accepts (#3162 D3).
+ */
+const EmailRecipientPatternSchema = z.string().trim().toLowerCase().max(254).regex(
+  /^([^\s@]+)?@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/,
   'Enter an email address or @domain.',
 ).describe('An email address, or @domain for every address at that domain.');
 
@@ -277,13 +281,13 @@ export const PlanConfigSchema = z.object({
 export type PlanConfig = z.infer<typeof PlanConfigSchema>;
 
 /** One band of a plan's expansion price list (#980): a contest expanded to it takes up to that many entries. */
-export const ExpansionPriceSchema = z.object({
+const ExpansionPriceSchema = z.object({
   entriesPerContest: z.number().int().min(1).max(100_000).describe('The band: the most entries an expanded contest takes.'),
   priceCents: z.number().int().min(0).max(1_000_000).describe('What expanding a contest to this band costs, in US cents.'),
 }).describe('One expansion band and its price.');
 export type ExpansionPrice = z.infer<typeof ExpansionPriceSchema>;
 
-export const ExpansionPriceListSchema = z.array(ExpansionPriceSchema).max(10).describe(
+const ExpansionPriceListSchema = z.array(ExpansionPriceSchema).max(10).describe(
   'The plan\'s bands, smallest first; each band and each price above the one before. '
   + 'A band at or below the plan\'s included entries (PLAN_CONFIG\'s ENTRIES_PER_CONTEST cap) is never offered.',
 );
@@ -291,7 +295,7 @@ export const ExpansionPriceListSchema = z.array(ExpansionPriceSchema).max(10).de
 const subscriptionCents = z.number().int().min(0).max(1_000_000);
 
 /** One plan's subscription price (#1885): set by a root admin on the Pricing page, charged by nothing yet. */
-export const PlanPriceSchema = z.object({
+const PlanPriceSchema = z.object({
   yearlyCents: subscriptionCents.describe('A year of the plan, in US cents.'),
   monthlyCents: subscriptionCents.describe('A month of the plan, in US cents.'),
 }).describe('What a plan costs a year and a month, in US cents. Nothing charges it while payments are off.');
@@ -331,6 +335,8 @@ registerSchema('EmailConfig', EmailConfigSchema);
 registerSchema('PlanCapRow', PlanCapRowSchema);
 registerSchema('PlanConfig', PlanConfigSchema);
 registerSchema('ExpansionPrice', ExpansionPriceSchema);
+registerSchema('ExpansionPriceList', ExpansionPriceListSchema);
+registerSchema('EmailRecipientPattern', EmailRecipientPatternSchema);
 registerSchema('PlanPrice', PlanPriceSchema);
 registerSchema('BillingConfig', BillingConfigSchema);
 registerSchema('IngestionScheduleConfigPatch', IngestionScheduleConfigPatchSchema);

@@ -23,13 +23,13 @@ import {
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
 import {
-  ErrorEnvelopeSchema,
   ProviderSyncFindingCountsResponseSchema,
   ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   SportLeagueOverviewListResponseSchema,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -676,7 +676,7 @@ describe('the sync findings routes (contract)', () => {
     });
     expect(ProviderSyncFindingResponseSchema.parse(oneRes.json()).finding).toEqual(listed);
     expect(missingRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(missingRes.json()).error.code).toBe('SYNC_FINDING_NOT_FOUND');
+    expect(zErrorEnvelope.parse(missingRes.json()).error.code).toBe('SYNC_FINDING_NOT_FOUND');
     expect(memberRes.statusCode).toBe(403);
   });
 
@@ -735,7 +735,7 @@ describe('the sync findings routes (contract)', () => {
     const reopenedRes = await post({ action: 'REOPEN' });
 
     expect(noNoteRes.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(noNoteRes.json()).error.code).toBe('SYNC_FINDING_WAIVE_NOTE_REQUIRED');
+    expect(zErrorEnvelope.parse(noNoteRes.json()).error.code).toBe('SYNC_FINDING_WAIVE_NOTE_REQUIRED');
     expect(ProviderSyncFindingResponseSchema.parse(waivedRes.json()).finding).toMatchObject({
       status: ProviderSyncFindingStatus.WAIVED,
       waiveNote: 'An amateur the feed lists; never scored',
@@ -743,7 +743,7 @@ describe('the sync findings routes (contract)', () => {
       actions: [ProviderSyncFindingAction.REOPEN],
     });
     expect(resolveRes.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.parse(resolveRes.json()).error.code).toBe('SYNC_FINDING_ACTION_NOT_OFFERED');
+    expect(zErrorEnvelope.parse(resolveRes.json()).error.code).toBe('SYNC_FINDING_ACTION_NOT_OFFERED');
     expect(ProviderSyncFindingResponseSchema.parse(reopenedRes.json()).finding).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, waiveNote: null });
   });
 
@@ -771,7 +771,7 @@ describe('the sync findings routes (contract)', () => {
       .toEqual(expect.arrayContaining([[memorial, ['the memorial tournament']], [open, ['u.s. open']]]));
     expect(ProviderSyncFindingResponseSchema.parse(linkedRes.json()).finding).toMatchObject({ id: finding.id, status: ProviderSyncFindingStatus.RESOLVED });
     expect(takenRes.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.parse(takenRes.json()).error.code).toBe('SLOT_NAME_PATTERN_TAKEN');
+    expect(zErrorEnvelope.parse(takenRes.json()).error.code).toBe('SLOT_NAME_PATTERN_TAKEN');
     expect(await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { sportLeagueCompetitionSlotId: open }, select: { providerValue: true } })).toEqual([{ providerValue: 'u.s. open' }]);
   });
 
@@ -852,9 +852,9 @@ describe('the sync findings routes (contract)', () => {
     const againRes = await map(participant.id);
 
     expect(otherLeagueRes.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(otherLeagueRes.json()).error.code).toBe('SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE');
+    expect(zErrorEnvelope.parse(otherLeagueRes.json()).error.code).toBe('SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE');
     expect(missingRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(missingRes.json()).error.code).toBe('PARTICIPANT_NOT_FOUND');
+    expect(zErrorEnvelope.parse(missingRes.json()).error.code).toBe('PARTICIPANT_NOT_FOUND');
     expect(ProviderSyncFindingResponseSchema.parse(mappedRes.json()).finding).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, actions: [ProviderSyncFindingAction.REOPEN] });
     const finding = await prisma.providerSyncFinding.findUniqueOrThrow({ where: { id: findingId } });
     expect(await prisma.participantProviderMapping.findMany({ where: { participantId: participant.id }, select: { providerId: true, externalId: true } }))

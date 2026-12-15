@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -29,7 +30,7 @@ export function WelcomeFirstRun({ onStartLeague }: { onStartLeague: () => void }
 
   function handleJoin(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const code = inviteCode.trim();
+    const code = formText().parse(inviteCode);
     if (code) {
       void navigate(buildInvitePath(encodeURIComponent(code)));
     }
@@ -62,7 +63,7 @@ export function WelcomeFirstRun({ onStartLeague }: { onStartLeague: () => void }
                     onChange={(event) => setInviteCode(event.target.value)}
                     value={inviteCode}
                   />
-                  <Button data-testid="welcome-join-submit" disabled={!inviteCode.trim()} type="submit">
+                  <Button data-testid="welcome-join-submit" disabled={!formText().parse(inviteCode)} type="submit">
                     {displayString('page.welcome.joinCodeSubmit')}
                   </Button>
                 </div>
