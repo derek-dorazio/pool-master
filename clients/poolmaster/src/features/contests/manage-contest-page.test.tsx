@@ -237,7 +237,7 @@ describe('Commissioner tools › Contests › one contest', () => {
 
   it('lists the event\'s tiers in the order the API sends them, Tier 1 on top, each with its golfer count', async () => {
     primeMocks({
-      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(1, 8), buildTier(2, 1), buildTier(3, 14)], tieredRosterChoices: tieredChoices([8, 1, 14]) }] }),
+      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(1, 8), buildTier(2, 1), buildTier(3, 14)], tieredRosterChoices: tieredChoices(3, 1) }] }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -1056,6 +1056,22 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     expect(await screen.findByText('We could not save that contest. Please try again.')).toBeInTheDocument();
     expect(updateContestConfigurationMock).toHaveBeenCalled();
+  });
+
+  it('says what the API refused when it refuses the place points as rising, instead of a generic failure', async () => {
+    primeMocks();
+    updateContestConfigurationMock.mockResolvedValue({
+      error: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+      status: 400,
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    fireEvent.change(await screen.findByTestId('contest-name'), { target: { value: 'Masters Best Four' } });
+    fireEvent.click(screen.getByTestId('edit-contest-save'));
+
+    expect(await screen.findByText('A better finishing place cannot score fewer points than a worse one.')).toBeInTheDocument();
+    expect(screen.queryByText('We could not save that contest. Please try again.')).not.toBeInTheDocument();
   });
 
   it('goes back to the contest page once the contest is open, since its settings are locked', async () => {

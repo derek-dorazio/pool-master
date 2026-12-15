@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { z } from 'zod';
 import type { IngestionSchedule, IngestionScheduleConfigPatch, IngestionSyncSchedule } from '@/lib/api';
 import { enumLabel } from '@poolmaster/contract/display-strings';
@@ -100,7 +101,7 @@ export function syncScheduleRows(schedule: IngestionSchedule): SyncScheduleRow[]
   });
 }
 
-const wholeNumber = (min: number, message: string) => z.string().trim().refine(
+const wholeNumber = (min: number, message: string) => formText().refine(
   (value) => /^\d+$/.test(value) && Number(value) >= min,
   message,
 );

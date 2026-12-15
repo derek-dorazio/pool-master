@@ -8,7 +8,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, HomeAway, MatchStatus, ParticipantType, SeriesFormat, Sport } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema, type TestSeriesGameRequest, type TestSeriesGameResponse } from '@poolmaster/shared/dto';
+import { type TestSeriesGameRequest, type TestSeriesGameResponse } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { freshEventEdition } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -101,7 +102,7 @@ describe('PUT /events/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/
     const real = await series({ testEvent: false });
     const single = await series({ seriesGames: 1 });
     const member = await createTestUser();
-    const refusal = async (response: Awaited<ReturnType<typeof putGame>>) => [response.statusCode, ErrorEnvelopeSchema.parse(response.json()).error.code];
+    const refusal = async (response: Awaited<ReturnType<typeof putGame>>) => [response.statusCode, zErrorEnvelope.parse(response.json()).error.code];
 
     expect(await refusal(await putGame(real.event.id, 2, gameTwo, rootAdmin))).toEqual([409, 'SPORT_EVENT_NOT_TEST_DATA']);
     expect(await refusal(await putGame(single.event.id, 1, gameTwo, rootAdmin))).toEqual([422, 'TEST_SERIES_GAME_INVALID']);

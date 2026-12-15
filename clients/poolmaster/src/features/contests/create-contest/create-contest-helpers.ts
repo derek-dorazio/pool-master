@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
@@ -91,7 +92,7 @@ export function isCreatableContestType(contestType: ContestType): contestType is
 export const createContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.createNameRequired') }),
+  contestName: formText().min(1, { error: () => displayString('page.contests.createNameRequired') }),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
   /** The sport the commissioner chose; null until they choose one, when the first sport on offer stands. */

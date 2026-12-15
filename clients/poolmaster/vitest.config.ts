@@ -36,6 +36,10 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, './src'),
       },
       {
+        find: '@poolmaster/contract/sdk/schemas',
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/zod.gen.ts'),
+      },
+      {
         find: '@poolmaster/contract/sdk/query-options',
         replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts'),
       },

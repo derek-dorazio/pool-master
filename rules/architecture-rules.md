@@ -606,15 +606,18 @@ layer is forbidden to know.
   (`@poolmaster/contract/sdk`).
 - **The contract package.** `packages/contract` (`@poolmaster/contract`) is what the API and
   the web app both name, and nothing else (`architecture-principles.md` principle 4):
-  - It has exactly five entries: `.` (enums and their order lists, the API's error codes, the
+  - It has exactly six entries: `.` (enums and their order lists, the API's error codes, the
     brand, static image paths, and formatters that only word a code or a number the API sent),
     `./display-strings`, `./sdk` (the generated SDK, its types, its fetch client and the
     generated `API_ROUTES` table), `./sdk/query-options` (the generated query options, apart so
-    that a caller of the SDK outside the browser never loads React's query library) and
-    `./sdk/openapi.json` (the generated spec, read only by the web app's test set-up). It has no
-    wildcard entry, so a file inside it cannot be imported on its own. Everything under `./sdk`
-    is generated; a new entry outside `.`, `./display-strings` and `./sdk/*` needs an
-    architecture review.
+    that a caller of the SDK outside the browser never loads React's query library),
+    `./sdk/schemas` (the generated zod definitions of the published components, and nothing
+    else, which a form reads its bounds from; they carry no refine, custom message or string
+    rewrite, so a cross-field rule is the API's refusal on submit and a form trims its text
+    through one `formText`) and `./sdk/openapi.json` (the generated spec, read only by the web
+    app's test set-up). It has no wildcard entry, so a file inside it cannot be imported on its
+    own. Everything under `./sdk` is generated; a new entry outside `.`, `./display-strings` and
+    `./sdk/*` needs an architecture review.
   - It holds nothing that decides, limits, filters, sorts or derives: no status group, no
     default, no bound, no rule over an enum. Such a fact lives with its owner in
     `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
@@ -624,7 +627,7 @@ layer is forbidden to know.
     an `en-150` fallback: it only words dates, the API (for a member's `displayLocale`) and a
     signed-out page (from the browser's locale) both need it, and it decides nothing a member's
     data could change, so it has one home here rather than a copy on each side.
-  - It imports only itself and `i18next`. `packages/shared` depends on it; it never imports
+  - It imports only itself, `i18next` and `zod` (for `./sdk/schemas`). `packages/shared` depends on it; it never imports
     `packages/shared` or `packages/core-api`.
   - `packages/shared/domain`, `packages/shared/display-strings` and `packages/shared/api-routes`
     re-export it, so the API's imports stay as they were. The web app imports the contract

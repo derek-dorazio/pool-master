@@ -1,6 +1,7 @@
+import { formText } from '@/features/shared/ui/form-text';
+import { zPlanConfig } from '@poolmaster/contract/sdk/schemas';
 import { z } from 'zod';
 import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/contract';
-import { PlanConfigSchema } from '@poolmaster/shared/dto';
 import type { PlanConfig } from '@/lib/api';
 
 /** One cell of the Plans page's caps grid: Unlimited, or the number typed in. */
@@ -43,7 +44,7 @@ function parseLimit(cell: PlanCapCellDraft): number | null {
   if (cell.unlimited) {
     return null;
   }
-  const typed = cell.limit.trim();
+  const typed = formText().parse(cell.limit);
   return /^\d+$/.test(typed) ? Number(typed) : Number.NaN;
 }
 
@@ -61,7 +62,7 @@ export function toPlanConfig(draft: PlanSettingsDraft): PlanConfig {
  */
 export const PlanSettingsDraftSchema = z.custom<PlanSettingsDraft>().superRefine((draft, context) => {
   const config = toPlanConfig(draft);
-  const parsed = PlanConfigSchema.safeParse(config);
+  const parsed = zPlanConfig.safeParse(config);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       context.addIssue({ code: 'custom', path: [...issue.path, 'limit'], message: PLAN_CAP_LIMIT_MESSAGE });

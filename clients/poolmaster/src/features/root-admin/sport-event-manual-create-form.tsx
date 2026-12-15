@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { sportLeagueNounOf, sportVocabulary } from '@poolmaster/contract';
 import { slotLabel } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -30,11 +31,11 @@ import { leagueEventOverviewReads } from './use-sport-league-page';
 
 const manualFormSchema = z.object({
   seasonSlotId: z.string().min(1, 'Choose a test slot'),
-  name: z.string().trim().min(1, 'Name is required'),
-  venue: z.string().trim(),
-  location: z.string().trim(),
+  name: formText().min(1, 'Name is required'),
+  venue: formText(),
+  location: formText(),
   // The server bounds the count (#2008); the form checks only that it is a whole number of rounds.
-  rounds: z.string().trim().refine((value) => /^[1-9]\d*$/.test(value), 'Rounds is a whole number, 1 or more'),
+  rounds: formText().refine((value) => /^[1-9]\d*$/.test(value), 'Rounds is a whole number, 1 or more'),
   autoLifecycleEnabled: z.boolean(),
 });
 

@@ -9,6 +9,9 @@ export default defineConfig({
     { name: '@hey-api/client-fetch', throwOnError: true },
     '@hey-api/typescript',
     '@hey-api/sdk',
+    // The request schemas' bounds for forms (#3162 D3): reusable definitions only, no per-operation
+    // request or response schemas. The web reads them from `@poolmaster/contract/sdk/schemas`.
+    { name: 'zod', definitions: true, requests: false, responses: false },
     // One TanStack query options object and one query key per read. Web only: this package's
     // build leaves the folder out, so the API never loads React's query library.
     {

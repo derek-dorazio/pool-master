@@ -1,5 +1,4 @@
 import { ContestType, ParticipantType, ScoringFamily, Sport } from '@poolmaster/contract';
-import { getSportDefinition } from '@poolmaster/shared/domain';
 
 /**
  * Who competes in a sport's leagues and how they are scored, as the leagues are seeded (#2001).
@@ -18,6 +17,21 @@ const SPORT_PLAY: Readonly<Record<Sport, { participantType: ParticipantType; sco
   [Sport.HOCKEY]: { participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD },
   [Sport.BASEBALL]: { participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD },
   [Sport.SOCCER]: { participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD },
+};
+
+/** Each sport's name as the API sends it on a sport league (`sportName`), for a test fixture. */
+const SPORT_NAME: Readonly<Record<Sport, string>> = {
+  [Sport.GOLF]: 'Golf',
+  [Sport.HORSE_RACING]: 'Horse racing',
+  [Sport.AUTO_RACING]: 'Auto racing',
+  [Sport.CYCLING]: 'Cycling',
+  [Sport.RUNNING]: 'Running',
+  [Sport.BASKETBALL]: 'Basketball',
+  [Sport.FOOTBALL]: 'Football',
+  [Sport.HOCKEY]: 'Hockey',
+  [Sport.BASEBALL]: 'Baseball',
+  [Sport.SOCCER]: 'Soccer',
+  [Sport.TENNIS]: 'Tennis',
 };
 
 const ROSTER = [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW] as const;
@@ -57,5 +71,5 @@ export function sportPlay(sport: Sport): { participantType: ParticipantType; sco
 
 /** A sport league's sport name and formats as the API sends them (#2107), for a test fixture. */
 export function sportFacts(sport: Sport): { sportName: string; contestTypes: ContestType[] } {
-  return { sportName: getSportDefinition(sport).name, contestTypes: sportContestTypes(sport) };
+  return { sportName: SPORT_NAME[sport], contestTypes: sportContestTypes(sport) };
 }

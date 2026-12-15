@@ -1,3 +1,4 @@
+import { zLoginRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -5,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Navigate, useLocation, useNavigate } from "react-router";
-import { LoginRequestSchema } from "@poolmaster/shared/dto";
 import { AUTH_LIFECYCLE, loginUser } from "@/lib/api";
 import { InvitationCard } from "@/features/leagues/invitation-card";
 import {
@@ -40,7 +40,7 @@ import { eventPageName } from "@/features/event-pages/event-page-copy";
 import { HOW_TO_PLAY_PATH } from "@/features/event-pages/event-page-paths";
 import { parseStartReturnPath } from "@/features/event-pages/start-path";
 
-const loginFormSchema = LoginRequestSchema.extend({
+const loginFormSchema = zLoginRequest.extend({
   password: z.string().min(1, { error: () => displayString('page.auth.homePasswordRequired') }),
 });
 

@@ -1,16 +1,17 @@
+import { zPlatformPricingProfileWriteRequest } from '@poolmaster/contract/sdk/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
 import { explicitOrderValues, FieldOrderBasisOrder, formatDollars } from '@poolmaster/contract';
-import { PlatformPricingProfileWriteRequestSchema } from '@poolmaster/shared/dto';
 import { createPlatformPricingProfile, type PlatformPricingProfileDto, type PlatformPricingProfileWriteRequest } from '@/lib/api';
 import { FormField, Input, useMutationActionWorkflow } from '@/features/shared/ui';
 import { numberFieldErrors } from '@/lib/number-field-errors';
 import { clearsSaveError } from './clears-save-error';
+import { profileErrors, profileIdentityOf } from './profile-identity';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
 import { pricingProfileReads } from './use-profiles';
 
-const { shape } = PlatformPricingProfileWriteRequestSchema;
+const { shape } = zPlatformPricingProfileWriteRequest;
 const dollarsRange = (min: number, max: number) => `From ${formatDollars(min)} to ${formatDollars(max)}.`;
 const shareRange = (min: number, max: number) => `From ${min}% to ${max}% of the cap.`;
 
@@ -41,7 +42,7 @@ const NEW_PROFILE: PlatformPricingProfileWriteRequest = { code: '', name: '', de
 export function PlatformPricingProfileEditor(dialog: ProfileEditorProps<PlatformPricingProfileDto>) {
   const { onSaved } = dialog;
   const form = useForm<PlatformPricingProfileWriteRequest>({
-    resolver: zodResolver(PlatformPricingProfileWriteRequestSchema, { error: pricingErrors }),
+    resolver: async (values, context, options) => zodResolver(zPlatformPricingProfileWriteRequest, { error: profileErrors(pricingErrors) })(profileIdentityOf(values), context, options),
     defaultValues: NEW_PROFILE,
   });
   const save = useMutationActionWorkflow({

@@ -1,8 +1,8 @@
+import { zPasswordResetConfirmRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { PasswordResetConfirmRequestSchema } from "@poolmaster/shared/dto";
 import { confirmPasswordReset } from "@/lib/api";
 import { extractErrorMessage, hasErrorCode } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
@@ -13,10 +13,10 @@ import { useAuth } from "./auth-context";
 import { FORGOT_PASSWORD_PATH } from "./auth-paths";
 import { useLinkToken } from "./use-link-token";
 
-const NEW_PASSWORD_MIN = requestMinLength(PasswordResetConfirmRequestSchema.shape.newPassword);
-const NEW_PASSWORD_MAX = requestMaxLength(PasswordResetConfirmRequestSchema.shape.newPassword);
+const NEW_PASSWORD_MIN = requestMinLength(zPasswordResetConfirmRequest.shape.newPassword);
+const NEW_PASSWORD_MAX = requestMaxLength(zPasswordResetConfirmRequest.shape.newPassword);
 
-const resetPasswordFormSchema = PasswordResetConfirmRequestSchema.omit({ token: true })
+const resetPasswordFormSchema = zPasswordResetConfirmRequest.omit({ token: true })
   .extend({
     newPassword: z.string()
       .min(NEW_PASSWORD_MIN, { error: () => displayString('page.auth.resetTooShort', { min: String(NEW_PASSWORD_MIN) }) })

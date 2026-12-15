@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -91,7 +92,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
 
   const acceptMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const nextTeamName = teamName.trim();
+      const nextTeamName = formText().parse(teamName);
       // One request (#3131): the join, the team's name and its icon commit together, so a refused
       // name refuses the join and the viewer can change it and try again.
       const response = await acceptInvitation({
@@ -113,7 +114,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
           action: 'leagueInvite.accept.started',
           data: {
             inviteCode,
-            hasTeamName: Boolean(teamName.trim()),
+            hasTeamName: Boolean(formText().parse(teamName)),
             selectedIconKey,
           },
         },

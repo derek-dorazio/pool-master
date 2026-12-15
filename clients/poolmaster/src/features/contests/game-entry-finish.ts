@@ -1,3 +1,4 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { extractErrorMessage } from '@/lib/errors';
 import type { ContestTiebreakerDto } from '@/lib/api';
@@ -79,7 +80,7 @@ export function gameEntryFinish({
     isFinishing: saveMutation.isPending || name.rename.isPending || submitMutation.isPending,
     /** A save that failed was a pick's, so its error shows by the games, not on the card. */
     isTiebreakerSave,
-    tiebreakerInvalid: tiebreakerDraft !== null && tiebreakerDraft.trim() !== '' && typedTiebreaker === null,
+    tiebreakerInvalid: tiebreakerDraft !== null && formText().parse(tiebreakerDraft) !== '' && typedTiebreaker === null,
     tiebreakerText: tiebreakerDraft ?? (savedTiebreaker === null ? '' : String(savedTiebreaker)),
     typedTiebreaker,
   };

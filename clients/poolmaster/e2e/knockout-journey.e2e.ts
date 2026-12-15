@@ -17,7 +17,7 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
 import { AWAY_SIDE, HOME_SIDE, bracketLoadMatch, teamOn, type BracketReadMatch } from './helpers/match-sides';
 import { tierSetSlotUrl } from './helpers/tier-set-slot';
 
-/** A match's place in a bracket: its round, and its order within the round. */
+/** A match's place in its bracket, as the API names it on a game. */
 type MatchPlace = { roundNumber: number; matchNumber: number };
 
 /**

@@ -202,9 +202,9 @@ describe('JoinTeamOwnerPage', () => {
       expect(registerWithTeamOwnerInvitationMock).toHaveBeenCalledWith({
         body: {
           inviteCode: 'TEAM123',
-          // Lower-cased like the main registration form does it, and NO email — the account uses
-          // the invited address, which only the server knows.
-          username: 'stranger',
+          // As typed (the API lower-cases it), and NO email — the account uses the invited
+          // address, which only the server knows.
+          username: 'Stranger',
           password: 'stranger-pass-1',
           firstName: 'Sam',
           lastName: 'Stranger',
@@ -582,7 +582,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
     expect(registerWithTeamOwnerInvitationMock).not.toHaveBeenCalled();
   });
 
-  it('registers with a trimmed, lower-cased username and the invite code, never an email', async () => {
+  it('registers with a trimmed username in the case typed (the API lower-cases it) and the invite code, never an email', async () => {
     signOut();
     getTeamOwnerInvitationPreviewMock.mockResolvedValue(preview());
     registerWithTeamOwnerInvitationMock.mockResolvedValue({
@@ -604,7 +604,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
     expect(registerWithTeamOwnerInvitationMock).toHaveBeenCalledWith({
       body: {
         inviteCode: 'TEAM123',
-        username: 'jrivers',
+        username: 'JRivers',
         password: 'correct-horse-battery-1',
         firstName: 'Jordan',
         lastName: 'Rivers',

@@ -2,7 +2,6 @@ import { sportPlay } from '@/test/sport-play';
 import { describe, expect, it } from 'vitest';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ScoringFamily, Sport } from '@poolmaster/contract';
-import { sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
 import type {
   ContestEntryStandingDto,
   ContestLeaderboardResponse,
@@ -15,7 +14,7 @@ import { headToHeadUi } from './head-to-head';
 import { getLeaderboardUi, SCORING_FAMILY_UI } from './registry';
 import { strokePlayUi } from './stroke-play';
 
-const golf = sportLeagueDefinitionOf(Sport.GOLF, sportPlay(Sport.GOLF));
+const golf = sportPlay(Sport.GOLF);
 
 const cutGolfer: SportEventParticipantDto = {
   id: 'sep-1',

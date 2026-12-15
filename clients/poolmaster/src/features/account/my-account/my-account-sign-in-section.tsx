@@ -1,8 +1,8 @@
+import { zUserPasswordChangeRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { type z } from 'zod';
-import { UserPasswordChangeRequestSchema } from '@poolmaster/shared/dto';
 import { changeUserPassword } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -11,14 +11,14 @@ import { SELF_USER_ID } from '../user-routing';
 import { accountActionError } from './my-account-helpers';
 import { useSectionDialog } from './use-section-dialog';
 
-type PasswordFormValues = z.infer<typeof UserPasswordChangeRequestSchema>;
+type PasswordFormValues = z.infer<typeof zUserPasswordChangeRequest>;
 
 const EMPTY_PASSWORDS: PasswordFormValues = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
 
 /** My account › Sign-in: the password, with a Change action that opens its dialog. */
 export function MyAccountSignInSection() {
   const form = useForm<PasswordFormValues>({
-    resolver: zodResolver(UserPasswordChangeRequestSchema),
+    resolver: zodResolver(zUserPasswordChangeRequest),
     mode: 'onSubmit',
     defaultValues: EMPTY_PASSWORDS,
   });

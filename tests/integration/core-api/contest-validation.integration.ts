@@ -7,7 +7,7 @@ import {
   cleanupTestData,
 } from '../helpers';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { ContestListResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
 import {
   ContestType,
@@ -59,7 +59,7 @@ describe('Contest Validation Integration', () => {
 
     expect(createRes.statusCode).toBe(400);
     const body = createRes.json<unknown>();
-    expect(ErrorEnvelopeSchema.safeParse(body).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(body).success).toBe(true);
     expect(JSON.stringify(body)).toContain('picksPerTier');
 
     const listRes = await getApp().inject({

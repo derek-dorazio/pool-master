@@ -80,7 +80,7 @@ export type UserResponse = z.infer<typeof UserResponseSchema>;
 // who is allowed to send it is the route's business, not the schema's. `account.dto.ts` is
 // deleted with them.
 
-export const UserProfileUpdateRequestSchema = z.object({
+const UserProfileUpdateRequestSchema = z.object({
   email: EmailInputSchema.describe('Updated primary contact email address.'),
   firstName: z
     .string()
@@ -99,7 +99,7 @@ export const UserProfileUpdateRequestSchema = z.object({
 }).describe("Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6).");
 export type UserProfileUpdateRequest = z.infer<typeof UserProfileUpdateRequestSchema>;
 
-export const UserPreferencesUpdateRequestSchema = z.object({
+const UserPreferencesUpdateRequestSchema = z.object({
   timezone: z
     .string()
     .trim()
@@ -129,7 +129,7 @@ export const UserPreferencesUpdateRequestSchema = z.object({
 }).describe('Preferences update payload. Omitted fields are untouched; null clears a field.');
 export type UserPreferencesUpdateRequest = z.infer<typeof UserPreferencesUpdateRequestSchema>;
 
-export const UserPasswordChangeRequestSchema = z.object({
+const UserPasswordChangeRequestSchema = z.object({
   currentPassword: z
     .string()
     .min(1)
