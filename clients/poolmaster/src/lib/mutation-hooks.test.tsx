@@ -3,8 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { refreshAfterWrite, useInvalidatingMutation } from './mutation-hooks';
-import { QueryKeys } from './query-keys';
-import { listContestEntriesQueryKey, getContestQueryKey } from '@/lib/api';
+import { listContestEntriesQueryKey, getContestQueryKey, listSportLeaguesQueryKey } from '@/lib/api';
 
 function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -55,7 +54,7 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    const listKey = QueryKeys.rootAdmin.manageSport.sportLeagues('golf');
+    const listKey = listSportLeaguesQueryKey({ query: { sport: 'GOLF' } });
     let savedTours = ['Tour A'];
     let releaseFirstRead: () => void = () => undefined;
     const firstReadHeld = new Promise<void>((resolve) => {
@@ -82,7 +81,7 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
             savedTours = [...savedTours, 'Tour B'];
             return Promise.resolve();
           },
-          invalidates: [QueryKeys.rootAdmin.manageSport.leagues],
+          invalidates: [listSportLeaguesQueryKey()],
         }),
       { wrapper: createWrapper(queryClient) },
     );

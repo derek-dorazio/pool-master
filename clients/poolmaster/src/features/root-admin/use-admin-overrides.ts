@@ -13,7 +13,9 @@ import {
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { syncFindingReads } from './sync-finding-reads';
+import { sportLeagueOverviewReads } from './use-sport-league-overviews';
+import { upcomingStartReads } from './use-upcoming-starts';
 
 /** An action a root admin takes on an override, by the code the API names it with. */
 export type AdminOverrideAction = AdminOverrideConsequenceDto['action'];
@@ -46,9 +48,9 @@ export function useAdminOverrideAction(overrideId: string, action: AdminOverride
     },
     invalidates: (answer) => [
       getAdminOverrideQueryKey({ path: { overrideId } }),
-      QueryKeys.rootAdmin.syncFindings,
-      QueryKeys.rootAdmin.manageSport.overviews,
-      QueryKeys.rootAdmin.upcomingStarts,
+      ...syncFindingReads(),
+      ...sportLeagueOverviewReads(),
+      ...upcomingStartReads(),
       // The event's games show the value the action changed.
       readsOf(getEventBracketQueryKey, { path: { eventId: answer.sportEventId } }),
     ],

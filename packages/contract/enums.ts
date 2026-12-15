@@ -2004,7 +2004,7 @@ export const ProviderSyncFindingAction = {
   RERUN_RATINGS: 'RERUN_RATINGS',
   /**
    * Settle the finding's COMPLETED slot again (18.B, domain-model-concepts §4 *Not in the model*), for a result, a box score or the
-   * slot itself changed after it completed: the confirm lists the contests it reaches, and the
+   * slot itself changed after it completed: the confirm says how many contests it reaches (#3300), and the
    * Re-settle resolves the finding once every one is settled again.
    */
   RESETTLE: 'RESETTLE',
