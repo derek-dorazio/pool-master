@@ -71,7 +71,10 @@ export class ProviderIdentityMappingService {
       divisions: league.divisions.map((division) => ({ conferenceId: division.conferenceId, divisionId: division.id, providerCode: division.code })),
       seedGroups: league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, seedGroupId: group.id, providerValue: group.code })),
     });
-    // The values the provider can now be read with: a finding about one of them has its row.
+    // The values the provider can now be read with: a finding about one of them has its row. A
+    // SEED_GROUP_UNMAPPED finding names no competition (its subject is the league, provider and
+    // value), and every competition's group with that code has its own row now (#3386), so it
+    // resolves by value.
     const source = providerSourceIdOf(provider.code);
     const mapped: Record<IdentityMappedValueKind, readonly string[]> = {
       [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: league.slots.map((slot) => slot.key),
