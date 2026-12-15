@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { listLeagues } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
-import type { LeagueListCache } from './league-cache';
+import { listLeaguesOptions, listLeaguesQueryKey } from '@/lib/api';
+
+/** The viewer's leagues list: what joining, leaving, creating, renaming or deleting a league makes stale. */
+export function leagueListReads() {
+  return [listLeaguesQueryKey()];
+}
 
 /**
  * #202 (A8) — the leagues list, with the viewer's memberships alongside it.
@@ -15,15 +18,7 @@ import type { LeagueListCache } from './league-cache';
  */
 export function useLeaguesQuery({ enabled = true }: { enabled?: boolean } = {}) {
   const query = useQuery({
-    queryKey: QueryKeys.leagues.list,
-    queryFn: async (): Promise<LeagueListCache> => {
-      const response = await listLeagues();
-      return {
-        leagues: response.data.leagues,
-        memberships: response.data.memberships,
-        commissionerLeagueIds: response.data.commissionerLeagueIds,
-      };
-    },
+    ...listLeaguesOptions(),
     enabled,
     retry: false,
   });

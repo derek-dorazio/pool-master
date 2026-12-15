@@ -38,7 +38,7 @@ export function createIngestionHandlers(
   };
 
   async function listProviders(request: FastifyRequest, reply: FastifyReply) {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug('Listing providers');
     const providers = await ingestionService.listProviders();
     logger.info({ count: providers.length }, 'Listed providers');
@@ -65,7 +65,7 @@ export function createIngestionHandlers(
     request: FastifyRequest<{ Params: { syncRunId: string } }>,
     reply: FastifyReply,
   ) {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const { syncRunId } = request.params;
     logger.debug({ syncRunId }, 'Reading provider sync run');
     try {
@@ -89,7 +89,7 @@ export function createIngestionHandlers(
     reply: FastifyReply,
   ) {
     const { userId: rootAdminUserId, email: rootAdminEmail } = requireAuthUser(request);
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const { eventId } = request.params;
     logger.debug({ eventId, requestedKinds: request.body.kinds }, 'Running manual event sync');
 

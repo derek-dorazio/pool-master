@@ -15,9 +15,9 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList } from './invites-page-helpers';
 import { leagueInvitationReads } from './use-league-invitations-query';
+import { setupGuideReads } from '@/features/leagues/use-league-setup-guide';
 
 type InvitesPageInvitePeopleSectionProps = {
   isInactiveLeague: boolean;
@@ -47,7 +47,7 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
         showToast({ title: toast, tone: 'success' });
       }
     },
-    invalidates: [...leagueInvitationReads(leagueId), QueryKeys.leagueSetupGuide.byLeague(leagueId)],
+    invalidates: [...leagueInvitationReads(leagueId), ...setupGuideReads(leagueId)],
   });
 
   const inviteLinkMutation = useInvalidatingMutation({
@@ -55,7 +55,7 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
       const response = await generateInviteLink({ path: { id: leagueId }, body: {} });
       return response.data.invitation;
     },
-    invalidates: [...leagueInvitationReads(leagueId), QueryKeys.leagueSetupGuide.byLeague(leagueId)],
+    invalidates: [...leagueInvitationReads(leagueId), ...setupGuideReads(leagueId)],
   });
 
   async function handleSendInvite(event: SubmitEvent<HTMLFormElement>) {

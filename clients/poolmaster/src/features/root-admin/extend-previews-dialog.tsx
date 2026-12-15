@@ -5,6 +5,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from '@/features/plans/preview-extend-months';
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
 
 const TEST_ID = 'root-admin-customers-extend-previews';
 
@@ -31,7 +32,7 @@ export function ExtendPreviewsButton() {
       });
       setOpen(false);
     },
-    invalidates: [QueryKeys.rootAdmin.manageLeagues, QueryKeys.leagues.all],
+    invalidates: [QueryKeys.rootAdmin.manageLeagues, ...leagueListReads()],
   });
 
   const close = () => {

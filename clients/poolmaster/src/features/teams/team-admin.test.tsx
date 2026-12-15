@@ -21,12 +21,12 @@ import {
   listLeagueSquadsData,
   updateLeagueSquadData,
 } from '@/features/leagues/test/fixtures';
-import { QueryKeys } from '@/lib/query-keys';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { AdminEditTeamPage } from './admin-edit-team-page';
 import { InvitesPage } from './invites-page';
 import { ManageTeamPage } from './manage-team-page';
 import { ManageTeamsPage } from './manage-teams-page';
+import { getLeagueByCodeQueryKey } from '@/lib/api';
 
 const deleteLeagueSquadMock = vi.fn();
 const getCurrentUserMock = vi.fn();
@@ -355,7 +355,7 @@ describe('Commissioner tools › Manage team', () => {
 
     await screen.findByTestId('admin-teams-page');
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: QueryKeys.leagues.detail('BIGDAWGS') }),
+      expect.objectContaining({ queryKey: getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }) }),
     ));
   });
 

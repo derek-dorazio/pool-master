@@ -46,7 +46,7 @@ export function createInvitationHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.sendEmail.enter',
       data: {
@@ -97,7 +97,7 @@ export function createInvitationHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.list.enter',
       data: { leagueId: request.params.id, userId: request.authUser?.userId ?? null },
@@ -114,7 +114,7 @@ export function createInvitationHandlers(
     request: FastifyRequest<{ Params: { id: string; invitationId: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const userId = request.authUser?.userId as string;
     logger.debug({
       action: 'leagueInvitationRoute.resend.enter',
@@ -157,7 +157,7 @@ export function createInvitationHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.generateLink.enter',
       data: {
@@ -201,7 +201,7 @@ export function createInvitationHandlers(
     request: FastifyRequest<{ Params: { id: string; code: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.revoke.enter',
       data: { leagueId: request.params.id, inviteCodeLength: request.params.code.length },
@@ -236,7 +236,7 @@ export function createInvitationHandlers(
     request: FastifyRequest<{ Body: AcceptInvitationRequest }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.accept.enter',
       data: { userId: request.authUser?.userId ?? null, inviteCodeLength: request.body.inviteCode.length },
@@ -299,7 +299,7 @@ export function createInvitationHandlers(
     request: FastifyRequest<{ Params: { inviteCode: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.preview.enter',
       data: { inviteCodeLength: request.params.inviteCode.length },

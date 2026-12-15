@@ -38,6 +38,7 @@ import {
   readsOptionalSession,
   type RouteAccess,
 } from './route-access';
+import { REQUEST_LOGGING_CONTEXT } from './request-logging-context';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -179,7 +180,7 @@ async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtS
     actsAs(request, JobTrigger.ADMIN);
     return;
   }
-  (request.contextLogger ?? request.log).warn(
+  request.contextLogger.warn(
     { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
     'Rejected a root-admin route from a caller without the claim',
   );
@@ -277,4 +278,6 @@ function authGuardPlugin(fastify: FastifyInstance): void {
 export const authGuard = fp(authGuardPlugin, {
   name: 'auth-guard',
   fastify: '5.x',
+  // Its hooks log on the request's context logger, which has no fallback (#3313).
+  dependencies: [REQUEST_LOGGING_CONTEXT],
 });

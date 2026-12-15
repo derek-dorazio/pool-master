@@ -68,3 +68,11 @@ export function loggedEntries(method: LogMethodDouble): LogEntry[] {
 export function callsLogging<C extends readonly unknown[]>(method: { mock: { calls: readonly C[] } }, action: string): C[] {
   return method.mock.calls.filter(([first]) => fieldsOf(first)?.action === action);
 }
+
+/**
+ * A hand-made request's loggers: Fastify's own `log` and the context logger the app's request
+ * logging plugin sets on every request (#3313), the same fake for both.
+ */
+export function requestLoggers(logger: jest.Mocked<FastifyBaseLogger> = fakeLogger()): { log: jest.Mocked<FastifyBaseLogger>; contextLogger: jest.Mocked<FastifyBaseLogger> } {
+  return { log: logger, contextLogger: logger };
+}

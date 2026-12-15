@@ -648,6 +648,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // =========================================================================
   // Core plugins
   // =========================================================================
+  // First, so every hook after it (the guard's refusals, the query budget) and every handler and
+  // the error handler log on the request's context logger, which has no fallback (#3313).
+  app.register(requestLoggingContext);
   app.register(requestReadMemo);
   app.register(requestJobStart);
   app.register(requestQueryUsage);
@@ -669,7 +672,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
   app.register(etagPlugin, { now: now });
-  app.register(requestLoggingContext);
   app.setErrorHandler(globalErrorHandler);
 
   // =========================================================================

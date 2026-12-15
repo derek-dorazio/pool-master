@@ -22,8 +22,7 @@ import { getTeamIconOption } from './team-icon-catalog';
 import { buildContest, buildContestEntry, buildContestSportEvent } from '@/features/contests/test/contest-admin-fixtures';
 import { buildContestResult, buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYear, buildChampionshipCalendar, buildRecurringSportLeagues } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { getLeagueSquadQueryKey, type LeagueDto, type SquadDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { getLeagueByCodeQueryKey, getLeagueSquadQueryKey, type LeagueDto, type SquadDto } from '@/lib/api';
 import { MemberRouteGuard } from '@/routes/route-guards';
 import { MyTeamEditPage } from './my-team-edit-page';
 import { MyTeamPage } from './my-team-page';
@@ -1092,7 +1091,7 @@ describe('My team › Edit team', () => {
 
     await screen.findByTestId('my-team-page');
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: QueryKeys.leagues.detail('BIGDAWGS') }),
+      expect.objectContaining({ queryKey: getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }) }),
     ));
   });
 

@@ -100,6 +100,7 @@ describe('core-api logging foundation', () => {
         headers: {},
         routeOptions: { url: '/api/v1/leagues/:id' },
         log,
+        contextLogger: log,
       });
       const reply = asFastifyReply({
         status: jest.fn().mockReturnThis(),

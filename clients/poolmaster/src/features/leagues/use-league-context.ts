@@ -2,15 +2,15 @@ import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/share
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import {
-  getLeague,
-  getLeagueByCode,
+  getLeagueByCodeOptions,
+  getLeagueOptions,
   type LeagueContextResponse,
   type LeagueDto,
   type LeagueMembershipDto,
   type SquadMembershipDto,
 } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 import { useAuth } from '@/features/auth/auth-context';
-import { QueryKeys } from '@/lib/query-keys';
 import { rememberRecentLeagueCode } from './league-routing';
 import { seedLeagueContext } from './league-cache';
 
@@ -61,29 +61,24 @@ export interface LeagueViewer {
 }
 
 export interface UseLeagueContextResult {
-  query: UseQueryResult<LeagueContextResponse>;
+  query: UseQueryResult<LeagueContextResponse, unknown>;
   league: LeagueDto | undefined;
   viewer: LeagueViewer;
 }
 
 /**
- * Fetches a league together with the viewer's edges in it, and caches it at
- * `QueryKeys.leagues.detail(leagueCode)` — one entry per league, shared by every page.
+ * Fetches a league together with the viewer's edges in it, and caches it under the generated
+ * `getLeagueByCode` key — one entry per league, shared by every page.
  *
  * Eight pages had their own copy of this `useQuery`, byte-identical apart from a log action
  * name, each unwrapping `response.data.league` and throwing the viewer context away because
  * the league carried it. There is one copy now.
  */
 export function useLeagueContext(leagueCode: string): UseLeagueContextResult {
-  return useLeagueContextQuery({
-    queryKey: QueryKeys.leagues.detail(leagueCode),
-    enabled: Boolean(leagueCode),
-    fetch: async () => {
-      const response = await getLeagueByCode({ path: { leagueCode } });
-
-      return response.data;
-    },
-  });
+  return useLeagueContextFrom(useQuery({
+    ...readWhenKnown(getLeagueByCodeOptions, leagueCode ? { path: { leagueCode } } : null),
+    retry: false,
+  }));
 }
 
 /**
@@ -97,35 +92,19 @@ export function useLeagueContext(leagueCode: string): UseLeagueContextResult {
  * replace, and one the type change could not flag because it was written out by hand.
  */
 export function useLeagueContextById(leagueId: string | undefined): UseLeagueContextResult {
-  return useLeagueContextQuery({
-    queryKey: QueryKeys.leagues.contextById(leagueId),
-    enabled: Boolean(leagueId),
-    fetch: async () => {
-      const response = await getLeague({ path: { id: leagueId as string } });
-
-      return response.data;
-    },
-  });
+  return useLeagueContextFrom(useQuery({
+    ...readWhenKnown(getLeagueOptions, leagueId ? { path: { id: leagueId } } : null),
+    retry: false,
+  }));
 }
 
 /**
- * The shared body: fetch a `LeagueContextResponse`, derive the viewer from it, and keep the
- * two addresses of one league in step.
+ * The shared body: from a read of a `LeagueContextResponse`, derive the viewer and keep the two
+ * addresses of one league in step.
  */
-function useLeagueContextQuery(options: {
-  queryKey: readonly unknown[];
-  enabled: boolean;
-  fetch: () => Promise<LeagueContextResponse>;
-}): UseLeagueContextResult {
+function useLeagueContextFrom(query: UseQueryResult<LeagueContextResponse, unknown>): UseLeagueContextResult {
   const auth = useAuth();
   const queryClient = useQueryClient();
-
-  const query = useQuery({
-    queryKey: options.queryKey,
-    queryFn: options.fetch,
-    enabled: options.enabled,
-    retry: false,
-  });
 
   // One league, two addresses: whichever one this hook fetched, the other is seeded from the
   // same response. Without this a page that navigates from a contest into its league refetches
