@@ -343,6 +343,9 @@ export class StrokePlayResultService {
     const cancelUnfinished = cancelled
       && (games.some((game) => !isMatchDecided(game.status)) || await this.deps.fieldGames.hasUndecidedRounds(sportEventId));
     const statusMoved = games.length > 0 || feedFinal || cancelUnfinished;
+    // A round the feed called off that it now scores leaves CANCELLED, which its slot's lock reads.
+    const writtenRounds = new Set(games.map((game) => game.roundNumber));
+    const uncancelled = stored.some((result) => result.gameStatus === MatchStatus.CANCELLED && writtenRounds.has(result.roundNumber));
     if (games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished) {
       // The event's boards are rebuilt from the write, so the rebuild job commits with it or not at all (#1466).
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
@@ -383,7 +386,12 @@ export class StrokePlayResultService {
         after: comparableStanding(after),
       };
     });
-    return { diagnostics: mergeSyncWriteDiagnostics([summarizeSyncWriteRows(roundRows), summarizeSyncWriteRows(standingRows)]), wrote: statusMoved ? [EventWrite.MATCH_STATUS_MOVED] : [] };
+    return { diagnostics: mergeSyncWriteDiagnostics([summarizeSyncWriteRows(roundRows), summarizeSyncWriteRows(standingRows)]), wrote: [
+      ...(statusMoved ? [EventWrite.MATCH_STATUS_MOVED] : []),
+      // The call-off cancels the rounds still unfinished, and a score on a called-off round takes it
+      // back out: either moves what its slot's lock reads.
+      ...(cancelUnfinished || uncancelled ? [EventWrite.GAMES_CANCELLED] : []),
+    ] };
   }
 
   // ===========================================================================

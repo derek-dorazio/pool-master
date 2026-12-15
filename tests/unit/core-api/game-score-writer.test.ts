@@ -305,6 +305,16 @@ describe('writeGameScores', () => {
     expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 20 })]]);
     expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ externalId: 'g2', disposition: 'UPDATED' })]);
     expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'liveScore.game.refused' }), expect.any(String));
+    // Its Game is out of CANCELLED, which its slot's lock reads: the derivation works its locks out again.
+    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED] }]);
+  });
+
+  it('reports no cancelled Game for a final on a game that was never cancelled, so its derivation reads no locks', async () => {
+    const { deps } = writer(bracket());
+
+    const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
+
+    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED] }]);
   });
 
   it('links a game no match is linked to yet to the match its two teams play, in either order, and records its final or live score', async () => {

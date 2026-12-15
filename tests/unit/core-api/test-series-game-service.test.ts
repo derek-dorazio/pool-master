@@ -136,4 +136,21 @@ describe('TestSeriesGameService.write', () => {
     // A new Game that is final: the event's games changed and a game was decided (#3117).
     expect(derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAMES_CHANGED, EventWrite.GAME_DECIDED] }]);
   });
+
+  it('reports a Game set to CANCELLED, and one set back out of it, as a cancelled Game, which its slot\'s lock reads; a Game played reports none', async () => {
+    const cancelled = { ...gameTwo, status: MatchStatus.CANCELLED, completedAt: null };
+    const { write, derivations } = harness(seriesMatch());
+    await write(1, { ...cancelled, scheduledAt: GAME_ONE_AT.toISOString() });
+
+    const match = seriesMatch();
+    const [gameOne] = match.games;
+    const uncancelled = harness({ ...match, games: [{ ...gameOne, status: MatchStatus.CANCELLED }] });
+    await uncancelled.write(1, { ...gameTwo, scheduledAt: GAME_ONE_AT.toISOString() });
+    const played = harness(seriesMatch());
+    await played.write(1, { ...gameTwo, scheduledAt: GAME_ONE_AT.toISOString() });
+
+    expect(derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAMES_CANCELLED] }]);
+    expect(uncancelled.derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED] }]);
+    expect(played.derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAME_DECIDED] }]);
+  });
 });

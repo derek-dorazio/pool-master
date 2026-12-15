@@ -49,7 +49,8 @@ describe('EventDerivations.afterWrite', () => {
     [EventWrite.SLOT_WINDOW_SET, ['locks']],
     [EventWrite.EVENT_CREATED, ['locks']],
     [EventWrite.GAME_DECIDED, ['tiebreakers']],
-    [EventWrite.MATCH_STATUS_MOVED, ['locks']],
+    [EventWrite.MATCH_STATUS_MOVED, []],
+    [EventWrite.GAMES_CANCELLED, ['locks']],
     [EventWrite.LIFECYCLE_RESUMED, []],
   ])('a write that reports %s runs exactly %j before the statuses', async (wrote, before) => {
     const { service, steps } = derivations();
@@ -122,7 +123,7 @@ describe('EventDerivations.writeAndDerive', () => {
 
     expect(written).toEqual({ changed, games: 2 });
     expect(steps).toEqual([
-      'write', 'locks(["event-1","event-2"])', 'tiebreakers(["event-1"])',
+      'write', 'locks(["event-2"])', 'tiebreakers(["event-1"])',
       'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions(["event-1","event-2"], ["playoffs"])',
     ]);
     expect(units[0]).toBe('open');

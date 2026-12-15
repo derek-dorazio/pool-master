@@ -458,7 +458,7 @@ describe('StrokePlayResultService — provider sync', () => {
     .filter((round) => round.sportEventId === sportEventId)
     .map((round) => [round.roundNumber, store.fieldMatchStatusByRound.get(round.id) ?? null]);
 
-  it('cancels every round not yet decided when the feed calls the tournament off, a round never played included, keeps a round played, and reports its match statuses moved so the event\'s locks and statuses are worked out again (18.A)', async () => {
+  it('cancels every round not yet decided when the feed calls the tournament off, a round never played included, keeps a round played, and reports its match statuses moved and its rounds cancelled, so the event\'s statuses and its locks are worked out again (18.A)', async () => {
     const { store, service, event } = await syncSetup();
     await store.addRounds(event.id, fourRounds);
     await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2), { ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie');
@@ -467,7 +467,7 @@ describe('StrokePlayResultService — provider sync', () => {
     const cancelled = await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
-    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
   });
 
   it('records the feed\'s call-off as its final word on the tournament, once, so a slot with a round played completes on it (#2384)', async () => {
@@ -493,7 +493,7 @@ describe('StrokePlayResultService — provider sync', () => {
     const cancelled = await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([1, 2, 3, 4].map((roundNumber) => [roundNumber, MatchStatus.CANCELLED]));
-    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
   });
 
   it('cancels a round still being played when the feed\'s call to cancel comes on the same tick as its scores', async () => {
@@ -504,6 +504,18 @@ describe('StrokePlayResultService — provider sync', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, [{ ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
+  });
+
+  it('reports a called-off round the feed scores again as a cancelled Game, which its slot\'s lock reads, and a round scored in play as a status move alone', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    const played = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2)], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [{ ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie', { cancelled: true });
+
+    const rescored = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, -3)], 'balldontlie');
+
+    expect(played.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    expect(rescored.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
   });
 
   it('writes nothing and queues no job on a later tick that repeats the feed\'s call to cancel', async () => {

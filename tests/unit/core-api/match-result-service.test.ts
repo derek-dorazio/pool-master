@@ -839,7 +839,7 @@ describe('MatchResultService period scores', () => {
     expect(settlement.queued).toHaveBeenCalledTimes(1);
   });
 
-  it('derives the event with what each write changed: a result and a cancellation move a match status and decide a game, a quarter after the result decides it again, a quarter before it derives nothing (#3117)', async () => {
+  it('derives the event with what each write changed: a result and a cancellation move a match status and decide a game, the cancellation also cancels a Game, which locks read, a quarter after the result decides it again, a quarter before it derives nothing (#3117)', async () => {
     const { store, event } = await week();
     const derivations = recordingDerivations();
     const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: testDomainEvents(), now: () => AS_OF, derivations });
@@ -853,7 +853,7 @@ describe('MatchResultService period scores', () => {
     expect(await derivedBy(() => service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 })))
       .toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED]]);
     expect(await derivedBy(() => service.recordPeriodScore(event.id, { roundNumber: 1, matchNumber: 1 }, 3, { homeScore: 17, awayScore: 3 }))).toEqual([[EventWrite.GAME_DECIDED]]);
-    expect(await derivedBy(() => service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 }))).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED]]);
+    expect(await derivedBy(() => service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 }))).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED]]);
   });
 
   it('refuses (422 MATCH_PERIOD_SCORE_INVALID) a score below an earlier quarter\'s or above a later quarter\'s or the final score', async () => {

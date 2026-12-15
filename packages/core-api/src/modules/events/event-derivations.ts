@@ -47,6 +47,8 @@ export const EventWrite = {
   GAME_DECIDED: 'GAME_DECIDED',
   /** A Match's or Game's status moved. */
   MATCH_STATUS_MOVED: 'MATCH_STATUS_MOVED',
+  /** A Game moved to CANCELLED, or out of it (a result the feed sends after cancelling it). */
+  GAMES_CANCELLED: 'GAMES_CANCELLED',
   /** The event's own status may lag its slots: its automatic lifecycle was switched on, or it was released from draft. */
   LIFECYCLE_RESUMED: 'LIFECYCLE_RESUMED',
 } as const;
@@ -67,7 +69,10 @@ const STEPS_FOR = {
   SLOT_WINDOW_SET: ['locks'],
   EVENT_CREATED: ['locks'],
   GAME_DECIDED: ['tiebreakers'],
-  MATCH_STATUS_MOVED: ['locks'],
+  // The lock rule reads one status fact: whether a Game is CANCELLED (`LockTimeService`,
+  // `takesLock`). A move between any other statuses moves no lock, so it runs the statuses alone.
+  MATCH_STATUS_MOVED: [],
+  GAMES_CANCELLED: ['locks'],
   LIFECYCLE_RESUMED: [],
 } as const satisfies Record<EventWrite, readonly ScheduleStep[]>;
 

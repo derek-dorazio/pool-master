@@ -205,8 +205,20 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
 /** Whether a loaded game sends its winner on to a later match. */
 const linksOn = (match: SportEventRoundMatch): boolean => match.advancesToMatchId !== null;
 
-/** Every result or cancellation `write` makes moves its match's status and decides its game (`decided`). */
-const RESULT_WRITE = [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED];
+/**
+ * What a result or a cancellation wrote: every one moves its match's status and decides its game
+ * (`decided`); one that cancels the match, or writes a result on a cancelled one, also moves a Game
+ * into or out of CANCELLED, which its slot's lock reads.
+ */
+function resultWrote(from: MatchStatus, to: MatchStatus): EventWrite[] {
+  const cancelMoved = (from === MatchStatus.CANCELLED) !== (to === MatchStatus.CANCELLED);
+  return [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : [])];
+}
+
+/** The status the write left the match in, from the bracket it answers; its status before when the bracket leaves it out. */
+function statusAt(bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): MatchStatus {
+  return bracket.find((each) => each.id === match.id)?.status ?? match.status;
+}
 
 /**
  * Every team's standing in a week of games that forms no bracket, one row per team: no place, since
@@ -299,7 +311,7 @@ export class MatchResultService {
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
     const after = await this.writeResult(sportEvent, bracket, match, place, input);
-    await this.deps.derivations.afterWrite([sportEventId], RESULT_WRITE);
+    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, statusAt(after, match)));
     return after;
   }
 
@@ -436,7 +448,7 @@ export class MatchResultService {
     const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
     const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
-    await this.deps.derivations.afterWrite([sportEventId], RESULT_WRITE);
+    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, result.status));
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
     return after;
   }

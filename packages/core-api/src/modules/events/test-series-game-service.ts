@@ -100,6 +100,8 @@ export class TestSeriesGameService {
     await this.deps.derivations.afterWrite([sportEventId], [
       ...(created.length > 0 ? [EventWrite.GAMES_CHANGED] : []),
       ...(decides ? [EventWrite.GAME_DECIDED] : []),
+      // A Game set to CANCELLED, or out of it, moves what its slot's lock reads.
+      ...((stored?.status === MatchStatus.CANCELLED) !== (body.status === MatchStatus.CANCELLED) ? [EventWrite.GAMES_CANCELLED] : []),
     ]);
     return { sportEventRoundMatchGameId: gameId, created: stored === undefined };
   }

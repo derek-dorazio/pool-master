@@ -245,6 +245,8 @@ export async function writeGameScores(
 
   const rows: SyncWriteDetailRow[] = [];
   let resultsRecorded = false;
+  // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final or live status on a cancelled game.
+  let cancelMoved = false;
   for (const final of finals) {
     const { externalId } = final;
     const match = rewritten.get(final.match.id) ?? final.match;
@@ -270,6 +272,7 @@ export async function writeGameScores(
       });
       for (const each of bracket) rewritten.set(each.id, each);
       resultsRecorded = true;
+      if (match.status === MatchStatus.CANCELLED) cancelMoved = true;
       rows.push({ ...row, disposition: 'UPDATED' });
     } catch (error) {
       if (!(error instanceof SportEventError)) throw error;
@@ -298,6 +301,7 @@ export async function writeGameScores(
     if (status === null && !gameScored) continue;
     const statusChanges = status !== null && status !== match.status;
     if (statusChanges) live.push({ id: match.id, status });
+    if (statusChanges && match.status === MatchStatus.CANCELLED) cancelMoved = true;
     // The live score is the Game's, written with the sync's Games above.
     rows.push({
       id: match.id, entityType: 'SportEventRoundMatch', providerId: deps.providerId, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
@@ -329,6 +333,7 @@ export async function writeGameScores(
           ...(resultsRecorded || live.length > 0 ? [EventWrite.MATCH_STATUS_MOVED] : []),
           ...(resultsRecorded || periods.decided.length > 0 ? [EventWrite.GAME_DECIDED] : []),
           ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
+          ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : []),
         ])],
       },
     ],

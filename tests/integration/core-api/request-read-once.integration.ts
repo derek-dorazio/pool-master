@@ -69,9 +69,9 @@ const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
  * What saving a game's result sends on an event under way (#1460): the game and its standings, the
  * contests on the event a result may start, and in one insert written with the game the job that
  * settles its squares contests and the one that rebuilds the event's leaderboards (#1463, #1466);
- * then the event's one derivation (#3111), in the same unit of work: its locks and its slots'
- * tiebreaker games (#3117), each reading the event's bracket once, then its slot status, its own
- * status and its competitions. No contest is settled and no board is rebuilt, so the count is the
+ * then the event's one derivation (#3111), in the same unit of work: its slots' tiebreaker games
+ * (#3117), reading the event's bracket once, then its slot status, its own status and its
+ * competitions. A result cancels no Game, so no lock is read (only a Game cancelled moves one). No contest is settled and no board is rebuilt, so the count is the
  * same however many contests the game holds.
  */
 const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
@@ -81,8 +81,6 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // slot's follow-ups and the event's.
   ['INSERT background_jobs', 4],
   ['INSERT sport_event_participant_standings', 1],
-  // The derivation's locks step: the lock profile the event's locks are timed by (#3074).
-  ['SELECT platform_lock_profiles', 1],
   // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
   ['SELECT sport_event_participant_standings', 1],
   // The tiebreaker step's read of the bracket names each side's entrant.
@@ -91,22 +89,22 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_provider_mappings', 2],
   // The match is read with its sides, Games, side results and their periods (#2046); the writer
   // reads the sides and side results it writes once more, and the outcome its sides again; the
-  // locks and tiebreaker steps read the event's Games and Matches once each.
+  // tiebreaker step reads the event's Games and Matches once.
   ['SELECT sport_event_round_match_game_side_result_period_scores', 1],
   ['SELECT sport_event_round_match_game_side_results', 2],
-  ['SELECT sport_event_round_match_games', 3],
+  ['SELECT sport_event_round_match_games', 2],
   ['SELECT sport_event_round_match_sides', 4],
-  // The result's own read, the locks and tiebreaker steps' reads, and the derivation's read of the
-  // event's slots with their Matches' statuses.
-  ['SELECT sport_event_round_matches', 4],
+  // The result's own read, the tiebreaker step's read, and the derivation's read of the event's
+  // slots with their Matches' statuses.
+  ['SELECT sport_event_round_matches', 3],
   // The result's own round read, the event read counting its Round rows (#2008), and the
   // derivation's event, tiebreaker and slot reads.
   ['SELECT sport_event_rounds', 5],
   // The slot definitions the event plays, read with it (#2010), the slot the game's round is
-  // played in, read with the games (#2006), and the derivation's event, locks, tiebreaker and slot reads.
-  ['SELECT sport_event_slots', 6],
-  // The result's event read, the derivation's, and the tiebreaker step's (#3117).
-  ['SELECT sport_events', 3],
+  // played in, read with the games (#2006), and the derivation's event, tiebreaker and slot reads.
+  ['SELECT sport_event_slots', 5],
+  // The result's event read, and the derivation's (#3117).
+  ['SELECT sport_events', 2],
   // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
   // definition, the definition's competition and that competition's phase are read once each
   // (#2153: the competition is one more nested read). The games' round slot and its definition
@@ -116,13 +114,13 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_phases', 2],
   // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
   ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
-  ['SELECT sport_league_season_competition_slots', 6],
+  ['SELECT sport_league_season_competition_slots', 5],
   // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
   // Season and league, one statement per level without relation joins. Constant, and kept (#2089):
   // a copy on the event would undo #2042, and a process-wide copy of the sports would be a second
   // source. The derivation's steps read the Season and league again.
   ['SELECT sport_league_seasons', 3],
-  ['SELECT sport_leagues', 4],
+  ['SELECT sport_leagues', 3],
   ['SELECT sports', 2],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
   ['UPDATE sport_event_round_match_game_side_results', 2],
