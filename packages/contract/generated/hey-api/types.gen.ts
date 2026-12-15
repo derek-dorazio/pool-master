@@ -42919,7 +42919,7 @@ export type ActivityJobDto = {
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
-    kind: 'SYNC' | 'EMAIL' | 'SETTLEMENT' | 'RELEASE' | 'OTHER';
+    kind: 'SYNC' | 'EMAIL' | 'SETTLEMENT' | 'RELEASE' | 'LEADERBOARD' | 'STATUS' | 'CHAMPIONSHIP' | 'PLAYERS' | 'DRAW' | 'PICKS';
     /**
      * QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
      */
@@ -43045,12 +43045,20 @@ export type ActivityListQuery = {
      * Latest queue time to include. Defaults to now.
      */
     to?: string;
+    /**
+     * Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job.
+     */
+    view?: 'ATTENTION' | 'ALL';
 };
 
 /**
  * The jobs queued inside the window that match the filters, newest first.
  */
 export type ActivityListResponse = {
+    /**
+     * The view this read answered: the one asked for, or ATTENTION when none was. The grid shows it as its current view.
+     */
+    view: 'ATTENTION' | 'ALL';
     jobs: Array<{
         id: string;
         /**
@@ -43060,7 +43068,7 @@ export type ActivityListResponse = {
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
-        kind: 'SYNC' | 'EMAIL' | 'SETTLEMENT' | 'RELEASE' | 'OTHER';
+        kind: 'SYNC' | 'EMAIL' | 'SETTLEMENT' | 'RELEASE' | 'LEADERBOARD' | 'STATUS' | 'CHAMPIONSHIP' | 'PLAYERS' | 'DRAW' | 'PICKS';
         /**
          * QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
          */
@@ -43186,7 +43194,7 @@ export type ActivityJobResponse = {
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
-        kind: 'SYNC' | 'EMAIL' | 'SETTLEMENT' | 'RELEASE' | 'OTHER';
+        kind: 'SYNC' | 'EMAIL' | 'SETTLEMENT' | 'RELEASE' | 'LEADERBOARD' | 'STATUS' | 'CHAMPIONSHIP' | 'PLAYERS' | 'DRAW' | 'PICKS';
         /**
          * QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
          */
@@ -55236,6 +55244,10 @@ export type ListActivityData = {
          * Latest queue time to include. Defaults to now.
          */
         to?: string;
+        /**
+         * Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job.
+         */
+        view?: 'ATTENTION' | 'ALL';
     };
     url: '/api/v1/activity/';
 };

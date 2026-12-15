@@ -99192,7 +99192,12 @@
               "EMAIL",
               "SETTLEMENT",
               "RELEASE",
-              "OTHER"
+              "LEADERBOARD",
+              "STATUS",
+              "CHAMPIONSHIP",
+              "PLAYERS",
+              "DRAW",
+              "PICKS"
             ],
             "description": "What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER."
           },
@@ -99468,6 +99473,14 @@
             "description": "Latest queue time to include. Defaults to now.",
             "type": "string",
             "format": "date-time"
+          },
+          "view": {
+            "description": "Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job.",
+            "type": "string",
+            "enum": [
+              "ATTENTION",
+              "ALL"
+            ]
           }
         },
         "additionalProperties": false,
@@ -99476,6 +99489,14 @@
       "ActivityListResponse": {
         "type": "object",
         "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "ATTENTION",
+              "ALL"
+            ],
+            "description": "The view this read answered: the one asked for, or ATTENTION when none was. The grid shows it as its current view."
+          },
           "jobs": {
             "type": "array",
             "items": {
@@ -99553,7 +99574,12 @@
                     "EMAIL",
                     "SETTLEMENT",
                     "RELEASE",
-                    "OTHER"
+                    "LEADERBOARD",
+                    "STATUS",
+                    "CHAMPIONSHIP",
+                    "PLAYERS",
+                    "DRAW",
+                    "PICKS"
                   ],
                   "description": "What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER."
                 },
@@ -99811,6 +99837,7 @@
           }
         },
         "required": [
+          "view",
           "jobs"
         ],
         "additionalProperties": false,
@@ -99894,7 +99921,12 @@
                   "EMAIL",
                   "SETTLEMENT",
                   "RELEASE",
-                  "OTHER"
+                  "LEADERBOARD",
+                  "STATUS",
+                  "CHAMPIONSHIP",
+                  "PLAYERS",
+                  "DRAW",
+                  "PICKS"
                 ],
                 "description": "What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER."
               },
@@ -127062,7 +127094,7 @@
         "tags": [
           "Activity"
         ],
-        "description": "Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. By default (`view` ATTENTION) it answers only what a root admin acts on: any FAILED job, every sync, and every job a person started; `view=ALL` answers every job. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -127102,6 +127134,19 @@
             "name": "to",
             "required": false,
             "description": "Latest queue time to include. Defaults to now."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ATTENTION",
+                "ALL"
+              ]
+            },
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "description": "Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job."
           }
         ],
         "x-roles": [

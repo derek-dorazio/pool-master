@@ -1751,7 +1751,7 @@ describe('Contract verification (root admin)', () => {
       });
 
       const readActivity = async () => {
-        const res = await app.inject({ method: 'GET', url: `/api/v1/activity?sportLeagueId=${synced.id}`, headers: rootAdmin.headers });
+        const res = await app.inject({ method: 'GET', url: `/api/v1/activity?sportLeagueId=${synced.id}&view=ALL`, headers: rootAdmin.headers });
         expect(res.statusCode).toBe(200);
         return ActivityListResponseSchema.parse(res.json()).jobs;
       };

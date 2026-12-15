@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery, type QueryKey } from '@tanstack/react-query';
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useState } from 'react';
-import { BackgroundJobStatus } from '@poolmaster/shared/domain';
-import { listActivityOptions, listActivityQueryKey, type ActivityJobDto, type ListActivityResponse } from '@/lib/api';
+import { BackgroundJobStatus, type ActivityView } from '@poolmaster/shared/domain';
+import { listActivityOptions, listActivityQueryKey, type ActivityJobDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 import { activityWindow, type ActivityWindow } from './activity-window';
 
@@ -29,6 +29,8 @@ export function useActivity(scope: ActivityScope, { poll = true }: { poll?: bool
     const next = activityWindow(filters);
     setReadWindow((current) => (current?.from === next.from && current.to === next.to ? current : next));
   }, []);
+  // Unset until the admin picks one: the API answers its default view, and says which it was.
+  const [view, setView] = useState<ActivityView | null>(null);
 
   const query = useQuery({
     ...listActivityOptions({
@@ -36,18 +38,18 @@ export function useActivity(scope: ActivityScope, { poll = true }: { poll?: bool
         ...scope,
         from: readWindow?.from,
         ...(readWindow?.to ? { to: readWindow.to } : {}),
+        ...(view === null ? {} : { view }),
       },
     }),
     // Every query value is optional, so the read waits by `enabled` until the grid reports its window.
     enabled: readWindow !== null,
-    select: (answer: ListActivityResponse) => answer.jobs,
     placeholderData: keepPreviousData,
     // A page holding the read for a tab that is not open stops re-reading until it is again.
     refetchInterval: poll ? REFRESH_MS : false,
     retry: false,
   });
 
-  return { scope, query, onFiltersChange };
+  return { scope, query, onFiltersChange, setView };
 }
 
 export type ActivityState = ReturnType<typeof useActivity>;

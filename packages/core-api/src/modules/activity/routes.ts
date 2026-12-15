@@ -12,6 +12,7 @@ import '@poolmaster/shared/dto/activity.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { toActivityJobDto } from '../../mappers';
+import { ActivityView } from '@poolmaster/shared/domain';
 import type { ActivityService } from './activity-service';
 import { AccessRole } from '../../plugins/route-access';
 
@@ -33,6 +34,7 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
       tags: ['Activity'],
       summary: 'List background jobs for the Activity grid',
       description: 'Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. '
+        + 'By default (`view` ATTENTION) it answers only what a root admin acts on: any FAILED job, every sync, and every job a person started; `view=ALL` answers every job. '
         + 'Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. '
         + 'A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league\'s activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun.',
       operationId: 'listActivity',
@@ -40,14 +42,15 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
       response: { 200: schemaRef('ActivityListResponse'), 400: envelope, 401: envelope, 403: envelope, 429: envelope },
     },
     handler: async (request: FastifyRequest<{ Querystring: ActivityListQuery }>): Promise<ActivityListResponse> => {
-      const { sportLeagueId, sportEventId, from, to } = request.query;
-      const jobs = await opts.activity.list({
+      const { sportLeagueId, sportEventId, from, to, view = ActivityView.ATTENTION } = request.query;
+      const filters = {
         sportLeagueId,
         sportEventId,
         from: from === undefined ? undefined : new Date(from),
         to: to === undefined ? undefined : new Date(to),
-      });
-      return { jobs: jobs.map(toActivityJobDto) };
+      };
+      const jobs = view === ActivityView.ALL ? await opts.activity.list(filters) : await opts.activity.listAttention(filters);
+      return { view, jobs: jobs.map(toActivityJobDto) };
     },
   });
 

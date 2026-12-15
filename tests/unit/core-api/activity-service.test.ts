@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
+import { ACTIVITY_ATTENTION, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, backgroundJobTypesOfKind, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import type { BackgroundJobRequeue } from '@poolmaster/shared/db';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
@@ -17,6 +17,7 @@ function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEven
 
 function build(jobs: BackgroundJob[] = [], requeue: BackgroundJobRequeue = { outcome: 'NOT_FOUND' }) {
   const findActivity = jest.fn().mockResolvedValue(jobs);
+  const findAttentionActivity = jest.fn().mockResolvedValue(jobs);
   const requeueFailed = jest.fn().mockResolvedValue(requeue);
   const findByBackgroundJobIds = jest.fn().mockResolvedValue([
     { id: 'run-2', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'COMPLETED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
@@ -29,17 +30,40 @@ function build(jobs: BackgroundJob[] = [], requeue: BackgroundJobRequeue = { out
     [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],
   ));
   const service = new ActivityService({
-    jobs: { findActivity },
+    jobs: { findActivity, findAttentionActivity },
     retries: { requeueFailed },
     syncRuns: { findByBackgroundJobIds },
     sportEvents: { findLinks: findEvents },
     sportLeagues: { findByIds: findLeagues },
     now: () => NOW,
   });
-  return { service, findActivity, findByBackgroundJobIds, findEvents, findLeagues, requeueFailed };
+  return { service, findActivity, findAttentionActivity, findByBackgroundJobIds, findEvents, findLeagues, requeueFailed };
 }
 
 describe('ActivityService', () => {
+  it('reads what a root admin acts on through the attention read, with the one rule (failed, syncs, started by a person) and the same window', async () => {
+    const { service, findActivity, findAttentionActivity } = build([job('job-1')]);
+
+    const listed = await service.listAttention({ sportLeagueId: 'league-1' });
+
+    expect(findActivity).not.toHaveBeenCalled();
+    expect(findAttentionActivity).toHaveBeenCalledWith(
+      { sportLeagueId: 'league-1', sportEventId: undefined, createdFrom: new Date(NOW.getTime() - 30 * 24 * HOUR), createdTo: NOW },
+      ACTIVITY_ATTENTION,
+    );
+    expect(ACTIVITY_ATTENTION.statuses).toEqual([BackgroundJobStatus.FAILED]);
+    expect(ACTIVITY_ATTENTION.types).toEqual(backgroundJobTypesOfKind(BackgroundJobKind.SYNC));
+    expect(ACTIVITY_ATTENTION.triggers).toEqual([JobTrigger.ADMIN, JobTrigger.COMMISSIONER]);
+    expect(listed.map((row) => row.job.id)).toEqual(['job-1']);
+  });
+
+  it('refuses an attention read whose from is after its to with ACTIVITY_WINDOW_INVALID, reading nothing', async () => {
+    const { service, findAttentionActivity } = build();
+
+    await expect(service.listAttention({ from: NOW, to: new Date(NOW.getTime() - HOUR) })).rejects.toMatchObject({ code: 'ACTIVITY_WINDOW_INVALID' });
+    expect(findAttentionActivity).not.toHaveBeenCalled();
+  });
+
   it('reads the last 24 hours when no league or event narrows the read', async () => {
     const { service, findActivity } = build();
 
