@@ -106,7 +106,7 @@ export class SlotStatusService {
         changedAt,
       });
       // poolmaster-allow-query-in-loop: one event's slots, each a guarded write of its own
-      const moved = await this.deps.slots.moveStatus(slot.seasonSlotId, move, followUps.jobs);
+      const moved = await this.deps.slots.moveStatus(slot.seasonSlotId, { ...move, movedAt: changedAt }, followUps.jobs);
       if (!moved) {
         this.deps.logger?.info({ sportEventId, seasonSlotId: slot.seasonSlotId, from: slot.status, to }, 'Skipped a slot status change because the slot had already moved on');
         continue;
@@ -164,7 +164,7 @@ export class SlotStatusService {
       },
       ...(startsNow ? [{ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId }] } as const] : []),
     ]);
-    const moved = await this.deps.slots.moveStatus(seasonSlotId, { ...move, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
+    const moved = await this.deps.slots.moveStatus(seasonSlotId, { ...move, movedAt: setBy.at, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
     if (!moved) {
       throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
@@ -192,7 +192,7 @@ export class SlotStatusService {
     const slot = await this.deps.slots.findUnplayedCandidate(seasonSlotId);
     if (slot === null) return false;
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_FOUND_UNPLAYED, ...slot });
-    const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, followUps.jobs);
+    const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, followUps.jobs, this.deps.now());
     if (!moved) return false;
     followUps.queued();
     this.deps.logger?.info({ action: 'events.slotStatus.cancelledUnplayed', data: slot }, 'Cancelled a Season slot whose feed lists no game in it');

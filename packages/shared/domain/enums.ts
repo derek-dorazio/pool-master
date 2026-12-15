@@ -1852,6 +1852,28 @@ export const ProviderSyncFindingKind = {
    */
   GAME_NOT_STARTED_AT_KICKOFF: 'GAME_NOT_STARTED_AT_KICKOFF',
   /**
+   * A covered Season slot whose Matches give it a final status (`isSlotPlayedNotSettled`: its
+   * family's completion rule holds, or the feed cancelled every Match) and which is still not
+   * COMPLETED or CANCELLED a typical game length after its play ended (#3301,
+   * `slotSettleDueSince`): nothing settled it, so its contests wait. Play's end is the feed's final
+   * mark or, without one, the last kickoff plus one typical length, an estimate, so the wait after
+   * the last kickoff can be up to two typical lengths. WARNING, raised by the provider
+   * findings check only. Subject: league, the event playing the slot, Provider and the Season slot.
+   * Its fix is the slot's own Complete move (COMPLETE_SLOT, setEventSlotStatus). It resolves in the
+   * transaction that moves the slot to COMPLETED or CANCELLED, and on the next check once nothing
+   * holds it.
+   */
+  SLOT_NOT_SETTLED: 'SLOT_NOT_SETTLED',
+  /**
+   * A switched-on league whose current Season ends within the platform's next-Season lead
+   * (`IngestionScheduleConfig.nextSeasonLeadDays`) and that has no Season after it (#3303,
+   * `isNextSeasonNeeded`), so its yearly "add the next Season" shows on Findings before the year
+   * runs out. WARNING, raised by the provider findings check for every league alike, fed or pushed.
+   * Subject: league and Provider. It resolves in the transaction that adds the league's next Season,
+   * and on the next check once nothing holds it.
+   */
+  NEXT_SEASON_MISSING: 'NEXT_SEASON_MISSING',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares

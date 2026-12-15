@@ -821,6 +821,8 @@ enum PrismaProviderSyncFindingKind {
   GAME_KICKOFF_MISSING
   SLOT_GAMES_NOT_PLACED_AT_START
   GAME_NOT_STARTED_AT_KICKOFF
+  SLOT_NOT_SETTLED
+  NEXT_SEASON_MISSING
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

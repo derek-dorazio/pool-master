@@ -127,13 +127,13 @@ describe('SeasonAdminService.propose', () => {
 });
 
 describe('SeasonAdminService.create', () => {
-  it('writes the entered Season at the selected mapping with its events sync in the same write, wakes the sync only after it, and logs the admin who added it', async () => {
+  it('writes the entered Season at the selected mapping, at the clock\'s time, with its events sync in the same write, wakes the sync only after it, and logs the admin who added it', async () => {
     const { service, writes, domainEvents, queued, job, logger, repo } = build();
 
     const id = await service.create(LEAGUE_ID, NEXT, 'admin-1');
 
     expect(domainEvents.collect).toHaveBeenCalledWith({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: id });
-    expect(writes).toEqual([{ input: { id, sportLeagueId: LEAGUE_ID, sportLeagueProviderMappingId: MAPPING_ID, ...NEXT }, jobs: [job] }]);
+    expect(writes).toEqual([{ input: { id, sportLeagueId: LEAGUE_ID, sportLeagueProviderMappingId: MAPPING_ID, ...NEXT, createdAt: new Date('2026-12-05T12:00:00Z') }, jobs: [job] }]);
     expect(queued.mock.invocationCallOrder[0]).toBeGreaterThan(repo.createNextSeason.mock.invocationCallOrder[0]);
     expect(logger.info).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'sportLeagues.season.created', sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: id, userId: 'admin-1', championshipYear: 2030, providerSeasonId: '2030' }),

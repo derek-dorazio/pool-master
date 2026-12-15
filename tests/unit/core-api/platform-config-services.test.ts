@@ -370,7 +370,8 @@ describe('platform config services on the settings registry', () => {
     expect(config.ROSTER).toEqual({ intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) });
     expect(config.BOX_SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) });
     expect(config.seasonLeadDays).toBe(14);
-    expect(Object.keys(config).sort()).toEqual(['BOX_SCORES', 'EVENTS', 'FIELD', 'ROSTER', 'SCORES', 'seasonLeadDays']);
+    expect(config.nextSeasonLeadDays).toBe(60);
+    expect(Object.keys(config).sort()).toEqual(['BOX_SCORES', 'EVENTS', 'FIELD', 'ROSTER', 'SCORES', 'nextSeasonLeadDays', 'seasonLeadDays']);
   });
 
   it('a partial update changes only the policies, Season states and properties it names', async () => {
@@ -390,6 +391,7 @@ describe('platform config services on the settings registry', () => {
       ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
       BOX_SCORES: { enabled: false, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
       seasonLeadDays: 14,
+      nextSeasonLeadDays: 60,
     });
   });
 
@@ -402,6 +404,17 @@ describe('platform config services on the settings registry', () => {
 
     expect(updated.seasonLeadDays).toBe(21);
     expect(updated.SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 45 }, { intervalSeconds: 300 }) });
+  });
+
+  it('a partial update naming only the next-Season lead changes that one platform lead and leaves the Season lead and every sync as saved', async () => {
+    const { settings } = await loaded();
+    const service = new IngestionConfigService(settings, fakeLogger());
+    await service.updateConfig({ seasonLeadDays: 21 }, 'admin-1');
+
+    const updated = await service.updateConfig({ nextSeasonLeadDays: 90 }, 'admin-1');
+
+    expect([updated.nextSeasonLeadDays, updated.seasonLeadDays]).toEqual([90, 21]);
+    expect(updated.SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 300 }, { intervalSeconds: 300 }) });
   });
 
   it('refuses a partial update that empties a Season state\'s interval, keeping the saved schedule, so no sync is set to run every minute', async () => {
@@ -450,6 +463,7 @@ describe('platform config services on the settings registry', () => {
       ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
       BOX_SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
       seasonLeadDays: 14,
+      nextSeasonLeadDays: 60,
     });
     expect(repository.history).toHaveLength(0);
   });

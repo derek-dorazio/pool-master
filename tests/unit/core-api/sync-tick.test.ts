@@ -39,6 +39,7 @@ const SCHEDULE = {
   ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
   BOX_SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
   seasonLeadDays: 0,
+  nextSeasonLeadDays: 60,
 };
 
 function league(overrides: Partial<SportLeague> = {}): SportLeague {
@@ -92,6 +93,7 @@ function tickOf(options: {
     findOverdueGames: jest.fn(async () => []),
     findCoveredSlotsWithoutGames: jest.fn(async () => []),
     findCoveredSlotsWithoutStart: jest.fn(async () => []),
+    findCoveredSlotsAwaitingSettle: jest.fn(async () => []),
     findUndatedCoveredGames: jest.fn(async () => []),
     findGamesPastKickoff: jest.fn(async () => []),
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
