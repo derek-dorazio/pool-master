@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from 'react-hook-form';
-import { updateSettingsGroup, type SettingsGroup, type UpdateSettingsGroupData } from '@/lib/api';
+import { getSettingsGroupQueryKey, updateSettingsGroup, type GetSettingsGroupResponse, type SettingsGroup, type UpdateSettingsGroupData } from '@/lib/api';
 import { ApiUnexpectedAnswerError, errorIssuePaths, hasErrorCode } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { settingsReads } from './use-settings-groups';
 
 /**
  * A save's body for one group. TypeScript cannot tie a generic group's key to its value across
@@ -71,19 +71,16 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
     onError: (error) => {
       for (const { name, message } of placedRefusals(error)) form.setError(name, { type: 'server', message });
     },
-    invalidates: [QueryKeys.rootAdmin.settings],
+    invalidates: settingsReads(),
   });
 
   // A 409 refetches nothing (invalidation runs on success only), so `group` is still the version
-  // that conflicted. The screen read it either alone or in the list of every group: read again
-  // whichever it holds, and only that, and start the draft from it.
+  // that conflicted: read the group again and start the draft from it.
   async function loadLatest() {
-    const groupKey = QueryKeys.rootAdmin.settingsGroup(key);
-    const readsGroupAlone = queryClient.getQueryState(groupKey) !== undefined;
-    await queryClient.refetchQueries({ queryKey: readsGroupAlone ? groupKey : QueryKeys.rootAdmin.settings, exact: true });
-    const latest = readsGroupAlone
-      ? queryClient.getQueryData<G>(groupKey)
-      : queryClient.getQueryData<SettingsGroup[]>(QueryKeys.rootAdmin.settings)?.find(isThisGroup);
+    const groupKey = getSettingsGroupQueryKey({ path: { key } });
+    await queryClient.refetchQueries({ queryKey: groupKey, exact: true });
+    const answer = queryClient.getQueryData<GetSettingsGroupResponse>(groupKey);
+    const latest = answer !== undefined && isThisGroup(answer) ? answer : undefined;
     if (!latest) {
       return;
     }

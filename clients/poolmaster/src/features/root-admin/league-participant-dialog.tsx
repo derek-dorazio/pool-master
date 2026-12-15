@@ -13,7 +13,6 @@ import {
 import { updateParticipant, type SportLeagueParticipantOverviewDto } from '@/lib/api';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import {
   editableParticipantFields,
@@ -22,6 +21,7 @@ import {
   participantValuesOf,
   type ParticipantValues,
 } from './league-participant-form';
+import { leagueParticipantOverviewReads } from './use-sport-league-page';
 
 const logger = getLogger().child({ feature: 'root-admin-league-page' });
 
@@ -57,7 +57,7 @@ export function LeagueParticipantDialog({
       const response = await updateParticipant({ path: { id: participant.id }, body: participantUpdateBody(current, values) });
       return response.data.participant;
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.leagueParticipantOverviews(sportLeagueId)],
+    invalidates: leagueParticipantOverviewReads(sportLeagueId),
     onSuccess: () => {
       showToast({ title: `Saved ${participant.name}`, tone: 'success' });
       dialog.saved();

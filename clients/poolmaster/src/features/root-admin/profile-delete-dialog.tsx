@@ -14,7 +14,7 @@ export function ProfileDeleteDialog({
   remove,
   testId,
 }: {
-  invalidates: QueryKey;
+  invalidates: readonly QueryKey[];
   /** As a sentence names it: "tier profile". */
   kindLabel: string;
   name: string;
@@ -24,7 +24,7 @@ export function ProfileDeleteDialog({
 }) {
   const deletion = useMutationActionWorkflow({
     action: remove,
-    invalidateQueries: [invalidates],
+    invalidateQueries: [...invalidates],
     onClose,
     successToast: { title: `Deleted ${name}`, tone: 'success' },
   });

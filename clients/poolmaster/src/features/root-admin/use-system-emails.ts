@@ -1,26 +1,29 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
 import type { EmailTemplateKey } from '@poolmaster/shared/domain';
 import {
-  getSystemEmailLatestSend,
-  listSystemEmails,
+  getSystemEmailLatestSendOptions,
+  getSystemEmailLatestSendQueryKey,
+  listSystemEmailsOptions,
+  listSystemEmailsQueryKey,
   sendSystemEmailLatestSendToMe,
   sendTestEmail,
   type EmailTestResponse,
-  type SystemEmailDto,
-  type SystemEmailLatestSendResponse,
+  type ListSystemEmailsResponse,
   type SystemEmailResendResponse,
 } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+
+/** The system email list and every email's latest send: what a send or an email settings save makes stale. */
+export function systemEmailReads(): QueryKey[] {
+  return [listSystemEmailsQueryKey(), readsOf(getSystemEmailLatestSendQueryKey)];
+}
 
 /** Every system email with its sends of the last 30 days (#1870), for the Notifications page. */
 export function useSystemEmailsQuery() {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.systemEmails,
-    queryFn: async (): Promise<SystemEmailDto[]> => {
-      const response = await listSystemEmails();
-      return response.data.emails;
-    },
+    ...listSystemEmailsOptions(),
+    select: (answer: ListSystemEmailsResponse) => answer.emails,
     retry: false,
   });
 }
@@ -28,11 +31,7 @@ export function useSystemEmailsQuery() {
 /** The newest send of an email that still keeps its content, read when its preview opens. */
 export function useSystemEmailLatestSendQuery(templateKey: EmailTemplateKey) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.systemEmailLatestSend(templateKey),
-    queryFn: async (): Promise<SystemEmailLatestSendResponse> => {
-      const response = await getSystemEmailLatestSend({ path: { templateKey } });
-      return response.data;
-    },
+    ...getSystemEmailLatestSendOptions({ path: { templateKey } }),
     retry: false,
   });
 }
@@ -45,7 +44,7 @@ export function useSendLatestToMe() {
       return response.data;
     },
     // A copy is never counted as a send (#1877); refreshing the list keeps it current all the same.
-    invalidates: [QueryKeys.rootAdmin.systemEmails],
+    invalidates: systemEmailReads(),
   });
 }
 
@@ -56,6 +55,6 @@ export function useCheckDelivery() {
       const response = await sendTestEmail({ body: { to } });
       return response.data;
     },
-    invalidates: [QueryKeys.rootAdmin.systemEmails],
+    invalidates: systemEmailReads(),
   });
 }

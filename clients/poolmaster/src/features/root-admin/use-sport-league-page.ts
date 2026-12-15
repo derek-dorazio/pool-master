@@ -1,30 +1,71 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
-  listContestConfigTemplates,
-  listSportLeagueEventOverviews,
-  listSportLeagueParticipantOverviews,
-  listSportLeagueSyncs,
-  getSportLeagueStructure,
-  listSportLeaguePositions,
-  listSportLeagueConferences,
-  type ContestConfigTemplateDto,
-  type SportLeagueEventOverviewDto,
-  type SportLeagueParticipantOverviewDto,
-  type SportLeagueSyncDto,
-  type SportLeaguePhaseDefinitionDto,
-  type SportLeaguePositionDto,
-  type SportLeagueConferenceDto,
+  getSportLeagueStructureOptions,
+  getSportLeagueStructureQueryKey,
+  listContestConfigTemplatesOptions,
+  listSportLeagueConferencesOptions,
+  listSportLeagueConferencesQueryKey,
+  listSportLeagueEventOverviewsOptions,
+  listSportLeagueEventOverviewsQueryKey,
+  listSportLeagueParticipantOverviewsOptions,
+  listSportLeagueParticipantOverviewsQueryKey,
+  listSportLeaguePositionsOptions,
+  listSportLeaguePositionsQueryKey,
+  listSportLeagueSyncsOptions,
+  listSportLeagueSyncsQueryKey,
+  type ContestConfigTemplateListResponse,
+  type GetSportLeagueStructureResponse,
+  type ListSportLeagueConferencesResponse,
+  type ListSportLeagueEventOverviewsResponse,
+  type ListSportLeagueParticipantOverviewsResponse,
+  type ListSportLeaguePositionsResponse,
+  type ListSportLeagueSyncsResponse,
 } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { readsOf } from '@/lib/api-reads';
+import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
+import { sportLeagueOverviewReads } from './use-sport-league-overviews';
+
+function leagueAsked(sportLeagueId: string | undefined) {
+  return sportLeagueId === undefined ? {} : { path: { sportLeagueId } };
+}
+
+/** One sport league's Syncs card read, or with no `sportLeagueId` every league's. */
+export function leagueSyncReads(sportLeagueId?: string): QueryKey[] {
+  return [readsOf(listSportLeagueSyncsQueryKey, leagueAsked(sportLeagueId))];
+}
+
+/** One sport league's Events grid read, or with no `sportLeagueId` every league's: what a change to an event's list row makes stale. */
+export function leagueEventOverviewReads(sportLeagueId?: string): QueryKey[] {
+  return [readsOf(listSportLeagueEventOverviewsQueryKey, leagueAsked(sportLeagueId))];
+}
+
+/** One sport league's Participants grid read, or with no `sportLeagueId` every league's. */
+export function leagueParticipantOverviewReads(sportLeagueId?: string): QueryKey[] {
+  return [readsOf(listSportLeagueParticipantOverviewsQueryKey, leagueAsked(sportLeagueId))];
+}
+
+/**
+ * What a change to a sport league makes stale on the Manage sport screens: the sport league lists,
+ * the Sports page's overview rows, and the league's Syncs card and Structure tab (its phases,
+ * positions and conferences), or with no `sportLeagueId` every league's.
+ */
+export function sportLeagueAdminReads(sportLeagueId?: string): QueryKey[] {
+  const asked = leagueAsked(sportLeagueId);
+  return [
+    ...sportLeagueListReads(),
+    ...sportLeagueOverviewReads(),
+    ...leagueSyncReads(sportLeagueId),
+    readsOf(getSportLeagueStructureQueryKey, asked),
+    readsOf(listSportLeaguePositionsQueryKey, asked),
+    readsOf(listSportLeagueConferencesQueryKey, asked),
+  ];
+}
 
 /** The League page's Syncs card (#1866): one row per sync kind, in kind order. */
 export function useSportLeagueSyncsQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueSyncs(sportLeagueId),
-    queryFn: async (): Promise<SportLeagueSyncDto[]> => {
-      const response = await listSportLeagueSyncs({ path: { sportLeagueId } });
-      return response.data.syncs;
-    },
+    ...listSportLeagueSyncsOptions({ path: { sportLeagueId } }),
+    select: (answer: ListSportLeagueSyncsResponse) => answer.syncs,
     retry: false,
   });
 }
@@ -32,11 +73,8 @@ export function useSportLeagueSyncsQuery(sportLeagueId: string) {
 /** The League page's Events grid (#1866): every event of the league, every year, by start. */
 export function useSportLeagueEventOverviewsQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueEventOverviews(sportLeagueId),
-    queryFn: async (): Promise<SportLeagueEventOverviewDto[]> => {
-      const response = await listSportLeagueEventOverviews({ path: { sportLeagueId } });
-      return response.data.events;
-    },
+    ...listSportLeagueEventOverviewsOptions({ path: { sportLeagueId } }),
+    select: (answer: ListSportLeagueEventOverviewsResponse) => answer.events,
     retry: false,
   });
 }
@@ -44,23 +82,20 @@ export function useSportLeagueEventOverviewsQuery(sportLeagueId: string) {
 /** The League page's Participants grid (#1866): every participant of the league, by name. */
 export function useSportLeagueParticipantOverviewsQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueParticipantOverviews(sportLeagueId),
-    queryFn: async (): Promise<SportLeagueParticipantOverviewDto[]> => {
-      const response = await listSportLeagueParticipantOverviews({ path: { sportLeagueId } });
-      return response.data.participants;
-    },
+    ...listSportLeagueParticipantOverviewsOptions({ path: { sportLeagueId } }),
+    select: (answer: ListSportLeagueParticipantOverviewsResponse) => answer.participants,
     retry: false,
   });
 }
 
-/** The League page's Contest templates grid (#1866): the league's own templates, on or off. */
+/**
+ * The League page's Contest templates grid (#1866): the league's own templates, on or off, in the
+ * API's order (defaults first).
+ */
 export function useSportLeagueContestTemplatesQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueContestTemplates(sportLeagueId),
-    queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
-      const response = await listContestConfigTemplates({ query: { sportLeagueId } });
-      return [...response.data.templates].sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
-    },
+    ...listContestConfigTemplatesOptions({ query: { sportLeagueId } }),
+    select: (answer: ContestConfigTemplateListResponse) => answer.templates,
     retry: false,
   });
 }
@@ -68,11 +103,8 @@ export function useSportLeagueContestTemplatesQuery(sportLeagueId: string) {
 /** The League page's Structure tab (#2002): the league's phases in Season order, each with its slots in play order. */
 export function useSportLeagueStructureQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueStructure(sportLeagueId),
-    queryFn: async (): Promise<SportLeaguePhaseDefinitionDto[]> => {
-      const response = await getSportLeagueStructure({ path: { sportLeagueId } });
-      return response.data.phases;
-    },
+    ...getSportLeagueStructureOptions({ path: { sportLeagueId } }),
+    select: (answer: GetSportLeagueStructureResponse) => answer.phases,
     retry: false,
   });
 }
@@ -80,11 +112,8 @@ export function useSportLeagueStructureQuery(sportLeagueId: string) {
 /** The League page's Structure tab (#2001): the league's playing positions by display order, each with its provider codes. */
 export function useSportLeaguePositionsQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leaguePositions(sportLeagueId),
-    queryFn: async (): Promise<SportLeaguePositionDto[]> => {
-      const response = await listSportLeaguePositions({ path: { sportLeagueId } });
-      return response.data.positions;
-    },
+    ...listSportLeaguePositionsOptions({ path: { sportLeagueId } }),
+    select: (answer: ListSportLeaguePositionsResponse) => answer.positions,
     retry: false,
   });
 }
@@ -92,11 +121,8 @@ export function useSportLeaguePositionsQuery(sportLeagueId: string) {
 /** The League page's Structure tab (#2052): the league's conferences by display order, each with its divisions and provider codes. */
 export function useSportLeagueConferencesQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.leagueConferences(sportLeagueId),
-    queryFn: async (): Promise<SportLeagueConferenceDto[]> => {
-      const response = await listSportLeagueConferences({ path: { sportLeagueId } });
-      return response.data.conferences;
-    },
+    ...listSportLeagueConferencesOptions({ path: { sportLeagueId } }),
+    select: (answer: ListSportLeagueConferencesResponse) => answer.conferences,
     retry: false,
   });
 }

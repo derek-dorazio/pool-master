@@ -5,11 +5,12 @@ import { setSeasonSlotGames, type SeasonSlotGamesDto, type SportLeagueSeasonComp
 import { Checkbox, Chip, FormModal, HelpTip, LinkButton, QueryState, StatusBadge, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { confirmedGameIds, gameTeamsLabel, gamesChanged } from './season-slot-games-form';
 import { SYNC_FINDING_SEVERITY_TONES, syncFindingTitle } from './sync-finding-labels';
 import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 import { eventWriteKeys, useSeasonSlotGamesQuery } from './use-sport-event';
+import { getSeasonSlotGamesQueryKey } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 
 const logger = getLogger().child({ feature: 'root-admin-season-slot-games' });
 
@@ -64,7 +65,7 @@ function SeasonSlotGamesForm({
     mutationFn: async (gameIds: string[]) => {
       await setSeasonSlotGames({ path: { seasonSlotId: slot.seasonSlotId }, body: { gameIds } });
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.seasonSlotGames(slot.seasonSlotId), ...invalidates],
+    invalidates: [readsOf(getSeasonSlotGamesQueryKey, { path: { seasonSlotId: slot.seasonSlotId } }), ...invalidates],
     onSuccess: onClose,
     onError: (error) =>
       logger.warn({ action: 'season.slot.games.set.failed', data: { seasonSlotId: slot.seasonSlotId }, err: error }, 'Confirming the slot\'s games was rejected'),

@@ -47,7 +47,7 @@ describe('the League page reads', () => {
 });
 
 describe('the League page\'s contest templates', () => {
-  it('lists them by their order, and by name where two share one', async () => {
+  it('lists them in the order the API answers (defaults first), without sorting them again', async () => {
     listContestConfigTemplatesMock.mockResolvedValueOnce({ data: { templates: [
       { id: 'c', name: 'Weekly', sortOrder: 2 },
       { id: 'b', name: 'Survivor', sortOrder: 1 },
@@ -56,6 +56,6 @@ describe('the League page\'s contest templates', () => {
 
     const { result } = renderHook(() => useSportLeagueContestTemplatesQuery('sport-league-1'), { wrapper });
 
-    await waitFor(() => expect(result.current.data?.map((template) => template.id)).toEqual(['a', 'b', 'c']));
+    await waitFor(() => expect(result.current.data?.map((template) => template.id)).toEqual(['c', 'b', 'a']));
   });
 });

@@ -10,7 +10,7 @@ function openDialog(remove: () => Promise<void>) {
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ProfileDeleteDialog invalidates={['profiles']} kindLabel="tier profile" name="Standard tiers" onClose={onClose} remove={remove} testId="profile-delete" />
+      <ProfileDeleteDialog invalidates={[['profiles']]} kindLabel="tier profile" name="Standard tiers" onClose={onClose} remove={remove} testId="profile-delete" />
     </QueryClientProvider>,
   );
   return onClose;

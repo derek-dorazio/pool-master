@@ -6,8 +6,8 @@ import { MY_ACCOUNT_PATH } from '@/features/account/user-routing';
 import { Button, ConfirmDialog, HelpTip, Input, LinkButton, Select, showToast, Text, type DetailAction } from '@/features/shared/ui';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { customerUserName } from './customer-user-facts';
+import { customerUserReads } from './use-customers-query';
 
 type ConfirmKind = 'reset-password' | 'status' | 'delete';
 
@@ -58,7 +58,7 @@ export function useCustomerUserActions({
   const name = customerUserName(user);
   const [nextStatus, setNextStatus] = useState<UserStatus>(user.status);
   const isActive = user.status === UserStatus.ACTIVE;
-  const invalidates = [QueryKeys.rootAdmin.users];
+  const invalidates = customerUserReads();
 
   const resetPasswordMutation = useInvalidatingMutation({
     mutationFn: async () => {
@@ -100,7 +100,7 @@ export function useCustomerUserActions({
       setConfirming(null);
       onDeleted();
     },
-    invalidates: [QueryKeys.rootAdmin.users],
+    invalidates: customerUserReads(),
   });
 
   function open(kind: ConfirmKind) {
