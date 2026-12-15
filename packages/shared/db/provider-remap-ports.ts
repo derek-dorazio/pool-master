@@ -3,8 +3,6 @@ import type { BackgroundJobStatus, EventWeekName, ProviderSeasonPlace, ProviderS
 /** A provider league mapping a re-map reads (#2032): the league's current one, or the one it will switch to. */
 export interface RemapProviderMapping extends SportLeagueProviderMapping {
   sportLeagueId: string;
-  /** Its Provider row, which the mapping tables and findings name. */
-  providerRowId: string;
   /** Its sport league, as a provider read and a Game's local day need it. */
   sportLeague: { name: string; sport: Sport; timeZone: string };
 }

@@ -59,7 +59,7 @@ const MAPPED_GAME: ProviderMappedGame = {
 /** Two synced leagues: the NFL, synced from the provider's `nfl`, and one from another of its leagues. */
 const syncedFrom = (providerLeagueCode: string): SportLeague['selectedProviderMapping'] => ({
   id: `mapping-${providerLeagueCode}`, providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerId: 'balldontlie',
 });
 const SYNCED_LEAGUES = [
   buildSportLeague({ id: 'league-nfl', selectedProviderMapping: syncedFrom('nfl') }),
