@@ -18,13 +18,23 @@ import {
 } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
+import { AdminOverrideConfirm } from './admin-override-confirm';
 import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingTitle } from './sync-finding-labels';
 import { SyncFindingResettleConfirm } from './sync-finding-resettle-confirm';
+import type { AdminOverrideAction } from './use-admin-overrides';
 import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
 
 const NONE = '—';
+
+/** What each action on a root admin's override does, in a sentence; its confirm then shows the API's own consequence. */
+const OVERRIDE_ACTION_DESCRIPTIONS = {
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 'Removes your entry, so the feed\'s value is the one in use. The confirm says what happens to the value first.',
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 'Keeps your value over the feed\'s, with your reason. You hear about it again only if the feed sends something different.',
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 'Writes your value back over the feed\'s as a correction, with a note. The feed\'s value is held out from then on.',
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 'Accepts the feed\'s value, which is now the one in use, and closes this finding.',
+} as const;
 
 /**
  * One sync finding's dialog on Findings (#1999), opened by ⤢ on its row: its Details, then the
@@ -39,6 +49,7 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
   const [isLinking, setIsLinking] = useState(false);
   const [slotDefinitionId, setSlotDefinitionId] = useState('');
   const [isResettling, setIsResettling] = useState(false);
+  const [overrideAction, setOverrideAction] = useState<AdminOverrideAction | null>(null);
   // A Re-settle kind always names its event and slot; a finding without both offers no Re-settle.
   const resettleSubject = finding.sportEvent === null || finding.seasonSlot === null
     ? null
@@ -123,6 +134,19 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
             </Button>
           ),
         };
+      case ProviderSyncFindingAction.REMOVE_OVERRIDE:
+      case ProviderSyncFindingAction.KEEP_OVERRIDE:
+      case ProviderSyncFindingAction.PUT_VALUE_BACK:
+      case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
+        // These kinds always name their override; a finding without one offers nothing to act on.
+        return {
+          description: OVERRIDE_ACTION_DESCRIPTIONS[action],
+          control: finding.adminOverride === null ? NONE : (
+            <Button data-testid={buttonTestId} onClick={() => setOverrideAction(action)} size="sm" type="button" variant="secondary">
+              {label}
+            </Button>
+          ),
+        };
       case ProviderSyncFindingAction.WAIVE:
         return {
           description: 'Accepts it as it is, with a note saying why. It stays waived when the sync sees it again.',
@@ -175,6 +199,7 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           { id: 'provider', label: 'Provider', value: finding.provider?.name ?? NONE, testId: `${testId}-provider` },
           ...(finding.participant === null ? [] : [{ id: 'participant', label: 'Participant', value: finding.participant.name, testId: `${testId}-participant` }]),
           ...(finding.seasonSlot === null ? [] : [{ id: 'slot', label: 'Slot', value: slotLabel(finding.seasonSlot), testId: `${testId}-slot` }]),
+          ...(finding.adminOverride === null ? [] : [{ id: 'override', label: 'Your entry', value: enumLabel('AdminOverrideFact', finding.adminOverride.fact), testId: `${testId}-override` }]),
           ...(finding.cup === null ? [] : [{
             id: 'cup',
             label: 'Cup',
@@ -229,6 +254,15 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           <Textarea data-testid={`${testId}-waive-note`} onChange={(event) => setWaiveNote(event.target.value)} rows={3} value={waiveNote} />
         </FormField>
       </ConfirmDialog>
+      {finding.adminOverride === null || overrideAction === null ? null : (
+        <AdminOverrideConfirm
+          action={overrideAction}
+          onClose={() => setOverrideAction(null)}
+          open
+          overrideId={finding.adminOverride.id}
+          testId={`${testId}-override-${overrideAction}`}
+        />
+      )}
       {resettleSubject === null ? null : (
         <SyncFindingResettleConfirm
           onClose={() => setIsResettling(false)}

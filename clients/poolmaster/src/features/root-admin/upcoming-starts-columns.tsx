@@ -58,7 +58,7 @@ export const upcomingStartColumns = (leagues: readonly DataGridOption[]) => [
         {row.original.game?.kickoffPrecision === StartPrecision.DATE
           ? <StatusBadge data-testid={`upcoming-start-${row.original.id}-date-only`} tone="warning">{enumLabel('StartPrecision', StartPrecision.DATE)}</StatusBadge>
           : null}
-        {row.original.game?.kickoffEntered === true
+        {row.original.game !== null && row.original.game.kickoffOverrideId !== null
           ? <StatusBadge data-testid={`upcoming-start-${row.original.id}-entered`} tone="info">Entered</StatusBadge>
           : null}
       </span>

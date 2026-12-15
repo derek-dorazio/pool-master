@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProviderSyncFindingDto } from '@/lib/api';
+import type { AdminOverrideResponse, ProviderSyncFindingDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminMapFindingParticipantPage } from './root-admin-map-finding-participant-page';
 import { RootAdminSyncFindingsPage } from './root-admin-sync-findings-page';
@@ -24,6 +24,10 @@ const mocks = vi.hoisted(() => ({
   rerunProviderSyncFindingRatings: vi.fn(),
   previewEventSlotResettle: vi.fn(),
   resettleEventSlot: vi.fn(),
+  getAdminOverride: vi.fn(),
+  keepAdminOverride: vi.fn(),
+  putBackAdminOverrideValue: vi.fn(),
+  acknowledgeAdminOverrideReplaced: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -47,6 +51,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     participant: null,
     seasonSlot: null,
     cup: null,
+    adminOverride: null,
     reason: null,
     reasonCount: null,
     waiveNote: null,
@@ -381,6 +386,110 @@ describe('RootAdminSyncFindingsPage', () => {
     await openFinding('finding-7');
 
     expect(screen.queryByTestId(`${DIALOG}-RESETTLE`)).not.toBeInTheDocument();
+  });
+
+  describe('a finding about a root admin\'s override', () => {
+    const quarters = (...scores: number[]) => ({ fact: 'GAME_PERIOD_SCORES' as const, periods: scores.map((score, index) => ({ kind: 'REGULAR' as const, periodNumber: index + 1, score })) });
+    const override = (overrides: Partial<AdminOverrideResponse['adminOverride']>): AdminOverrideResponse => ({
+      adminOverride: {
+        id: 'override-1', fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1,
+        note: 'Late safety not in the feed', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-22T23:40:00.000Z',
+        value: quarters(7, 3, 14), heldFeedValue: quarters(7, 3, 12), heldFeedValueAt: '2026-11-23T00:10:00.000Z', periodsDifferingFromFeed: [{ kind: 'REGULAR', periodNumber: 3 }],
+        keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [],
+        ...overrides,
+      },
+    });
+    const DISAGREES = finding({
+      id: 'finding-9', kind: 'FEED_DISAGREES_WITH_OVERRIDE', providerValue: null, providerValueName: null,
+      adminOverride: { id: 'override-1', fact: 'GAME_PERIOD_SCORES' }, actions: ['REMOVE_OVERRIDE', 'KEEP_OVERRIDE'],
+    });
+    const REPLACED = finding({
+      id: 'finding-10', kind: 'ADMIN_FILL_REPLACED', providerValue: null, providerValueName: null,
+      adminOverride: { id: 'override-1', fact: 'GAME_PERIOD_SCORES' }, actions: ['PUT_VALUE_BACK', 'ACKNOWLEDGE_REPLACED_FILL'],
+    });
+    const CONFIRM = (action: string) => `${DIALOG}-override-${action}`;
+
+    it('offers only the override\'s own actions, and keeps a correction only after the confirm shows the feed value it is kept over and a reason is typed', async () => {
+      const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), resettles: true }, keep] }) });
+      mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: keep } });
+      renderPage();
+
+      const dialog = await openFinding('finding-9');
+      expect(within(dialog).getByTestId(`${DIALOG}-override`)).toHaveTextContent('Period scores');
+      expect(within(dialog).queryByTestId(`${DIALOG}-RESOLVE`)).not.toBeInTheDocument();
+      expect(mocks.getAdminOverride).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId(`${DIALOG}-KEEP_OVERRIDE`));
+
+      expect(await screen.findByTestId(`${CONFIRM('KEEP_OVERRIDE')}-consequence`)).toHaveTextContent('Your value stays over the feed\'s 7 · 3 · 12.');
+      expect(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-who`)).toHaveTextContent('Ada Admin');
+      expect(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-confirm`)).toBeDisabled();
+      fireEvent.change(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-note`), { target: { value: 'The league confirmed the safety.' } });
+      fireEvent.click(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-confirm`));
+
+      await waitFor(() => expect(mocks.keepAdminOverride).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-1' }, body: { note: 'The league confirmed the safety.' } })));
+      await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
+    });
+
+    it('says a removal of a correction asks the feed now and settles the slot again, as the API answered', async () => {
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), resettles: true }] }) });
+      renderPage();
+
+      await openFinding('finding-9');
+      fireEvent.click(screen.getByTestId(`${DIALOG}-REMOVE_OVERRIDE`));
+
+      const consequence = await screen.findByTestId(`${CONFIRM('REMOVE_OVERRIDE')}-consequence`);
+      expect(consequence).toHaveTextContent('Your correction is closed and the feed is asked for this game now.');
+      expect(consequence).toHaveTextContent('which last sent 7 · 3 · 12');
+      expect(consequence).toHaveTextContent('its slot is settled again');
+    });
+
+    it('puts a replaced fill\'s value back with a note, showing both values first, and acknowledges one with no note', async () => {
+      const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: quarters(7, 3, 14), replaces: quarters(3), resettles: false };
+      const acknowledge = { action: 'ACKNOWLEDGE_REPLACED_FILL' as const };
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [REPLACED] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ kind: 'FILL', status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: quarters(7, 3, 14), value: quarters(3), heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], actions: [putBack, acknowledge] }) });
+      mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack } });
+      mocks.acknowledgeAdminOverrideReplaced.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: acknowledge } });
+      renderPage();
+
+      await openFinding('finding-10');
+      fireEvent.click(screen.getByTestId(`${DIALOG}-PUT_VALUE_BACK`));
+      expect(await screen.findByTestId(`${CONFIRM('PUT_VALUE_BACK')}-consequence`)).toHaveTextContent('Your value 7 · 3 · 14 is written back over the feed\'s 3 as a correction');
+      fireEvent.change(screen.getByTestId(`${CONFIRM('PUT_VALUE_BACK')}-note`), { target: { value: 'The feed has one quarter.' } });
+      fireEvent.click(screen.getByTestId(`${CONFIRM('PUT_VALUE_BACK')}-confirm`));
+      await waitFor(() => expect(mocks.putBackAdminOverrideValue).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-1' }, body: { note: 'The feed has one quarter.' } })));
+
+      fireEvent.click(screen.getByTestId(`${DIALOG}-ACKNOWLEDGE_REPLACED_FILL`));
+      expect(await screen.findByTestId(`${CONFIRM('ACKNOWLEDGE_REPLACED_FILL')}-consequence`)).toHaveTextContent('The feed\'s value stays in use and this finding is closed.');
+      expect(screen.queryByTestId(`${CONFIRM('ACKNOWLEDGE_REPLACED_FILL')}-note`)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(`${CONFIRM('ACKNOWLEDGE_REPLACED_FILL')}-confirm`));
+      await waitFor(() => expect(mocks.acknowledgeAdminOverrideReplaced).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-1' } })));
+    });
+
+    it('offers no Yes, and says so, when the override no longer offers the action, and keeps the confirm open with the server\'s reason when it is refused', async () => {
+      const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ status: 'CLOSED', closeReason: 'FEED_AGREED', actions: [] }) });
+      renderPage();
+
+      await openFinding('finding-9');
+      fireEvent.click(screen.getByTestId(`${DIALOG}-REMOVE_OVERRIDE`));
+      expect(await screen.findByTestId(`${CONFIRM('REMOVE_OVERRIDE')}-not-offered`)).toBeInTheDocument();
+      expect(screen.getByTestId(`${CONFIRM('REMOVE_OVERRIDE')}-confirm`)).toBeDisabled();
+      fireEvent.click(within(screen.getByTestId(CONFIRM('REMOVE_OVERRIDE'))).getByRole('button', { name: 'Cancel' }));
+
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [keep] }) });
+      mocks.keepAdminOverride.mockResolvedValue({ error: { error: { code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', message: 'Not offered' } } });
+      fireEvent.click(screen.getByTestId(`${DIALOG}-KEEP_OVERRIDE`));
+      fireEvent.change(await screen.findByTestId(`${CONFIRM('KEEP_OVERRIDE')}-note`), { target: { value: 'Mine.' } });
+      fireEvent.click(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-confirm`));
+
+      expect(await screen.findByText('That is no longer possible for this entry. Reload to see where it stands.')).toBeInTheDocument();
+      expect(screen.getByTestId(CONFIRM('KEEP_OVERRIDE'))).toBeInTheDocument();
+    });
   });
 
   it('resolves a finding with one click and reloads the findings', async () => {

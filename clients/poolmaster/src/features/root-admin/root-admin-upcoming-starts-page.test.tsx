@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dateTimeLocalValueToIso, DEFAULT_DISPLAY_PREFERENCES, Toaster } from '@/features/shared/ui';
-import type { SportLeagueSeasonDto, UpcomingStartsResponse } from '@/lib/api';
+import type { AdminOverrideResponse, SportLeagueSeasonDto, UpcomingStartsResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminUpcomingStartsPage } from './root-admin-upcoming-starts-page';
 import { sportLeagueFixture } from './sport-test-fixtures';
@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   listSportLeagueSeasons: vi.fn(),
   getSportLeague: vi.fn(),
   getSeasonSlotGames: vi.fn(),
+  getAdminOverride: vi.fn(),
+  removeAdminOverride: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -44,7 +46,7 @@ const DAY_ONLY = upcomingGame({
   openFindings: [{ id: 'finding-day', kind: 'GAME_KICKOFF_MISSING' }], actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'WAIVE_FINDING', 'OPEN_EVENT'],
 });
 /** A Game with a kickoff a root admin entered. */
-const ENTERED = upcomingGame({ id: 'game-entered', kickoffEntered: true, actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'OPEN_EVENT'] });
+const ENTERED = upcomingGame({ id: 'game-entered', kickoffOverrideId: 'override-entered', actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'OPEN_EVENT'] });
 const SOON_SLOT = upcomingSlot({ seasonSlotId: 'slot-soon', watchState: 'STARTS_WITHIN_HOUR', minutesToStart: 39 });
 const BOWL = upcomingSlot({
   seasonSlotId: 'slot-bowl', name: 'Gator Bowl', slotKind: 'FINAL', weekNumber: null, startsAt: null, minutesToStart: null,
@@ -75,6 +77,17 @@ const BOWL_SEASON: SportLeagueSeasonDto = {
       }],
     }],
   }],
+};
+
+/** The kickoff a root admin entered for `game-entered`, as its override reads: a standing fill that offers its removal. */
+const ENTERED_OVERRIDE: AdminOverrideResponse = {
+  adminOverride: {
+    id: 'override-entered', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-entered', sideNumber: null,
+    note: 'The league published it.', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-12-09T15:00:00.000Z',
+    value: { fact: 'GAME_KICKOFF', kickoff: '2026-12-11T18:00:00.000Z', precision: 'DATE_TIME' },
+    heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], keptAgainstFeedValue: null, closeReason: null, closedValue: null,
+    actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: true, feedValue: null, resettles: false }],
+  },
 };
 
 function LocationProbe() {
@@ -117,6 +130,8 @@ beforeEach(() => {
   mocks.submitEventSync.mockResolvedValue({ data: { syncRuns: [] } });
   mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
   mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
+  mocks.getAdminOverride.mockResolvedValue({ data: ENTERED_OVERRIDE });
+  mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-entered', sportEventId: 'event-1', consequence: ENTERED_OVERRIDE.adminOverride.actions[0] } });
   mocks.listSportLeagueSeasons.mockResolvedValue({ data: { seasons: [BOWL_SEASON] } });
   mocks.getSeasonSlotGames.mockResolvedValue({
     data: { slot: { seasonSlotId: 'slot-bowl', confirmable: true, editable: true, windowStartsAt: null, windowEndsAt: null, games: [], findings: [] } },
@@ -207,7 +222,7 @@ describe('RootAdminUpcomingStartsPage', () => {
     expect(await screen.findByText('Event not found.')).toBeInTheDocument();
   });
 
-  it('enters a kickoff for a day-only Game in the viewer\'s zone, then reads the watch again', async () => {
+  it('enters a kickoff for a day-only Game in the viewer\'s zone only once a note says why, then reads the watch again', async () => {
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-game-day');
@@ -215,12 +230,16 @@ describe('RootAdminUpcomingStartsPage', () => {
     const box = await screen.findByTestId('root-admin-upcoming-start-kickoff-value');
     await userEvent.clear(box);
     await userEvent.type(box, '2026-12-11T19:30');
-    await userEvent.click(within(screen.getByTestId('root-admin-upcoming-start-kickoff')).getByRole('button', { name: 'Enter kickoff' }));
+    const enter = within(screen.getByTestId('root-admin-upcoming-start-kickoff')).getByRole('button', { name: 'Enter kickoff' });
+    expect(enter).toBeDisabled();
+    await userEvent.type(screen.getByTestId('root-admin-upcoming-start-kickoff-note'), 'The league published it.');
+    await userEvent.click(enter);
 
     await waitFor(() => expect(mocks.enterGameKickoff).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'event-1', gameId: 'game-day' },
-      body: { kickoff: dateTimeLocalValueToIso('2026-12-11T19:30', DEFAULT_DISPLAY_PREFERENCES.timeZone) },
+      body: { kickoff: dateTimeLocalValueToIso('2026-12-11T19:30', DEFAULT_DISPLAY_PREFERENCES.timeZone), note: 'The league published it.' },
     })));
+    expect(mocks.getAdminOverride).not.toHaveBeenCalled();
     expect(await screen.findByText('Kickoff entered: Falcons v Buccaneers')).toBeInTheDocument();
     await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(2));
   });
@@ -231,10 +250,32 @@ describe('RootAdminUpcomingStartsPage', () => {
 
     await screen.findByTestId('root-admin-upcoming-start-game-entered');
     await chooseAction('game-entered', 'Enter kickoff');
-    await userEvent.click(within(await screen.findByTestId('root-admin-upcoming-start-kickoff')).getByRole('button', { name: 'Enter kickoff' }));
+    await userEvent.type(await screen.findByTestId('root-admin-upcoming-start-kickoff-note'), 'The league moved it.');
+    await userEvent.click(within(screen.getByTestId('root-admin-upcoming-start-kickoff')).getByRole('button', { name: 'Enter kickoff' }));
 
     expect(await screen.findByText('The feed already sends this game\'s kickoff with its time.')).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-upcoming-start-kickoff')).toBeInTheDocument();
+  });
+
+  it('shows an entered kickoff as the admin\'s fill with who entered it and why, and removes it only after the confirm shows the consequence the API gave', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-entered');
+    await chooseAction('game-entered', 'Enter kickoff');
+    const control = await screen.findByTestId('root-admin-upcoming-start-kickoff-override');
+    expect(within(control).getByTestId('root-admin-upcoming-start-kickoff-override-kind')).toHaveTextContent('Admin · Fill');
+    expect(within(control).getByTestId('root-admin-upcoming-start-kickoff-override-who')).toHaveTextContent('Ada Admin');
+    expect(within(control).getByTestId('root-admin-upcoming-start-kickoff-override-who')).toHaveTextContent('The league published it.');
+    expect(mocks.getAdminOverride).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-entered' } }));
+
+    await userEvent.click(within(control).getByRole('button', { name: 'Remove my override' }));
+    expect(await screen.findByTestId('root-admin-upcoming-start-kickoff-override-removal-consequence'))
+      .toHaveTextContent('Your value is cleared, and the feed\'s next sync writes whatever it sends.');
+    expect(mocks.removeAdminOverride).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId('root-admin-upcoming-start-kickoff-override-removal-confirm'));
+
+    await waitFor(() => expect(mocks.removeAdminOverride).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-entered' } })));
+    await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(2));
   });
 
   it('waives the line\'s start finding only with a note saying why', async () => {

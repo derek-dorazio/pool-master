@@ -29,7 +29,7 @@ export function upcomingGame(overrides: Partial<UpcomingStartGame> = {}): Upcomi
     gameNumber: 1,
     kickoff: '2026-12-11T00:00:00.000Z',
     kickoffPrecision: 'DATE_TIME',
-    kickoffEntered: false,
+    kickoffOverrideId: null,
     status: 'SCHEDULED',
     sides: [{ sideNumber: 1, participantName: 'Falcons' }, { sideNumber: 2, participantName: 'Buccaneers' }],
     watchState: 'UPCOMING',

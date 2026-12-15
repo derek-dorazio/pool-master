@@ -4,12 +4,15 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { ProviderSyncFindingAction } from '@poolmaster/shared/domain';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import {
+  Button,
   ConfirmDialog,
+  DateDisplay,
   DateTimeField,
   FormField,
   Notice,
   QueryState,
   Select,
+  Text,
   Textarea,
   dateTimeLocalValueToIso,
   showToast,
@@ -18,12 +21,14 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
+import { AdminOverrideBadges, AdminOverrideConfirm } from './admin-override-confirm';
 import { seasonSlotRowsOf } from './league-structure-rows';
 import { SeasonSlotDialog } from './season-slot-dialog';
 import { SeasonSlotGamesDialog } from './season-slot-games-dialog';
 import { upcomingStartName, type UpcomingStartGame, type UpcomingStartRow, type UpcomingStartSlot } from './upcoming-starts-rows';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useChangeSyncFindingStatus } from './use-sync-findings';
+import { useAdminOverrideQuery } from './use-admin-overrides';
 import { useEnterGameKickoff } from './use-upcoming-starts';
 
 /** A dialog shown while its line asks for it: any request to shut it closes it. */
@@ -40,8 +45,12 @@ function closeOnShut(onClose: () => void) {
 export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: string; game: UpcomingStartGame; name: string; onClose: () => void }) {
   const preferences = useDisplayPreferences();
   const [value, setValue] = useState(() => toDateTimeLocalValue(game.kickoff, preferences.timeZone));
+  const [note, setNote] = useState('');
+  const [isRemoving, setIsRemoving] = useState(false);
   const kickoff = dateTimeLocalValueToIso(value, preferences.timeZone);
   const testId = 'root-admin-upcoming-start-kickoff';
+  // The kickoff already entered, read for who entered it and why, and for what removing it would do.
+  const entered = useAdminOverrideQuery(game.kickoffOverrideId ?? '', game.kickoffOverrideId !== null);
   const mutation = useEnterGameKickoff({
     onSuccess: () => {
       showToast({ title: `Kickoff entered: ${name}`, tone: 'success' });
@@ -52,11 +61,11 @@ export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: 
     <ConfirmDialog
       confirmLabel={enumLabel('StartWatchAction', 'ENTER_KICKOFF')}
       error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not enter the kickoff.' }) : null}
-      isConfirmDisabled={kickoff === undefined}
+      isConfirmDisabled={kickoff === undefined || note.trim() === ''}
       isPending={mutation.isPending}
       onCancel={onClose}
       onConfirm={() => {
-        if (kickoff !== undefined) mutation.mutate({ eventId, gameId: game.id, kickoff });
+        if (kickoff !== undefined) mutation.mutate({ eventId, gameId: game.id, kickoff, note });
       }}
       onOpenChange={closeOnShut(onClose)}
       open
@@ -70,6 +79,38 @@ export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: 
       >
         <DateTimeField data-testid={`${testId}-value`} onChange={(event) => setValue(event.target.value)} value={value} />
       </FormField>
+      <FormField help="Kept with the entry, so anyone can see why it is not the feed's." label="Why you are entering it">
+        <Textarea data-testid={`${testId}-note`} onChange={(event) => setNote(event.target.value)} rows={2} value={note} />
+      </FormField>
+      {game.kickoffOverrideId === null ? null : (
+        <QueryState
+          error={extractErrorMessage(entered.error, { fallback: 'We could not load the kickoff entered.' })}
+          loading="Loading the kickoff entered..."
+          query={entered}
+          testId={`${testId}-entered`}
+        >
+          {(override) => (
+            <div className="space-y-2 rounded-lg border border-border p-3" data-testid={`${testId}-override`}>
+              <AdminOverrideBadges override={override} testId={`${testId}-override`} />
+              <Text data-testid={`${testId}-override-who`} tone="muted">
+                {override.enteredBy === null ? '' : `${override.enteredBy.displayName} · `}<DateDisplay value={override.enteredAt} />{` · “${override.note}”`}
+              </Text>
+              {override.actions.some((each) => each.action === ProviderSyncFindingAction.REMOVE_OVERRIDE) ? (
+                <Button data-testid={`${testId}-override-remove`} onClick={() => setIsRemoving(true)} size="sm" type="button" variant="secondary">
+                  {enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.REMOVE_OVERRIDE)}
+                </Button>
+              ) : null}
+              <AdminOverrideConfirm
+                action={ProviderSyncFindingAction.REMOVE_OVERRIDE}
+                onClose={() => setIsRemoving(false)}
+                open={isRemoving}
+                overrideId={override.id}
+                testId={`${testId}-override-removal`}
+              />
+            </div>
+          )}
+        </QueryState>
+      )}
     </ConfirmDialog>
   );
 }
