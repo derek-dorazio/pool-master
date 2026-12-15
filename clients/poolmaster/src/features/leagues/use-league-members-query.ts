@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { listLeagueMembersOptions, listLeagueMembersQueryKey } from '@/lib/api';
-import { readsOf } from '@/lib/api-reads';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
 
 /** A league's member roster read: what a join, a leave, a role change or an owner change in the league makes stale. */
 export function leagueMemberReads(leagueId: string) {
@@ -19,9 +19,8 @@ export function leagueMemberReads(leagueId: string) {
  */
 export function useLeagueMembersQuery(leagueId: string) {
   const query = useQuery({
-    ...listLeagueMembersOptions({ path: { id: leagueId } }),
+    ...readWhenKnown(listLeagueMembersOptions, leagueId ? { path: { id: leagueId } } : null),
     select: (answer) => answer.members,
-    enabled: Boolean(leagueId),
     retry: false,
   });
 

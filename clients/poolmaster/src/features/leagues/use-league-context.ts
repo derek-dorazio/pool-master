@@ -9,6 +9,7 @@ import {
   type LeagueMembershipDto,
   type SquadMembershipDto,
 } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 import { useAuth } from '@/features/auth/auth-context';
 import { rememberRecentLeagueCode } from './league-routing';
 import { seedLeagueContext } from './league-cache';
@@ -75,8 +76,7 @@ export interface UseLeagueContextResult {
  */
 export function useLeagueContext(leagueCode: string): UseLeagueContextResult {
   return useLeagueContextFrom(useQuery({
-    ...getLeagueByCodeOptions({ path: { leagueCode } }),
-    enabled: Boolean(leagueCode),
+    ...readWhenKnown(getLeagueByCodeOptions, leagueCode ? { path: { leagueCode } } : null),
     retry: false,
   }));
 }
@@ -93,8 +93,7 @@ export function useLeagueContext(leagueCode: string): UseLeagueContextResult {
  */
 export function useLeagueContextById(leagueId: string | undefined): UseLeagueContextResult {
   return useLeagueContextFrom(useQuery({
-    ...getLeagueOptions({ path: { id: leagueId ?? '' } }),
-    enabled: Boolean(leagueId),
+    ...readWhenKnown(getLeagueOptions, leagueId ? { path: { id: leagueId } } : null),
     retry: false,
   }));
 }

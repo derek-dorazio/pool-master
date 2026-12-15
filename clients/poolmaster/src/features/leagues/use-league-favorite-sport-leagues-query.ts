@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getLeagueFavoriteSportLeaguesOptions, getLeagueFavoriteSportLeaguesQueryKey } from '@/lib/api';
-import { readsOf } from '@/lib/api-reads';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
 
 /** A league's favorite sport leagues read: what saving the favorites makes stale. */
 export function favoriteSportLeagueReads(leagueId: string) {
@@ -14,8 +14,8 @@ export function favoriteSportLeagueReads(leagueId: string) {
  */
 export function useLeagueFavoriteSportLeaguesQuery(leagueId: string, options: { enabled?: boolean } = {}) {
   return useQuery({
-    ...getLeagueFavoriteSportLeaguesOptions({ path: { id: leagueId } }),
-    enabled: Boolean(leagueId) && (options.enabled ?? true),
+    ...readWhenKnown(getLeagueFavoriteSportLeaguesOptions, leagueId ? { path: { id: leagueId } } : null),
+    enabled: options.enabled ?? true,
     retry: false,
   });
 }
