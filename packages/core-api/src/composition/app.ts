@@ -388,11 +388,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     competitions: seasonCompetitionStatuses,
     logger: app.log,
   });
-  // An event's derived facts, written in the unit of work of the write they follow (#3111).
+  // An event's derived statuses, written in the unit of work of the write they follow (#3111).
   const eventDerivations = new EventDerivations({
-    dates: seasonSlotDates,
-    locks: lockTimes,
-    tiebreakers: slotTiebreakers,
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK),
@@ -940,7 +937,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
     // Both catch an event up where its writer did not derive it (switch-on, release; #3117 retires them).
     REFRESH_SLOT_STATUS: (payload) => eventDerivations.afterWrite(payload.sportEventId),
-    REFRESH_EVENT_STATUS: (payload) => eventDerivations.afterWrite(payload.sportEventId),
+    REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetition(payload.seasonCompetitionId),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),

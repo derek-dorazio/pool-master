@@ -4,7 +4,7 @@
  */
 import type { EventDerivation, EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
 
-const NOTHING_MOVED: EventDerivation = { changedCount: 0, slotDates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0 };
+const NOTHING_MOVED: EventDerivation = { changedCount: 0, slotStatuses: 0, eventStatus: 0, competitions: 0 };
 
 export interface RecordingDerivations extends Pick<EventDerivations, 'afterWrite'> {
   /** The events derived, in the order asked. */

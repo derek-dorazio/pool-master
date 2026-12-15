@@ -66,6 +66,13 @@ export interface StatusRefreshResult {
 /** What a refresh of an event's slots moved, and the Season competitions of the real slots it moved, whose status may follow. */
 export interface SlotRefreshResult extends StatusRefreshResult {
   movedCompetitionIds: string[];
+  /** The event as the refresh read it, for the steps that follow it; null when there is none. */
+  event: SportEvent | null;
+  /**
+   * Moves the event to the status its slots now give it (`refreshEvent`), from the event and slots
+   * this refresh already read, so a derivation reads the event once (#3111).
+   */
+  followEvent(): Promise<StatusRefreshResult>;
 }
 
 /** What a root admin's move of a slot did: its consequence, or null when the slot already had the status. */
@@ -105,8 +112,9 @@ export class SlotStatusService {
    */
   async refreshSlots(sportEventId: string): Promise<SlotRefreshResult> {
     const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event || !event.autoLifecycleEnabled) return { changedCount: 0, movedCompetitionIds: [] };
+    if (!event || !event.autoLifecycleEnabled) return { changedCount: 0, movedCompetitionIds: [], event, followEvent: () => Promise.resolve({ changedCount: 0 }) };
     const slots = await this.deps.slots.findBySportEvent(sportEventId);
+    const statuses = new Map(slots.map((slot) => [slot.seasonSlotId, slot.status]));
     const changedAfterCompleted = slots.filter((slot) => isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal }));
     if (changedAfterCompleted.length > 0) {
       this.deps.logger?.warn(
@@ -152,10 +160,16 @@ export class SlotStatusService {
       }
       followUps.queued();
       changedCount += 1;
+      statuses.set(slot.seasonSlotId, to);
       if (!slot.isTestData) movedCompetitionIds.add(slot.seasonCompetitionId);
       this.deps.logger?.info({ sportEventId, seasonSlotId: slot.seasonSlotId, from: slot.status, to }, 'Moved a Season slot status');
     }
-    return { changedCount, movedCompetitionIds: [...movedCompetitionIds] };
+    return {
+      changedCount,
+      movedCompetitionIds: [...movedCompetitionIds],
+      event,
+      followEvent: () => this.followEventOf(event, { type: 'SYSTEM' }, [...statuses.values()]),
+    };
   }
 
   /**
@@ -178,7 +192,7 @@ export class SlotStatusService {
   async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string }): Promise<SlotStatusSetResult> {
     const { sportEventId, seasonSlotId, toStatus, actorUserId } = input;
     const eventSlot = await this.eventSlot(sportEventId, seasonSlotId);
-    const { slots, slot } = eventSlot;
+    const { event, slots, slot } = eventSlot;
     if (slot.status === toStatus) return { changedCount: 0, consequence: null };
     const target = adminSlotStatusMoves(slot.status).find((each) => each === toStatus);
     const move = target === undefined ? null : declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, target);
@@ -217,7 +231,7 @@ export class SlotStatusService {
     // The event follows the slots as this request left them, read once, and the slot's competition
     // follows it; a test slot is never one a competition's rule reads.
     await this.followSlots(sportEventId, { type: 'ROOT_ADMIN' }, slots.map((each) => (each.seasonSlotId === seasonSlotId ? toStatus : each.status)));
-    await this.deps.competitions.refreshOfEvent(sportEventId, slot.isTestData ? [] : [slot.seasonCompetitionId]);
+    await this.deps.competitions.refreshOfEvent(event, slot.isTestData ? [] : [slot.seasonCompetitionId]);
     return { changedCount: 1, consequence };
   }
 
@@ -324,8 +338,13 @@ export class SlotStatusService {
    * require. A move the transitions do not declare (back to SCHEDULED once started) is not made.
    */
   private async followSlots(sportEventId: string, actor: SportEventStatusTransitionActor, slotStatuses?: readonly SeasonSlotStatus[]): Promise<StatusRefreshResult> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    return this.followEventOf(await this.deps.sportEvents.findById(sportEventId), actor, slotStatuses);
+  }
+
+  /** `followSlots` for an event already read; its slots' statuses are read when not given. */
+  private async followEventOf(event: SportEvent | null, actor: SportEventStatusTransitionActor, slotStatuses?: readonly SeasonSlotStatus[]): Promise<StatusRefreshResult> {
     if (!event || (actor.type === 'SYSTEM' && !event.autoLifecycleEnabled)) return { changedCount: 0 };
+    const sportEventId = event.id;
     const steps = sportEventStatusStepsOfSlots(event.status, slotStatuses ?? (await this.deps.slots.findBySportEvent(sportEventId)).map((slot) => slot.status));
     if (steps.length === 0) return { changedCount: 0 };
     let fromStatus = event.status;

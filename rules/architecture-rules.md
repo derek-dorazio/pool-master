@@ -292,9 +292,10 @@ process, is written in that write's own unit of work, never by a follow-up job (
 then sees a result and everything it moves together or not at all, and no chain of refresh jobs
 can leave a slot finished under an event still in progress. For a sport event the one owner of
 these facts is `EventDerivations.afterWrite(sportEventId)` (`modules/events/event-derivations.ts`),
-which runs in order: slot and event dates, lock times, tiebreaker games, slot statuses, the event's
-status, and the Season competitions (each with its phase) that its moved slots are in or whose
-FINAL it plays. Each step reads once and writes only what moved, by its owner's guarded write.
+which runs in order: slot statuses, the event's status (from the event and slots the first step
+read), and the Season competitions (each with its phase) that its moved slots are in or, for an
+event that plays a FINAL, whose FINAL it plays. Each step reads once and writes only what moved,
+by its owner's guarded write.
 
 - **The writer derives.** An admin result, a correction or a cancel derives in its own service
   method, after its write. A feed batch derives once per event, in the score publisher, when its
@@ -303,10 +304,11 @@ FINAL it plays. Each step reads once and writes only what moved, by its owner's 
 - **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
   `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
   rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
-- **In transition.** The dates, tiebreaker and lock jobs still queue from their domain events
-  until #3117 moves the schedule writers; the `REFRESH_SLOT_STATUS` and `REFRESH_EVENT_STATUS`
-  jobs (a release, a catch-up) run `afterWrite`; a sync that still commits each write (#3005)
-  derives in a unit of its own. #3119 drops the retired job types.
+- **In transition.** A result moves no date, lock or tiebreaker game, so those facts still follow
+  schedule writes by their jobs until #3117, which has the schedule writers call the owner and
+  adds those steps in front of the statuses. The `REFRESH_SLOT_STATUS` job (a release) runs
+  `afterWrite` and `REFRESH_EVENT_STATUS` (a release, a catch-up) the event step; a sync that still
+  commits each write (#3005) derives in a unit of its own. #3119 drops the retired job types.
 
 ### Status bubbles up in the writer's unit of work
 

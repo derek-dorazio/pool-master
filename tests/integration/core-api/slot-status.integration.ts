@@ -142,7 +142,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     await service().refreshEvent(event.id);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.COMPLETED);
 
-    await expect(service().refreshSlots(event.id)).resolves.toEqual({ changedCount: 0, movedCompetitionIds: [] });
+    await expect(service().refreshSlots(event.id)).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
     await expect(service().refreshEvent(event.id)).resolves.toEqual({ changedCount: 0 });
     expect(await queuedTypes(event.id)).not.toContain(BackgroundJobType.REFRESH_EVENT_STATUS);
   });
@@ -177,7 +177,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
       // poolmaster-allow-computed-write: a decided game moved back by a late feed change; the feed's status write leaves a result standing, so the slot's read is given the state by hand
       data: { status: MatchStatus.IN_PROGRESS },
     });
-    await expect(service().refreshSlots(event.id)).resolves.toEqual({ changedCount: 0, movedCompetitionIds: [] });
+    await expect(service().refreshSlots(event.id)).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
     await service().refreshSlots(event.id);
 
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.COMPLETED);

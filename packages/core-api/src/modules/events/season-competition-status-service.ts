@@ -26,7 +26,9 @@ import {
   seasonChampionOf,
   seasonCompetitionStatusOf,
   seasonPhaseStatusOf,
+  SlotKind,
   type ProviderSyncFindingRaise,
+  type SportEvent,
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -46,10 +48,14 @@ export class SeasonCompetitionStatusService {
   /**
    * Moves the Season competitions an event's derivation reaches (#3111): those `movedCompetitionIds`
    * names (its real slots that moved), and those whose FINAL slot the event plays, since a result
-   * corrected in a FINAL moves the champion with no slot moving. Each moves its phase with it.
+   * corrected in a FINAL moves the champion with no slot moving. Each moves its phase with it. The
+   * event as its writer read it says whether it plays a FINAL at all, so one that plays none reads
+   * nothing more.
    */
-  async refreshOfEvent(sportEventId: string, movedCompetitionIds: readonly string[]): Promise<StatusRefreshResult> {
-    const ids = new Set([...movedCompetitionIds, ...await this.deps.statuses.findCompetitionIdsOfEventFinals(sportEventId)]);
+  async refreshOfEvent(event: Pick<SportEvent, 'id' | 'slotDefinitions'>, movedCompetitionIds: readonly string[]): Promise<StatusRefreshResult> {
+    const playsFinal = event.slotDefinitions.some((definition) => definition.slotKind === SlotKind.FINAL);
+    const finals = playsFinal ? await this.deps.statuses.findCompetitionIdsOfEventFinals(event.id) : [];
+    const ids = new Set([...movedCompetitionIds, ...finals]);
     let changedCount = 0;
     for (const id of ids) {
       // The competitions one event's slots are in: a few at most, each bounded by its own slots.

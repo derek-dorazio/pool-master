@@ -5,13 +5,16 @@
  */
 import type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from '@poolmaster/shared/db';
 import {
+  MatchFormat,
   MatchSideOutcome,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   SeasonCompetitionStatus,
   SeasonSlotStatus,
+  SlotKind,
   type BackgroundJobRequest,
   type ProviderSyncFindingRaise,
+  type SportEvent,
 } from '@poolmaster/shared/domain';
 import { SeasonCompetitionStatusService } from '../../../packages/core-api/src/modules/events/season-competition-status-service';
 import { testDomainEvents } from '../../support/domain-events';
@@ -151,6 +154,11 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
   });
 });
 
+/** An event as its writer read it, playing one slot of the given kind. */
+function eventPlaying(id: string, slotKind: SlotKind): Pick<SportEvent, 'id' | 'slotDefinitions'> {
+  return { id, slotDefinitions: [{ id: `${id}-slot`, slotKind, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }] };
+}
+
 describe('SeasonCompetitionStatusService.refreshCompetition and refreshOfEvent', () => {
   it('refreshes the one competition named, or those whose FINAL the event plays, adding up what moved', async () => {
     const competitions = () => [
@@ -159,7 +167,13 @@ describe('SeasonCompetitionStatusService.refreshCompetition and refreshOfEvent',
     ];
 
     await expect(service(competitions()).statuses.refreshCompetition('regular')).resolves.toEqual({ changedCount: 1 });
-    await expect(service(competitions()).statuses.refreshOfEvent('final-event', [])).resolves.toEqual({ changedCount: 1 });
+    await expect(service(competitions()).statuses.refreshOfEvent(eventPlaying('final-event', SlotKind.FINAL), [])).resolves.toEqual({ changedCount: 1 });
+  });
+
+  it('reads no FINAL competition for an event that plays no FINAL slot, refreshing only the competitions named', async () => {
+    const { statuses } = service([competition({ realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS], finalSlots: [decidedFinal('a')] })]);
+
+    await expect(statuses.refreshOfEvent(eventPlaying('final-event', SlotKind.SEMIFINAL), [])).resolves.toEqual({ changedCount: 0 });
   });
 });
 
