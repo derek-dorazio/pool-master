@@ -182,7 +182,7 @@ describe('toPickEmLeaderboardResponse', () => {
   it('marks an entry tied when another entry shares its season place, and a week tied when another entry shares its place that week', () => {
     const response = toPickEmLeaderboardResponse({
       contestId: 'contest-1', currentWeekId: 'week-1', mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null, weeks: [],
-      entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)],
+      entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)], currentWeekGames: [],
     });
 
     expect(response.entries.map((row) => [row.entryId, row.tied, row.weeks[0]?.tied])).toEqual([['a', true, true], ['b', true, true], ['c', false, false]]);
@@ -504,9 +504,10 @@ describe('toGamePicksResponse', () => {
   const game = (overrides: Partial<GamePickGame>): GamePickGame => ({
     match: match(),
     kickoff: AT,
+    kickoffScheduled: true,
     sides: [
-      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
-      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
     ],
     locked: false,
     inSlate: true,

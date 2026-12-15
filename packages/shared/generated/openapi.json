@@ -39445,6 +39445,21 @@
             "type": "boolean",
             "description": "Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type."
           },
+          "tierCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many tiers the set the contest picks from has (#3162): every event of a contest that picks by tier has the same number. 0 while it has none, and for a contest that does not pick by tier."
+          },
+          "rosterSize": {
+            "description": "The roster an entry fills (#3162): tierCount times the picks per tier, for a contest that picks by tier. Null while its set has no tiers, and for any other contest type.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "name": {
             "type": "string",
             "description": "Contest display name."
@@ -40356,6 +40371,8 @@
           "leagueId",
           "sportEvents",
           "picksByTier",
+          "tierCount",
+          "rosterSize",
           "name",
           "status",
           "configuration",
@@ -41532,6 +41549,21 @@
                 "type": "boolean",
                 "description": "Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type."
               },
+              "tierCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many tiers the set the contest picks from has (#3162): every event of a contest that picks by tier has the same number. 0 while it has none, and for a contest that does not pick by tier."
+              },
+              "rosterSize": {
+                "description": "The roster an entry fills (#3162): tierCount times the picks per tier, for a contest that picks by tier. Null while its set has no tiers, and for any other contest type.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
               "name": {
                 "type": "string",
                 "description": "Contest display name."
@@ -42443,6 +42475,8 @@
               "leagueId",
               "sportEvents",
               "picksByTier",
+              "tierCount",
+              "rosterSize",
               "name",
               "status",
               "configuration",
@@ -55097,6 +55131,144 @@
               "description": "One entry's standing in a pick'em contest."
             },
             "description": "The entries that submitted at least one week, best first."
+          },
+          "currentWeekGames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventRoundMatchId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kickoff": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the game starts: its scheduled time, else its event's start, as on the pick screen."
+                },
+                "kickoffScheduled": {
+                  "type": "boolean",
+                  "description": "Whether `kickoff` is the game's own scheduled time; false while the event's start stands in."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "SCHEDULED",
+                    "IN_PROGRESS",
+                    "COMPLETED",
+                    "CANCELLED",
+                    "POSTPONED"
+                  ]
+                },
+                "sides": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sideNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2,
+                        "description": "The side's fixed place in the game: 1 or 2."
+                      },
+                      "homeAway": {
+                        "type": "string",
+                        "enum": [
+                          "HOME",
+                          "AWAY",
+                          "NONE"
+                        ],
+                        "description": "Where the side plays the game's game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says)."
+                      },
+                      "team": {
+                        "description": "The team really playing on this side; null until it is decided.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "sportEventParticipantId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The team's field row in the event: what a pick names."
+                          },
+                          "participantId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "seedNumber": {
+                            "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "sportEventParticipantId",
+                          "participantId",
+                          "name",
+                          "shortName",
+                          "seedNumber"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "score": {
+                        "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "WON",
+                          "LOST",
+                          "TIED"
+                        ],
+                        "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
+                      }
+                    },
+                    "required": [
+                      "sideNumber",
+                      "homeAway",
+                      "team",
+                      "score",
+                      "outcome"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One side of a game as a week's games show it."
+                  },
+                  "description": "The game's two sides, side 1 then side 2. A screen bills them from `homeAway`: \"away at home\", or \"vs\" where neither side is home."
+                }
+              },
+              "required": [
+                "sportEventRoundMatchId",
+                "kickoff",
+                "kickoffScheduled",
+                "status",
+                "sides"
+              ],
+              "additionalProperties": false,
+              "description": "One game of a pick'em board's current week (#3140), with its teams and result."
+            },
+            "description": "The current week's games once it has started (#3140): its own slot's, cancelled ones left out, in the order its pick screen lists them (by kickoff, then round and match), which a client keeps. Empty until the week starts."
           }
         },
         "required": [
@@ -55106,7 +55278,8 @@
           "againstTheSpread",
           "rankedTopN",
           "weeks",
-          "entries"
+          "entries",
+          "currentWeekGames"
         ],
         "additionalProperties": false,
         "description": "A pick'em contest's season leaderboard: the season total, each week's points and places, and the weekly winners."
@@ -55686,6 +55859,10 @@
                   "format": "date-time",
                   "description": "When the game starts: its scheduled time, else its event's start. Its pick locks then."
                 },
+                "kickoffScheduled": {
+                  "type": "boolean",
+                  "description": "Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set."
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -55753,6 +55930,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -55767,9 +55951,29 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
+                      },
+                      "score": {
+                        "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "WON",
+                          "LOST",
+                          "TIED"
+                        ],
+                        "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
                       },
                       "predictedTeam": {
                         "description": "The team the entry's own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team's entry, the real team until the game is revealed.",
@@ -55790,6 +55994,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -55804,6 +56015,7 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
@@ -55846,6 +56058,13 @@
                                 "name": {
                                   "type": "string"
                                 },
+                                "shortName": {
+                                  "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "seedNumber": {
                                   "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                                   "type": [
@@ -55860,6 +56079,7 @@
                                 "sportEventParticipantId",
                                 "participantId",
                                 "name",
+                                "shortName",
                                 "seedNumber"
                               ],
                               "additionalProperties": false,
@@ -55896,6 +56116,8 @@
                       "sideNumber",
                       "homeAway",
                       "team",
+                      "score",
+                      "outcome",
                       "predictedTeam",
                       "predictedFedSeat",
                       "spread",
@@ -56021,6 +56243,7 @@
                 "slot",
                 "isFinal",
                 "kickoff",
+                "kickoffScheduled",
                 "status",
                 "isNeutralSite",
                 "seedGroupId",
@@ -56065,6 +56288,13 @@
                     "name": {
                       "type": "string"
                     },
+                    "shortName": {
+                      "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "seedNumber": {
                       "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                       "type": [
@@ -56079,6 +56309,7 @@
                     "sportEventParticipantId",
                     "participantId",
                     "name",
+                    "shortName",
                     "seedNumber"
                   ],
                   "additionalProperties": false
@@ -56143,6 +56374,140 @@
         ],
         "additionalProperties": false,
         "description": "A prediction contest entry's picks on one event's games."
+      },
+      "PickEmBoardGameDto": {
+        "type": "object",
+        "properties": {
+          "sportEventRoundMatchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kickoff": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the game starts: its scheduled time, else its event's start, as on the pick screen."
+          },
+          "kickoffScheduled": {
+            "type": "boolean",
+            "description": "Whether `kickoff` is the game's own scheduled time; false while the event's start stands in."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED",
+              "POSTPONED"
+            ]
+          },
+          "sides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sideNumber": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2,
+                  "description": "The side's fixed place in the game: 1 or 2."
+                },
+                "homeAway": {
+                  "type": "string",
+                  "enum": [
+                    "HOME",
+                    "AWAY",
+                    "NONE"
+                  ],
+                  "description": "Where the side plays the game's game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says)."
+                },
+                "team": {
+                  "description": "The team really playing on this side; null until it is decided.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "sportEventParticipantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The team's field row in the event: what a pick names."
+                    },
+                    "participantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "shortName": {
+                      "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "seedNumber": {
+                      "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "sportEventParticipantId",
+                    "participantId",
+                    "name",
+                    "shortName",
+                    "seedNumber"
+                  ],
+                  "additionalProperties": false
+                },
+                "score": {
+                  "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "WON",
+                    "LOST",
+                    "TIED"
+                  ],
+                  "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
+                }
+              },
+              "required": [
+                "sideNumber",
+                "homeAway",
+                "team",
+                "score",
+                "outcome"
+              ],
+              "additionalProperties": false,
+              "description": "One side of a game as a week's games show it."
+            },
+            "description": "The game's two sides, side 1 then side 2. A screen bills them from `homeAway`: \"away at home\", or \"vs\" where neither side is home."
+          }
+        },
+        "required": [
+          "sportEventRoundMatchId",
+          "kickoff",
+          "kickoffScheduled",
+          "status",
+          "sides"
+        ],
+        "additionalProperties": false,
+        "description": "One game of a pick'em board's current week (#3140), with its teams and result."
       },
       "RosterPickPreviewRequest": {
         "type": "object",
@@ -56798,6 +57163,10 @@
                   "format": "date-time",
                   "description": "When the game starts: its scheduled time, else its event's start. Its pick locks then."
                 },
+                "kickoffScheduled": {
+                  "type": "boolean",
+                  "description": "Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set."
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -56865,6 +57234,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -56879,9 +57255,29 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
+                      },
+                      "score": {
+                        "description": "The side's score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "WON",
+                          "LOST",
+                          "TIED"
+                        ],
+                        "description": "How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level."
                       },
                       "predictedTeam": {
                         "description": "The team the entry's own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team's entry, the real team until the game is revealed.",
@@ -56902,6 +57298,13 @@
                           "name": {
                             "type": "string"
                           },
+                          "shortName": {
+                            "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "seedNumber": {
                             "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                             "type": [
@@ -56916,6 +57319,7 @@
                           "sportEventParticipantId",
                           "participantId",
                           "name",
+                          "shortName",
                           "seedNumber"
                         ],
                         "additionalProperties": false
@@ -56958,6 +57362,13 @@
                                 "name": {
                                   "type": "string"
                                 },
+                                "shortName": {
+                                  "description": "The team's short name (\"KC\") where it has one, for a row too narrow for its name (#3140); null where it has none.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "seedNumber": {
                                   "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
                                   "type": [
@@ -56972,6 +57383,7 @@
                                 "sportEventParticipantId",
                                 "participantId",
                                 "name",
+                                "shortName",
                                 "seedNumber"
                               ],
                               "additionalProperties": false,
@@ -57008,6 +57420,8 @@
                       "sideNumber",
                       "homeAway",
                       "team",
+                      "score",
+                      "outcome",
                       "predictedTeam",
                       "predictedFedSeat",
                       "spread",
@@ -57084,6 +57498,7 @@
                 "slot",
                 "isFinal",
                 "kickoff",
+                "kickoffScheduled",
                 "status",
                 "isNeutralSite",
                 "seedGroupId",

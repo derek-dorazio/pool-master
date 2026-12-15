@@ -248,7 +248,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     scope,
     {
       now: () => new Date(),
-      prisma: getAppPrisma(), ports: integrationAdapters(),
+      ports: integrationAdapters(),
       providerId: PROVIDER,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,

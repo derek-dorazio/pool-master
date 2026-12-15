@@ -432,6 +432,8 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findEventSynced: many(),
     update: echoUpdate(),
     deleteUnlessUsed: jest.fn().mockResolvedValue({ sportEventCount: 0, contestTemplateCount: 0, eventPageCount: 0, cupCount: 0, participantCount: 0 }),
+    findFeedSource: one(),
+    findSeasonSlateScope: jest.fn().mockResolvedValue({ seasonTypes: [], dateWindow: null }),
     ...overrides,
   };
 }
@@ -439,6 +441,8 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
 export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}): SportEventRepository {
   return {
     findById: one(),
+    findLiveScoreTarget: one(),
+    findFieldSyncTarget: one(),
     findByIds: many(),
     findLinks: many(),
     findByProviderRefs: many(),
@@ -502,6 +506,12 @@ export function fakeSportEventParticipantRepo(
     countPicks: jest.fn().mockResolvedValue(0),
     deleteMany: nothing(),
     findPicked: many(),
+    findRowLinks: many(),
+    writePlayerRows: nothing(),
+    findTeamRows: many(),
+    findTeamRowsWithFeedIds: many(),
+    findRowsOfParticipants: many(),
+    writeFedField: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
 }
@@ -520,6 +530,8 @@ export function fakeParticipantRepo(
     createWithProviderMapping: echoCreate('participant'),
     edit: echoUpdate(),
     deleteUnlessOnAField: jest.fn().mockResolvedValue(0),
+    refreshFedParticipants: nothing(),
+    addFedParticipants: nothing(),
     ...overrides,
   };
 }
@@ -536,6 +548,7 @@ export function fakeParticipantProviderMappingRepo(
     // A league with no feed, as most tests' leagues are; a test of a synced league names its provider.
     findSyncProviderId: jest.fn().mockResolvedValue(null),
     bind: echoCreate('participant-provider-mapping'),
+    findFedMappings: many(),
     ...overrides,
   };
 }
