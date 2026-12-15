@@ -18,7 +18,6 @@ import { tierSetSlotPath } from './tier-set-slot';
 import { expectDefined } from '../support/expect-defined';
 import type { EventWire } from '../support/provider-documents';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { setProviderCatalogFromRows } from '../support/provider-catalog';
 import { reg, vendor } from '../support/provider-places';
 import { syncSlotsFor } from '../support/sync-slots';
 import { deleteTestSportLeagues } from '../support/test-slots';
@@ -159,7 +158,6 @@ async function sideScores(sportLeagueId: string) {
 describe('SDK Functional: a league synced from loaded provider documents', () => {
   it('makes a league\'s own event from a loaded EVENTS document and its field from a loaded FIELD document, and a load of either again changes nothing', async () => {
     const database = getFunctionalPrisma();
-    await setProviderCatalogFromRows(database);
     const admin = await rootAdmin();
     const providerSeasonId = `season-${RUN}`;
     const { league, seasonId, providerLeagueCode, sportLeagueProviderMappingId } = await leagueSyncedFromDocuments(admin.client, Sport.GOLF, providerSeasonId);
@@ -218,7 +216,6 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
 
   it('makes an event for each week of a Season\'s games from one EVENTS document, and gives each its own games and teams from one FIELD document of the Season', async () => {
     const database = getFunctionalPrisma();
-    await setProviderCatalogFromRows(database);
     const admin = await rootAdmin();
     const providerSeasonId = `slate-${RUN}`;
     const { league, seasonId, providerLeagueCode, sportLeagueProviderMappingId } = await leagueSyncedFromDocuments(admin.client, Sport.FOOTBALL, providerSeasonId);

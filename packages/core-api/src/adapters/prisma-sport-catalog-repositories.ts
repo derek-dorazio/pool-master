@@ -91,8 +91,7 @@ import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
-import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
-import { catalogProviderLeague } from './provider-catalog';
+import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf, type SelectedMappingRow } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
@@ -105,28 +104,20 @@ import type { RowLocks } from './row-locks';
 
 type Db = RepositoryClient;
 
-/**
- * A sport league's selected provider mapping (#1997): its id and its provider league's id, whose
- * names the screens show come from the provider rows the task holds (#2063).
- */
-const SELECTED_PROVIDER_MAPPING_INCLUDE = {
-  selectedProviderMapping: { select: { id: true, providerLeagueId: true } },
-} satisfies Prisma.SportLeagueInclude;
-
-type SportLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof SELECTED_PROVIDER_MAPPING_INCLUDE }>;
+type SportLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof SYNC_PROVIDER_SELECT }>;
 
 /** A sport league's selected provider mapping as the domain reads it; null when the league is not synced. */
-export function toSelectedProviderMapping(mapping: SportLeagueRow['selectedProviderMapping']): SportLeagueProviderMapping | null {
+export function toSelectedProviderMapping(mapping: SelectedMappingRow | null): SportLeagueProviderMapping | null {
   if (mapping === null) return null;
-  const { provider, league } = catalogProviderLeague(mapping.providerLeagueId);
+  const { providerLeague: league } = mapping;
   return {
     id: mapping.id,
     providerLeagueId: league.id,
     providerLeagueCode: league.code,
     providerLeagueName: league.name,
-    providerCode: provider.code,
-    providerName: provider.name,
-    providerId: providerSourceIdOf(provider.code),
+    providerCode: league.provider.code,
+    providerName: league.provider.name,
+    providerId: providerSourceIdOf(league.provider.code),
   };
 }
 
@@ -155,7 +146,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 
   async findById(id: string): Promise<SportLeague | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.sportLeague}${id}`, async () => {
-      const row = await this.prisma.sportLeague.findUnique({ where: { id }, include: SELECTED_PROVIDER_MAPPING_INCLUDE });
+      const row = await this.prisma.sportLeague.findUnique({ where: { id }, include: SYNC_PROVIDER_SELECT });
       return row ? toSportLeague(row) : null;
     });
   }
@@ -165,7 +156,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       return [];
     }
     return memoizedReadMany(this.prisma, ReadMemoKey.sportLeague, ids, async (missing) => {
-      const rows = await this.prisma.sportLeague.findMany({ where: { id: { in: [...missing] } }, include: SELECTED_PROVIDER_MAPPING_INCLUDE });
+      const rows = await this.prisma.sportLeague.findMany({ where: { id: { in: [...missing] } }, include: SYNC_PROVIDER_SELECT });
       return rows.map(toSportLeague);
     });
   }
@@ -175,7 +166,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       where: {
         ...(filters.sportId !== undefined && { sportId: filters.sportId }),
       },
-      include: SELECTED_PROVIDER_MAPPING_INCLUDE,
+      include: SYNC_PROVIDER_SELECT,
       orderBy: { name: 'asc' },
     });
     return rows.map(toSportLeague);
@@ -184,7 +175,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async findEventSynced(): Promise<SportLeague[]> {
     const rows = await this.prisma.sportLeague.findMany({
       where: SYNCED_LEAGUE,
-      include: SELECTED_PROVIDER_MAPPING_INCLUDE,
+      include: SYNC_PROVIDER_SELECT,
       orderBy: { name: 'asc' },
     });
     return rows.map(toSportLeague);
@@ -205,7 +196,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     // A provider league to sync from is mapped when it is not yet, then selected, in one
     // transaction (#1997); null stops the sync and keeps the mapping.
     const write = () => (syncProviderLeagueId === undefined
-      ? this.prisma.sportLeague.update({ where: { id }, data, include: SELECTED_PROVIDER_MAPPING_INCLUDE })
+      ? this.prisma.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT })
       : this.prisma.$transaction(async (tx) => {
         const mapping = syncProviderLeagueId === null
           ? null
@@ -218,7 +209,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         return tx.sportLeague.update({
           where: { id },
           data: { ...data, selectedProviderMappingId: mapping?.id ?? null },
-          include: SELECTED_PROVIDER_MAPPING_INCLUDE,
+          include: SYNC_PROVIDER_SELECT,
         });
       }));
     // A sport event's read carries its sport league's settings, so those are forgotten too.
@@ -256,7 +247,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async findFeedSource(id: string): Promise<SportLeagueFeedSource | null> {
     const row = await this.prisma.sportLeague.findUnique({
       where: { id },
-      select: { name: true, participantType: true, sport: { select: { sport: true } }, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
+      select: { name: true, participantType: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT },
     });
     return row === null ? null : {
       name: row.name,
