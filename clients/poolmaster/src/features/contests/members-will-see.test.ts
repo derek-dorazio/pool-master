@@ -21,9 +21,9 @@ describe('membersWillSeeRules', () => {
       .toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing. A correct pick scores 2 points. 1 entry per member.');
   });
 
-  it('leaves out the rules sentence of a pick\'em whose draft scoring carries no pick\'em settings, rather than guessing them', () => {
-    expect(membersWillSeeRules(PICK_EM, { scoring: null, draft: { scoringDefinition: ScoringDefinition.CORRECT_PICK } }, context()))
-      .toBe('1 entry per member.');
+  it('refuses a pick\'em whose draft scoring carries no pick\'em settings, a pairing its setup never answers, rather than wording less', () => {
+    expect(() => membersWillSeeRules(PICK_EM, { scoring: null, draft: { scoringDefinition: ScoringDefinition.CORRECT_PICK } }, context()))
+      .toThrow('A pick\'em\'s rules came with CORRECT_PICK scoring and no pick\'em settings');
   });
 
   it('adds the sent scoring settings in words after the rules, as a bracket\'s round points', () => {

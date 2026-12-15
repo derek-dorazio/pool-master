@@ -6,11 +6,15 @@ import { isPickEmScoring, scoringSettingsUiFor } from './contest-scoring-setting
 /**
  * The form's rules as the rules sentence words them, a pick'em's with the scoring it will have
  * (#3379). Both come from one setup, whose answer pairs its contest type with its scoring, so a
- * pick'em's draft always carries settings; null where it would not, and the preview says nothing.
+ * pick'em's draft always carries settings: one that does not is a defect, refused rather than
+ * worded as a shorter preview.
  */
-function rulesWords(configuration: ContestRulesDraft, draft: ContestScoringDto): ContestRulesWords | null {
+function rulesWords(configuration: ContestRulesDraft, draft: ContestScoringDto): ContestRulesWords {
   if (configuration.contestType !== ContestType.PICK_EM) return configuration;
-  return isPickEmScoring(draft) ? { ...configuration, scoring: draft } : null;
+  if (!isPickEmScoring(draft)) {
+    throw new Error(`A pick'em's rules came with ${draft.scoringDefinition} scoring and no pick'em settings`);
+  }
+  return { ...configuration, scoring: draft };
 }
 
 /**
@@ -31,9 +35,8 @@ export function membersWillSeeRules(
     byeCountsAsWin: boolean;
   },
 ) {
-  const words = rulesWords(configuration, draft);
   return [
-    words === null ? null : formatContestRules(words, tiers, participant, salaryCap),
+    formatContestRules(rulesWords(configuration, draft), tiers, participant, salaryCap),
     scoring ? scoringSettingsUiFor(scoring).describe(scoring, byeCountsAsWin) : null,
     `${formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad)}.`,
   ].filter((sentence) => sentence !== null).join(' ');
