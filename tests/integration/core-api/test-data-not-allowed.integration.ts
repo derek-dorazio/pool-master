@@ -26,6 +26,8 @@ beforeAll(async () => {
     AUTO_START_SCHEDULER: 'false',
     // Importing the entry point would otherwise start a listening server.
     POOLMASTER_DISABLE_AUTO_START: 'true',
+    // A deployed task refuses to start with no called provider built: a made-up key, never sent anywhere here.
+    BALLDONTLIE_API_KEY: 'integration-test-key',
   });
   const { buildApp } = await import('../../../packages/core-api/src/index');
   staging = buildApp();
