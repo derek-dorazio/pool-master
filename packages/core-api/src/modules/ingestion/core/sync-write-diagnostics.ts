@@ -1,6 +1,24 @@
 /** What a sync write changed, counted for the run ledger and the Activity grid. */
 
-export type SyncWriteDisposition = 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED';
+import { AutoWriteDecision } from '../../admin-overrides/decide-auto-write';
+
+/**
+ * What a sync did with one row. The last three are about a value a root admin entered (#3281):
+ * HELD, the feed's differing value was kept out by a standing correction; ENTRY_REPLACED, the
+ * feed's value replaced a fill; ENTRY_AGREED, the feed sent the admin's value and the override
+ * closed. The feed's write after an admin removed their override is a plain UPDATED: the sync
+ * meets no override there.
+ * A record for the run's reader: nothing reads a disposition to decide anything.
+ */
+export type SyncWriteDisposition = 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
+
+/** The change row of a value whose standing override an automatic write met, by what the write decided. */
+export const OVERRIDE_DISPOSITIONS = {
+  [AutoWriteDecision.WRITE]: 'UPDATED',
+  [AutoWriteDecision.KEEP_ENTRY]: 'HELD',
+  [AutoWriteDecision.CLOSE_ENTRY_AND_WRITE]: 'ENTRY_REPLACED',
+  [AutoWriteDecision.CLOSE_ENTRY_AGREED]: 'ENTRY_AGREED',
+} as const satisfies { readonly [Decision in AutoWriteDecision]: SyncWriteDisposition };
 
 export interface SyncWriteDetailRow {
   id: string;
@@ -44,12 +62,17 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
   for (const row of rows) {
     summary.total += 1;
     switch (row.disposition) {
+      // The stored value stayed: the admin's, held or agreed with.
+      case 'HELD':
+      case 'ENTRY_AGREED':
       case 'UNCHANGED':
         summary.unchanged += 1;
         break;
       case 'CREATED':
         summary.created += 1;
         break;
+      // The feed's value was written over the admin's.
+      case 'ENTRY_REPLACED':
       case 'UPDATED':
         summary.updated += 1;
         break;

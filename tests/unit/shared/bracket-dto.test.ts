@@ -5,7 +5,7 @@
 import { expect } from '@jest/globals';
 import { RecordSportEventMatchPeriodScoreRequestSchema } from '@poolmaster/shared/dto';
 
-const sides = (...numbers: number[]) => ({ sides: numbers.map((sideNumber) => ({ sideNumber, score: 3 })) });
+const sides = (...numbers: number[]) => ({ sides: numbers.map((sideNumber) => ({ sideNumber, score: 3 })), note: null });
 
 describe('a match request\'s sides', () => {
   it('takes side 1 and side 2 once each, in either order', () => {

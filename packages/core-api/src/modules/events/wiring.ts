@@ -6,6 +6,7 @@
 
 import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { RootAdminPeriodEntry } from './root-admin-period-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -71,10 +72,12 @@ import type {
   SportLeagueRepository,
   SportLeagueSeasonRepository,
   SportRepository,
+  AdminOverrideRepository,
 } from '@poolmaster/shared/db';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface EventPorts {
+  readonly adminOverrides: AdminOverrideRepository;
   readonly backgroundJobs: BackgroundJobRepository;
   readonly bracketSeats: BracketSeatRepository;
   readonly contestConfigTemplates: ContestConfigTemplateRepository;
@@ -264,10 +267,10 @@ export function createMatchResultService(
  * their "Contest is live" email and settles the squares contests on its game (#1954).
  */
 export function createGameScoreWriterDeps(
-  ports: Pick<EventPorts, 'contests' | 'participantProviderMappings' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'participantProviderMappings' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEvents'>,
   providerId: string,
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>,
+  findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): GameScoreWriterDeps {
   return {
@@ -278,7 +281,7 @@ export function createGameScoreWriterDeps(
     eventParticipants: ports.sportEventParticipants,
     mappings: ports.participantProviderMappings,
     results: createMatchResultService(ports, domainEvents, findings, systemClock, logger),
-    findings,
+    overrides: ports.adminOverrides,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     domainEvents,
     logger,
@@ -325,7 +328,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'bracketSeats' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,
@@ -333,7 +336,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'holdGameKickoffForRootAdmin' | 'enteredKickoffsOf' | 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
   /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**
@@ -388,6 +391,7 @@ export function createSportEventServices(
     logger,
   });
   const matchResults = createMatchResultService(ports, domainEvents, findings, systemClock, logger);
+  const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides });
   return {
     rounds,
     tiers,
@@ -404,7 +408,9 @@ export function createSportEventServices(
       seats,
       bracket,
       rounds,
+      overrides: ports.adminOverrides,
       findings,
+      now: systemClock,
       domainEvents,
       logger,
     }),
@@ -415,8 +421,11 @@ export function createSportEventServices(
     periodEntries: new RootAdminPeriodEntry({
       sportEvents: events,
       results: matchResults,
+      matches: ports.sportEventRoundMatches,
       games: ports.sportEventRoundMatchGames,
-      findings,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      now: systemClock,
       logger,
     }),
     kickoffEntries: new RootAdminKickoffEntry({
@@ -424,8 +433,10 @@ export function createSportEventServices(
       matches: ports.sportEventRoundMatches,
       bracket,
       games: ports.sportEventRoundMatchGames,
-      findings,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
       domainEvents,
+      now: systemClock,
       logger,
     }),
     sportLeagues: buildSportLeagueService(ports, logger, providers),

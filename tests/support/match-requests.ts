@@ -89,9 +89,9 @@ export function resultBody({ winnerSide, homeScore, awayScore, homeShootoutScore
   };
 }
 
-/** A period score request on sides. */
-export function periodBody({ homeScore, awayScore }: { homeScore: number; awayScore: number }): RecordSportEventMatchPeriodScoreRequest {
-  return { sides: [{ sideNumber: AWAY, score: awayScore }, { sideNumber: HOME, score: homeScore }] };
+/** A period score request on sides; `note` is the admin's reason, which a synced event's entry needs. */
+export function periodBody({ homeScore, awayScore, note = null }: { homeScore: number; awayScore: number; note?: string | null }): RecordSportEventMatchPeriodScoreRequest {
+  return { sides: [{ sideNumber: AWAY, score: awayScore }, { sideNumber: HOME, score: homeScore }], note };
 }
 
 /** A reseeded round's matchup on sides: the host on side 2. */

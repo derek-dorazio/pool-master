@@ -47,11 +47,12 @@ export function useSyncLeagueSchedule(options: { onSuccess?: () => void; onError
   });
 }
 
-/** What entering a kickoff names: the Game, its event, and the kickoff as an instant. */
+/** What entering a kickoff names: the Game, its event, the kickoff as an instant, and why it is entered. */
 export interface KickoffEntry {
   eventId: string;
   gameId: string;
   kickoff: string;
+  note: string;
 }
 
 /**
@@ -60,8 +61,8 @@ export interface KickoffEntry {
  */
 export function useEnterGameKickoff(options: { onSuccess?: () => void } = {}) {
   return useInvalidatingMutation({
-    mutationFn: async ({ eventId, gameId, kickoff }: KickoffEntry): Promise<void> => {
-      await enterGameKickoff({ path: { eventId, gameId }, body: { kickoff } });
+    mutationFn: async ({ eventId, gameId, kickoff, note }: KickoffEntry): Promise<void> => {
+      await enterGameKickoff({ path: { eventId, gameId }, body: { kickoff, note } });
     },
     invalidates: [...upcomingStartReads(), ...syncFindingReads()],
     onSuccess: options.onSuccess,
