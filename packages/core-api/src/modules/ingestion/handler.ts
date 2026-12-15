@@ -7,6 +7,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   ProviderDocumentHeaderSchema,
   ProviderDocumentSchema,
+  UpdateProviderLeagueRequestSchema,
   type CreateProviderLeagueRequest,
   type ProviderCreatedResponse,
   type ProviderDocumentLoadResponse,
@@ -98,7 +99,13 @@ export function createIngestionHandlers(
     request: FastifyRequest<{ Params: { providerId: string; providerLeagueId: string }; Body: UpdateProviderLeagueRequest }>,
     reply: FastifyReply,
   ) {
-    const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, request.body);
+    // Fastify has checked the structure against the published schema; what is left for zod is the
+    // rules that schema cannot carry: at least one setting, and one expected gap a sync kind.
+    const parsed = UpdateProviderLeagueRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '));
+    }
+    const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, parsed.data);
     return reply.send({ league: toProviderLeagueDto(saved) });
   }
 
