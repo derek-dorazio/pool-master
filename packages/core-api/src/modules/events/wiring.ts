@@ -46,6 +46,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionRepository,
+  ContestLeaderboardSnapshotRepository,
   ContestRepository,
   EmailMessageRepository,
   FieldGameRepository,
@@ -85,6 +86,8 @@ export interface EventPorts {
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly contests: ContestRepository;
+  /** The contests on an event that have a board, which a field row's status move rebuilds (#3300). */
+  readonly contestLeaderboardSnapshots: Pick<ContestLeaderboardSnapshotRepository<unknown>, 'countContestsWithBoardsOnEvent'>;
   readonly emailMessages: EmailMessageRepository;
   readonly fieldGames: FieldGameRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
@@ -312,7 +315,7 @@ export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventPartic
 
 /** The event's field as the event admin screens read and write it, on the same field cache. */
 export function createSportEventParticipantService(
-  ports: Pick<EventPorts, 'participants' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'contestLeaderboardSnapshots' | 'participants' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
@@ -328,6 +331,7 @@ export function createSportEventParticipantService(
     matches: ports.sportEventRoundMatches,
     tiers: ports.sportEventSlotTiers,
     valuations: ports.sportEventSlotParticipantValuations,
+    boards: ports.contestLeaderboardSnapshots,
     fieldCache,
     domainEvents,
     playerFieldRows,
@@ -340,7 +344,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contestLeaderboardSnapshots' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,

@@ -1,6 +1,6 @@
 /** Root admin consequence mapper (#3300): what an action will do, or did, to its DTO, one function per action family. */
-import { SeasonSlotStatus, type ContestReach, type EventReleaseConsequence, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
-import type { ConsequenceContestReachDto, EventReleaseConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SeasonSlotStatus, type ContestReach, type EventReleaseConsequence, type FieldRowStatusConsequence, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
+import type { ConsequenceContestReachDto, EventReleaseConsequenceDto, FieldRowStatusConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 function toContestReachDto(reach: ContestReach): ConsequenceContestReachDto {
@@ -43,4 +43,9 @@ export function toSlotResettleConsequenceDto(consequence: SlotResettleConsequenc
 export function toEventReleaseConsequenceDto(consequence: EventReleaseConsequence): EventReleaseConsequenceDto {
   const { eventBecomes, slotsToStart, slotsStarted, locksTiers, locksSeeds, undoable } = consequence;
   return { eventBecomes, slotsToStart, slotsStarted, locksTiers, locksSeeds, undoable };
+}
+
+/** What moving a field row to a status by hand does. */
+export function toFieldRowStatusConsequenceDto(consequence: FieldRowStatusConsequence): FieldRowStatusConsequenceDto {
+  return { toStatus: consequence.toStatus, rebuildsBoards: toContestReachDto(consequence.rebuildsBoards), undoable: consequence.undoable };
 }

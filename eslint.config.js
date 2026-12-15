@@ -80,6 +80,41 @@ function asErrors(rules) {
 }
 
 /**
+ * How import-x resolves a TS file's imports. `flatConfigs.typescript` is what puts .ts/.tsx into
+ * `import-x/extensions`: without it the module graph is empty for every TS file and `no-cycle`
+ * reports zero forever, however many cycles exist. `resolver-next` takes precedence over the
+ * preset's legacy `import-x/resolver`; naming the projects is what resolves the webapp's `@/`
+ * alias, and each file resolves against the tsconfig that includes it.
+ */
+const IMPORT_X_SETTINGS = {
+  ...importX.flatConfigs.typescript.settings,
+  'import-x/resolver-next': [
+    createTypeScriptImportResolver({
+      project: ['clients/poolmaster/tsconfig.json', 'packages/*/tsconfig.json'],
+      noWarnOnMultipleProjects: true,
+    }),
+  ],
+};
+
+/** #3162 — what the web may not import: it reads the contract alone. */
+const WEB_CONTRACT_ONLY = [
+  { group: ['@poolmaster/shared', '@poolmaster/shared/*'], message: 'The web imports only the contract: @poolmaster/contract, or the SDK through @/lib/api (#3162).' },
+  { group: ['@poolmaster/core-api', '@poolmaster/core-api/*'], message: 'The web imports only the contract: @poolmaster/contract, or the SDK through @/lib/api (#3162).' },
+];
+
+/** #3162 — the contract imports nothing of the shared package or the API. */
+const CONTRACT_IMPORTS_ITSELF = [
+  { group: ['@poolmaster/shared', '@poolmaster/shared/*', '@poolmaster/core-api', '@poolmaster/core-api/*'], message: 'The contract imports only itself and its own dependencies; the shared package and the API import it (#3162).' },
+];
+
+/** #149 — `ZodTypeAny` is `ZodType<any, any, any>`. */
+const NO_ZOD_TYPE_ANY = {
+  name: 'zod',
+  importNames: ['ZodTypeAny'],
+  message: 'ZodTypeAny is ZodType<any, any, any>. Use ZodType<unknown>, or a generic bounded by it.',
+};
+
+/**
  * Repo conventions live here rather than in `scripts/check-*.mjs` wherever ESLint
  * can express them, so violations surface in the editor at write time instead of
  * at push time in CI. The migration was #134; the failure modes it hit are
@@ -250,6 +285,22 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': 'off' },
   },
   {
+    // #3162 — the web imports only the contract (rules/architecture-rules.md §5 *The contract
+    // package*): never the shared package or the API, by package name or by a relative path into
+    // another package. The block after this one repeats the patterns for production web source,
+    // because a later block's options replace this one's.
+    files: ['clients/poolmaster/**/*.{ts,tsx}'],
+    plugins: { 'import-x': importX },
+    settings: IMPORT_X_SETTINGS,
+    rules: {
+      'no-restricted-imports': ['error', { patterns: WEB_CONTRACT_ONLY }],
+      'import-x/no-relative-packages': 'error',
+      // An import must be a declared dependency of the web package, and the contract is the only
+      // workspace package it declares.
+      'import-x/no-extraneous-dependencies': ['error', { packageDir: [`${import.meta.dirname}/clients/poolmaster`] }],
+    },
+  },
+  {
     // Replaces scripts/check-no-non-sdk-fetch.mjs. Frontend HTTP goes through the
     // generated SDK; these are the two escape hatches the scanner also allowed.
     files: ['clients/poolmaster/src/**/*.{ts,tsx}'],
@@ -269,7 +320,7 @@ export default tseslint.config(
       ],
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: 'axios', message: 'Non-SDK HTTP call — use generated SDK operations from @/lib/api.' }] },
+        { paths: [{ name: 'axios', message: 'Non-SDK HTTP call — use generated SDK operations from @/lib/api.' }], patterns: WEB_CONTRACT_ONLY },
       ],
     },
   },
@@ -294,18 +345,20 @@ export default tseslint.config(
   {
     // #149 — `ZodTypeAny` is `ZodType<any, any, any>`. The `any`s sit inside a named import,
     // so no-explicit-any cannot see them; this is the only rule that does.
-    files: ['packages/shared/**/*.ts', 'packages/contract/**/*.ts'],
+    files: ['packages/shared/**/*.ts'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [{
-            name: 'zod',
-            importNames: ['ZodTypeAny'],
-            message: 'ZodTypeAny is ZodType<any, any, any>. Use ZodType<unknown>, or a generic bounded by it.',
-          }],
-        },
-      ],
+      'no-restricted-imports': ['error', { paths: [NO_ZOD_TYPE_ANY] }],
+    },
+  },
+  {
+    // The same for the contract, which also points one way (#3162; rules/architecture-rules.md §5
+    // *The contract package*): the shared package and the API import it, never the reverse, and
+    // no relative path leaves the package.
+    files: ['packages/contract/**/*.ts'],
+    plugins: { 'import-x': importX },
+    rules: {
+      'no-restricted-imports': ['error', { paths: [NO_ZOD_TYPE_ANY], patterns: CONTRACT_IMPORTS_ITSELF }],
+      'import-x/no-relative-packages': 'error',
     },
   },
 
@@ -805,21 +858,7 @@ export default tseslint.config(
   {
     files: ['packages/**/*.ts', ...WEBAPP_FILES],
     plugins: { 'import-x': importX },
-    settings: {
-      // `flatConfigs.typescript` is what puts .ts/.tsx into `import-x/extensions`.
-      // Without it the module graph is empty for every TS file and `no-cycle`
-      // reports zero forever, however many cycles exist.
-      ...importX.flatConfigs.typescript.settings,
-      // Takes precedence over the preset's legacy `import-x/resolver`. Naming the
-      // projects is what resolves the webapp's `@/` alias; each file resolves
-      // against the tsconfig that includes it.
-      'import-x/resolver-next': [
-        createTypeScriptImportResolver({
-          project: ['clients/poolmaster/tsconfig.json', 'packages/*/tsconfig.json'],
-          noWarnOnMultipleProjects: true,
-        }),
-      ],
-    },
+    settings: IMPORT_X_SETTINGS,
     rules: {
       'import-x/no-cycle': 'error',
       'import-x/no-unresolved': 'error',

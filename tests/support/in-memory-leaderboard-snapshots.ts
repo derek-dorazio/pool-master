@@ -9,6 +9,7 @@ import type {
   ContestLeaderboardSnapshotRepository,
   ContestLeaderboardSnapshotWrite,
 } from '@poolmaster/shared/db';
+import type { ContestReach } from '@poolmaster/shared/domain';
 import { LEADERBOARD_BOARD_FORMAT } from '../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 
 export class InMemoryLeaderboardSnapshots<Board> implements ContestLeaderboardSnapshotRepository<Board> {
@@ -16,8 +17,14 @@ export class InMemoryLeaderboardSnapshots<Board> implements ContestLeaderboardSn
   /** Each `save`, in order, whether it was stored or not. */
   readonly saves: ContestLeaderboardSnapshotWrite<Board>[] = [];
 
-  /** `contestsOnEvent` names the contests on each event, which this store does not know. */
-  constructor(private readonly contestsOnEvent: (sportEventId: string) => readonly string[] = () => []) {}
+  /**
+   * `contestsOnEvent` names the contests on each event and `leagueOf` each contest's league, which
+   * this store does not know.
+   */
+  constructor(
+    private readonly contestsOnEvent: (sportEventId: string) => readonly string[] = () => [],
+    private readonly leagueOf: (contestId: string) => string = (contestId) => contestId,
+  ) {}
 
   async find(key: ContestLeaderboardSnapshotKey): Promise<ContestLeaderboardSnapshot<Board> | null> {
     return this.rows.get(rowKey(key)) ?? null;
@@ -32,6 +39,12 @@ export class InMemoryLeaderboardSnapshots<Board> implements ContestLeaderboardSn
     return [...this.rows.values()]
       .filter((row) => named.has(row.contestId))
       .map(({ contestId, contestSeasonSlotId }) => ({ contestId, contestSeasonSlotId }));
+  }
+
+  async countContestsWithBoardsOnEvent(sportEventId: string): Promise<ContestReach> {
+    const boarded = new Set([...this.rows.values()].map((row) => row.contestId));
+    const contests = [...new Set(this.contestsOnEvent(sportEventId))].filter((contestId) => boarded.has(contestId));
+    return { contests: contests.length, leagues: new Set(contests.map(this.leagueOf)).size };
   }
 
   async save(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null> {

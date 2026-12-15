@@ -13,7 +13,7 @@ import {
   showToast,
   type Fact,
 } from '@/features/shared/ui';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { OnOffField } from './on-off-field';
 import type { ProviderSettingRangesDto, ProviderSettingsDto, ProviderSummaryDto } from '@/lib/api';
 import { errorRateText, requestsPerMinuteText, webhooksText } from './provider-facts';

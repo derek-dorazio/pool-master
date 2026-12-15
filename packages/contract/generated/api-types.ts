@@ -2288,7 +2288,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport event's field
-         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row's status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateEventParticipants"];
         trace?: never;
@@ -2327,6 +2327,46 @@ export interface paths {
          * @description Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league's correction window, whose Season facts a sync must not rewrite (#2357). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["refreshEventParticipants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/participants/{sportEventParticipantId}/status-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a field row's status moves, each with what it will do
+         * @description The statuses a root admin may move one row of the event's field to (setEventParticipantStatus), each with its consequence, for the confirm (#3300): the contests on the event whose boards are rebuilt with the row's new status and the leagues they are in, and whether it can be undone. One per status the row's status may move to. setEventParticipantStatus answers the same consequence for the move it made, worked out by the same function. Counts only, two reads however many contests are on the event. Changes nothing. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["listEventParticipantStatusMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/participants/{sportEventParticipantId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a field row's status
+         * @description A root admin moves one row of the event's field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. The rebuild of the event's contests' boards is written with it; on a draft, a team's player rows follow it. A synced event's next field sync writes the feed's status over it (#3286). The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["setEventParticipantStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9157,6 +9197,73 @@ export interface components {
                 /** @description Whether a root admin can take the action back afterwards. */
                 undoable: boolean;
             };
+        };
+        /** @description What moving one field row to a status by hand does. */
+        FieldRowStatusConsequenceDto: {
+            /**
+             * @description The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+             * @enum {string}
+             */
+            toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            /** @description The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says. */
+            rebuildsBoards: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description The status moves a root admin may make of a field row, for its confirm. */
+        FieldRowStatusMovesResponse: {
+            /**
+             * Format: uuid
+             * @description The field row (SportEventParticipantDto.id).
+             */
+            sportEventParticipantId: string;
+            /** @description One per status the row's status may move to, each with what the move does. */
+            moves: {
+                /**
+                 * @description The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+                 * @enum {string}
+                 */
+                toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says. */
+                rebuildsBoards: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            }[];
+        };
+        /** @description What a root admin's move of a field row's status did. The field as it stands after is read through listEventParticipants. */
+        SetFieldRowStatusResponse: {
+            /**
+             * Format: uuid
+             * @description The field row (SportEventParticipantDto.id).
+             */
+            sportEventParticipantId: string;
+            /** @description What the move did, worked out as listEventParticipantStatusMoves offered it; null when the row already had that status, which writes nothing. */
+            consequence: {
+                /**
+                 * @description The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+                 * @enum {string}
+                 */
+                toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says. */
+                rebuildsBoards: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null;
         };
         /**
          * @description Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
@@ -16766,11 +16873,8 @@ export interface components {
             participants: {
                 /** Format: uuid */
                 sportEventParticipantId: string;
-                /**
-                 * @description The field row's place in its event (#2184): ACTIVE while it competes; WITHDRAWN, ELIMINATED (a missed cut or a knock-out) or DISQUALIFIED once it is out.
-                 * @enum {string}
-                 */
-                status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description Not set here: a field row's status moves one row at a time through setEventParticipantStatus, which answers what the move does (#3300). A save that sends it is refused with 400. */
+                status?: unknown;
                 ranking?: number | null;
                 seedNumber?: number | null;
                 /** @description The odds to win, as the feed sends them. Kept on the grid save only for the test-data loader, which writes test odds in the feed's place (#2077). */
@@ -16780,6 +16884,14 @@ export interface components {
                 /** @description Moves the participant last into this tier as a manual tier, in the same save. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for. */
                 tierKey?: string;
             }[];
+        };
+        /** @description A root admin moves one field row's status by hand (#3300). */
+        SetFieldRowStatusRequest: {
+            /**
+             * @description The status to move the row to: one of the moves listEventParticipantStatusMoves offers.
+             * @enum {string}
+             */
+            toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
         };
         /** @description One field row. */
         SportEventParticipantResponse: {
@@ -46504,6 +46616,146 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listEventParticipantStatusMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                sportEventParticipantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status moves a root admin may make of a field row, for its confirm. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldRowStatusMovesResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setEventParticipantStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                sportEventParticipantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFieldRowStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description What a root admin's move of a field row's status did. The field as it stands after is read through listEventParticipants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetFieldRowStatusResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

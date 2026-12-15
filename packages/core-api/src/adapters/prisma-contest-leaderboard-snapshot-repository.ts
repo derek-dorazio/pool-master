@@ -5,15 +5,25 @@
  * unique lookups cannot name, so rows are found by filter.
  */
 
-import type { ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
+import type { Prisma, ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
 import type {
   ContestLeaderboardSnapshot,
   ContestLeaderboardSnapshotKey,
   ContestLeaderboardSnapshotRepository,
   ContestLeaderboardSnapshotWrite,
 } from '@poolmaster/shared/db';
+import type { ContestReach } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
+import { contestReachOf } from './prisma-contest-repository';
 import type { RepositoryClient } from '../core/repository-client';
+
+/**
+ * A contest's covered slots on any of the events: the one filter an event's rebuild lists its
+ * contests by, and the count of what that rebuild reaches (#3300).
+ */
+function coveredSlotsOnEventsWhere(sportEventIds: readonly string[]): Prisma.ContestSeasonSlotWhereInput {
+  return { seasonSlot: { eventSlot: { sportEventId: { in: [...new Set(sportEventIds)] } } } };
+}
 
 export class PrismaContestLeaderboardSnapshotRepository<Board> implements ContestLeaderboardSnapshotRepository<Board> {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -46,11 +56,15 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
   private async findContestIdsOnEvents(sportEventIds: readonly string[]): Promise<string[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.contestSeasonSlot.findMany({
-      where: { seasonSlot: { eventSlot: { sportEventId: { in: [...new Set(sportEventIds)] } } } },
+      where: coveredSlotsOnEventsWhere(sportEventIds),
       select: { contestId: true },
       distinct: ['contestId'],
     });
     return rows.map((row) => row.contestId);
+  }
+
+  async countContestsWithBoardsOnEvent(sportEventId: string): Promise<ContestReach> {
+    return contestReachOf(this.prisma, { seasonSlots: { some: coveredSlotsOnEventsWhere([sportEventId]) }, leaderboardSnapshots: { some: {} } });
   }
 
   async save(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null> {

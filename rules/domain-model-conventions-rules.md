@@ -1341,20 +1341,15 @@ screen renders what it is sent.
   the limit and default constants in `packages/shared/domain` and `packages/shared/dto`
   (events per contest type, survivor lives, roster, squares and tier-profile maximums, the
   game-picks tiebreaker, rounds par, auto-release days and stat value bounds) and the numeric
-  bounds in their Zod schemas. Some of these are imported by the web app today; those imports
-  are residue too. A change that touches one moves it to an API field, and no new import or
-  constant is added.
+  bounds in their Zod schemas. The web app no longer imports any of them (#3162). A change
+  that touches one moves it to an API field, and no new constant is added.
 - *Enforced:* the web app imports only the contract: the generated SDK and its types, the
   enums and their order lists, and the display strings (`architecture-principles.md` principle
   4). The contract is its own package, `packages/contract` (`@poolmaster/contract`, #3162; what
-  it may hold is `architecture-rules.md` §5 *The contract package*). When #3162 finishes, the
-  web depends on it alone and one dependency-direction rule refuses any other shared import.
-  Until then,
-  `rules:check:web-shared-imports` (#2107) holds the line with a per-name count that only
-  falls; no name is added to its list, and #3162 deletes the check and the list. Three lint
-  rules hold the same line on the web's own code (their per-file lists are #2825's and #3136's
-  to delete):
-  `poolmaster/no-enum-string-literals` (a shared enum value compared, used as a `case` label
+  it may hold is `architecture-rules.md` §5 *The contract package*). The web depends on it
+  alone: lint refuses any other workspace import, by package name or by a relative path into
+  another package. Three lint rules hold the same line on the web's own code:
+  `poolmaster/no-enum-string-literals` (a contract enum value compared, used as a `case` label
   or written as a literal type), `poolmaster/no-dto-shaped-local-types` (a local type copying
   a generated one under another name) and `poolmaster/no-local-enums` (an enum of the web
   app's own).

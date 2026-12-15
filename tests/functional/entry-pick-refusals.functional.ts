@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { acceptInvitation, addEventParticipants, clearSquaresBox, createContest, createParticipant, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getSelectionState, listContestConfigTemplates, listEventParticipants, listSportLeagues, openContest, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEventParticipants, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { acceptInvitation, addEventParticipants, clearSquaresBox, createContest, createParticipant, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getSelectionState, listContestConfigTemplates, listEventParticipants, listSportLeagues, openContest, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,
@@ -215,7 +215,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.second, 'Withdrawn'));
     const entry = expectDefined((await enterContest({ client: carol.client, path: { contestId } })).data).entry;
     const withdrawn = expectDefined((await driverRowsOf(races.second)).at(-1));
-    const saved = await updateEventParticipants({ throwOnError: false, client: a, path: { eventId: races.second }, body: { participants: [{ sportEventParticipantId: withdrawn, status: 'WITHDRAWN' }] } });
+    const saved = await setEventParticipantStatus({ throwOnError: false, client: a, path: { eventId: races.second, sportEventParticipantId: withdrawn }, body: { toStatus: 'WITHDRAWN' } });
     expect(saved.response?.status).toBe(200);
 
     expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: withdrawn } }), { status: 400, code: 'PARTICIPANT_UNAVAILABLE' });

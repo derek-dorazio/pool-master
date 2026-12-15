@@ -5,6 +5,7 @@ import {
   getSeasonSlotGamesOptions,
   listEventContestsQueryKey,
   listEventFieldCandidatesQueryKey,
+  listEventParticipantStatusMovesOptions,
   listEventPlayerFieldOptions,
   listEventPlayerFieldQueryKey,
   listEventSlotStatusMovesOptions,
@@ -14,6 +15,7 @@ import {
   previewEventSlotPricesQueryKey,
   type GetSeasonSlotBracketSeatsResponse,
   type GetSeasonSlotGamesResponse,
+  type ListEventParticipantStatusMovesResponse,
   type ListEventPlayerFieldResponse,
   type ListEventSlotStatusMovesResponse,
   type ListEventSlotTiebreakersResponse,
@@ -126,6 +128,20 @@ export function useEventSlotStatusMovesQuery(eventId: string, seasonSlotId: stri
     ...listEventSlotStatusMovesOptions({ path: { eventId, seasonSlotId } }),
     select: (answer: ListEventSlotStatusMovesResponse) => answer.moves,
     enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/**
+ * What each status a root admin may set a field row to now will do (#3300), read while its dialog
+ * is open and again each time a confirm opens: the moves and counts are the API's, as of the read.
+ */
+export function useEventParticipantStatusMovesQuery(eventId: string, sportEventParticipantId: string) {
+  return useQuery({
+    ...listEventParticipantStatusMovesOptions({ path: { eventId, sportEventParticipantId } }),
+    select: (answer: ListEventParticipantStatusMovesResponse) => answer.moves,
     staleTime: 0,
     gcTime: 0,
     retry: false,

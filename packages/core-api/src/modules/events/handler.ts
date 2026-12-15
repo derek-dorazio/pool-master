@@ -19,6 +19,7 @@ import type {
   SportEventContestListResponse,
   SportEventRoundListResponse,
   SportEventTierListResponse,
+  SetFieldRowStatusRequest,
   UpdateSportEventParticipantsRequest,
   UpdateSportEventRequest,
   UpdateSportEventRoundsRequest,
@@ -65,10 +66,10 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
-import { toEventReleaseConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
+import { toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
@@ -289,6 +290,24 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SportEventParticipantListResponse> => {
       const updated = await field.updateParticipants(request.params.eventId, request.body.participants);
       return { participants: updated.map(mapSportEventParticipantToDto) };
+    },
+
+    /** The status moves a root admin may make of one field row, each with what it will do (#3300), for the confirm. */
+    listEventParticipantStatusMoves: async (
+      request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string } }>,
+    ): Promise<FieldRowStatusMovesResponse> => {
+      const { eventId, sportEventParticipantId } = request.params;
+      const moves = await field.statusMoves(eventId, sportEventParticipantId);
+      return { sportEventParticipantId, moves: moves.map(toFieldRowStatusConsequenceDto) };
+    },
+
+    /** A root admin moves one field row's status by hand (#3300); answers what the move did, and the field is read through its own route. */
+    setEventParticipantStatus: async (
+      request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string }; Body: SetFieldRowStatusRequest }>,
+    ): Promise<SetFieldRowStatusResponse> => {
+      const { eventId, sportEventParticipantId } = request.params;
+      const consequence = await field.setStatus(eventId, sportEventParticipantId, request.body.toStatus);
+      return { sportEventParticipantId, consequence: consequence === null ? null : toFieldRowStatusConsequenceDto(consequence) };
     },
 
     removeEventParticipant: async (
