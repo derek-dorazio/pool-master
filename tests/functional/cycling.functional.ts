@@ -161,7 +161,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     const contestId = expectDefined(contest.data).contest.id;
     // The template's Top 10 place points are the contest's scoring.
     const configuration = expectDefined((await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } })).data).contest;
-    expect(configuration.scoring).toEqual({
+    expect(configuration.configuration.scoring).toEqual({
       scoringDefinition: 'FINISH_POSITION_POINTS',
       settings: { places: TOP_10_POINTS.map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
     });

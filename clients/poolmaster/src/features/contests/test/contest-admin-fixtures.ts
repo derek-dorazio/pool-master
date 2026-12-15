@@ -243,10 +243,10 @@ export function buildManagedContest(
       contestType: ContestType.TIERED,
       picksPerTier: 1,
       countedScores: 4,
+      scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     },
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
-    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: SCORING_BOUNDS,
     byeCountsAsWin: true,
     salaryCap: null,
@@ -301,7 +301,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
 
 type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
 type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & { endDate?: string | null };
-type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId' | 'scoring'>;
+type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'>;
 
 /**
  * An offering (#2020) of the template on the event, as the API sends it: covering the event as one

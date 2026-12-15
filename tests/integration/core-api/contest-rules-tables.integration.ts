@@ -4,7 +4,7 @@
  * answers a survivor's rules with their lives and team reuse stored. No mocks.
  */
 import { expect } from '@jest/globals';
-import { ContestType, PickEmMode, SurvivorTeamReuse, type ContestRules } from '@poolmaster/shared/domain';
+import { ContestType, PickEmMode, ScoringDefinition, SurvivorTeamReuse, type ContestRules } from '@poolmaster/shared/domain';
 import { ContestConfigTemplateResponseSchema, type ContestConfigTemplateResponse } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { replaceRules } from '../../../packages/core-api/src/adapters/contest-rules-rows';
@@ -119,7 +119,7 @@ describe('a survivor template\'s rules through the template API (#2120)', () => 
       expect(cleared.statusCode).toBe(200);
       expect(ContestConfigTemplateResponseSchema.safeParse(cleared.json()).success).toBe(true);
       expect(cleared.json<ContestConfigTemplateResponse>().template.configuration)
-        .toEqual({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: null });
+        .toEqual({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: null, scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK } });
       await expect(storedRulesOf(prisma, survivor.rulesConfigurationId)).resolves.toEqual({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true });
     } finally {
       await restoreTemplateRules(prisma, survivor.id, { ...before, maxEntriesPerSquad: survivor.maxEntriesPerSquad });

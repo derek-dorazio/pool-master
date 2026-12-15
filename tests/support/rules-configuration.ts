@@ -1,12 +1,14 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { ContestType, PickEmMode, storedContestRules, type ContestRules } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 import {
   replaceRules,
   RULES_CONFIGURATION_INCLUDE,
   rulesConfigurationCreate,
   toContestRules,
 } from '../../packages/core-api/src/adapters/contest-rules-rows';
+
+/** A template's rules with its entries-per-team limit, without its scoring (its own row). */
+export type TemplateRules = ContestRules & { maxEntriesPerSquad: number | null };
 
 /** What writing a rules configuration needs of a client or transaction. */
 type RulesConfigurationDb = Pick<Prisma.TransactionClient, 'contestRulesConfiguration'>;
@@ -50,7 +52,7 @@ export async function replaceContestRules(prisma: Prisma.TransactionClient, cont
  * Puts a template's rules and entries-per-team limit back as the template API answered them, for a
  * test that changed them through the API (#2120).
  */
-export async function restoreTemplateRules(prisma: Prisma.TransactionClient, templateId: string, { maxEntriesPerSquad, ...rules }: ContestConfigTemplateDto['configuration']): Promise<void> {
+export async function restoreTemplateRules(prisma: Prisma.TransactionClient, templateId: string, { maxEntriesPerSquad, ...rules }: TemplateRules): Promise<void> {
   const { rulesConfigurationId } = await prisma.contestConfigTemplate.update({ where: { id: templateId }, data: { maxEntriesPerSquad: maxEntriesPerSquad ?? null }, select: { rulesConfigurationId: true } });
   await replaceRules(prisma, rulesConfigurationId, storedContestRules(rules));
 }
