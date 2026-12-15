@@ -28525,6 +28525,16 @@ export interface components {
              * @description The team that holds it; null while it is empty.
              */
             participantId: string | null;
+            /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+            choices: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description The team's name. */
+                name: string;
+            }[];
         };
         /** @description A Season slot's bracket seats, set before or after its event exists. */
         SeasonSlotBracketSeatsDto: {
@@ -28593,6 +28603,16 @@ export interface components {
                  * @description The team that holds it; null while it is empty.
                  */
                 participantId: string | null;
+                /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+                choices: {
+                    /**
+                     * Format: uuid
+                     * @description The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /** @description The team's name. */
+                    name: string;
+                }[];
             }[];
             /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */
             playInLinks: {
@@ -28687,6 +28707,16 @@ export interface components {
                      * @description The team that holds it; null while it is empty.
                      */
                     participantId: string | null;
+                    /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description The team (ParticipantDto.id).
+                         */
+                        participantId: string;
+                        /** @description The team's name. */
+                        name: string;
+                    }[];
                 }[];
                 /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */
                 playInLinks: {
