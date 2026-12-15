@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderDocument } from '@/lib/api';
+import { Toaster } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminLoadDocumentPage } from './root-admin-load-document-page';
 
@@ -36,6 +37,7 @@ function renderPage(search = '?sportLeagueId=league-1&kind=EVENTS') {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/manage/providers/load-document${search}`]}>
         <RootAdminLoadDocumentPage />
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -127,6 +129,33 @@ describe('Load a document page', () => {
     expect(mocks.getNewestProviderDocument).toHaveBeenCalledWith(expect.objectContaining({ query: { sportLeagueId: 'league-1', kind: 'FIELD', sportEventId: 'event-1' } }));
     expect(saved).toHaveLength(1);
     expect(await Promise.all(saved.map(async (blob) => JSON.parse(await blob.text()) as unknown))).toEqual([DOCUMENT]);
+    click.mockRestore();
+  });
+
+  it('says one sync was queued in the singular, and "Load another document" returns to the choose step', async () => {
+    mocks.loadProviderDocument.mockResolvedValue({ data: { providerDocumentId: 'document-1', syncsQueued: 1 }, status: 202 });
+    renderPage();
+
+    await userEvent.upload(screen.getByTestId('root-admin-load-document-file'), fileOf(JSON.stringify(DOCUMENT)));
+    await waitFor(() => expect(screen.getByTestId('root-admin-load-document-submit')).toBeEnabled());
+    await userEvent.click(screen.getByTestId('root-admin-load-document-submit'));
+
+    expect(await screen.findByTestId('root-admin-load-document-loaded')).toHaveTextContent('events.json was stored and 1 sync was queued');
+    await userEvent.click(screen.getByTestId('root-admin-load-document-again'));
+
+    expect(screen.queryByTestId('root-admin-load-document-loaded')).not.toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-load-document-file')).toBeInTheDocument();
+  });
+
+  it('shows the API\'s refusal and saves no file when nothing was loaded for the sync', async () => {
+    mocks.getNewestProviderDocument.mockResolvedValue({ error: { error: { code: 'PROVIDER_DOCUMENT_NOT_LOADED', message: 'No EVENTS document has been loaded.' } }, status: 404 });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderPage();
+
+    await userEvent.click(screen.getByTestId('root-admin-load-document-download'));
+
+    expect(await screen.findByText('Nothing has been loaded for this yet.')).toBeInTheDocument();
+    expect(click).not.toHaveBeenCalled();
     click.mockRestore();
   });
 
