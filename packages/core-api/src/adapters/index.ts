@@ -49,12 +49,9 @@ export {
 } from './prisma-sport-catalog-repositories';
 export { PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRepository } from './prisma-match-repositories';
 export { PrismaFieldGameRepository } from './prisma-field-game-repositories';
-export { lockContestEntryRow, lockContestRow, lockContestRows } from './contest-row-lock';
 export { PrismaContestEntryPickWriter } from './prisma-contest-entry-pick-writer';
 export { moveEntrySlotStatus, moveEntrySlotStatusOf } from './contest-entry-slot-status';
 export { deleteContestConfigurations } from './contest-configuration-delete';
-export { lockMemberRow } from './member-row-lock';
-export { lockActiveRootAdmins } from './root-admin-lock';
 export { PrismaSquaresRepository } from './prisma-squares-repository';
 export { PrismaCupRepository } from './prisma-cup-repository';
 export { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from './prisma-profile-repositories';

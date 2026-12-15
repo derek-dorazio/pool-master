@@ -1,9 +1,9 @@
-import type { PrismaClient } from '@prisma/client';
 import type { RefreshTokenIssue, RefreshTokenRepository, StoredRefreshToken } from '@poolmaster/shared/db';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** Prisma adapter for `RefreshTokenRepository`. */
 export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   findByTokenHash(tokenHash: string): Promise<StoredRefreshToken | null> {
     return this.prisma.refreshToken.findUnique({

@@ -2,7 +2,7 @@
  * Prisma adapter for ParticipantRepository port.
  */
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
   FedParticipantsAdd,
   FedParticipantsRefresh,
@@ -15,9 +15,11 @@ import type {
 import { ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 export class PrismaParticipantRepository implements ParticipantRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findById(id: string): Promise<Participant | null> {
     const row = await this.prisma.participant.findUnique({ where: { id } });
@@ -182,9 +184,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     return this.prisma.$transaction(async (tx) => {
       // FOR UPDATE conflicts with the FOR KEY SHARE a field row's insert takes on the participant:
       // one added meanwhile either committed first and is counted, or waits and then fails.
-      // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
-      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "participants" WHERE id = ${id}::uuid FOR UPDATE`;
-      if (locked.length === 0) return null;
+      if (!(await this.locks.participant(id))) return null;
       const fieldEntries = await tx.sportEventParticipant.count({ where: { participantId: id } });
       if (fieldEntries > 0) return fieldEntries;
       await tx.participantProviderMapping.deleteMany({ where: { participantId: id } });
@@ -271,12 +271,12 @@ export function mapToParticipant(row: {
  * the root admin's word, and `PARTICIPANT_STATUS_MOVES` lets any status follow any, so these take
  * it with the other columns. This file is the one writer of `Participant` rows.
  */
-export function createParticipants(db: PrismaClient | Prisma.TransactionClient, rows: readonly Prisma.ParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function createParticipants(db: RepositoryClient | RepositoryTransactionClient, rows: readonly Prisma.ParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.participant.createMany({ data: [...rows] });
 }
 
 /** Writes one participant's columns, its status among them when the feed states one; answers the unsent statement. */
-export function updateParticipant(db: PrismaClient | Prisma.TransactionClient, id: string, data: Prisma.ParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
+export function updateParticipant(db: RepositoryClient | RepositoryTransactionClient, id: string, data: Prisma.ParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
   return db.participant.update({ where: { id }, data, select: { id: true } });
 }
 

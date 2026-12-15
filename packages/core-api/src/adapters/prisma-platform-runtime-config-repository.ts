@@ -4,11 +4,7 @@
  */
 
 import { Prisma } from '@prisma/client';
-import type {
-  PrismaClient,
-  PlatformRuntimeConfig as PlatformRuntimeConfigRow,
-  PlatformRuntimeConfigHistory as PlatformRuntimeConfigHistoryRow,
-} from '@prisma/client';
+import type { PlatformRuntimeConfig as PlatformRuntimeConfigRow, PlatformRuntimeConfigHistory as PlatformRuntimeConfigHistoryRow } from '@prisma/client';
 import type {
   PlatformRuntimeConfigRepository,
   PlatformRuntimeConfigSave,
@@ -18,9 +14,11 @@ import type { PlatformRuntimeConfig, PlatformRuntimeConfigChange } from '@poolma
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { toJsonValue } from './prisma-json-value';
+import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeConfigRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findAll(): Promise<PlatformRuntimeConfig[]> {
     const rows = await this.prisma.platformRuntimeConfig.findMany({ orderBy: { configKey: 'asc' } });
@@ -33,8 +31,7 @@ export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeCon
         // Lock the row so the concurrency check, the write and the history's previous value all
         // see the same version. A row that does not exist yet cannot be locked; two first saves
         // racing meet at the unique key instead, handled below.
-        // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
-        await tx.$queryRaw`SELECT id FROM "platform_runtime_configs" WHERE "config_key" = ${input.configKey} FOR UPDATE`;
+        await this.locks.platformRuntimeConfig(input.configKey);
         const current = await tx.platformRuntimeConfig.findUnique({ where: { configKey: input.configKey } });
 
         if (input.expectedUpdatedAt !== undefined

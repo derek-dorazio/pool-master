@@ -45,6 +45,8 @@ const ME: UserDto = {
   status: 'ACTIVE',
   name: 'Ada Admin',
   isRootAdmin: true,
+  displayTimeZone: 'America/New_York',
+  displayLocale: 'en-US',
 };
 
 const EMAIL_DEFAULTS = {

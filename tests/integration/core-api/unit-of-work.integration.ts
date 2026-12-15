@@ -33,6 +33,7 @@ import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/ad
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -461,7 +462,7 @@ describe('unit of work for a job that lost its claim', () => {
     const email = addressOf('claim-lost');
     const sportEventId = randomUUID();
     const logger = fakeLogger();
-    const jobs = new PrismaBackgroundJobRepository(refusing);
+    const jobs = new PrismaBackgroundJobRepository(refusing, dueRowClaimsOver(refusing));
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),

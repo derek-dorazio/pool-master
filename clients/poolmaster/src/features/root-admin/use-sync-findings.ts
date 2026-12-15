@@ -1,37 +1,45 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   changeProviderSyncFindingStatus,
-  countProviderSyncFindings,
-  getProviderSyncFinding,
+  countProviderSyncFindingsOptions,
+  getProviderSyncFindingOptions,
   linkProviderSyncFindingSlot,
-  rerunProviderSyncFindingRatings,
-  listProviderSyncFindings,
-  listProviderSyncFindingSlotChoices,
+  listProviderSyncFindingsOptions,
+  listProviderSyncFindingSlotChoicesOptions,
   mapProviderSyncFindingParticipant,
-  previewEventSlotResettle,
+  previewEventSlotResettleOptions,
+  previewEventSlotResettleQueryKey,
+  rerunProviderSyncFindingRatings,
   resettleEventSlot,
   type ChangeProviderSyncFindingStatusRequest,
+  type CountProviderSyncFindingsResponse,
+  type GetProviderSyncFindingResponse,
+  type ListProviderSyncFindingSlotChoicesResponse,
+  type ListProviderSyncFindingsResponse,
   type ProviderSyncFindingDto,
-  type ProviderSyncFindingSlotChoiceDto,
-  type SlotResettlePreviewResponse,
   type SlotResettleResponse,
 } from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import { sportLeagueReads } from '@/features/contests/use-bracket-round-label';
+import { activityReads } from './use-activity';
+import { participantReads } from './use-sport-catalog';
+import { sportLeagueAdminReads } from './use-sport-league-page';
+import { sportLeagueOverviewReads } from './use-sport-league-overviews';
+import { syncFindingReads } from './sync-finding-reads';
+import { upcomingStartReads } from './use-upcoming-starts';
 
 /** What a change to a finding refreshes: the findings, the Sports page's counts of them, and Upcoming starts, which lists the start findings. */
-const FINDING_CHANGE_INVALIDATES = [QueryKeys.rootAdmin.syncFindings, QueryKeys.rootAdmin.manageSport.overviews, QueryKeys.rootAdmin.upcomingStarts] as const;
+function findingChangeReads(): QueryKey[] {
+  return [...syncFindingReads(), ...sportLeagueOverviewReads(), ...upcomingStartReads()];
+}
 
 /** Every sync finding kept (#1999), read whole and filtered in the grid. */
 export function useSyncFindingsQuery() {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.syncFindings,
-    queryFn: async (): Promise<ProviderSyncFindingDto[]> => {
-      const response = await listProviderSyncFindings();
-      return response.data.findings;
-    },
+    ...listProviderSyncFindingsOptions(),
+    select: (answer: ListProviderSyncFindingsResponse) => answer.findings,
     retry: false,
   });
 }
@@ -42,11 +50,8 @@ const FINDING_COUNTS_REFRESH_MS = 60_000;
 /** The Findings menu's count (#3308): how many findings need an action now, as the API counts them. */
 export function useSyncFindingCountsQuery() {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.syncFindingCounts,
-    queryFn: async (): Promise<number> => {
-      const response = await countProviderSyncFindings();
-      return response.data.needsAction;
-    },
+    ...countProviderSyncFindingsOptions(),
+    select: (answer: CountProviderSyncFindingsResponse) => answer.needsAction,
     refetchInterval: FINDING_COUNTS_REFRESH_MS,
     retry: false,
   });
@@ -55,12 +60,8 @@ export function useSyncFindingCountsQuery() {
 /** One sync finding, as the map participant page reads it. */
 export function useSyncFindingQuery(findingId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.syncFinding(findingId),
-    queryFn: async (): Promise<ProviderSyncFindingDto> => {
-      const response = await getProviderSyncFinding({ path: { findingId } });
-      return response.data.finding;
-    },
-    enabled: findingId !== '',
+    ...readWhenKnown(getProviderSyncFindingOptions, findingId === '' ? null : { path: { findingId } }),
+    select: (answer: GetProviderSyncFindingResponse) => answer.finding,
     retry: false,
   });
 }
@@ -72,7 +73,7 @@ export function useChangeSyncFindingStatus(findingId: string, options: { onSucce
       const response = await changeProviderSyncFindingStatus({ path: { findingId }, body });
       return response.data.finding;
     },
-    invalidates: FINDING_CHANGE_INVALIDATES,
+    invalidates: findingChangeReads(),
     onSuccess: options.onSuccess,
   });
 }
@@ -84,7 +85,7 @@ export function useMapSyncFindingParticipant(findingId: string, options: { onSuc
       const response = await mapProviderSyncFindingParticipant({ path: { findingId }, body: { participantId } });
       return response.data.finding;
     },
-    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.manageSport.participants],
+    invalidates: [...findingChangeReads(), ...participantReads()],
     onSuccess: options.onSuccess,
   });
 }
@@ -92,12 +93,9 @@ export function useMapSyncFindingParticipant(findingId: string, options: { onSuc
 /** The slots a tournament name finding can be linked to (#2011), read when "link to existing" opens. */
 export function useSyncFindingSlotChoicesQuery(findingId: string, enabled: boolean) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.syncFindingSlotChoices(findingId),
-    queryFn: async (): Promise<ProviderSyncFindingSlotChoiceDto[]> => {
-      const response = await listProviderSyncFindingSlotChoices({ path: { findingId } });
-      return response.data.slots;
-    },
-    enabled: enabled && findingId !== '',
+    ...readWhenKnown(listProviderSyncFindingSlotChoicesOptions, findingId === '' ? null : { path: { findingId } }),
+    select: (answer: ListProviderSyncFindingSlotChoicesResponse) => answer.slots,
+    enabled,
     retry: false,
   });
 }
@@ -109,7 +107,7 @@ export function useLinkSyncFindingSlot(findingId: string, options: { onSuccess?:
       const response = await linkProviderSyncFindingSlot({ path: { findingId }, body: { slotDefinitionId } });
       return response.data.finding;
     },
-    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues, ...sportLeagueReads(), ...seasonReads()],
+    invalidates: [...findingChangeReads(), ...sportLeagueAdminReads(), ...sportLeagueReads(), ...seasonReads()],
     onSuccess: options.onSuccess,
   });
 }
@@ -124,7 +122,7 @@ export function useRerunSyncFindingRatings(findingId: string, options: { onSucce
       const response = await rerunProviderSyncFindingRatings({ path: { findingId } });
       return response.data.finding;
     },
-    invalidates: FINDING_CHANGE_INVALIDATES,
+    invalidates: findingChangeReads(),
     onSuccess: options.onSuccess,
   });
 }
@@ -141,11 +139,7 @@ export interface ResettleSubject {
  */
 export function useSlotResettlePreviewQuery(subject: ResettleSubject, enabled: boolean) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.slotResettlePreview(subject.seasonSlotId),
-    queryFn: async (): Promise<SlotResettlePreviewResponse> => {
-      const response = await previewEventSlotResettle({ path: subject });
-      return response.data;
-    },
+    ...previewEventSlotResettleOptions({ path: subject }),
     enabled,
     staleTime: 0,
     gcTime: 0,
@@ -163,7 +157,12 @@ export function useResettleSyncFindingSlot(subject: ResettleSubject, options: { 
       const response = await resettleEventSlot({ path: subject });
       return response.data;
     },
-    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.activity, QueryKeys.rootAdmin.slotResettlePreview(subject.seasonSlotId)],
+    invalidates: [
+      ...findingChangeReads(),
+      ...activityReads(),
+      // Every finding on the slot shares its preview, whichever event the read named.
+      readsOf(previewEventSlotResettleQueryKey, { path: { seasonSlotId: subject.seasonSlotId } }),
+    ],
     onSuccess: options.onSuccess,
   });
 }

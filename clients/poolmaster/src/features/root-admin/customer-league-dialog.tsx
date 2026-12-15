@@ -8,7 +8,6 @@ import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { commissionerNames } from './customer-league-columns';
 import { DateDisplay, DetailEditModal, FormField, LinkButton, Select, showToast } from '@/features/shared/ui';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from '@/features/plans/preview-extend-months';
 import {
   customerLeagueChange,
@@ -18,6 +17,7 @@ import {
   type CustomerLeagueFormValues,
 } from './customer-league-edit';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
+import { customerLeagueReads } from './use-customers-query';
 
 /**
  * One league on Customers › Leagues (#1883): its Details, an Actions section that opens the league
@@ -48,7 +48,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
       showToast({ title: `Saved ${league.name}`, tone: 'success' });
       setMode('view');
     },
-    invalidates: [QueryKeys.rootAdmin.manageLeagues, ...leagueListReads()],
+    invalidates: [...customerLeagueReads(), ...leagueListReads()],
   });
 
   const cancelEdit = () => {

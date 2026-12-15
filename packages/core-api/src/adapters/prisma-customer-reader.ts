@@ -2,12 +2,12 @@
  * Prisma adapter for the root admin's Customers page (#1882): every league's facts in four
  * queries and every user's in two, however many leagues, users and memberships there are.
  */
-import type { PrismaClient } from '@prisma/client';
 import type { CustomerLeagueFacts, CustomerReader } from '@poolmaster/shared/db';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, LeagueMembershipStatus, LeagueRole, type CustomerUser, type CustomerUserLeague } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaCustomerReader implements CustomerReader {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async readLeagueFacts(): Promise<CustomerLeagueFacts> {
     const [leagues, commissioners, memberGroups, contestGroups] = await Promise.all([

@@ -44,6 +44,7 @@ import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/uniqu
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { expectDefined } from '../../support/expect-defined';
+import { rowLocksOver } from '../../support/lock-code';
 
 export interface LeaguePeople {
   users: UserRepository;
@@ -138,10 +139,10 @@ const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
 export function postgresLeaguePeople(): LeaguePeople {
   const prisma = getAppPrisma();
   return {
-    users: new PrismaUserRepository(prisma),
-    leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-    squads: new PrismaSquadRepository(prisma),
+    users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
+    leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     leagueInvitations: new PrismaLeagueInvitationRepository(prisma),
     ownerInvitations: new PrismaSquadOwnerInvitationRepository(prisma),

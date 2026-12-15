@@ -21,6 +21,8 @@ export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): Auth
     lastName: 'Dorazio',
     status: 'ACTIVE',
     isRootAdmin: false,
+    displayTimeZone: 'America/New_York',
+    displayLocale: 'en-US',
     timezone: 'America/New_York',
     locale: 'en-US',
     timeFormat: '12H',

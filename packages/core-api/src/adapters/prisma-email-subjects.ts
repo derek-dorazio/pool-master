@@ -4,7 +4,6 @@
  * writes nothing (ON CONFLICT DO NOTHING), so it never aborts a surrounding transaction.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   EmailSubjectKind,
   emailSlotSet,
@@ -13,8 +12,9 @@ import {
   type EmailSubjectOf,
   type EmailTemplateKey,
 } from '@poolmaster/shared/domain';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
-type Db = PrismaClient | Prisma.TransactionClient;
+type Db = RepositoryClient | RepositoryTransactionClient;
 
 /** A kind with a subject table: every kind but NONE. */
 export type TypedEmailSubjectKind = Exclude<EmailSubjectKind, typeof EmailSubjectKind.NONE>;

@@ -20,6 +20,7 @@ import { runWithReadMemo } from '../../../packages/core-api/src/core/request-rea
 import { asWriteRoute, asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -29,10 +30,10 @@ afterAll(async () => {
 
 function leagueService(): LeagueService {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
-    leagues: new PrismaLeagueRepository(getAppPrisma()),
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache),
-    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache),
-    users: new PrismaUserRepository(getAppPrisma()),
+    leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+    users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
     cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
@@ -79,7 +80,7 @@ describe('LeagueService.deleteInactiveLeague', () => {
     const other = await fullLeague(eventId);
     const before = await rowsOf(other.leagueId);
 
-    await runWithReadMemo(() => leagueService().deleteInactiveLeague(doomed.leagueId, doomed.leagueCode));
+    await runWithReadMemo(() => asWriteRoute(() => leagueService().deleteInactiveLeague(doomed.leagueId, doomed.leagueCode)));
 
     expect(await rowsOf(doomed.leagueId)).toEqual({ leagues: 0, contests: 0, entries: 0, invitations: 0, ownerInvitations: 0, seats: 0, memberships: 0, squads: 0 });
     expect(before).toEqual({ leagues: 1, contests: 1, entries: 1, invitations: 1, ownerInvitations: 1, seats: 1, memberships: 1, squads: 1 });

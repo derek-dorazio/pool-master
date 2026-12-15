@@ -3,15 +3,15 @@
  * (`sport_league_season_participant_teams`), the players they name and those players' feed ids.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { RosteredPlayer, RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
 import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
 import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
-import { lockSeasonRosterRowsOfPlayers } from './roster-row-lock';
+import type { RowLocks } from './row-locks';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findPlayersOfTeams(input: { sportLeagueId: string; sportLeagueSeasonId: string; teamIds: readonly string[] }): Promise<RosteredPlayer[]> {
     if (input.teamIds.length === 0) return [];
@@ -84,7 +84,7 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
     await this.prisma.$transaction([
       // The rows this write moves or marks seen, locked first in id order (#3302): the rating job
       // writes the same rows, and a writer taking them in its own order would deadlock with it.
-      lockSeasonRosterRowsOfPlayers(this.prisma, sportLeagueSeasonId, [...new Set([...write.movedRows.map((row) => row.participantId), ...write.seenPlayerIds])]),
+      this.locks.seasonRosterRowsOfPlayers(sportLeagueSeasonId, [...new Set([...write.movedRows.map((row) => row.participantId), ...write.seenPlayerIds])]),
       createParticipants(this.prisma, write.newPlayers.map((player) => ({
         id: player.participantId,
         sportLeagueId,

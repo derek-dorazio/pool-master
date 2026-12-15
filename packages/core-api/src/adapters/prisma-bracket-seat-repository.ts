@@ -7,12 +7,13 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { PrismaParticipantType, PrismaPredictionVoidReason, type Prisma, type PrismaClient } from '@prisma/client';
+import { PrismaParticipantType, PrismaPredictionVoidReason } from '@prisma/client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { updateMatch, updateMatchesWhere } from './match-status';
 import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
 const SEAT_SELECT = {
@@ -46,7 +47,7 @@ function roundsAndSeats(slots: readonly { roundNumber: number; slot: { id: strin
 }
 
 export class PrismaBracketSeatRepository implements BracketSeatRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   /** The event's rounds, each with its Season slot, the slot's definition and seats: one statement. */
   private readEventSeats(sportEventId: string) {
@@ -420,7 +421,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
 
 /** A slot's links replaced, and each re-applied play-in match's advance columns cleared, then set. */
 async function writePlayInLinks(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   { seasonSlotId, sportLeagueSeasonCompetitionId }: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string },
   links: readonly PlayInLink[],
   advances: readonly PlayInMatchAdvances[],

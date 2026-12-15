@@ -2,7 +2,7 @@
  * Prisma adapter for EmailMessageRepository — the email outbox (#844).
  */
 
-import type { EmailMessage as EmailMessageRow, Prisma, PrismaClient } from '@prisma/client';
+import type { EmailMessage as EmailMessageRow, Prisma } from '@prisma/client';
 import type {
   EmailMessageClaim,
   EmailMessageRecord,
@@ -36,6 +36,8 @@ import {
   type TypedEmailSubjectKind,
 } from './prisma-email-subjects';
 import type { WithoutStatus } from './without-status';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { DueRowClaims } from './due-row-claims';
 
 const CLEARED_CONTENT = { subject: null, textBody: null, htmlBody: null, listUnsubscribeUrl: null };
 
@@ -68,7 +70,7 @@ const FAIL: EmailMessageStatusMove<typeof EmailMessageStatus.FAILED> = { from: [
 const KEEPS_CONTENT = { subject: { not: null }, textBody: { not: null }, htmlBody: { not: null } } as const;
 
 export class PrismaEmailMessageRepository implements EmailMessageRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly claims: DueRowClaims) {}
 
   async findById(id: string): Promise<EmailMessage | undefined> {
     const row = await this.prisma.emailMessage.findUnique({ where: { id } });
@@ -99,18 +101,10 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     firstTemplateKeys: readonly EmailTemplateKey[];
   }): Promise<EmailMessage[]> {
     const { now, limit, claimUntil } = claim;
-    const firstKeys = [...claim.firstTemplateKeys];
     return this.prisma.$transaction(async (tx) => {
-      // SKIP LOCKED: two senders (prod runs two tasks) never claim the same row.
-      // poolmaster-allow-raw-sql: claims due rows with FOR UPDATE SKIP LOCKED: Prisma can't lock rows or skip locked ones
-      const due = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "email_messages"
-        WHERE "status" IN ('QUEUED', 'SENDING') AND "next_attempt_at" <= ${now}
-        ORDER BY ("template_key"::text = ANY(${firstKeys}::text[])) DESC, "next_attempt_at"
-        LIMIT ${limit}
-        FOR UPDATE SKIP LOCKED`;
-      if (due.length === 0) return [];
-      const ids = due.map((row) => row.id);
+      // The claim skips rows another sender holds: two senders (prod runs two tasks) never claim the same row.
+      const ids = await this.claims.dueEmailMessageIds(now, limit, claim.firstTemplateKeys);
+      if (ids.length === 0) return [];
       await tx.emailMessage.updateMany({
         where: { id: { in: ids }, status: { in: [...CLAIM.from] } },
         data: {
@@ -340,11 +334,11 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
  * the same transaction, and the email recorded before answers for it.
  */
 export async function recordEmailMessages(
-  db: PrismaClient | Prisma.TransactionClient,
+  db: RepositoryClient | RepositoryTransactionClient,
   inputs: readonly EmailMessageRecord[],
 ): Promise<EmailMessageRecordState[]> {
   if (inputs.length === 0) return [];
-  const states = (tx: Prisma.TransactionClient) => recordIn(tx, inputs, {
+  const states = (tx: RepositoryTransactionClient) => recordIn(tx, inputs, {
     write: (data) => tx.emailMessage.createManyAndReturn({ data, select: STATE }),
     read: (ids) => tx.emailMessage.findMany({ where: { id: { in: ids } }, select: STATE }),
   });
@@ -365,7 +359,7 @@ interface RecordRows<Row extends StateRow> {
 }
 
 async function recordIn<Row extends StateRow>(
-  db: Prisma.TransactionClient,
+  db: RepositoryTransactionClient,
   inputs: readonly EmailMessageRecord[],
   rows: RecordRows<Row>,
 ): Promise<(EmailMessageRecordState & { row: Row })[]> {

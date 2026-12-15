@@ -52,6 +52,7 @@ import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -552,7 +553,7 @@ describe('the startup webhook check', () => {
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
@@ -580,7 +581,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
@@ -612,12 +613,12 @@ describe('the rate-limit finding', () => {
         domainEvents: testDomainEvents(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
         providers,
-        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
         slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
         now: () => new Date(clock),
       }),
       providers,
-      syncedLeagues: async () => (await new PrismaSportLeagueRepository(getPrisma()).findEventSynced()).filter((each) => each.id === league.id),
+      syncedLeagues: async () => (await new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())).findEventSynced()).filter((each) => each.id === league.id),
       now: () => new Date(clock),
     });
     const observer = watch.observerFor(ProviderCode.BALLDONTLIE);
@@ -921,7 +922,7 @@ describe('the failed sync finding (#2092)', () => {
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
+      participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
     });
@@ -973,7 +974,7 @@ describe('the failed sync finding (#2092)', () => {
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
+      participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
     }));

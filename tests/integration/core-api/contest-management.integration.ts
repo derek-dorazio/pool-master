@@ -42,6 +42,7 @@ import { moveEventStart } from '../../support/clock-passes';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, storedRulesOf } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 // No api-routes manifest entry for the new template list (the manifest is not extended without
 // approval); the literal is the published path.
@@ -675,7 +676,7 @@ describe('Contest management integration', () => {
       const prisma = getPrisma();
       const draft = await prisma.contest.findUniqueOrThrow({ where: { id: draftId }, include: { seasonSlots: true } });
       const contestCount = await prisma.contest.count({ where: { leagueId } });
-      const repo = new PrismaContestRepository(getAppPrisma());
+      const repo = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
       await expect(repo.create({
         leagueId,

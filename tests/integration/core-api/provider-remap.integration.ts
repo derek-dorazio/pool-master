@@ -41,6 +41,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
+import { rowLocksOver } from '../../support/lock-code';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
 const leagueIds: string[] = [];
@@ -101,7 +102,7 @@ function findingsService() {
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     providers: { all: () => [{ ...provider, leagues: [] }] },
-    participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
+    participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     now: () => NOW,
   });
@@ -111,7 +112,7 @@ function remapService(now: () => Date = () => NOW) {
   const prisma = getPrisma();
   return new ProviderRemapService({
     remap: new PrismaProviderRemapRepository(prisma),
-    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     // The new provider league's reads, as test data: within one provider nothing reads them.
     schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
@@ -128,7 +129,7 @@ async function runRemapJob(league: { id: string; nextProviderLeagueId: string },
   const jobs = integrationBackgroundJobs(getPrisma());
   const service = new ProviderRemapService({
     remap: new PrismaProviderRemapRepository(getPrisma()),
-    sportLeagues: new PrismaSportLeagueRepository(getPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
     schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
     jobs: jobs.queue,

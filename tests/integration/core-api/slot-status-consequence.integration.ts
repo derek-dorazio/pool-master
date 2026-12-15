@@ -15,6 +15,7 @@ import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPri
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectFixedQueries } from '../query-scaling';
 import { seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -187,7 +188,7 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
 });
 
 describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () => {
-  const contests = () => new PrismaContestRepository(getAppPrisma());
+  const contests = () => new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
   /**
    * Week 1 is covered by the season's own two-week OPEN contest, a one-week OPEN contest and a

@@ -2,11 +2,12 @@
  * Prisma adapter for the CupRepository port (#841).
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
 import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** A commissioner's crowning: an OPEN cup is crowned. */
 const CROWN: CupStatusMove<typeof CupStatus.CROWNED> = { from: [CupStatus.OPEN], to: CupStatus.CROWNED };
@@ -85,7 +86,7 @@ function toCupContests(rows: readonly CupContestRow[]): LeagueCupContest[] {
 }
 
 export class PrismaCupRepository implements CupRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async ensure(key: CupKey): Promise<Cup> {
     // A cup is keyed by its Season (#2014) and its definition (#2036).
@@ -299,7 +300,7 @@ export class PrismaCupRepository implements CupRepository {
  * has a status the move starts from, with the columns that go with it. Answers whether it moved.
  */
 async function moveCupStatus(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   cupId: string,
   move: CupStatusMove,
   riders: { crownedAt: Date; crownedPointsProfileId: string },

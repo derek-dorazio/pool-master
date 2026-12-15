@@ -30,6 +30,7 @@ import { contestOnEvents } from '../../support/contest-rows';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { decideMatches, cancelMatches } from '../../support/match-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
 // their event through the event lifecycle, each a guarded write carrying the next refresh. No mocks.
@@ -89,7 +90,7 @@ function service() {
   return new SlotStatusService({
     now: () => new Date(),
     slots: new PrismaSlotStatusRepository(getAppPrisma()),
-    contests: new PrismaContestRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     eventLifecycle: integrationEventLifecycle(),
     domainEvents: testDomainEvents(),

@@ -74,6 +74,8 @@ export const zUserDto = z.object({
     ]).optional(),
     timezone: z.string().optional(),
     locale: z.string().optional(),
+    displayTimeZone: z.string(),
+    displayLocale: z.string(),
     timeFormat: z.enum(['12H', '24H']).optional(),
     colorScheme: z.enum([
         'DEVICE',
@@ -115,6 +117,8 @@ export const zUserResponse = z.object({
         ]).optional(),
         timezone: z.string().optional(),
         locale: z.string().optional(),
+        displayTimeZone: z.string(),
+        displayLocale: z.string(),
         timeFormat: z.enum(['12H', '24H']).optional(),
         colorScheme: z.enum([
             'DEVICE',
@@ -283,6 +287,8 @@ export const zAuthResponse = z.object({
         ]).optional(),
         timezone: z.string().optional(),
         locale: z.string().optional(),
+        displayTimeZone: z.string(),
+        displayLocale: z.string(),
         timeFormat: z.enum(['12H', '24H']).optional(),
         colorScheme: z.enum([
             'DEVICE',

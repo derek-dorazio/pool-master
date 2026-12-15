@@ -10,7 +10,7 @@
  * It takes the canonical domain `User`, which every producer now has: both User services and
  * `AuthService` read through `UserRepository`.
  */
-import { formatPersonName, type User } from '@poolmaster/shared/domain';
+import { displayTimeZoneOf, englishLocaleFor, formatPersonName, type User } from '@poolmaster/shared/domain';
 import type { MemberUserDto, UserDto } from '@poolmaster/shared/dto';
 
 export function toUserDto(user: User): UserDto {
@@ -28,6 +28,8 @@ export function toUserDto(user: User): UserDto {
     authProvider: user.authProvider,
     timezone: user.timezone,
     locale: user.locale,
+    displayTimeZone: displayTimeZoneOf(user.timezone),
+    displayLocale: englishLocaleFor(user.locale),
     timeFormat: user.timeFormat,
     colorScheme: user.colorScheme,
     createdAt: user.createdAt.toISOString(),

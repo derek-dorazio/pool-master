@@ -33,7 +33,6 @@ import noEnumStringLiterals from '../no-enum-string-literals.mjs';
 import noDtoShapedLocalTypes from '../no-dto-shaped-local-types.mjs';
 import noLocalEnums from '../no-local-enums.mjs';
 import noPositionalPick from '../no-positional-pick.mjs';
-import noRawSql from '../no-raw-sql.mjs';
 import noFindFirstByUniqueKey from '../no-find-first-by-unique-key.mjs';
 import noTestDoubleCast from '../no-test-double-cast.mjs';
 import noNameMatch from '../no-name-match.mjs';
@@ -1635,45 +1634,6 @@ typedRuleTester.run('no-test-double-cast', noTestDoubleCast, {
         { messageId: 'narrowCast', data: { source: '[…, any]', target: '[string, Contest]' } },
         { messageId: 'narrowCast', data: { source: 'any[][]', target: 'Contest[][]' } },
       ],
-    },
-  ],
-});
-
-// #2113: no raw SQL unless a reviewed marker says what Prisma cannot express.
-ruleTester.run('no-raw-sql', noRawSql, {
-  valid: [
-    'await prisma.contest.findMany({ where: { id } });',
-    {
-      code: '// poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks\nawait tx.$queryRaw`SELECT id FROM "contests" WHERE id = ${id}::uuid FOR UPDATE`;',
-      filename: 'locks.ts',
-    },
-    {
-      code: '// poolmaster-allow-raw-sql: a set-based update from unnest arrays\nawait prisma.$executeRaw<number>`UPDATE x SET y = 1`;',
-      filename: 'locks.ts',
-    },
-  ],
-  invalid: [
-    { code: 'await tx.$queryRaw`SELECT 1`;', errors: [{ messageId: 'rawSql' }] },
-    { code: 'await prisma.$executeRaw`UPDATE x SET y = 1`;', errors: [{ messageId: 'rawSql' }] },
-    // The Unsafe forms are never excused, marker or not; the marker then excuses nothing.
-    {
-      code: '// poolmaster-allow-raw-sql: dynamic table name\nawait prisma.$queryRawUnsafe(sql);',
-      filename: 'locks.ts',
-      errors: [{ messageId: 'unusedAllow' }, { messageId: 'unsafe' }],
-    },
-    { code: 'await tx.$executeRawUnsafe(`DELETE FROM ${table}`);', errors: [{ messageId: 'unsafe' }] },
-    // Prisma.raw splices a string into a tagged query, so it is as unsafe as the Unsafe forms.
-    {
-      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT id FROM ${Prisma.raw(table)} FOR UPDATE`;',
-      filename: 'locks.ts',
-      errors: [{ messageId: 'unsafe' }],
-    },
-    { code: '// poolmaster-allow-raw-sql\nawait tx.$queryRaw`SELECT 1`;', filename: 'locks.ts', errors: [{ messageId: 'missingReason' }] },
-    { code: '// poolmaster-allow-raw-sql: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    // Each marker excuses only its own call: a second raw query needs its own reason.
-    {
-      code: '// poolmaster-allow-raw-sql: a row lock\nawait tx.$queryRaw`SELECT 1 FOR UPDATE`;\nawait tx.$queryRaw`SELECT 2 FOR UPDATE`;',
-      errors: [{ messageId: 'rawSql' }],
     },
   ],
 });

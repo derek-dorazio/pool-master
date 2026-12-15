@@ -5,7 +5,6 @@ import { DetailEditModal, FormField, Select, showToast, type Fact } from '@/feat
 import { updateContestConfigTemplate, type ContestConfigTemplateDto } from '@/lib/api';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { contestTemplateReads } from '@/features/contests/use-active-contest-templates-query';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import { templateCoversLabel } from './league-contest-template-covers';
@@ -28,7 +27,7 @@ export function LeagueContestTemplateDialog({ onClose, template }: { onClose: ()
       const response = await updateContestConfigTemplate({ path: { templateId: template.id }, body: contestTemplateUpdateBody(current, values) });
       return response.data.template;
     },
-    invalidates: [...contestTemplateReads(), QueryKeys.rootAdmin.manageSport.contestTemplates],
+    invalidates: contestTemplateReads(),
     onSuccess: () => {
       showToast({ title: `Saved ${template.name}`, tone: 'success' });
       dialog.saved();

@@ -8,6 +8,7 @@ import { PrismaPlatformRuntimeConfigRepository } from '../../../packages/core-ap
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
 import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,7 +29,7 @@ describeRepositoryContract<{ configs: PlatformRuntimeConfigRepository }>(
   {
     postgres: async () => {
       await clearSettings();
-      return { configs: new PrismaPlatformRuntimeConfigRepository(getAppPrisma()) };
+      return { configs: new PrismaPlatformRuntimeConfigRepository(getAppPrisma(), rowLocksOver(getAppPrisma())) };
     },
     inMemory: () => ({ configs: inMemoryRuntimeConfigs() }),
   },

@@ -3,6 +3,7 @@ import { PrismaLeagueJoinTransaction } from '../../../packages/core-api/src/adap
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { memoizedRead, ReadMemoKey, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { asPrismaClient } from '../../support/prisma-double';
+import { rowLocksOver } from '../../support/lock-code';
 
 // What a league join forgets of the request's remembered reads (#2405): memberships and teams
 // always, the league only when the join created it, so accepting an invitation keeps the league
@@ -31,7 +32,7 @@ async function loadsAround(prisma: PrismaClient, key: string, between: () => Pro
 describe('PrismaLeagueJoinTransaction — the remembered reads a join forgets', () => {
   it('keeps the request\'s remembered league, and forgets its remembered membership, when the join creates no league', async () => {
     const { prisma } = fakePrisma();
-    const joins = new PrismaLeagueJoinTransaction(prisma, new LeagueMembershipCache(0, () => new Date()));
+    const joins = new PrismaLeagueJoinTransaction(prisma, new LeagueMembershipCache(0, () => new Date()), rowLocksOver(prisma));
     const join = () => joins.run(() => Promise.resolve());
 
     await expect(loadsAround(prisma, `${ReadMemoKey.league}league-1`, join)).resolves.toBe(1);
@@ -40,7 +41,7 @@ describe('PrismaLeagueJoinTransaction — the remembered reads a join forgets', 
 
   it('forgets the request\'s remembered leagues when the join creates one', async () => {
     const { prisma, leagueCreate } = fakePrisma();
-    const joins = new PrismaLeagueJoinTransaction(prisma, new LeagueMembershipCache(0, () => new Date()));
+    const joins = new PrismaLeagueJoinTransaction(prisma, new LeagueMembershipCache(0, () => new Date()), rowLocksOver(prisma));
     const createAndJoin = () => joins.run(async (repos) => {
       await repos.leagues.create({} as Parameters<typeof repos.leagues.create>[0]);
     }).catch(() => undefined);
@@ -51,7 +52,7 @@ describe('PrismaLeagueJoinTransaction — the remembered reads a join forgets', 
 
   it('forgets the request\'s remembered leagues when a join that created one then fails', async () => {
     const { prisma } = fakePrisma();
-    const joins = new PrismaLeagueJoinTransaction(prisma, new LeagueMembershipCache(0, () => new Date()));
+    const joins = new PrismaLeagueJoinTransaction(prisma, new LeagueMembershipCache(0, () => new Date()), rowLocksOver(prisma));
     const failedCreate = () => joins.run(async (repos) => {
       await repos.leagues.create({} as Parameters<typeof repos.leagues.create>[0]).catch(() => undefined);
       throw new Error('team step failed');

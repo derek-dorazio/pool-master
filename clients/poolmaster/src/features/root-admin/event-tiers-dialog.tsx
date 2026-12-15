@@ -6,7 +6,6 @@ import { eventNameLabel, tierLabel } from '@poolmaster/shared/display-strings';
 import { Button, FormField, FormModal, FormSection, Select, showToast, Text } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import type { EventFieldEntry } from './event-field-patch';
 import {
   eventTiersRequestBody,
@@ -54,7 +53,7 @@ export function EventTiersDialog({
     mutationFn: async (submitted: EventTiersValues) => {
       await replaceEventSlotTiers({ path: { eventId: event.id, seasonSlotId }, body: eventTiersRequestBody(submitted, stranded) });
     },
-    invalidates: [...fieldWriteKeys(event.id), QueryKeys.rootAdmin.manageSport.eventOverview(event.id)],
+    invalidates: fieldWriteKeys(event.id),
     onSuccess: () => {
       showToast({ title: `Saved ${eventNameLabel(event)}'s tiers`, tone: 'success' });
       onClose();

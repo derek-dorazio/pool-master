@@ -156,6 +156,14 @@ export type UserDto = {
      */
     locale?: string;
     /**
+     * The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given.
+     */
+    displayTimeZone: string;
+    /**
+     * The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given.
+     */
+    displayLocale: string;
+    /**
      * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
      */
     timeFormat?: '12H' | '24H';
@@ -235,6 +243,14 @@ export type UserResponse = {
          * BCP 47 locale the member's dates are formatted in, e.g. en-US.
          */
         locale?: string;
+        /**
+         * The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given.
+         */
+        displayTimeZone: string;
+        /**
+         * The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given.
+         */
+        displayLocale: string;
         /**
          * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
          */
@@ -521,6 +537,14 @@ export type AuthResponse = {
          * BCP 47 locale the member's dates are formatted in, e.g. en-US.
          */
         locale?: string;
+        /**
+         * The IANA zone the member's dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given.
+         */
+        displayTimeZone: string;
+        /**
+         * The BCP 47 locale the member's dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given.
+         */
+        displayLocale: string;
         /**
          * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
          */

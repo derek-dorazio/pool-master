@@ -62,6 +62,7 @@ import { squaresGameCreate } from '../../support/squares-game-row';
 import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 // No mocks.
 
@@ -401,7 +402,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
   await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, RULES_OF[contestType])} });
   const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
   // Each week's entry slot (#2016): where an entry's status for the week is kept.
-  const covering = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));
+  const covering = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contest.id));
   const settledAt = new Date();
   const contestEntries = [];
   for (const squad of seeded.squads) {

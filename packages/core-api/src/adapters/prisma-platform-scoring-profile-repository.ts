@@ -3,11 +3,11 @@
  * weights, and how many sport leagues name each.
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type { PlatformScoringProfileRepository, PlatformScoringProfileSummary, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaPlatformScoringProfileRepository implements PlatformScoringProfileRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findAll(): Promise<PlatformScoringProfileSummary[]> {
     const [profiles, counts] = await Promise.all([

@@ -54,7 +54,7 @@ export function SyncFindingResettleConfirm({
 }
 
 /** What the confirm says: the API's answer worded, or why there is none to confirm on. */
-function consequenceText(preview: { data: SlotResettlePreviewResponse | undefined; isError: boolean; error: Error | null }): ReactNode {
+function consequenceText(preview: { data: SlotResettlePreviewResponse | undefined; isError: boolean; error: unknown }): ReactNode {
   if (preview.data !== undefined) return slotResettleText(preview.data.consequence);
   if (preview.isError) return extractErrorMessage(preview.error, { fallback: 'We could not read what this will do, so it cannot be confirmed.' });
   return <LoadingState size="plain" />;

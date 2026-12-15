@@ -4,15 +4,16 @@
  * slot's status, keeping the root admin who set it by hand (#2013).
  */
 
-import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma, type PrismaClient } from '@prisma/client';
+import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma } from '@prisma/client';
 import type { SeasonSlotStatusMoveWrite, SlotStatusRepository, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { moveSeasonSlotStatus, updateSeasonSlotsWhere } from './season-slot-status';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 export class PrismaSlotStatusRepository implements SlotStatusRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findBySportEvent(sportEventId: string): Promise<SlotStatusState[]> {
     // One read with each slot's rounds' Match statuses (#2371): the settled check before every result write reads it.
@@ -80,7 +81,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
  * starts are the feed's.
  * Due: a test slot's posted start still ahead of the moment a root admin starts it, which moves to it.
  */
-async function startTestSlotNow(tx: Prisma.TransactionClient, seasonSlotId: string, startsNow: Date): Promise<void> {
+async function startTestSlotNow(tx: RepositoryTransactionClient, seasonSlotId: string, startsNow: Date): Promise<void> {
   const slot = await tx.sportLeagueSeasonCompetitionSlot.findUnique({
     where: { id: seasonSlotId, isTestData: true },
     select: {

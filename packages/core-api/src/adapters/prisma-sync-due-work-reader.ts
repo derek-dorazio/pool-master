@@ -4,7 +4,7 @@
  * statements however many leagues, slots and Games there are.
  */
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
 import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
@@ -12,6 +12,7 @@ import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kic
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
 import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
+import type { RepositoryClient } from '../core/repository-client';
 
 /** An event of one of the leagues that their provider syncs (#2338). */
 function syncedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWhereInput {
@@ -39,7 +40,7 @@ function boxScoreReadingContest(correctionsSince: Date): Prisma.ContestWhereInpu
 }
 
 export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
-  constructor(private readonly prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeagueSeasonCompetitionSlot' | 'sportEventRoundMatchGame' | 'providerSyncRun' | 'sportLeaguePositionProviderMapping' | 'contestConfigTemplate'>) {}
+  constructor(private readonly prisma: Pick<RepositoryClient, 'sportLeagueSeason' | 'sportLeagueSeasonCompetitionSlot' | 'sportEventRoundMatchGame' | 'providerSyncRun' | 'sportLeaguePositionProviderMapping' | 'contestConfigTemplate'>) {}
 
   async findPlayerPickLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>> {
     if (input.leagues.length === 0) return new Set();

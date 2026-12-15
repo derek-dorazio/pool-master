@@ -9,7 +9,6 @@ import { updateUserPreferences, type UserDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { authMeReads, setAuthSessionUser } from '@/features/auth/auth-session-cache';
 import {
-  DEFAULT_DISPLAY_PREFERENCES,
   FormField,
   FormModal,
   Input,
@@ -35,7 +34,7 @@ type PreferencesFormValues = z.infer<typeof PreferencesFormSchema>;
 
 function valuesOf(user: UserDto): PreferencesFormValues {
   return {
-    timezone: user.timezone ?? DEFAULT_DISPLAY_PREFERENCES.timeZone,
+    timezone: user.displayTimeZone,
     locale: user.locale ?? null,
     timeFormat: user.timeFormat ?? null,
     // No choice saved means the website follows the device, so that is what the form shows.
@@ -102,7 +101,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
             layout="setting"
             name="Time zone"
             testId="my-account-preferences-time-zone"
-            value={timeZoneLabel(user.timezone ?? DEFAULT_DISPLAY_PREFERENCES.timeZone)}
+            value={timeZoneLabel(user.displayTimeZone)}
           />
           <SectionRow
             layout="setting"
@@ -146,7 +145,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
                   disabled={isPending}
                   id="my-account-time-zone"
                   {...bind(field, (value) => value)}
-                  value={field.value ?? DEFAULT_DISPLAY_PREFERENCES.timeZone}
+                  value={field.value ?? user.displayTimeZone}
                 />
               )}
             />

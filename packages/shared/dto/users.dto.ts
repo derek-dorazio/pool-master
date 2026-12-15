@@ -44,6 +44,8 @@ export const UserDtoSchema = z.object({
     .describe('Authentication provider used for the account when known.'),
   timezone: z.string().optional().describe('IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.'),
   locale: z.string().optional().describe('BCP 47 locale the member\'s dates are formatted in, e.g. en-US.'),
+  displayTimeZone: z.string().describe('The IANA zone the member\'s dates and times are shown in, worked out by the API: their timezone when it is a known zone, else US Eastern. Show dates in it as given.'),
+  displayLocale: z.string().describe('The BCP 47 locale the member\'s dates are written in, worked out by the API: English in the region of their locale (en-DE for de-DE; en-150 where the region has no English locale of its own), else en-US. Format dates in it as given.'),
   timeFormat: z
     .enum([TimeFormat.TWELVE_HOUR, TimeFormat.TWENTY_FOUR_HOUR])
     .optional()

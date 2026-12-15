@@ -2,10 +2,10 @@
  * A seated event's playoff seeds, read from its Season seats (#2182, 10h.2c.5): the one read every
  * field read and the League page's event facts give a field row its seed by.
  */
-import type { PrismaClient } from '@prisma/client';
 import { playInSeedOf } from '@poolmaster/shared/domain';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
+import type { RepositoryClient } from '../core/repository-client';
 
 /**
  * Each seated event's seeds, by team (#2182, 10h.2c.5): a seated event's seed lives only on its
@@ -17,7 +17,7 @@ import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-reposit
  * than one event reads which event plays each slot with a third. Remembered per event for the
  * request, so a route that reads a field more than once reads its seats once; a seat write forgets it.
  */
-export async function readSeatSeeds(db: PrismaClient, sportEventIds: readonly string[]): Promise<Map<string, Map<string, number>>> {
+export async function readSeatSeeds(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, Map<string, number>>> {
   if (sportEventIds.length === 0) return new Map();
   const seated = await memoizedReadMany(db, ReadMemoKey.sportEventSeatSeeds, [...new Set(sportEventIds)], async (missing) => {
     const loaded = await loadSeatSeeds(db, missing);
@@ -27,7 +27,7 @@ export async function readSeatSeeds(db: PrismaClient, sportEventIds: readonly st
 }
 
 /** `readSeatSeeds` unremembered: each seated event's seeds, an unseated event left out. */
-async function loadSeatSeeds(db: PrismaClient, sportEventIds: readonly string[]): Promise<Map<string, Map<string, number>>> {
+async function loadSeatSeeds(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, Map<string, number>>> {
   const byEvent = new Map<string, Map<string, number>>();
   const seats = await db.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
     where: { seasonSlot: { eventSlot: { sportEventId: { in: [...sportEventIds] } } } },

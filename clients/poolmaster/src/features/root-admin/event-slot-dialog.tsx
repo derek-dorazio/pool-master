@@ -27,7 +27,6 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { eventMatchRows } from './event-match-rows';
 import { SeasonSlotSeatsDialog } from './season-slot-seats-dialog';
 import { seatsFilledText } from './season-slot-seats-form';
@@ -35,12 +34,15 @@ import { SLOT_STATUS_MOVE_WORDS, slotStatusMoveText } from './slot-status-move-t
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import {
   eventWriteKeys,
+  fieldWriteKeys,
   useEventSlotStatusMovesQuery,
   useSeasonSlotBracketSeatsQuery,
   useSportEventBracketQuery,
   useSportEventFieldQuery,
   useSportEventSlotTiebreakersQuery,
 } from './use-sport-event';
+import { listEventSlotTiebreakersQueryKey } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 
 const logger = getLogger().child({ feature: 'root-admin-event-slot' });
 
@@ -79,7 +81,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
     mutationFn: async (values: TiebreakerValues) => {
       await chooseEventSlotTiebreakerGame({ path: { eventId, seasonSlotId: slot.id }, body: { gameId: values.gameId } });
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.slotTiebreakers(eventId)],
+    invalidates: [readsOf(listEventSlotTiebreakersQueryKey, { path: { eventId } })],
     onSuccess: () => dialog.saved(),
     onError: (error) =>
       logger.warn({ action: 'event.slot.tiebreaker.choose.failed', data: { eventId, seasonSlotId: slot.id }, err: error }, 'Choosing the slot\'s tiebreaker game was rejected'),
@@ -94,7 +96,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
     mutationFn: async (toStatus: MoveStatus) => {
       await setEventSlotStatus({ path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
     },
-    invalidates: [...eventWriteKeys(eventId), QueryKeys.rootAdmin.manageSport.events],
+    invalidates: fieldWriteKeys(eventId),
     onSuccess: () => setStatusTarget(null),
     onError: (error) =>
       logger.warn({ action: 'event.slot.status.set.failed', data: { eventId, seasonSlotId: slot.id }, err: error }, 'Setting the slot\'s status was rejected'),
@@ -194,7 +196,7 @@ type MoveStatus = SlotStatusMoveConsequenceDto['toStatus'];
 
 /** What the confirm says: the API's answer worded, or why there is none to confirm on. */
 function consequenceText(
-  moves: { isError: boolean; isPending: boolean; error: Error | null },
+  moves: { isError: boolean; isPending: boolean; error: unknown },
   consequence: SlotStatusMoveConsequenceDto | undefined,
 ): ReactNode {
   if (consequence !== undefined) return slotStatusMoveText(consequence);
