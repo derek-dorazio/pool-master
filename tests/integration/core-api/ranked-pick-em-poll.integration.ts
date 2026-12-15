@@ -80,7 +80,7 @@ async function week({ polled }: { polled: boolean }) {
       { sideNumber: 1, sportEventParticipantId: fieldRow(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: fieldRow(index * 2), homeAway: HomeAway.HOME },
     ],
-    isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
   })));
   // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
   await refreshEventLocks([event.id]);

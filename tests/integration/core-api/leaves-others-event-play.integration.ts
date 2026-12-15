@@ -22,7 +22,7 @@ const side = (sideNumber: number, sportEventParticipantId: string | null) => ({ 
 function matchWrite(roundNumber: number, matchNumber: number, teams: readonly [string | null, string | null], extra: Partial<SportEventRoundMatchWrite> = {}): SportEventRoundMatchWrite {
   return {
     id: randomUUID(), roundNumber, matchNumber, sides: [side(1, teams[0]), side(2, teams[1])], isNeutralSite: false,
-    scheduledDate: at(roundNumber * 7), scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    scheduledDate: at(roundNumber * 7), scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
     ...extra,
   };
 }
