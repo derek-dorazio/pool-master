@@ -11,10 +11,14 @@ import {
   Text,
 } from '@/features/shared/ui';
 import { buildLeagueAdminTeamPath } from '@/features/leagues/league-routing';
-import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { extractErrorMessage } from '@/lib/errors';
 import type { TeamMember } from './my-team-shared';
+import { teamReads } from './use-league-squads-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
+import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
+import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
 type ActiveAction = 'promote' | 'demote' | 'remove' | null;
 
@@ -49,12 +53,12 @@ export function TeamOwnerActionMenu({
   // The league context carries the viewer's own role and the league's member count, and both
   // change here: a commissioner may demote themselves, and removing an owner ends their membership.
   const ownerViewKeys = [
-    QueryKeys.leagues.detail(leagueCode),
-    QueryKeys.leagues.list,
-    QueryKeys.leagues.members(leagueId),
-    QueryKeys.leagueTeams.byLeague(leagueId),
-    QueryKeys.leagueTeamOwnerInvitations.byLeague(leagueId),
-  ] as const;
+    ...leagueContextReads(leagueCode),
+    ...leagueListReads(),
+    ...leagueMemberReads(leagueId),
+    ...teamReads(leagueId),
+    ...teamOwnerInvitationReads(leagueId),
+  ];
 
   const changeRoleMutation = useInvalidatingMutation({
     mutationFn: async (nextRole: LeagueRole) => {

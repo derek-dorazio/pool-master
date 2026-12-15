@@ -8,7 +8,6 @@
 import { displayString, enumLabel } from '../display-strings/display-strings';
 import type { ContestRules, PickEmContestRules, SurvivorContestRules } from './contest-rules';
 import type { ContestScoring, CorrectPickSettings, KnockoutRoundPointsSettings } from './contest-scoring';
-import { isPredictionContestType } from './contest-validity';
 import { GamePickBasis, PickEmMode, ContestType, ScoringDefinition } from './enums';
 import type { SportNoun } from './sports';
 import type { ContestTierCounts } from './tiered-roster';
@@ -251,10 +250,9 @@ export function formatContestRules(
 /**
  * How a knockout round-points contest scores, as members read it (#699, #2018): what a win in the
  * first round scores and how it grows each round, that a bye counts as a win (#2170) where the
- * contest scores the teams an entry holds, and the upset bonus. A bracket scores the entry's
- * picks, and a bye is never a pick, so its sentence leaves the bye out.
+ * contest scores the teams an entry holds, as the API says, and the upset bonus.
  */
-export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, contestType: ContestType, locale?: string | null) {
+export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, byeCountsAsWin: boolean, locale?: string | null) {
   const count = settings.pointsPerWin;
   const perRound = settings.roundMultiplier === 1
     ? displayString('word.rulesRoundWinSame', { count }, locale)
@@ -268,7 +266,7 @@ export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSetting
       : displayString('word.rulesUpsetBonusTimes', { bonus: settings.upsetBonusPerSeed }, locale);
   return sentences([
     perRound,
-    isPredictionContestType(contestType) ? '' : displayString('word.rulesByeCountsAsWin', undefined, locale),
+    byeCountsAsWin ? displayString('word.rulesByeCountsAsWin', undefined, locale) : '',
     upset,
   ], locale);
 }

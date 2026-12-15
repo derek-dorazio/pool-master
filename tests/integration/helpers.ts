@@ -77,7 +77,7 @@ import {
 } from '../../packages/core-api/src/modules/email';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonCompetitionStatus, type ProviderSettings } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createEntryReceipts, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
 import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
@@ -126,7 +126,7 @@ import { type SlotStatusService } from '../../packages/core-api/src/modules/even
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
-import { buildTestFastify } from '../support/test-fastify';
+import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 
@@ -638,7 +638,7 @@ const TEST_APP_JOB_TYPES = [
  * Nothing is started: no scheduler, no sender timer, no runner poll.
  */
 async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
-  const testApp = buildTestFastify();
+  const testApp = bareTestFastify();
   const now = (): Date => new Date();
   const adapters = integrationAdapters(prisma);
   const parts = composeApp(testApp, adapters, {
@@ -1262,6 +1262,7 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
   await prisma.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
   await prisma.sportLeague.deleteMany({ where: { id: { in: testLeagueIds } } });
+  await settleMigrationSeasonStatuses(prisma);
 
   await prisma.platformRuntimeConfig.deleteMany();
   await prisma.platformRuntimeConfigHistory.deleteMany();
@@ -1277,6 +1278,24 @@ export async function cleanupTestData(): Promise<void> {
       where: { id: { in: userIds } },
     }).catch(() => {});
   }
+}
+
+/**
+ * A test that moves a real slot of a migration's league (the NFL rows `seedFootballWeek` uses)
+ * moves its Season competition and phase through their owner (#3160). Those rows outlive the
+ * test's slots, so once the slots are gone the owner moves them again, from the slots left, and
+ * the next file reads the migration's own statuses. Their follow-up jobs and findings go too.
+ */
+async function settleMigrationSeasonStatuses(prisma: PrismaClient): Promise<void> {
+  const moved = { status: { not: SeasonCompetitionStatus.SCHEDULED } };
+  const competitions = await prisma.sportLeagueSeasonCompetition.findMany({ where: moved, select: { id: true } });
+  const phases = await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } });
+  if (competitions.length === 0 && phases.length === 0) return;
+  const statuses = integrationSeasonCompetitionStatuses();
+  for (const { id } of competitions) await statuses.refreshCompetition(id);
+  for (const { id } of await prisma.sportLeagueSeasonPhase.findMany({ where: moved, select: { id: true } })) await statuses.refreshPhase(id);
+  await prisma.providerSyncFinding.deleteMany();
+  await prisma.backgroundJob.deleteMany();
 }
 
 /**

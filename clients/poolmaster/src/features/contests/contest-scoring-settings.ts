@@ -7,7 +7,6 @@ import {
   describeKnockoutRoundPoints,
   type ContestScoring,
   type ContestScoringRequest,
-  type ContestType,
   type GamePickBasis,
   type ParticipantScoringDefinitionId,
   type SportVocabulary,
@@ -81,9 +80,9 @@ interface ScoringSettingsUi {
   parse: (values: ScoringSettingsValues, setup: ContestScoring) => ScoringSettingsResult;
   /**
    * The sentence members read about how picks score, or null when the rules sentence says it all.
-   * The contest's type says whether its scoring scores teams or an entry's predictions.
+   * `byeCountsAsWin` is the API's word on whether a bye scores as a win (#2170).
    */
-  describe: (scoring: ContestScoringRequest | null, contestType: ContestType) => string | null;
+  describe: (scoring: ContestScoringRequest | null, byeCountsAsWin: boolean) => string | null;
 }
 
 /** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a list. */
@@ -174,8 +173,8 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
     const scoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: parsed.data } as const;
     return { scoring, draft: scoring, error: null };
   },
-  describe: (scoring, contestType) => (scoring?.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
-    ? describeKnockoutRoundPoints(scoring.settings, contestType)
+  describe: (scoring, byeCountsAsWin) => (scoring?.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS
+    ? describeKnockoutRoundPoints(scoring.settings, byeCountsAsWin)
     : null),
 };
 

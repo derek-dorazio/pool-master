@@ -47,7 +47,7 @@ export function createAuthHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
 
     signInRateLimit.assertSignUpAllowed(request.ip);
     const { username, email, password, firstName, lastName, timezone, locale } = request.body;
@@ -86,7 +86,7 @@ export function createAuthHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
 
     const { identifier, password } = request.body;
     signInRateLimit.assertSignInAllowed(request.ip, identifier);
@@ -122,7 +122,7 @@ export function createAuthHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
 
     logger.debug({
       action: 'auth.refresh.request',
@@ -165,7 +165,7 @@ export function createAuthHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const refreshToken = request.body?.refreshToken ?? readRefreshCookie(request.headers.cookie);
     logger.debug({
       action: 'auth.logout.request',
@@ -208,7 +208,7 @@ export function createAuthHandlers(
     request: FastifyRequest<{ Body: PasswordResetRequest }>,
     reply: FastifyReply,
   ): Promise<FastifyReply> {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     passwordResetService.assertRequestAllowed(request.ip);
     logger.debug({
       action: 'auth.passwordReset.request',

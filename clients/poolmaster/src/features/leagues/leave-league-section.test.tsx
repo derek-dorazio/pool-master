@@ -5,9 +5,9 @@ import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { Toaster } from '@/features/shared/ui';
-import { QueryKeys } from '@/lib/query-keys';
 import { LeaveLeagueSection } from './leave-league-section';
 import { apiSuccess, buildLeague, listLeaguesData } from './test/fixtures';
+import { listLeaguesQueryKey } from '@/lib/api';
 
 const leaveLeagueMock = vi.fn();
 
@@ -28,7 +28,7 @@ function renderLeaveLeague({
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const league = buildLeague({ isActive });
   if (leagueListCached) {
-    queryClient.setQueryData(QueryKeys.leagues.list, listLeaguesData([league, ...remainingLeagues]));
+    queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([league, ...remainingLeagues]));
   }
 
   render(
@@ -81,7 +81,7 @@ describe('Leave league', () => {
     expect(await screen.findByTestId('league-destination')).toHaveTextContent('AWAKE');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('You left Big Dawgs')).toBeInTheDocument();
-    expect(queryClient.getQueryData(QueryKeys.leagues.list)).toMatchObject({
+    expect(queryClient.getQueryData(listLeaguesQueryKey())).toMatchObject({
       leagues: [expect.objectContaining({ leagueCode: 'ASLEEP' }), expect.objectContaining({ leagueCode: 'AWAKE' })],
     });
   });

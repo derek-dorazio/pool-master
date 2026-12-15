@@ -114,50 +114,6 @@ export const QueryKeys = {
     /** Under `seasons`, so a new Season clears it with the list (#1995). */
     nextSeasonProposal: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons', 'next-proposal'] as const,
   },
-  leagues: {
-    all: ['poolmaster', 'leagues'] as const,
-    list: ['poolmaster', 'leagues', 'list'] as const,
-    /**
-     * The league-context entry, addressed by league CODE — the key every league-scoped page
-     * uses, because `/league/<leagueCode>` is the route.
-     */
-    detail: (leagueCode: QueryKeyId) => ['poolmaster', 'league', leagueCode] as const,
-    /**
-     * The same league context, addressed by league ID (#202).
-     *
-     * A contest-rooted surface knows the league's id and not its code, so it cannot use
-     * `detail`. Both reads return `LeagueContextResponse` and `useLeagueContext` seeds
-     * whichever address it did not fetch, so one league never sits in two entries with
-     * different content.
-     */
-    contextById: (leagueId: QueryKeyId) => ['poolmaster', 'league-by-id', leagueId] as const,
-    members: (leagueId: QueryKeyId) => ['poolmaster', 'league-members', leagueId] as const,
-    /** The league's favorite sport leagues and preferred sport (#2709); commissioners only. */
-    favoriteSportLeagues: (leagueId: QueryKeyId) => ['poolmaster', 'league-favorite-sport-leagues', leagueId] as const,
-  },
-  /** A league's setup guide for its commissioners (#2705): League Home's card and League settings' step. */
-  leagueSetupGuide: {
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-setup-guide', leagueId] as const,
-  },
-  leagueTeams: {
-    all: ['poolmaster', 'league-teams'] as const,
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId] as const,
-    /** One team (#1165). Under `byLeague`, so a write that refreshes the list refreshes it too. */
-    detail: (leagueId: QueryKeyId, squadId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId, squadId] as const,
-  },
-  leagueInvitations: {
-    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-invitations', leagueId] as const,
-  },
-  leagueTeamOwnerInvitations: {
-    byLeague: (leagueId: QueryKeyId) =>
-      ['poolmaster', 'league-team-owner-invitations', leagueId] as const,
-  },
-  invitations: {
-    leaguePreview: (inviteCode: QueryKeyId) =>
-      ['poolmaster', 'invitation-preview', inviteCode] as const,
-    teamOwnerPreview: (inviteCode: QueryKeyId) =>
-      ['poolmaster', 'team-owner-invitation-preview', inviteCode] as const,
-  },
   rootAdmin: {
     eventSyncEvents: (sportLeagueSeasonId: QueryKeyId, kind: EventSyncKind) =>
       ['poolmaster', 'root-admin', 'event-sync-events', sportLeagueSeasonId, kind] as const,

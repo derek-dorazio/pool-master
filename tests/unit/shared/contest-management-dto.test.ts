@@ -162,6 +162,7 @@ describe('contest-management dto schemas', () => {
       fixedEntryLimit: null,
       scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
       scoringBounds: contestScoringBounds(),
+      byeCountsAsWin: true,
       configuration: {
         maxEntriesPerSquad: 1,
         contestType: 'TIERED',
@@ -232,6 +233,7 @@ describe('contest-management dto schemas', () => {
         picksByTier: true,
         tierCount: 1,
         rosterSize: 1,
+        byeCountsAsWin: true,
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, rankedTopNMax: null },
         fixedEntryLimit: null,
         cupWeight: 'NORMAL',
@@ -283,6 +285,14 @@ describe('contest-management dto schemas', () => {
     expect(ContestManagementResponseSchema.safeParse({ contest }).success).toBe(true);
     expect(ContestManagementResponseSchema.safeParse({ contest: withoutTierCount }).success).toBe(false);
     expect(ContestManagementResponseSchema.safeParse({ contest: withoutRosterSize }).success).toBe(false);
+  });
+
+  it('requires whether a bye counts as a win, so the web words a knockout contest\'s byes as the API decides', () => {
+    const contest = buildContestManagementDetailDto();
+    const withoutBye: Partial<typeof contest> = { ...contest };
+    delete withoutBye.byeCountsAsWin;
+
+    expect(ContestManagementResponseSchema.safeParse({ contest: withoutBye }).success).toBe(false);
   });
 
   it('rejects a management detail response whose event carries no effectiveTiers', () => {

@@ -54,7 +54,7 @@ describe('user handlers: the actor and the subject', () => {
   it('refuses any user operation with no session with 401 AUTH_SESSION_REQUIRED', async () => {
     const fake = userService();
 
-    const reply = await callHandler(handlersOver(fake).readUser, stubRequest({ params: { userId: 'me' }, contextLogger: false }));
+    const reply = await callHandler(handlersOver(fake).readUser, stubRequest({ params: { userId: 'me' } }));
 
     expect(reply).toMatchObject({ statusCode: 401, body: { error: { code: 'AUTH_SESSION_REQUIRED' } } });
     expect(fake.readUser).not.toHaveBeenCalled();
@@ -107,7 +107,7 @@ describe('user handlers: reads and profile writes', () => {
 
     const read = await callHandler(handlers.readEmailPreferences, stubRequest({ params: { userId: 'me' }, authUser: me }));
     const set = await callHandler(handlers.updateEmailPreference, stubRequest({
-      params: { userId: 'me' }, body: { category: OptionalEmailCategory.RESULTS, enabled: false }, authUser: me, contextLogger: false,
+      params: { userId: 'me' }, body: { category: OptionalEmailCategory.RESULTS, enabled: false }, authUser: me,
     }));
 
     expect(read.body).toEqual({ preferences: [], emailSuppression: null });

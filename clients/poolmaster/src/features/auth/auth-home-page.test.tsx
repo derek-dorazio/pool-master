@@ -6,14 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { type AuthSessionEntry, AUTH_ME_READ } from './auth-session-cache';
 import { AuthHomePage } from './auth-home-page';
-import type { fetchInvitationPreview } from '@/features/leagues/invitation-preview';
-import type { fetchTeamOwnerInvitationPreview } from '@/features/teams/team-owner-invitation-preview';
 import { getUserQueryKey } from '@/lib/api';
 
 const {
   authState,
-  fetchInvitationPreviewMock,
-  fetchTeamOwnerInvitationPreviewMock,
+  getInvitationPreviewMock,
+  getTeamOwnerInvitationPreviewMock,
   loginUserMock,
   mockLogger,
   registerUserMock,
@@ -30,8 +28,8 @@ const {
   logger.child.mockImplementation(() => logger);
 
   return {
-    fetchInvitationPreviewMock: vi.fn<typeof fetchInvitationPreview>(),
-    fetchTeamOwnerInvitationPreviewMock: vi.fn<typeof fetchTeamOwnerInvitationPreview>(),
+    getInvitationPreviewMock: vi.fn(),
+    getTeamOwnerInvitationPreviewMock: vi.fn(),
     authState: {
       user: null,
       isAuthenticated: false,
@@ -54,20 +52,12 @@ vi.mock('@/lib/logger', () => ({
 bindApiMocks({
   loginUser: loginUserMock,
   registerUser: registerUserMock,
+  getTeamOwnerInvitationPreview: getTeamOwnerInvitationPreviewMock,
+  getInvitationPreview: getInvitationPreviewMock,
 });
 
 vi.mock('./auth-context', () => ({
   useAuth: () => authState,
-}));
-
-vi.mock('@/features/leagues/invitation-preview', () => ({
-  fetchInvitationPreview: fetchInvitationPreviewMock,
-  getInvitationPreviewQueryKey: (inviteCode: string) => ['test', 'league-invite', inviteCode],
-}));
-
-vi.mock('@/features/teams/team-owner-invitation-preview', () => ({
-  fetchTeamOwnerInvitationPreview: fetchTeamOwnerInvitationPreviewMock,
-  getTeamOwnerInvitationPreviewQueryKey: (inviteCode: string) => ['test', 'team-invite', inviteCode],
 }));
 
 function createUser(overrides?: Partial<ReturnType<typeof buildUser>>) {
@@ -133,8 +123,8 @@ describe('AuthHomePage', () => {
   afterEach(() => {
     loginUserMock.mockReset();
     registerUserMock.mockReset();
-    fetchInvitationPreviewMock.mockReset();
-    fetchTeamOwnerInvitationPreviewMock.mockReset();
+    getInvitationPreviewMock.mockReset();
+    getTeamOwnerInvitationPreviewMock.mockReset();
     mockLogger.debug.mockReset();
     mockLogger.info.mockReset();
     mockLogger.warn.mockReset();
@@ -546,7 +536,7 @@ describe('AuthHomePage', () => {
   });
 
   it('warns and keeps the invitation warning visible when invite preview lookup fails', async () => {
-    fetchInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
+    getInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
 
     renderAuthHomePage({
       pathname: '/',
@@ -570,13 +560,13 @@ describe('AuthHomePage', () => {
   });
 
   it('heads a co-owner invite "Join {team} in {league}" over the league card, with no sentences, steps or way back', async () => {
-    fetchTeamOwnerInvitationPreviewMock.mockResolvedValue({
+    getTeamOwnerInvitationPreviewMock.mockResolvedValue({ data: { invitation: {
       inviteCode: 'TEAMCODE1',
       status: 'PENDING',
       league: { id: '7c0c4b1e-0000-4000-8000-000000000001', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
       team: { id: '7c0c4b1e-0000-4000-8000-000000000002', name: 'Beer Bellies', iconKey: 'CAPTAIN_SMILE_FIELD' },
       roleAfterAccept: 'MEMBER',
-    });
+    } } });
 
     renderAuthHomePage({ pathname: '/', state: { from: '/team-invite/TEAMCODE1' } });
 
@@ -588,11 +578,11 @@ describe('AuthHomePage', () => {
     expect(screen.queryByText(/almost inside|as a co-owner|After you/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Back to invitation' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('auth-steps')).not.toBeInTheDocument();
-    expect(fetchTeamOwnerInvitationPreviewMock).toHaveBeenCalledWith('TEAMCODE1');
+    expect(getTeamOwnerInvitationPreviewMock).toHaveBeenCalledWith(expect.objectContaining({ path: { inviteCode: 'TEAMCODE1' } }));
   });
 
   it('warns and shows the invitation warning when a co-owner invitation preview fails to load', async () => {
-    fetchTeamOwnerInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
+    getTeamOwnerInvitationPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
 
     renderAuthHomePage({ pathname: '/', state: { from: '/team-invite/TEAMCODE1' } });
 
@@ -608,11 +598,11 @@ describe('AuthHomePage', () => {
   });
 
   it('heads a league invite "Join {league}" over the league card, with no sentences, steps or way back', async () => {
-    fetchInvitationPreviewMock.mockResolvedValue({
+    getInvitationPreviewMock.mockResolvedValue({ data: { invitation: {
       inviteCode: 'LEAGUE123',
       status: 'PENDING',
       league: { id: '7c0c4b1e-0000-4000-8000-000000000001', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
-    });
+    } } });
 
     renderAuthHomePage({ pathname: '/', state: { from: '/invite/LEAGUE123' } });
 

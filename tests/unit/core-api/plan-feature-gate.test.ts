@@ -4,7 +4,7 @@ import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/
 import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../../factories';
-import { fakeLogger } from '../../support/fake-logger';
+import { fakeLogger, requestLoggers } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { buildTestFastify } from '../../support/test-fastify';
 import { type FastifyReply } from 'fastify';
@@ -52,7 +52,7 @@ async function run(hook: ReturnType<typeof requirePlanFeatures>, request: { para
       method: 'GET',
       url: '/plan-route',
       routeOptions: { url: '/plan-route' },
-      log: logger,
+      ...requestLoggers(logger),
     }),
     reply,
   );

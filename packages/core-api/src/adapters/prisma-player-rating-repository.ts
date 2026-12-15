@@ -10,6 +10,7 @@ import { PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
 import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWeekSlot, RatingWindowHistory, RatingWrite } from '@poolmaster/shared/db';
 import { MatchStatus, ParticipantType, ratingWindowSeasonIds, SeasonSlotStatus, type BackgroundJobRequest, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { lockRosterRows } from './roster-row-lock';
 import { calendarWeekOf } from './prisma-slot-provider-place';
 
 export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
@@ -178,12 +179,14 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     // Rows sharing a rating go in one statement: a league's many players who did not play share 0.
     const idsByRating = new Map<number, string[]>();
     for (const write of input.writes) idsByRating.set(write.rating, [...(idsByRating.get(write.rating) ?? []), write.rosterRowId]);
-    await this.prisma.$transaction([...idsByRating].map(([rating, ids]) =>
+    // The rows locked first in id order (#3302): the roster sync writes the same rows, and
+    // statements grouped by rating would otherwise take them in rating order and deadlock with it.
+    await this.prisma.$transaction([lockRosterRows(this.prisma, input.writes.map((write) => write.rosterRowId)), ...[...idsByRating].map(([rating, ids]) =>
       // poolmaster-allow-query-in-loop: one statement per distinct rating, in one transaction (waits on #2837)
       this.prisma.sportLeagueSeasonParticipantTeam.updateMany({
         where: { id: { in: ids } },
         data: { rating, ratingAsOfSeasonSlotId: input.ratingAsOfSeasonSlotId, ratedAt: input.ratedAt },
-      })).concat(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]));
+      }))].concat(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]));
   }
 
   async findFieldRatings(sportEventId: string, participantIds: readonly string[]): Promise<Map<string, number>> {
