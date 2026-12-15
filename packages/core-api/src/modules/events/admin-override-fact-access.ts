@@ -25,10 +25,9 @@ async function gameOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overri
   throw new SportEventError(`Sport event ${override.sportEventId} has no Game ${override.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
 }
 
-/** The periods of the override's side as the Game holds them: its periods of play, and its shoot-out apart. */
-function sidePeriodsOf(game: SportEventRoundMatchGame, override: AdminOverrideRecord): { played: GamePeriodScore[]; shootout: GamePeriodScore[] } {
-  const all = game.sideResults.find((result) => result.sideNumber === override.sideNumber)?.periodScores ?? [];
-  return { played: all.filter((period) => period.kind !== PeriodKind.SHOOTOUT), shootout: all.filter((period) => period.kind === PeriodKind.SHOOTOUT) };
+/** The periods of play of the override's side as the Game holds them; its shoot-out is not a period of play. */
+function sidePeriodsOf(game: SportEventRoundMatchGame, override: AdminOverrideRecord): GamePeriodScore[] {
+  return (game.sideResults.find((result) => result.sideNumber === override.sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
 }
 
 export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDeps): AdminOverrideFactAccesses {
@@ -49,14 +48,13 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     },
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       read: async (override) => {
-        const { played } = sidePeriodsOf((await gameOf(deps, override)).game, override);
+        const played = sidePeriodsOf((await gameOf(deps, override)).game, override);
         return played.length === 0 ? null : played;
       },
       write: async (override, periods) => {
         if (override.sideNumber === null) throw new SportEventError(`Admin override ${override.id} names no side of its Game.`, 'ADMIN_OVERRIDE_NO_SUBJECT', 409);
-        // The override is of the side's periods of play: its shoot-out, the result's own, stays as it is.
-        const { shootout } = sidePeriodsOf((await gameOf(deps, override)).game, override);
-        await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, override.sideNumber, [...(periods ?? []), ...shootout]);
+        // The side's periods of play as a whole; its shoot-out is the result's own, and the write keeps it.
+        await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, override.sideNumber, periods ?? []);
       },
       resettles: (override) => deps.results.sidePeriodScoresResettle(override.sportEventId, override.gameId),
       syncKinds: [ProviderSyncKind.SCORES],

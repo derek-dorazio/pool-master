@@ -333,15 +333,16 @@ function requireResult(results: ReadonlyMap<string, ReadonlyMap<number, string>>
 }
 
 /**
- * Replaces each Game's periods of play, overtime included, with the ones given (#2046, #2476),
- * keeping its shoot-out: one read of the side results, one delete and one insert for the batch. The
+ * Replaces the periods of play, overtime included, of each side a write names with the ones given
+ * (#2046, #2476), keeping its shoot-out and leaving a side the write does not name as it is (a
+ * side whose periods a root admin holds, #3281): one read of the side results, one delete and one insert for the batch. The
  * one path for an admin's period entry and a provider's periods alike.
  */
 async function writePeriodScores(db: Prisma.TransactionClient, writes: readonly GamePeriodScoresWrite[]): Promise<void> {
   if (writes.length === 0) return;
   const results = await sideResultsOf(db, writes.map(({ sportEventRoundMatchId, gameId, sides }) => ({ sportEventRoundMatchId, gameId, sideNumbers: sides.map((side) => side.sideNumber) })));
   await db.sportEventRoundMatchGameSideResultPeriodScore.deleteMany({
-    where: { sportEventRoundMatchGameSideResultId: { in: writes.flatMap(({ gameId }) => [...(results.get(gameId)?.values() ?? [])]) }, kind: { not: PeriodKind.SHOOTOUT } },
+    where: { sportEventRoundMatchGameSideResultId: { in: writes.flatMap(({ gameId, sides }) => sides.map(({ sideNumber }) => requireResult(results, gameId, sideNumber))) }, kind: { not: PeriodKind.SHOOTOUT } },
   });
   const rows = writes.flatMap(({ gameId, sides }) => sides.flatMap(({ sideNumber, periodScores }) => periodScores.map((period) => ({
     ...period, sportEventRoundMatchGameSideResultId: requireResult(results, gameId, sideNumber),
