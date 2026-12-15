@@ -1,5 +1,5 @@
 import { Sport, sportVocabulary } from '@poolmaster/contract';
-import { type ContestScoring } from '@poolmaster/shared/domain';
+import type { ContestScoringDto } from '@/lib/api';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { EMPTY_SCORING_SETTINGS_VALUES, scoringSettingsUiFor, type ScoringSettin
 import { FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
 
 const KNOCKOUT_SETUP = { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } } as const;
-const FINISH_SETUP: ContestScoring = { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } };
+const FINISH_SETUP: ContestScoringDto = { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } };
 const KNOCKOUT_UI = scoringSettingsUiFor(KNOCKOUT_SETUP);
 const FINISH_UI = scoringSettingsUiFor(FINISH_SETUP);
 

@@ -1,13 +1,11 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ContestType, type Sport, type SportNoun } from '@poolmaster/contract';
-import { type ContestScoring } from '@poolmaster/shared/domain';
+import type { ContestScoringDto,
+  ContestTiebreakerDto,
+  GamePickPreviewRequest,
+  RosterPickPreviewRequest,
+  SportEventDto } from '@/lib/api';
 import { useRef, useState } from 'react';
-import {
-  type ContestTiebreakerDto,
-  type GamePickPreviewRequest,
-  type RosterPickPreviewRequest,
-  type SportEventDto,
-} from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-preview-query';
 import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
@@ -210,7 +208,7 @@ export function PickPreviewAction({
   rulesError: string | null;
   contestType: ContestType;
   /** The setup's scoring, from its template or its contest: whether its picks count against the spread; null before a template is chosen. */
-  scoring: ContestScoring | null;
+  scoring: ContestScoringDto | null;
   /** `inverse` on a navy panel, such as a set-up contest's status panel. */
   surface?: 'default' | 'inverse';
   tierCount: number;

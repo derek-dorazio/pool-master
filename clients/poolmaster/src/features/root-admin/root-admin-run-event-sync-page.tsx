@@ -1,7 +1,7 @@
 import { zEventSyncKind } from '@poolmaster/contract/sdk/schemas';
 import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
 import { useMemo, useState } from 'react';
-import { submitEventSync, type SportEventDto } from '@/lib/api';
+import { submitEventSync } from '@/lib/api';
 import { useEventSyncEventsQuery } from './use-event-sync-events-query';
 import { getLogger } from '@/lib/logger';
 import {
@@ -27,7 +27,7 @@ import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { seasonIdOrCurrent, useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
 import { ProviderSyncKind, type Sport } from '@poolmaster/contract';
-import { type EventSyncKind } from '@poolmaster/shared/domain';
+import type { EventSyncKind, SportEventDto } from '@/lib/api';
 import { ManagePageHeader } from './manage-page-header';
 import { activityReads } from './use-activity';
 import { providerSyncRunReads } from './use-provider-sync-run-query';
