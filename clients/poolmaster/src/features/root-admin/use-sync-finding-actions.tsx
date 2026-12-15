@@ -14,12 +14,22 @@ import {
 } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
+import { AdminOverrideConfirm } from './admin-override-confirm';
 import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
 import { syncFindingTitle } from './sync-finding-labels';
 import { SyncFindingResettleConfirm } from './sync-finding-resettle-confirm';
+import type { AdminOverrideAction } from './use-admin-overrides';
 import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
 
 const NONE = '—';
+
+/** What each action on a root admin's override does, in a sentence; its confirm then shows the API's own consequence. */
+const OVERRIDE_ACTION_DESCRIPTIONS = {
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 'Removes your entry, so the feed\'s value is the one in use. The confirm says what happens to the value first.',
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 'Keeps your value over the feed\'s, with your reason. You hear about it again only if the feed sends something different.',
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 'Writes your value back over the feed\'s as a correction, with a note. The feed\'s value is held out from then on.',
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 'Accepts the feed\'s value, which is now the one in use, and closes this finding.',
+} as const;
 
 /** One action the API offers on a finding: the sentence on what it does, and its button. */
 export interface SyncFindingActionParts {
@@ -32,7 +42,7 @@ export interface SyncFindingActionParts {
  * once for both places a root admin takes them (#3308): the finding's row on Findings' Open tab
  * and its dialog. `partsOf` gives each action's button and sentence; `dialogs` holds the confirm
  * dialogs those buttons open (Waive asks for its note, Link to existing for its slot, Re-settle
- * lists its contests), drawn wherever the buttons are. `errorText` is the last failed action's.
+ * lists its contests, an override's action shows the API's consequence), drawn wherever the buttons are. `errorText` is the last failed action's.
  */
 export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: string) {
   const [isWaiving, setIsWaiving] = useState(false);
@@ -40,6 +50,7 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
   const [isLinking, setIsLinking] = useState(false);
   const [slotDefinitionId, setSlotDefinitionId] = useState('');
   const [isResettling, setIsResettling] = useState(false);
+  const [overrideAction, setOverrideAction] = useState<AdminOverrideAction | null>(null);
   // A Re-settle kind always names its event and slot; a finding without both offers no Re-settle.
   const resettleSubject = finding.sportEvent === null || finding.seasonSlot === null
     ? null
@@ -120,6 +131,19 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
           description: 'Settles every contest on this slot again from the results stored now, after a result changed once it completed. Lists the contests first. The finding resolves once all are done.',
           control: resettleSubject === null ? NONE : (
             <Button data-testid={buttonTestId} onClick={() => setIsResettling(true)} size="sm" type="button" variant="secondary">
+              {label}
+            </Button>
+          ),
+        };
+      case ProviderSyncFindingAction.REMOVE_OVERRIDE:
+      case ProviderSyncFindingAction.KEEP_OVERRIDE:
+      case ProviderSyncFindingAction.PUT_VALUE_BACK:
+      case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
+        // These kinds always name their override; a finding without one offers nothing to act on.
+        return {
+          description: OVERRIDE_ACTION_DESCRIPTIONS[action],
+          control: finding.adminOverride === null ? NONE : (
+            <Button data-testid={buttonTestId} onClick={() => setOverrideAction(action)} size="sm" type="button" variant="secondary">
               {label}
             </Button>
           ),
@@ -213,6 +237,15 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
           )}
         </QueryState>
       </ConfirmDialog>
+      {finding.adminOverride === null || overrideAction === null ? null : (
+        <AdminOverrideConfirm
+          action={overrideAction}
+          onClose={() => setOverrideAction(null)}
+          open
+          overrideId={finding.adminOverride.id}
+          testId={`${testId}-override-${overrideAction}`}
+        />
+      )}
     </>
   );
 

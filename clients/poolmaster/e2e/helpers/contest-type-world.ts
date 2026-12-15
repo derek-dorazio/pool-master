@@ -201,6 +201,7 @@ export async function startGame(admin: Call, event: WorldEvent): Promise<void> {
   await admin('post', `/api/v1/events/${event.eventId}/slots/${event.seasonSlotId}/status`, { toStatus: 'IN_PROGRESS' });
   await admin('put', `/api/v1/events/${event.eventId}/bracket/rounds/${GAME.roundNumber}/matches/${GAME.matchNumber}/periods/1`, {
     sides: [{ sideNumber: 1, score: 3 }, { sideNumber: 2, score: 7 }],
+    note: null,
   });
 }
 

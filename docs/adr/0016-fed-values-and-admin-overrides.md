@@ -53,8 +53,15 @@ Discipline*. This record covers only how it is built.
   new one may be added.
 - Every writer of an enterable fact reads the standing overrides of its batch once. That is one
   more query per batch on the sync path.
-- A kept override stores the feed value the admin ruled on. It is the one place a value is
-  copied, and it is compared only through the fact's codec.
+- An override stores three values, each in the fact's stored form and read only through the
+  fact's codec: the feed value held against a standing correction (`heldFeedValue`, written by
+  the fact's owner in the sync's transaction, the first time the feed sends it), the feed value
+  a kept override was ruled on (`keptAgainstFeedValue`, copied from the held one by Keep mine),
+  and what a closed override held when the column no longer holds it (`closedValue`). An open
+  override never carries its own value.
+- The two override finding kinds carry their override as their own subject and offer only the
+  override's actions; a feed-fit finding on the same fact (`PERIOD_SCORES_DISAGREE`) keeps its
+  own meaning and is raised whether or not an override stands.
 - A new way of loading data is a document for the push provider or a single override. A route
   or loader that writes fed facts any other way is refused in review
   (`rules/architecture-principles.md` §2 principles 15 and 16).

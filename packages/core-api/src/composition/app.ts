@@ -164,6 +164,9 @@ import { SyncRunDetailsRetention, SyncRunRetention } from '../modules/ingestion/
 import { SyncFindingRetention } from '../modules/ingestion/findings/sync-finding-retention';
 import { CurrentSeasonRecompute } from '../modules/sport-catalog/current-season-recompute';
 import { syncFindingsModule } from '../modules/ingestion/findings/routes';
+import { AdminOverrideActions, storedFactAccesses } from '../modules/admin-overrides/admin-override-actions';
+import { adminOverridesModule } from '../modules/admin-overrides/routes';
+import { createAdminOverrideFactAccesses } from '../modules/events/admin-override-fact-access';
 import { upcomingStartsModule } from '../modules/ingestion/upcoming-starts-routes';
 import { UpcomingStartsService } from '../modules/ingestion/upcoming-starts-service';
 import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion/findings/mapped-participant-findings-job';
@@ -1110,7 +1113,18 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
-  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, findings: syncFindings, now: now }) });
+  app.register(adminOverridesModule, {
+    prefix: '/api/v1/admin-overrides',
+    adminOverrideActions: new AdminOverrideActions({
+      overrides: adapters.adminOverrides,
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents })),
+      findings: syncFindings,
+      sync: ingestionService,
+      now,
+      logger: app.log.child({ module: 'admin-overrides.service' }),
+    }),
+  });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, overrides: adapters.adminOverrides, now: now }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity });
   app.register(customersModule, {
     prefix: '/api/v1/customers',

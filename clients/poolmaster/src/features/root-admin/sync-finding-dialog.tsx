@@ -41,6 +41,7 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           { id: 'provider', label: 'Provider', value: finding.provider?.name ?? NONE, testId: `${testId}-provider` },
           ...(finding.participant === null ? [] : [{ id: 'participant', label: 'Participant', value: finding.participant.name, testId: `${testId}-participant` }]),
           ...(finding.seasonSlot === null ? [] : [{ id: 'slot', label: 'Slot', value: slotLabel(finding.seasonSlot), testId: `${testId}-slot` }]),
+          ...(finding.adminOverride === null ? [] : [{ id: 'override', label: 'Your entry', value: enumLabel('AdminOverrideFact', finding.adminOverride.fact), testId: `${testId}-override` }]),
           ...(finding.cup === null ? [] : [{
             id: 'cup',
             label: 'Cup',

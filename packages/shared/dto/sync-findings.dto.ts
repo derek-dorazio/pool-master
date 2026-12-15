@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import {
+  AdminOverrideFact,
   CupName,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
@@ -54,6 +55,10 @@ export const ProviderSyncFindingDtoSchema = z.object({
     nameKind: z.enum(CupName).describe('Which name the cup goes by, as the cup screens word it.'),
     properName: z.string().nullable().describe('A NAMED cup\'s own name; null for every other name kind.'),
   }).nullable().describe('Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.'),
+  adminOverride: z.object({
+    id: z.uuid().describe('The override (AdminOverrideDto.id): what its actions are taken on.'),
+    fact: z.enum(AdminOverrideFact).describe('Which fact the override is of.'),
+  }).nullable().describe('The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.'),
   waiveNote: z.string().nullable().describe('Why it was waived; set only while WAIVED.'),
   firstSeenAt: DateTimeSchema.describe('When the sync first raised it.'),
   lastSeenAt: DateTimeSchema.describe('When the sync last raised it.'),

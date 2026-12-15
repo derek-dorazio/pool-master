@@ -1,0 +1,137 @@
+import { useState, type ReactNode } from 'react';
+import { enumLabel } from '@poolmaster/shared/display-strings';
+import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
+import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
+import { extractErrorMessage } from '@/lib/errors';
+import { formText } from '@/features/shared/ui/form-text';
+import { useAdminOverrideAction, useAdminOverrideQuery, type AdminOverrideAction } from './use-admin-overrides';
+
+type AdminOverride = AdminOverrideResponse['adminOverride'];
+
+const RESETTLES = ' A contest has already settled on this game, so its slot is settled again and the root admins are told.';
+
+/** The actions that open a new decision of the admin's, so they ask why. */
+const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 'Why you are keeping it',
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 'Why you are putting it back',
+};
+
+/** A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as their points in order. */
+function AdminOverrideValue({ value }: { value: AdminOverrideValueDto }) {
+  switch (value.fact) {
+    case AdminOverrideFact.GAME_KICKOFF:
+      return <DateDisplay value={value.kickoff} />;
+    case AdminOverrideFact.GAME_PERIOD_SCORES:
+      return <span>{value.periods.map((period) => String(period.score)).join(' · ')}</span>;
+    default:
+      return assertNever(value);
+  }
+}
+
+/** The override's badge: Admin with its kind, and Kept over feed once an admin has ruled. */
+export function AdminOverrideBadges({ override, testId }: { override: Pick<AdminOverride, 'kind' | 'status'>; testId: string }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <StatusBadge data-testid={`${testId}-kind`} tone="info">{`Admin · ${enumLabel('AdminOverrideKind', override.kind)}`}</StatusBadge>
+      {override.status === AdminOverrideStatus.KEPT_OVER_FEED
+        ? <StatusBadge data-testid={`${testId}-kept`} tone="warning">{enumLabel('AdminOverrideStatus', override.status)}</StatusBadge>
+        : null}
+    </span>
+  );
+}
+
+/** The consequence the API sends for an action, in words: what a confirm shows before the action is taken. */
+function consequenceText(consequence: AdminOverrideConsequenceDto): ReactNode {
+  switch (consequence.action) {
+    case ProviderSyncFindingAction.REMOVE_OVERRIDE:
+      if (consequence.clearsValue) {
+        return <>Your value is cleared, and the feed&apos;s next sync writes whatever it sends.{consequence.resettles ? RESETTLES : ''}</>;
+      }
+      return (
+        <>
+          Your correction is closed and the feed is asked for this game now. Your value stays until that sync writes the feed&apos;s
+          {consequence.feedValue === null ? '.' : <>, which last sent <Text as="span" weight="medium"><AdminOverrideValue value={consequence.feedValue} /></Text>.</>}
+          {consequence.resettles ? RESETTLES : ''}
+        </>
+      );
+    case ProviderSyncFindingAction.KEEP_OVERRIDE:
+      return <>Your value stays over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue value={consequence.keptAgainst} /></Text>. You hear about it again only if the feed sends something different.</>;
+    case ProviderSyncFindingAction.PUT_VALUE_BACK:
+      return (
+        <>
+          Your value <Text as="span" weight="medium"><AdminOverrideValue value={consequence.valueBecomes} /></Text> is written back
+          {consequence.replaces === null ? '' : <> over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue value={consequence.replaces} /></Text></>}
+          {' as a correction, and the feed\'s value is held out from then on.'}
+          {consequence.resettles ? RESETTLES : ''}
+        </>
+      );
+    case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
+      return 'The feed\'s value stays in use and this finding is closed.';
+    default:
+      return assertNever(consequence);
+  }
+}
+
+/**
+ * The confirm of one action on a root admin override (#3281; rules/ux-rules.md §12 items 17 and
+ * 18): it reads the override when it opens and shows the consequence the API gives for the action,
+ * so Yes is offered only once that answer is in, and only while the override still offers the
+ * action. Keep and Put back ask for a note.
+ */
+export function AdminOverrideConfirm({ overrideId, action, open, onClose, testId }: { overrideId: string; action: AdminOverrideAction; open: boolean; onClose: () => void; testId: string }) {
+  const [note, setNote] = useState('');
+  const label = enumLabel('ProviderSyncFindingAction', action);
+  const override = useAdminOverrideQuery(overrideId, open);
+  const mutation = useAdminOverrideAction(overrideId, action, {
+    onSuccess: () => {
+      setNote('');
+      onClose();
+      showToast({ title: `${label}: done`, tone: 'success' });
+    },
+  });
+  const consequence = override.data?.actions.find((each) => each.action === action);
+  const noteLabel = NOTE_LABELS[action];
+  return (
+    <ConfirmDialog
+      confirmLabel={label}
+      confirmTestId={`${testId}-confirm`}
+      error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not do that.' }) : null}
+      isConfirmDisabled={consequence === undefined || (noteLabel !== undefined && formText().parse(note) === '')}
+      isPending={mutation.isPending}
+      onCancel={onClose}
+      onConfirm={() => mutation.mutate(formText().parse(note))}
+      onOpenChange={(next) => (next ? undefined : onClose())}
+      open={open}
+      pendingLabel="Saving..."
+      testId={testId}
+      title={`${label}?`}
+    >
+      <QueryState
+        error={extractErrorMessage(override.error, { fallback: 'We could not load this entry.' })}
+        loading="Loading..."
+        query={override}
+        testId={`${testId}-override`}
+      >
+        {(loaded) => (
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <AdminOverrideBadges override={loaded} testId={testId} />
+              <Text data-testid={`${testId}-who`} tone="muted">
+                {loaded.enteredBy === null ? '' : `${loaded.enteredBy.displayName} · `}<DateDisplay value={loaded.enteredAt} />{` · “${loaded.note}”`}
+              </Text>
+            </div>
+            {consequence === undefined
+              ? <Notice data-testid={`${testId}-not-offered`} tone="warning">This is no longer possible for this entry. Close and reload to see where it stands.</Notice>
+              : <Notice data-testid={`${testId}-consequence`} tone="warning">{consequenceText(consequence)}</Notice>}
+            {noteLabel === undefined || consequence === undefined ? null : (
+              <FormField label={noteLabel}>
+                <Textarea data-testid={`${testId}-note`} onChange={(event) => setNote(event.target.value)} rows={3} value={note} />
+              </FormField>
+            )}
+          </div>
+        )}
+      </QueryState>
+    </ConfirmDialog>
+  );
+}

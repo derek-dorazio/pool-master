@@ -86,7 +86,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
   it('refuses a kickoff entry on a test event with 409 GAME_KICKOFF_TEST_EVENT, moving no kickoff: its kickoffs are set in its bracket', async () => {
     const { event, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
     const enter = (gameId: string) => getApp().inject({
-      method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameId}/kickoff`, headers: rootAdmin.headers, payload: { kickoff: '2099-09-13T20:00:00.000Z' },
+      method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameId}/kickoff`, headers: rootAdmin.headers, payload: { kickoff: '2099-09-13T20:00:00.000Z', note: 'The league published it.' },
     });
 
     expect(errorOf(await enter(await gameOf(0)))).toEqual([409, 'GAME_KICKOFF_TEST_EVENT']);
@@ -114,7 +114,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     });
     const period = await getApp().inject({
       method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/1`, headers: rootAdmin.headers,
-      payload: { sides: [{ sideNumber: 1, score: 7 }, { sideNumber: 2, score: 3 }] },
+      payload: { sides: [{ sideNumber: 1, score: 7 }, { sideNumber: 2, score: 3 }], note: null },
     });
     const tiebreaker = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: await gameOf(0) } });
 

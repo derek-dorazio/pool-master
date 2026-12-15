@@ -753,6 +753,34 @@ enum PrismaProviderSyncFindingStatus {
   WAIVED
 }
 
+/// Which fact a root admin's override holds (#3281): one value per fact an automatic writer also
+/// writes and an admin may enter. A fact with no value here can hold no override.
+enum PrismaAdminOverrideFact {
+  GAME_KICKOFF
+  GAME_PERIOD_SCORES
+}
+
+/// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
+enum PrismaAdminOverrideKind {
+  FILL
+  CORRECTION
+}
+
+/// Where an admin's override stands (#3281): OPEN and KEPT_OVER_FEED are standing, CLOSED is final.
+enum PrismaAdminOverrideStatus {
+  OPEN
+  KEPT_OVER_FEED
+  CLOSED
+}
+
+/// Why an admin's override closed (#3281).
+enum PrismaAdminOverrideCloseReason {
+  FEED_STATED
+  FEED_AGREED
+  RELEASED_BY_ADMIN
+  SUPERSEDED_BY_ADMIN
+}
+
 /// What a sync finding is about (#1999).
 enum PrismaProviderSyncFindingKind {
   PROVIDER_RATE_LIMITED
@@ -823,6 +851,8 @@ enum PrismaProviderSyncFindingKind {
   GAME_NOT_STARTED_AT_KICKOFF
   SLOT_NOT_SETTLED
   NEXT_SEASON_MISSING
+  FEED_DISAGREES_WITH_OVERRIDE
+  ADMIN_FILL_REPLACED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -971,6 +1001,9 @@ model User {
   leaguePayments           LeaguePayment[]                    @relation("LeaguePaymentPayer")
   startedBackgroundJobs    BackgroundJob[]                    @relation("BackgroundJobStartedBy")
   syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
+  adminOverridesEntered    AdminOverride[]                    @relation("AdminOverrideEnteredBy")
+  adminOverridesKept       AdminOverride[]                    @relation("AdminOverrideKeptBy")
+  adminOverridesClosed     AdminOverride[]                    @relation("AdminOverrideClosedBy")
   chosenTiebreakerGames    SportEventSlot[]                   @relation("SportEventSlotTiebreakerGameChosenBy")
   seasonSlotStatusesSet    SportLeagueSeasonCompetitionSlot[] @relation("SeasonSlotStatusSetBy")
   runtimeConfigsUpdated    PlatformRuntimeConfig[]            @relation("PlatformRuntimeConfigUpdatedBy")
@@ -4971,8 +5004,7 @@ model SportEventRoundMatch {
   /// Source: FEED (the provider's game order or bracket) | COMPUTED (`seeded-bracket.ts`, from the bracket seats). Write: ONCE.
   matchNumber               Int                   @map("match_number")
   /// On a synced event a root admin may enter it where the feed sends none or a day only (#3066), held
-  /// by a waived GAME_KICKOFF_MISSING until the feed's timed kickoff replaces it. A match whose Game the
-  /// feed has not linked yet has no hold, so a listing before its teams are known replaces an entered kickoff.
+  /// by a FILL AdminOverride of its Game 1's kickoff (#3281) until the feed's timed kickoff replaces it.
   /// A round's only match takes the kickoff the feed posts for the round's game before its teams are
   /// known (#3252, owner 12-14). A round of several matches does not: the feed does not say which
   /// match the time belongs to. Game 1's kickoff is this one.
@@ -5111,7 +5143,7 @@ model SportEventRoundMatchGame {
   /// Source: FEED (a series game's number) | SYSTEM (1 for a single game). Write: ONCE.
   gameNumber                 Int                   @map("game_number")
   /// On a synced event a root admin may enter it where the feed sends none or a day only (#3066), held
-  /// by a waived GAME_KICKOFF_MISSING until the feed's timed kickoff replaces it.
+  /// by a FILL AdminOverride of the Game's kickoff (#3281) until the feed's timed kickoff replaces it.
   /// Source: FEED (the game's scheduled start) | ADMIN (test events; an entered kickoff, #3066). Write: SYNCED.
   scheduledDate              DateTime?             @map("scheduled_date") @db.Timestamptz
   /// Whether `scheduledDate` is a day only (DATE) or a time of day (DATE_TIME) (#3068); set with it,
@@ -5164,6 +5196,7 @@ model SportEventRoundMatchGame {
   /// The slot this Game is the tiebreaker game of, if it is (#2048).
   tiebreakerOfSlot SportEventSlot?                           @relation("SportEventSlotTiebreakerGame")
   sideResults      SportEventRoundMatchGameSideResult[]
+  adminOverrides   AdminOverride[]
   squaresGames     ContestSquaresGame[]
   /// The Game's box score (#2026).
   playerStats      SportEventRoundMatchGamePlayerStat[]
@@ -5336,9 +5369,10 @@ model SportEventRoundMatchGameSideResult {
   createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
-  game         SportEventRoundMatchGame                        @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchGameId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_side_results_game_fkey")
-  side         SportEventRoundMatchSide                        @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchSideId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_side_results_side_fkey")
-  periodScores SportEventRoundMatchGameSideResultPeriodScore[]
+  game           SportEventRoundMatchGame                        @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchGameId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_side_results_game_fkey")
+  side           SportEventRoundMatchSide                        @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchSideId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_side_results_side_fkey")
+  periodScores   SportEventRoundMatchGameSideResultPeriodScore[]
+  adminOverrides AdminOverride[]
 
   @@unique([sportEventRoundMatchGameId, sportEventRoundMatchSideId])
   @@index([sportEventRoundMatchId, sportEventRoundMatchSideId])
@@ -5350,8 +5384,8 @@ model SportEventRoundMatchGameSideResult {
 /// the kicks scored; it is never part of the Game's score (IFAB Law 10). The scores sync writes a
 /// Game's periods of play and overtime from the feed's period fields (#2476), only those the feed
 /// says are over, and at FINAL only when they fit the Game (its slot's period count, its score); a
-/// root admin enters them by hand only as one-off remediation of a feed failure (domain-model-concepts §4 *Not in the model*), behind
-/// a waived PERIOD_SCORES_DISAGREE finding.
+/// root admin's entry on a synced Game is an AdminOverride of the side's whole set of periods (#3281):
+/// a fill the feed's first periods for the side replace, or a correction the sync leaves standing.
 /// Definitive for: a side's points in one period of a Game.
 model SportEventRoundMatchGameSideResultPeriodScore {
   id                                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -7096,6 +7130,100 @@ model ProviderSyncRun {
   @@map("provider_sync_runs")
 }
 
+/// A value a root admin entered that an automatic writer also writes (#3281, epic #3280;
+/// domain-model-conventions-rules §17 *A fed value and an admin's override*): one row per entry,
+/// keyed by our own row, never a provider's id, so it outlives a provider switch. A FILL is a value
+/// the feed had not stated, and the feed's own value replaces it; a CORRECTION is a value the feed
+/// states differently, and it stands until the feed agrees or a root admin removes it. Rows are
+/// history: a closed row is never reopened or edited, every new entry is a new row, and at most
+/// one row per fact and subject is standing (OPEN or KEPT_OVER_FEED), which a partial unique index
+/// in the migration holds. A standing override never carries its own value (the fact's column
+/// does); a closed one carries what it held. Check constraints in the migration hold: exactly one
+/// subject key is set, and it is the one its fact names; a kept row has its kept fields; a closed
+/// row has its close fields.
+/// Definitive for: which of a fact's values is a root admin's entry, who entered it and why, and what the feed said against it.
+model AdminOverride {
+  id                                   String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: SYSTEM (the route the admin entered on). Write: ONCE.
+  fact                                 PrismaAdminOverrideFact
+  /// Source: COMPUTED (`AdminOverrideService`, from whether the feed had stated the value at entry). Write: ONCE.
+  kind                                 PrismaAdminOverrideKind
+  /// Moves only by `ADMIN_OVERRIDE_STATUS_MOVES`, written only by `adapters/admin-override-status.ts`.
+  /// Source: ADMIN (keep over the feed, remove, replace) | SYSTEM (the sync: the feed stated or agreed, or sent a new value against a kept one). Write: UPDATED.
+  status                               PrismaAdminOverrideStatus       @default(OPEN)
+  /// The Game whose kickoff this is; set exactly for GAME_KICKOFF.
+  /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
+  sportEventRoundMatchGameId           String?                         @map("sport_event_round_match_game_id") @db.Uuid
+  /// The Game side whose period scores these are; set exactly for GAME_PERIOD_SCORES.
+  /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
+  sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
+  /// Null only once that user's row is deleted.
+  /// Source: FK (User). Write: ONCE.
+  enteredByUserId                      String?                         @map("entered_by_user_id") @db.Uuid
+  /// Source: SYSTEM (the entry). Write: ONCE.
+  enteredAt                            DateTime                        @map("entered_at") @db.Timestamptz
+  /// Why the admin entered it; never blank.
+  /// Source: ADMIN (the entry). Write: ONCE.
+  note                                 String
+  /// Who decided to keep the correction over the feed's differing value. The kept fields stay as
+  /// history when the feed sends a new value and the row goes back to OPEN.
+  /// Source: FK (User). Write: UPDATED.
+  keptByUserId                         String?                         @map("kept_by_user_id") @db.Uuid
+  /// Source: SYSTEM (keep over the feed). Write: UPDATED.
+  keptAt                               DateTime?                       @map("kept_at") @db.Timestamptz
+  /// Source: ADMIN (keep over the feed). Write: UPDATED.
+  keptNote                             String?                         @map("kept_note")
+  /// The feed's value the admin decided against, in the fact's stored form (its codec): the
+  /// service copies `heldFeedValue` here on "keep mine"; no caller sends it. An envelope by `fact`,
+  /// read and written only through the fact's codec (`modules/admin-overrides/fact-policies.ts`);
+  /// its one writer is the owner adapter's `keepOverFeed`.
+  /// Source: COPY (AdminOverride.heldFeedValue, at keep over the feed). Write: UPDATED.
+  keptAgainstFeedValue                 Json?                           @map("kept_against_feed_value")
+  /// What the feed last said while this correction held it out, in the fact's stored form; null
+  /// until a sync holds a differing value out, and always null on a FILL. Kept at close. An envelope
+  /// by `fact`, read and written only through the fact's codec (`modules/admin-overrides/fact-policies.ts`);
+  /// its one writer is the owner adapter's `applyAdminOverrideSyncEffects`.
+  /// Source: FEED (the held-out value, written only by the owner adapter in the sync's transaction). Write: UPDATED.
+  heldFeedValue                        Json?                           @map("held_feed_value")
+  /// When the feed first sent the value now held out (a run that repeats it writes nothing); set
+  /// exactly when `heldFeedValue` is.
+  /// Source: SYSTEM (the sync that held it out). Write: UPDATED.
+  heldFeedValueAt                      DateTime?                       @map("held_feed_value_at") @db.Timestamptz
+  /// What the override held when it closed, in the fact's stored form, at every close after which
+  /// the fact's column no longer holds it (a fill replaced, a removal, a newer entry); null where
+  /// the feed came to agree, and always null while the override stands. An envelope by `fact`, read
+  /// and written only through the fact's codec (`modules/admin-overrides/fact-policies.ts`); its
+  /// writers are the owner adapter's `closeByAdmin` and `applyAdminOverrideSyncEffects`.
+  /// Source: COPY (the fact's column at close, written by the owner adapter). Write: ONCE.
+  closedValue                          Json?                           @map("closed_value")
+  /// Source: SYSTEM (the close). Write: ONCE.
+  closedAt                             DateTime?                       @map("closed_at") @db.Timestamptz
+  /// Source: SYSTEM (the sync or the admin action that closed it). Write: ONCE.
+  closeReason                          PrismaAdminOverrideCloseReason? @map("close_reason")
+  /// The root admin who removed or replaced it; null when the sync closed it.
+  /// Source: FK (User). Write: ONCE.
+  closedByUserId                       String?                         @map("closed_by_user_id") @db.Uuid
+  createdAt                            DateTime                        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                            DateTime                        @updatedAt @map("updated_at") @db.Timestamptz
+
+  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
+  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Cascade, map: "admin_overrides_side_result_fkey")
+  enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
+  keptBy     User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
+  closedBy   User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  /// The FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED findings about this override.
+  findings   ProviderSyncFinding[]
+
+  /// A Game's overrides; the migration adds the partial unique index of its one standing row per fact.
+  @@index([sportEventRoundMatchGameId, fact])
+  @@index([sportEventRoundMatchGameSideResultId, fact], map: "admin_overrides_side_result_fact_idx")
+  /// Each user key has an index, so deleting a user never scans this table to clear it.
+  @@index([enteredByUserId])
+  @@index([keptByUserId])
+  @@index([closedByUserId])
+  @@map("admin_overrides")
+}
+
 /// A problem a sync found (#1999), one row per kind and subject: the sync raising it again
 /// updates the row's last-seen time instead of adding one. The subject is the sport league
 /// always, then the event, the Provider and the provider's own value where the kind has them;
@@ -7158,6 +7286,10 @@ model ProviderSyncFinding {
   /// CUP_WAITING_ON_CONTEST. Part of the subject; null for every kind that does not declare it.
   /// Source: FK (Cup). Write: ONCE.
   cupId                 String?                           @map("cup_id") @db.Uuid
+  /// The root admin's override the finding is about (#3281): FEED_DISAGREES_WITH_OVERRIDE and
+  /// ADMIN_FILL_REPLACED. Part of the subject; null for every kind that does not declare it.
+  /// Source: FK (AdminOverride). Write: ONCE.
+  adminOverrideId       String?                           @map("admin_override_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
   /// Source: SYSTEM (the sync that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
@@ -7192,10 +7324,11 @@ model ProviderSyncFinding {
   /// Scoped to the finding's league: the slot is one of its league's Season slots (#2332).
   seasonSlot      SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, seasonSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_season_slot_id_fkey")
   cup             Cup?                              @relation(fields: [sportLeagueId, cupId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_cup_id_fkey")
+  adminOverride   AdminOverride?                    @relation(fields: [adminOverrideId], references: [id], onDelete: Cascade)
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId, adminOverrideId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])
@@ -7204,6 +7337,7 @@ model ProviderSyncFinding {
   @@index([participantId])
   @@index([seasonSlotId])
   @@index([cupId])
+  @@index([adminOverrideId])
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.
   @@index([status, statusChangedAt])
