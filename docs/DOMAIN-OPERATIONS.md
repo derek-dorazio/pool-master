@@ -827,7 +827,7 @@ or `DISQUALIFIED` once it is out (#2184).
 | Refresh from the provider | `rootAdmin` | `refreshEventParticipants` queues a provider sync (202), which writes each golfer's ranking from the provider's field onto the event participant (#384) |
 
 **Golf surfaces render `ELIMINATED` as "Cut"** (decision 1). That is a display mapping, not
-a stored value: `formatParticipantStatusLabel` in the shared domain, used by every surface
+a stored value: `formatParticipantStatusLabel` in the contract package, used by every surface
 that shows the status.
 
 ### SportEventRoundMatch — a bracket event's games, or a week's

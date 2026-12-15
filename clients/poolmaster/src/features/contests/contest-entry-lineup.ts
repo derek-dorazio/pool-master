@@ -141,12 +141,15 @@ const TIERED_LINEUP_RULES: LineupRules = {
   submitBlockedReason: () => null,
 };
 
+/** The contest types the roster selection room serves, as its answer types them (#3370). */
+type RosterContestType = SelectionStateResponse['contestType'];
+
 /**
- * Each roster type's lineup rules: how a tap changes the lineup and what holds a submit. Only the
- * roster entry room reads them (the entry page sends other types to their own screens), so a type
- * with none here has no lineup.
+ * Each roster type's lineup rules: how a tap changes the lineup and what holds a submit. Keyed by
+ * every type the roster room's answer can name, so a new roster type fails to compile until it has
+ * lineup rules (#3370).
  */
-export const LINEUP_RULES: Partial<Record<ContestType, LineupRules>> = {
+export const LINEUP_RULES: Record<RosterContestType, LineupRules> = {
   [ContestType.TIERED]: TIERED_LINEUP_RULES,
   [ContestType.BUDGET_PICK]: {
     // The spend bar keeps the server's last summary until the pick's answer brings the next one
@@ -167,11 +170,8 @@ export const LINEUP_RULES: Partial<Record<ContestType, LineupRules>> = {
   [ContestType.CLUTCH_CARD]: TIERED_LINEUP_RULES,
 };
 
-/**
- * The lineup rules for a contest's type, or null for a prediction type, whose entries
- * pick the winners of games rather than a lineup from the field.
- */
-export function lineupRulesFor(contestType: ContestType): LineupRules | null {
-  return LINEUP_RULES[contestType] ?? null;
+/** The lineup rules for the roster room's contest type, as its answer names it. */
+export function lineupRulesFor(contestType: RosterContestType): LineupRules {
+  return LINEUP_RULES[contestType];
 }
 

@@ -49,6 +49,17 @@ export const CONTEST_FORMAT_BY_CONTEST_TYPE = {
 export type RosterContestType = {
   [Type in ContestType]: (typeof CONTEST_FORMAT_BY_CONTEST_TYPE)[Type] extends typeof ContestFormat.ROSTER ? Type : never
 }[ContestType];
+/**
+ * The roster contest types by name (#3370): what the roster selection room's answer says its contest
+ * type is, so a client keys its lineup rules by every roster type. `satisfies` fails to compile when
+ * the mapping above gains or loses a roster type this does not match.
+ */
+export const RosterContestTypes = {
+  TIERED: ContestType.TIERED,
+  BUDGET_PICK: ContestType.BUDGET_PICK,
+  RANDOM_DRAW: ContestType.RANDOM_DRAW,
+  CLUTCH_CARD: ContestType.CLUTCH_CARD,
+} as const satisfies { [Type in RosterContestType]: Type };
 /** The contest types that pick the winners of games. */
 export type PredictionContestType = {
   [Type in ContestType]: (typeof CONTEST_FORMAT_BY_CONTEST_TYPE)[Type] extends typeof ContestFormat.PREDICTION ? Type : never

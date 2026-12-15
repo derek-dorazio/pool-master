@@ -66,11 +66,12 @@ describe('ContestStatus enum', () => {
 });
 
 describe('formatParticipantStatusLabel', () => {
-  it('reads ELIMINATED in the sport\'s own word (Cut for golf); with no sport, and for every other status, reads in title case', () => {
+  it('reads ELIMINATED in the sport\'s own word (Cut for golf), the generic word with no sport, and every other status by its display-strings label', () => {
     expect(formatParticipantStatusLabel('ELIMINATED', 'GOLF')).toBe('Cut');
     expect(formatParticipantStatusLabel('ELIMINATED', null)).toBe('Eliminated');
     expect(formatParticipantStatusLabel('WITHDRAWN', 'GOLF')).toBe('Withdrawn');
-    expect(formatParticipantStatusLabel('IN_PROGRESS', 'GOLF')).toBe('In Progress');
+    expect(formatParticipantStatusLabel('DISQUALIFIED', 'GOLF')).toBe('Disqualified');
+    expect(formatParticipantStatusLabel('ACTIVE', null)).toBe('Active');
   });
 
   it('reads a withdrawn horse as Scratched, and ELIMINATED generically for horse racing, which has no word for it', () => {

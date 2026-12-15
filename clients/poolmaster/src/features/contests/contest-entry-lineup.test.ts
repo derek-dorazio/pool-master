@@ -1,4 +1,4 @@
-import { ContestType } from '@poolmaster/contract';
+import { ContestType, SportEventParticipantStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
@@ -11,6 +11,7 @@ function golfer(id: string, price: number, isSelected: boolean) {
     sportEventParticipantId: id,
     participantId: `participant-${id}`,
     participantName: id,
+    status: SportEventParticipantStatus.ACTIVE,
     price,
     seedNumber: null,
     isAvailable: true,
@@ -45,14 +46,7 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
   });
 }
 
-/** A roster type's lineup rules, failing the test when the type has none. */
-function rulesOf(contestType: ContestType) {
-  const rules = lineupRulesFor(contestType);
-  if (rules === null) throw new Error(`${contestType} has no lineup rules`);
-  return rules;
-}
-
-const budget = rulesOf(ContestType.BUDGET_PICK);
+const budget = lineupRulesFor(ContestType.BUDGET_PICK);
 
 describe('budget lineup rules on the entry page', () => {
   it('adds a golfer at once but keeps the server\'s spend and completeness until the room is read again', () => {
@@ -91,7 +85,7 @@ describe('budget lineup rules on the entry page', () => {
 });
 
 describe('random-draw lineup rules on the entry page', () => {
-  const draw = rulesOf(ContestType.RANDOM_DRAW);
+  const draw = lineupRulesFor(ContestType.RANDOM_DRAW);
 
   it('leaves the room unchanged on a tap, since the draw deals every golfer and nobody picks', () => {
     const room = { ...budgetRoom(['a']), contestType: ContestType.RANDOM_DRAW, lineupSummary: undefined };
@@ -109,11 +103,16 @@ describe('random-draw lineup rules on the entry page', () => {
 });
 
 describe('lineup rules by contest type', () => {
-  it('has lineup rules for every roster type and none for pick\'em, whose entries pick games rather than a lineup', () => {
+  it('reads the lineup rules of each roster type the room\'s answer can name', () => {
     expect(lineupRulesFor(ContestType.TIERED)).toBe(LINEUP_RULES[ContestType.TIERED]);
     expect(lineupRulesFor(ContestType.BUDGET_PICK)).toBe(LINEUP_RULES[ContestType.BUDGET_PICK]);
     expect(lineupRulesFor(ContestType.RANDOM_DRAW)).toBe(LINEUP_RULES[ContestType.RANDOM_DRAW]);
-    expect(lineupRulesFor(ContestType.PICK_EM)).toBeNull();
+    expect(lineupRulesFor(ContestType.CLUTCH_CARD)).toBe(LINEUP_RULES[ContestType.CLUTCH_CARD]);
+  });
+
+  it('refuses to compile a key outside the roster types: a pick\'em has no lineup', () => {
+    // @ts-expect-error a pick'em is not a roster type, so the room's answer never names it
+    expect(lineupRulesFor(ContestType.PICK_EM)).toBeUndefined();
   });
 });
 

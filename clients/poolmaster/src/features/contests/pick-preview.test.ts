@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import type { GamePickPreviewResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 import {
@@ -25,6 +26,7 @@ function group(groupId: string, ids: string[], selected: string[], picksFromGrou
       sportEventParticipantId: id,
       participantId: `p-${id}`,
       participantName: id,
+      status: SportEventParticipantStatus.ACTIVE,
       seedNumber: null,
       isAvailable: true,
       isSelected: selected.includes(id),

@@ -4474,7 +4474,6 @@ export const enUS = {
       dialogMax: '{{n}} max',
       dialogChampion: 'Champion: {{team}}',
       dialogLoadFailed: "We couldn't load this bracket.",
-      sportUnavailable: 'Unavailable',
       lbPlace: 'Place',
       lbEntry: 'Entry',
       listPicks_one: '{{count}} pick',

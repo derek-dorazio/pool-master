@@ -24620,7 +24620,10 @@ export type SelectionStateResponse = {
      * Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started.
      */
     acceptsPicks: boolean;
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+    /**
+     * The contest's type, always a roster type: the room serves roster contests only (#716, #3370).
+     */
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'CLUTCH_CARD';
     /**
      * When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
      */
@@ -24708,7 +24711,10 @@ export type SelectionStateResponse = {
             sportEventParticipantId: string;
             participantId: string;
             participantName: string;
-            status?: string | null;
+            /**
+             * The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+             */
+            status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
             price?: number | null;
             ranking?: number | null;
             /**
@@ -25844,7 +25850,10 @@ export type RosterPickPreviewResponse = {
             sportEventParticipantId: string;
             participantId: string;
             participantName: string;
-            status?: string | null;
+            /**
+             * The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+             */
+            status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
             price?: number | null;
             ranking?: number | null;
             /**

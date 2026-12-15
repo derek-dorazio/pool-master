@@ -55,9 +55,7 @@ function getParticipantMetaSummary(participant: SelectionParticipant, sport: Spo
   if (participant.price !== undefined && participant.price !== null) {
     parts.push(displayString('page.contests.tierSalary', { price: participant.price }));
   }
-  if (participant.status) {
-    parts.push(displayString('page.contests.tierStatus', { status: formatParticipantStatusLabel(participant.status, sport) }));
-  }
+  parts.push(displayString('page.contests.tierStatus', { status: formatParticipantStatusLabel(participant.status, sport) }));
 
   return parts;
 }
@@ -311,7 +309,7 @@ export function LockedSelectionGroup({
               <SectionRow
                 aside={(
                   <StatusBadge data-testid={`${testId}-status`} tone="neutral">
-                    {formatParticipantStatusLabel(participant.status ?? "ACTIVE", sport)}
+                    {formatParticipantStatusLabel(participant.status, sport)}
                   </StatusBadge>
                 )}
                 facts={getLockedParticipantFacts(participant)}
