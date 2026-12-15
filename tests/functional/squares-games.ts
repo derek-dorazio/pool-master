@@ -1,5 +1,4 @@
-import { listEventSquaresGames } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { listEventSquaresGames, type Client } from '@poolmaster/contract/sdk';
 import { expectDefined } from '../support/expect-defined';
 
 /**

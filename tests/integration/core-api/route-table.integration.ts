@@ -1,5 +1,5 @@
 /**
- * #2817 — the route table: every route in the generated API (`packages/shared/generated/openapi.json`)
+ * #2817 — the route table: every route in the generated API (`packages/contract/generated/openapi.json`)
  * is called against Postgres, and two rules are checked on each one that lives in a league:
  *
  * - **Another league's id is refused.** League A's commissioner calls the route with A's ids and

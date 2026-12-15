@@ -31,7 +31,7 @@ For every name the plan retires, search; do not recall:
 
 ```bash
 git grep -nw "<name>" -- packages clients/poolmaster tests scripts docs rules .claude \
-  ':!**/migrations/**' ':!packages/shared/generated/**'
+  ':!**/migrations/**' ':!packages/contract/generated/**'
 ```
 
 For a fact held under no single name (a year from the clock, a round found by position, a

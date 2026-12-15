@@ -1,4 +1,4 @@
-import { SlotKind } from '../domain/enums';
+import { SlotKind } from '../enums';
 import { displayString, enumLabel } from './display-strings';
 
 /** The three facts a slot's on-screen name is read from. */

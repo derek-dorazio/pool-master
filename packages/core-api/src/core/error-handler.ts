@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto/errors.dto';
 import { buildRequestLogBindings } from './logger';
-import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/shared/dto';
+import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
 
 /**
  * What the handler receives: Fastify's own errors carry `code`, `statusCode` and `validation`, and

@@ -7,7 +7,8 @@
  * admin's copy is never a send here: not counted, not the last send, not previewed.
  */
 import type { Clock } from '../../core/clock';
-import type { ApiErrorCode, EmailConfig } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, SentEmailContent, UserRepository } from '@poolmaster/shared/db';
 import {
   EmailTemplateKey,

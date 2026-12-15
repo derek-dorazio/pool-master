@@ -47,7 +47,7 @@ import {
   type EmailSendInput,
   type EmailService,
 } from '../email';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
 import { errorMessage } from '../../core/error-message';
 import {

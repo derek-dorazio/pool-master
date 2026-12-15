@@ -42,7 +42,7 @@ function isNamedRef(schema) {
 }
 
 function main() {
-  const specPath = resolve(dirname(fileURLToPath(import.meta.url)), '../packages/shared/generated/openapi.json');
+  const specPath = resolve(dirname(fileURLToPath(import.meta.url)), '../packages/contract/generated/openapi.json');
   const inline = findInlineSchemas(JSON.parse(readFileSync(specPath, 'utf-8')));
   if (inline.length === 0) {
     console.log('OpenAPI named-schema check: every request body and response references a named component.');

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { ContestDtoSchema } from '@poolmaster/shared/dto';
-import type { ContestConfigTemplateDto } from '@poolmaster/shared/generated/hey-api';
+import type { ContestConfigTemplateDto } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { isCall, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';

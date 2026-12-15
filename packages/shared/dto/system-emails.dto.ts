@@ -11,7 +11,7 @@ import {
   EmailTemplateStatus,
   LeaguePlan,
   PlanFeature,
-} from '../domain/enums';
+} from '@poolmaster/contract';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 

@@ -22,12 +22,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const SPEC_PATH = resolve('packages/shared/generated/openapi.json');
+const SPEC_PATH = resolve('packages/contract/generated/openapi.json');
 const OUTPUT_PATH = resolve('packages/shared/api-routes.ts');
 
 /**
  * **Adding an entry needs the repo owner's explicit approval.** The default answer is the
- * generated SDK (`@poolmaster/shared/generated/hey-api`), which has a typed function per
+ * generated SDK (`@poolmaster/contract/sdk`), which has a typed function per
  * operation; a literal path is for callers that genuinely cannot use it — today the log
  * transport, which needs `keepalive`/`sendBeacon`, and integration suites building `inject()`
  * URLs. "It was easier to reference" is not a reason: every entry here is a path string that can
@@ -175,12 +175,12 @@ function generate() {
   out.push(`/**
  * Canonical API route paths.
  *
- * **Generated from \`packages/shared/generated/openapi.json\` — do not edit by hand.**
+ * **Generated from \`packages/contract/generated/openapi.json\` — do not edit by hand.**
  * Run \`npm run api:refresh\` to regenerate; \`npm run api:check\` fails in CI when this file and
  * the spec disagree. The mapping from each name to its operation lives in
  * \`scripts/generate-api-routes.mjs\`.
  *
- * **Do not add routes here.** Use the generated SDK — \`@poolmaster/shared/generated/hey-api\` —
+ * **Do not add routes here.** Use the generated SDK — \`@poolmaster/contract/sdk\` —
  * which has a typed function for every operation in the spec. A literal path is the exception,
  * and it needs the repo owner's explicit approval before it is added. Adding one costs the thing
  * this file was regenerated to buy: the SDK cannot be called with a URL that does not exist,

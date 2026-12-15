@@ -1,5 +1,5 @@
 /**
- * #1119 — the product name and tagline are typed in one place, `packages/shared/domain/brand.ts`.
+ * #1119 — the product name and tagline are typed in one place, `packages/contract/brand.ts`.
  *
  * Everything a person reads (the app, its emails, link previews, the browser tab) takes them
  * from `PRODUCT_NAME` and `PRODUCT_TAGLINE`, so a rename is one edit. This check fails when
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const BRAND_FILE = 'packages/shared/domain/brand.ts';
+export const BRAND_FILE = 'packages/contract/brand.ts';
 
 // Everything tracked is read except prose and binary files, so a new text file type is covered
 // by default.

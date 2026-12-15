@@ -1,4 +1,4 @@
-import type { Sport } from './enums';
+import type { Sport } from '@poolmaster/contract';
 
 /**
  * The row in `rows` that carries `sport`, such as the Sport catalog row for an event's sport.

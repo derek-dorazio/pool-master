@@ -17,7 +17,7 @@ import {
   LeagueSetupStep,
   LeagueSetupStepDoneBy,
   Sport,
-} from '../domain/enums';
+} from '@poolmaster/contract';
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
 import { SquadMembershipDtoSchema, UpdateSquadRequestSchema } from './squads.dto';
 import { MemberUserDtoSchema } from './users.dto';

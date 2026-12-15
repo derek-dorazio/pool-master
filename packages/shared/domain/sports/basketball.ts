@@ -1,4 +1,4 @@
-import { Sport } from '../enums';
+import { Sport } from '@poolmaster/contract';
 import type { SportDefinition } from './sport-definition';
 
 /**

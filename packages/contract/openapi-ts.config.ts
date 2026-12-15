@@ -1,9 +1,9 @@
 import { defineConfig } from '@hey-api/openapi-ts';
 
 export default defineConfig({
-  input: './packages/shared/generated/openapi.json',
+  input: './packages/contract/generated/openapi.json',
   output: {
-    path: './packages/shared/generated/hey-api'
+    path: './packages/contract/generated/hey-api'
   },
   plugins: [
     { name: '@hey-api/client-fetch', throwOnError: true },

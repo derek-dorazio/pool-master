@@ -7,7 +7,7 @@
  */
 
 import type { BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem } from '@poolmaster/shared/domain';
 import type { ReseedBye } from './bracket-reseed';
 import type { BracketMatchInput } from './sport-event-bracket-service';

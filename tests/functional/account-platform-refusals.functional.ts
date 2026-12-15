@@ -11,7 +11,7 @@ import {
   updateSettingsGroup,
   updateSportLeague,
   updateUserPreferences,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestType, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { addRunSportLeague, attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, seedContestFixture, type RegisteredUserContext } from './builders';

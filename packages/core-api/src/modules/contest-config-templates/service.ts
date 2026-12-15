@@ -5,12 +5,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateUpdate, PollRankReader } from '@poolmaster/shared/db';
-import type {
-  UpdateContestConfigTemplateRequest,
-  ContestConfigTemplateDto,
-  ListContestConfigTemplatesQuery,
-  ApiErrorCode,
-} from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateDto, ListContestConfigTemplatesQuery } from '@poolmaster/shared/dto';
 import { contestRulesLimits, contestRulesProblem, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';

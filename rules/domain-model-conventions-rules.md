@@ -193,7 +193,7 @@ Use enum-backed modeling for:
 
 - persistence schema enums when the storage tier supports them and the value set
   is stable
-- domain enums in `packages/shared/domain/enums.ts`
+- domain enums in `packages/contract/enums.ts`
 - shared domain types
 - DTO schemas
 - mapper return types
@@ -226,7 +226,7 @@ that the values are:
 
 ### Every enum declares its order
 
-A new enum in `packages/shared/domain/enums.ts` states its order beside it, as
+A new enum in `packages/contract/enums.ts` states its order beside it, as
 `<Name>Order`: `explicitOrder({...})` giving every value its place, or
 `alphabeticalOrder('<Name>')` when the set has no natural order and its values sort A
 to Z by their display strings, in the reader's language. Every list, grid, picker and sort uses that
@@ -255,7 +255,7 @@ included, sorts by them. No `SportOrder` sits beside the enum, and the test's
 ### Every enum value has its words in the display-string module
 
 The words shown for an enum value are not kept beside the enum or on any screen: every value of
-every enum in `enums.ts` has an entry in `packages/shared/display-strings/en-US.ts`, read
+every enum in `enums.ts` has an entry in `packages/contract/display-strings/en-US.ts`, read
 through `enumLabel('<Name>', code)` (`rules/ux-rules.md` §16 *Display Strings*). A new enum
 is added to `SharedEnums` in `display-strings-module.ts` and given its words in the same
 change; the type check fails on a missing value, and `rules:check:display-strings` fails on an
@@ -1338,8 +1338,10 @@ screen renders what it is sent.
   constant is added.
 - *Enforced:* the web app imports only the contract: the generated SDK and its types, the
   enums and their order lists, and the display strings (`architecture-principles.md` principle
-  4). Under #3162 the contract is its own package entry, the web depends on it alone, and one
-  dependency-direction rule refuses any other shared import. Until #3162 lands,
+  4). The contract is its own package, `packages/contract` (`@poolmaster/contract`, #3162; what
+  it may hold is `architecture-rules.md` §5 *The contract package*). When #3162 finishes, the
+  web depends on it alone and one dependency-direction rule refuses any other shared import.
+  Until then,
   `rules:check:web-shared-imports` (#2107) holds the line with a per-name count that only
   falls; no name is added to its list, and #3162 deletes the check and the list. Three lint
   rules hold the same line on the web's own code (their per-file lists are #2825's and #3136's

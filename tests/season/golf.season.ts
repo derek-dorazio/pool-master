@@ -7,7 +7,7 @@
  * one brought forward would be. See `season.season.ts` for what the suite proves and `README.md`
  * for how a run is built.
  */
-import { getContestLeaderboard, listCups, runContestDraw, updateProviderLeague } from '@poolmaster/shared/generated/hey-api';
+import { getContestLeaderboard, listCups, runContestDraw, updateProviderLeague } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';

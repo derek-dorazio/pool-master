@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": ".",
+    "outDir": "dist",
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["*.ts", "display-strings/**/*", "generated/**/*"],
+  // The config is build tooling (`tsconfig.node.json` checks it). The query options are the web
+  // app's alone: leaving them out keeps React's query library out of the API's build.
+  "exclude": ["openapi-ts.config.ts", "generated/hey-api/@tanstack/**/*", "dist"]
+}

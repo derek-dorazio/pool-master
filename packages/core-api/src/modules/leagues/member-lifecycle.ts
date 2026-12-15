@@ -6,7 +6,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { deactivateSquadMembershipForLeagueMember } from '../squads/owner-membership';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 interface InactivateLeagueMemberUnitInput {
   leagueId: string;

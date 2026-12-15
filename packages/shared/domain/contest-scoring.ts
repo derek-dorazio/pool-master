@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import type { AssertTrue } from './assert-never';
 
-import { ContestType, GamePickBasis, GameSideStatus, ScoringDefinition, TiebreakerKind } from './enums';
+import { ContestType, formatStrokesToPar, GamePickBasis, GameSideStatus, ScoringDefinition, ScoringFamily, TiebreakerKind, type AssertTrue } from '@poolmaster/contract';
 import { isRosterContestType } from './contest-validity';
-import { ScoringFamily } from './sports/scoring-family';
 import type { ContestTiebreaker } from './contest-management-types';
 import type { SportEventParticipantStanding } from './sport-catalog-types';
 
@@ -60,9 +58,6 @@ export interface ParticipantRoundScore {
   strokes: number;
   scoreToPar: number;
 }
-
-const formatStrokesToPar = (value: number): string =>
-  value === 0 ? 'E' : value > 0 ? `+${value}` : String(value);
 
 /**
  * Exhaustive over the definition ids (`satisfies`), and typed per id, so a caller naming one
@@ -479,17 +474,4 @@ export function tiebreakerGuessIssue(tiebreaker: ContestTiebreaker | null, guess
   if (guess === null) return null;
   if (tiebreaker === null) return 'NOT_TAKEN';
   return guess < tiebreaker.min || guess > tiebreaker.max ? 'OUT_OF_RANGE' : null;
-}
-
-/**
- * A tiebreaker guess as words, by its kind (#2018): a winning score reads as a golf total does
- * ("E", "+3", "-12"), a game's total points as the number.
- */
-export function formatTiebreakerGuess(kind: TiebreakerKind, guess: number): string {
-  switch (kind) {
-    case TiebreakerKind.WINNING_SCORE_TO_PAR:
-      return formatStrokesToPar(guess);
-    case TiebreakerKind.GAME_TOTAL_POINTS:
-      return String(guess);
-  }
 }

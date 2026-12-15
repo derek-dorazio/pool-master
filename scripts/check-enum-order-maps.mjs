@@ -1,5 +1,5 @@
 /**
- * #1841 — a shared enum's order lives beside the enum, in `packages/shared/domain/enums.ts`, and
+ * #1841 — a shared enum's order lives beside the enum, in `packages/contract/enums.ts`, and
  * nowhere else (rules/domain-model-conventions-rules.md §2 *Closed Sets Are Enums*). A list, grid or sort
  * that needs the order uses `<Name>Order` with `compareByEnumOrder`, or a named priority order
  * declared there, such as `ContestStatusOrderForHomeCurrent`.
@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const ENUMS_FILE = 'packages/shared/domain/enums.ts';
+export const ENUMS_FILE = 'packages/contract/enums.ts';
 const SOURCE = /^(packages|clients)\/.+\.(ts|tsx)$/;
 const EXEMPT = /(\.(test|spec|stories)\.tsx?$)|(\/generated\/)|(\/src\/test\/)/;
 const ORDER_NAME = /order|rank|index|priority|position|place|sequence/i;

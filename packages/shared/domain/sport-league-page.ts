@@ -2,24 +2,8 @@
  * The root admin's League page (#1865): one sport league's syncs, events and participants, each
  * read whole and never paged.
  */
-import type {
-  FieldOrderBasis,
-  ParticipantAddedBy,
-  ProviderCode,
-  ParticipantType,
-  ProviderSyncKind,
-  ProviderSyncRunOutcomeCode,
-  ProviderSyncRunStatus,
-  SlotKind,
-  SportEventReleaseAtKind,
-  SportEventReleaseMode,
-  SportEventStatus,
-  SportLeagueSyncHealth,
-  SportLeagueSyncMode,
-  SportLeagueSyncOffReason,
-} from './enums';
+import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason } from '@poolmaster/contract';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
-import type { EventNameFields } from './event-name';
 
 /** A sync's latest run, as the Syncs card shows it. */
 export interface SportLeagueSyncLastRun {

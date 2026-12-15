@@ -5,8 +5,12 @@ Modular monolith — all backend modules run in a single Fastify process on port
 ## Architecture
 
 ```
+                   @poolmaster/contract
+   Enums | Display strings | Generated SDK | Words
+        (what the API and the web app both name)
+                         |
                     @poolmaster/shared
-        Domain Types | DTOs | DB Ports | Utils
+        Domain Rules | DTOs | DB Ports | Utils
                          |
               ┌──────────┴──────────┐
               │   core-api :3000    │
@@ -44,7 +48,7 @@ Where to look instead, in order of authority:
   layer holds, what it is forbidden to hold, which files belong in `modules/<object>/`, and
   the suite that proves each boundary.
 - **The Fastify route registrations** — the only real truth about prefixes.
-  `packages/shared/generated/openapi.json` is generated from them and `npm run api:check`
+  `packages/contract/generated/openapi.json` is generated from them and `npm run api:check`
   fails if it drifts.
 - **`ls packages/core-api/src/modules/`** — the module list, which cannot be stale.
 
