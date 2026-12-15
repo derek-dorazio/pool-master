@@ -287,8 +287,8 @@ finding in the same write, and the check resolves it when no slot of the league 
 the gap is removed. A league with no expected gap is never overdue. "In progress" is the slot's own
 dates (`seasonSlotInProgressWhere`, #3385): its posted start passed, its play not over, its posted
 end not passed. It is never judged by the slot's Games, so a league whose Games carry no start time
-(a golf tournament's) is judged the same as any other; a slot with no posted start is not in
-progress, and raises its own `START_TIME_MISSING` instead.
+(a golf tournament's) is judged the same as any other. A slot with no posted start is not in
+progress; where a contest covers it, it raises `START_TIME_MISSING` instead.
 
 **The test data provider.** `ProviderCode.TEST_DATA` is a second provider of loaded documents, for
 made-up data: the same adapter, started on load, naming our keys. No migration seeds it. A root

@@ -37,9 +37,10 @@
  * - NEXT_SEASON_MISSING (#3303): a league whose Seasons still to end all end within the platform's
  *   next-Season lead (`isNextSeasonNeeded`), the same for every league, fed or pushed. Adding its
  *   next Season resolves it in that write, and this check resolves the rest.
- * - PROVIDER_LOAD_OVERDUE (#3282): a league with an event in play whose provider league expects a
- *   load of a sync kind every so often (`ProviderLeagueSettings.loadExpectations`), once play has
- *   been under way, and no document of the kind loaded, for longer than the expected gap
+ * - PROVIDER_LOAD_OVERDUE (#3282): a league with a Season slot in progress, by the slot's own dates
+ *   (#3385), whose provider league expects a load of a sync kind every so often
+ *   (`ProviderLeagueSettings.loadExpectations`), and no document of the kind loaded, since the slot
+ *   started, for longer than the expected gap
  *   (`isQuietFor`). One finding per league and sync kind. The next load of the kind resolves it in
  *   the load's own unit of work, and this check resolves the rest.
  *

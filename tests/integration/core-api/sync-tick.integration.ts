@@ -43,9 +43,8 @@ import { PrismaContestRepository } from '../../../packages/core-api/src/adapters
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
-import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
