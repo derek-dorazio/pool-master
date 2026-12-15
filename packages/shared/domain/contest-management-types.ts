@@ -11,14 +11,12 @@ import type {
   ContestType,
   Sport,
   SportEventStatus,
-  TiebreakerKind,
-} from './enums';
-import type { EventWeekName } from './event-name';
+  TiebreakerKind, ScoringFamily, EventWeekName
+} from '@poolmaster/contract';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
 import type { ContestRules } from './contest-rules';
 import type { ContestScoring } from './contest-scoring';
-import type { ScoringFamily } from './sports/scoring-family';
 import type { DomainEntity } from './types';
 import type { SlotPeriods } from './slot-periods';
 

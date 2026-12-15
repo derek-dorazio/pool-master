@@ -3,7 +3,7 @@
  * the same outbox and settings as every system email, to check the setup works.
  */
 import { z } from 'zod';
-import { EmailMessageStatus, EmailSkipReason } from '../domain/enums';
+import { EmailMessageStatus, EmailSkipReason } from '@poolmaster/contract';
 import { EmailInputSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 

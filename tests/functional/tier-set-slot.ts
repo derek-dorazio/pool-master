@@ -1,5 +1,4 @@
-import { getEvent } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { getEvent, type Client } from '@poolmaster/contract/sdk';
 
 /**
  * The slot tier and price routes' path for an event's tier-set slot (#2044), read through the

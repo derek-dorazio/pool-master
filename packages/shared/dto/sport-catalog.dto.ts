@@ -43,9 +43,8 @@ import {
   SportLeagueSyncMode,
   SportLeagueSyncOffReason,
   FieldOrderBasis,
-  ReleaseCheckKey,
-} from '../domain/enums';
-import { ScoringFamily } from '../domain/sports/scoring-family';
+  ReleaseCheckKey, ScoringFamily
+} from '@poolmaster/contract';
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';

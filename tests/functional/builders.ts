@@ -1,5 +1,4 @@
-import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus, type Client } from '@poolmaster/contract/sdk';
 import { randomUUID } from 'node:crypto';
 import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
 import { seasonCompetitionFor } from '../support/competitions';

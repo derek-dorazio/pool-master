@@ -1,5 +1,4 @@
-import { getEventPage, getEventPageAtSportAddress, listEventPages, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { getEventPage, getEventPageAtSportAddress, listEventPages, listSportLeagues, type Client } from '@poolmaster/contract/sdk';
 import { ContestType, EventPageOfferState, Sport } from '@poolmaster/shared/domain';
 import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';

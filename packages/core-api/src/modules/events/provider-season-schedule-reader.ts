@@ -9,7 +9,7 @@
 import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { ParticipantType, type CompetitionFormat, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type Sport, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {

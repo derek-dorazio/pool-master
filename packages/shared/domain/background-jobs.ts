@@ -1,4 +1,4 @@
-import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, PERSON_JOB_TRIGGERS, type JobErrorType, type JobTrigger, type PersonJobTrigger } from './enums';
+import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type JobErrorType } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -283,6 +283,12 @@ export interface BackgroundJobActivityFilter {
 }
 
 /**
+ * The triggers that name a person (#1861): the role the route they acted through requires, not
+ * their highest role, so a root admin using a league's commissioner tools is a COMMISSIONER.
+ */
+export type PersonJobTrigger = typeof JobTrigger.ADMIN | typeof JobTrigger.COMMISSIONER;
+
+/**
  * The jobs a root admin acts on, which Activity opens on (#3297, `ActivityView.ATTENTION`): any
  * job that FAILED, every sync, and every job a person started. Each list widens the read: a job
  * matching any one of them is shown.
@@ -297,5 +303,6 @@ export interface BackgroundJobAttention {
 export const ACTIVITY_ATTENTION: BackgroundJobAttention = {
   statuses: [BackgroundJobStatus.FAILED],
   types: backgroundJobTypesOfKind(BackgroundJobKind.SYNC),
-  triggers: PERSON_JOB_TRIGGERS,
+  // The triggers that name a person: a root admin's or a commissioner's.
+  triggers: [JobTrigger.ADMIN, JobTrigger.COMMISSIONER] satisfies readonly PersonJobTrigger[],
 };

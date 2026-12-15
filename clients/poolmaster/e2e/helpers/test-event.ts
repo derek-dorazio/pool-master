@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import type { SportLeagueSeasonListResponse, SportLeagueStructureResponse } from '@poolmaster/shared/generated/hey-api';
+import type { SportLeagueSeasonListResponse, SportLeagueStructureResponse } from '@poolmaster/contract/sdk';
 import { submitAndRead } from './browser-writes';
 import { expectOk, type AuthHeaders } from './admin-api';
 

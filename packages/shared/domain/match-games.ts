@@ -3,7 +3,7 @@
  * neutral-site flag of its own: each is its Games', and every reader takes it from here.
  */
 
-import { MatchStatus } from './enums';
+import { MatchStatus } from '@poolmaster/contract';
 import type { SportEventRoundMatch } from './sport-catalog-types';
 
 type MatchWithGames = Pick<SportEventRoundMatch, 'status' | 'games'>;

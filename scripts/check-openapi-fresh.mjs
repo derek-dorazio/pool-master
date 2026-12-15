@@ -112,9 +112,9 @@ function compareDirectories(committedDir, generatedDir, label, differences) {
   }
 }
 
-/** packages/shared/openapi-ts.config.ts, the one generator config (Node strips its types). */
+/** packages/contract/openapi-ts.config.ts, the one generator config (Node strips its types). */
 async function loadGeneratorConfig() {
-  const configUrl = pathToFileURL(resolve(root, 'packages/shared/openapi-ts.config.ts')).href;
+  const configUrl = pathToFileURL(resolve(root, 'packages/contract/openapi-ts.config.ts')).href;
   const { default: config } = await import(configUrl);
   return config;
 }
@@ -142,19 +142,19 @@ async function main() {
 
     const differences = [];
     compareFile(
-      resolve(root, 'packages/shared/generated/openapi.json'),
+      resolve(root, 'packages/contract/generated/openapi.json'),
       tempOpenApi,
       'OpenAPI spec',
       differences,
     );
     compareDirectories(
-      resolve(root, 'packages/shared/generated/hey-api'),
+      resolve(root, 'packages/contract/generated/hey-api'),
       tempGenerated,
       'hey-api client',
       differences,
     );
     compareFile(
-      resolve(root, 'packages/shared/generated/api-types.ts'),
+      resolve(root, 'packages/contract/generated/api-types.ts'),
       tempApiTypes,
       'api-types.ts',
       differences,

@@ -4,7 +4,7 @@ import { sportPlay } from '../../support/sport-play';
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { slotOfRound } from '../../support/round-slots';
 import type { ContestEntryCreateLimits } from '@poolmaster/shared/db';
-import * as SharedDomainEnums from '@poolmaster/shared/domain/enums';
+import * as SharedDomainEnums from '@poolmaster/contract';
 import {
   ContestService,
   ContestNotFoundError,

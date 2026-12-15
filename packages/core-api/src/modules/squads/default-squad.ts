@@ -3,7 +3,7 @@ import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
 import { createUnderDefaultSquadName, namingSquad } from './squad-name';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 interface EnsureDefaultSquadForLeagueMemberInput {
   /** The moment of the write, from the caller's clock. */

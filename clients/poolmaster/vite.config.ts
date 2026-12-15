@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
-import { PRODUCT_NAME } from '../../packages/shared/domain/brand';
+import { PRODUCT_NAME } from '../../packages/contract/brand';
 
 /** The browser tab reads the product name from the shared constant, like every other screen. */
 const PRODUCT_NAME_TOKEN = '__PRODUCT_NAME__';
@@ -21,8 +21,8 @@ export default defineConfig(() => {
   const packageJson = JSON.parse(
     fs.readFileSync(path.resolve(import.meta.dirname, './package.json'), 'utf8'),
   ) as { dependencies?: Record<string, string>; name: string; version: string };
-  const sharedPackageJson = JSON.parse(
-    fs.readFileSync(path.resolve(import.meta.dirname, '../../packages/shared/package.json'), 'utf8'),
+  const contractPackageJson = JSON.parse(
+    fs.readFileSync(path.resolve(import.meta.dirname, '../../packages/contract/package.json'), 'utf8'),
   ) as { name: string; version: string };
   const rootPackageJson = JSON.parse(
     fs.readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8'),
@@ -41,9 +41,9 @@ export default defineConfig(() => {
       buildNumber: process.env.POOLMASTER_BUILD_NUMBER ?? process.env.GITHUB_RUN_NUMBER ?? null,
     },
     clientSdk: {
-      name: '@poolmaster/shared/generated/hey-api',
-      packageName: sharedPackageJson.name,
-      packageVersion: sharedPackageJson.version,
+      name: '@poolmaster/contract/sdk',
+      packageName: contractPackageJson.name,
+      packageVersion: contractPackageJson.version,
       clientFetchVersion: packageJson.dependencies?.['@hey-api/client-fetch'] ?? null,
       generator: '@hey-api/openapi-ts',
       generatorVersion: rootPackageJson.devDependencies?.['@hey-api/openapi-ts'] ?? null,
@@ -84,12 +84,20 @@ export default defineConfig(() => {
           replacement: path.resolve(import.meta.dirname, './src'),
         },
         {
-          find: '@poolmaster/shared/generated/hey-api',
-          replacement: path.resolve(import.meta.dirname, '../../packages/shared/generated/hey-api'),
+          find: '@poolmaster/contract/sdk/query-options',
+          replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts'),
         },
         {
-          find: '@poolmaster/shared/generated',
-          replacement: path.resolve(import.meta.dirname, '../../packages/shared/generated/api-types.ts'),
+          find: '@poolmaster/contract/sdk',
+          replacement: path.resolve(import.meta.dirname, '../../packages/contract/sdk.ts'),
+        },
+        {
+          find: '@poolmaster/contract/display-strings',
+          replacement: path.resolve(import.meta.dirname, '../../packages/contract/display-strings/index.ts'),
+        },
+        {
+          find: '@poolmaster/contract',
+          replacement: path.resolve(import.meta.dirname, '../../packages/contract/index.ts'),
         },
         {
           find: '@poolmaster/shared/dto',
@@ -101,7 +109,7 @@ export default defineConfig(() => {
         },
         {
           find: '@poolmaster/shared/display-strings',
-          replacement: path.resolve(import.meta.dirname, '../../packages/shared/display-strings/index.ts'),
+          replacement: path.resolve(import.meta.dirname, '../../packages/contract/display-strings/index.ts'),
         },
         {
           find: '@poolmaster/shared/domain',

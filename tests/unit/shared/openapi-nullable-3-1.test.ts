@@ -6,7 +6,7 @@
  *     `openapi: 3.1.0` but 3.0-style `nullable: true` on every nullable field
  *     (from zod-to-json-schema `target: openApi3` + @fastify/swagger).
  *   - @hey-api/openapi-ts ran its 3.1 parser, which ignores the removed
- *     `nullable` keyword, so `packages/shared/generated/hey-api/types.gen.ts`
+ *     `nullable` keyword, so `packages/contract/generated/hey-api/types.gen.ts`
  *     contained zero `| null` unions.
  *
  * On this branch:
@@ -24,7 +24,7 @@ import { resolve } from 'node:path';
 
 import { rewriteNullableToOpenApi31 } from '@poolmaster/shared/openapi';
 
-const GENERATED_DIR = resolve(__dirname, '../../../packages/shared/generated');
+const GENERATED_DIR = resolve(__dirname, '../../../packages/contract/generated');
 
 describe('pool-master-m32 — rewriteNullableToOpenApi31', () => {
   it('pool-master-m32: converts a primitive `nullable: true` to a type array', () => {

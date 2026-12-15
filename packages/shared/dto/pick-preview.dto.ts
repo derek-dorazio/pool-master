@@ -11,7 +11,7 @@ import {
   SurvivorContestRulesSchema,
   TieredContestRulesSchema,
 } from '../domain/contest-rules';
-import { GamePickBasis, PickEmMode, ContestType } from '../domain/enums';
+import { GamePickBasis, PickEmMode, ContestType } from '@poolmaster/contract';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
 import { GamePickDtoSchema, GamePickGameDtoSchema, GamePickWriteSchema, GamePicksSlateDtoSchema } from './predictions.dto';
 

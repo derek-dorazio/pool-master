@@ -6,7 +6,7 @@
  * `AccountLifecycleError`, declared inside `account/service.ts`, which is the wrong home for
  * an error the admin caller raises too.
  */
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 export class UserOperationError extends Error {
   constructor(
     message: string,

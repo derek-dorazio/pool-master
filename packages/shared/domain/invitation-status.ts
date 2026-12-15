@@ -4,7 +4,7 @@
  * one has expired is `invitationStateOf`'s answer, never stored. Each moves only in its
  * repository adapter.
  */
-import { InvitationStatus, SquadOwnerInvitationStatus } from './enums';
+import { InvitationStatus, SquadOwnerInvitationStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 export const LEAGUE_INVITATION_STATUS_MOVES = {

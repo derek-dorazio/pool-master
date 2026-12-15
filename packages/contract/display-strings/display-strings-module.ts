@@ -4,9 +4,9 @@
  * API error code has an entry, so a module that misses one, or names a value that no longer
  * exists, fails the type check (`rules/ux-rules.md` §16 *Display Strings*).
  */
-import type * as Enums from '../domain/enums';
-import type { ApiErrorCode } from '../dto/api-error-codes';
-import type { Sport } from '../domain/enums';
+import type * as Enums from '../enums';
+import type { ApiErrorCode } from '../api-error-codes';
+import type { Sport } from '../enums';
 import type { GenericSportWordRole, OwnSportWordRole, SportWordEntryKey } from './sport-word-roles';
 
 /**
@@ -16,7 +16,7 @@ import type { GenericSportWordRole, OwnSportWordRole, SportWordEntryKey } from '
 export type DisplayEntry = string | { readonly name: string; readonly short: string };
 
 /**
- * Every shared enum in `packages/shared/domain/enums.ts`, by name, with its value type.
+ * Every shared enum in `packages/contract/enums.ts`, by name, with its value type.
  * `rules:check:display-strings` fails when enums.ts declares an enum this list leaves out.
  */
 export type SharedEnums = {

@@ -5,7 +5,7 @@ import {
   getLeague,
   listLeaguePlans,
   updateLeaguePlan,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
 import { LeagueContextResponseSchema, LeaguePlanListResponseSchema, LeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';

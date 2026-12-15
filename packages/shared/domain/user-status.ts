@@ -2,7 +2,7 @@
  * Who may move an account to which status (#2415), and which accounts count as active. The one
  * owner of both: services, mappers and readers call these rather than comparing statuses.
  */
-import { UserStatus } from './enums';
+import { UserStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**

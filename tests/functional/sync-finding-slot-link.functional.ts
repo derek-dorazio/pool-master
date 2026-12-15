@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus } from '@poolmaster/shared/domain';
-import { linkProviderSyncFindingSlot, listProviderSyncFindingSlotChoices } from '@poolmaster/shared/generated/hey-api';
+import { linkProviderSyncFindingSlot, listProviderSyncFindingSlotChoices } from '@poolmaster/contract/sdk';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../support/league-sync';

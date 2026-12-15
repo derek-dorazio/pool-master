@@ -4,39 +4,7 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
-import {
-  getContest,
-  acceptInvitation,
-  createContest,
-  createLeague,
-  createLeagueSquad,
-  createSportLeagueSeason,
-  enterContest,
-  getGamePicks,
-  getSelectionState,
-  getSportLeagueStructure,
-  listContestConfigTemplates,
-  listActivity,
-  listContestResults,
-  listEvents,
-  listLeagueSquads,
-  listProviderSyncFindings,
-  listSportLeagueSeasons,
-  listSportLeagues,
-  openContest,
-  registerUser,
-  saveGamePicks,
-  selectContestPick,
-  sendLeagueInvitations,
-  submitEventSync,
-  submitContestEntry,
-  submitGamePicks,
-  syncLeagueEvents,
-  updateContestEntry,
-  updateSportLeague,
-} from '@poolmaster/shared/generated/hey-api';
-import type { GamePicksResponse, SelectionStateResponse, ListSportLeagueSeasonsResponse, SportLeagueStructureResponse } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, syncLeagueEvents, updateContestEntry, updateSportLeague, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';

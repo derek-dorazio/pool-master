@@ -29,7 +29,7 @@ describe('check-brand-copy (#1119)', () => {
     assert.equal(isCheckedSource('packages/core-api/src/modules/email/system-email-templates.ts'), true);
     assert.equal(isCheckedSource('clients/poolmaster/index.html'), true);
     assert.equal(isCheckedSource('clients/poolmaster/scripts/render-link-preview-images.mjs'), true);
-    assert.equal(isCheckedSource('packages/shared/domain/brand.ts'), false);
+    assert.equal(isCheckedSource('packages/contract/brand.ts'), false);
     assert.equal(isCheckedSource('clients/poolmaster/src/features/app-shell/app-shell.test.tsx'), false);
     assert.equal(isCheckedSource('tests/unit/core-api/system-email-templates.test.ts'), false);
     assert.equal(isCheckedSource('clients/poolmaster/e2e/password-recovery.e2e.ts'), false);

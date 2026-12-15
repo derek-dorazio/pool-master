@@ -10,11 +10,13 @@
     },
     {
       "name": "shared-files",
-      "include": "packages/shared/**/*.ts",
+      "include": "packages/{shared,contract}/**/*.ts",
       "exclude": [
-        "packages/shared/generated/**",
-        "packages/shared/dist/**",
-        "packages/shared/index.ts"
+        "packages/contract/generated/**",
+        "packages/{shared,contract}/dist/**",
+        "packages/{shared,contract}/index.ts",
+        "packages/contract/sdk.ts",
+        "packages/contract/openapi-ts.config.ts"
       ],
       "lines": 80,
       "branches": 80,

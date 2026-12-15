@@ -16,7 +16,7 @@ import {
   runContestDraw,
   submitContestEntry,
   selectContestPick,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import {
   ContestFormat,
   ContestStatus,

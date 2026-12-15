@@ -3,7 +3,7 @@
  * many results are in and when the last one arrived. Read off the results recorded in the round,
  * never stored.
  */
-import { MatchStatus, RoundStatus } from './enums';
+import { MatchStatus, RoundStatus } from '@poolmaster/contract';
 
 /** How many of a round's matches are in one status. */
 export interface RoundResultGroup<Status> {

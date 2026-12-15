@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { hasErrorCode } from '@/lib/errors';
 import { DetailEditModal, type MutationActionWorkflowResult } from '@/features/shared/ui';
 import type { ProfileEditorProps } from './profile-dialog';

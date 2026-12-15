@@ -96,17 +96,8 @@ import {
   contestHasEntryRoom,
   squadHasEntryRoom,
 } from '@poolmaster/shared/domain';
-import {
-  CONTEST_EVENT_NOT_IN_CONTEST,
-  type ApiErrorCode,
-  type BracketLeaderboardResponse,
-  type ContestEntryDto,
-  type ContestEntryPlaceDto,
-  type ContestLeaderboardResponse,
-  type OpenContestUsageDto,
-  type PickEmLeaderboardResponse,
-  type SurvivorLeaderboardResponse,
-} from '@poolmaster/shared/dto';
+import { type ApiErrorCode } from '@poolmaster/contract';
+import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDto, type ContestEntryPlaceDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import {
   toContestEntryDto,
   toContestLeaderboardResponse,

@@ -39,7 +39,7 @@ describe('pool-master-rop.78.6 — ContestEntryPick canonical shape', () => {
 
   it('does not contain rosterPickId in the generated OpenAPI types', () => {
     const apiTypesSrc = readFileSync(
-      resolve(__dirname, '../../../packages/shared/generated/api-types.ts'),
+      resolve(__dirname, '../../../packages/contract/generated/api-types.ts'),
       'utf8',
     );
     expect(apiTypesSrc).not.toMatch(/rosterPickId/);

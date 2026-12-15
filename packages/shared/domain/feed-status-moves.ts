@@ -5,7 +5,7 @@
  * so any status may follow any other. Each has one writer in the core-api adapters, named on its
  * table.
  */
-import { GameSideStatus, ParticipantStandingStatus, ParticipantStatus, SportEventParticipantStatus } from './enums';
+import { GameSideStatus, ParticipantStandingStatus, ParticipantStatus, SportEventParticipantStatus } from '@poolmaster/contract';
 import type { StatusMoves } from './status-moves';
 
 /** A league's player or team on its roster. Written by `prisma-participant-repository.ts`. */

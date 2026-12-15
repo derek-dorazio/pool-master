@@ -24,7 +24,7 @@ import {
   type BackgroundJobActivityFilter,
   type EventNameFields,
 } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { FINISHED_BACKGROUND_JOBS_KEPT_DAYS } from '../background-jobs/background-job-retention';
 
 const HOUR_MS = 60 * 60_000;
