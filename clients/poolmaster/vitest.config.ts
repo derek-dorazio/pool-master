@@ -60,22 +60,6 @@ export default defineConfig({
         find: '@poolmaster/contract',
         replacement: path.resolve(import.meta.dirname, '../../packages/contract/index.ts'),
       },
-      {
-        find: '@poolmaster/shared/dto',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/dto/index.ts'),
-      },
-      {
-        find: '@poolmaster/shared/api-routes',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/api-routes.ts'),
-      },
-      {
-        find: '@poolmaster/shared/domain',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/domain/index.ts'),
-      },
-      {
-        find: '@poolmaster/shared',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared'),
-      },
     ],
   },
   test: {
