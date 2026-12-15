@@ -139,8 +139,8 @@ export class AdminOverrideActions {
   }
 
   /**
-   * Removes a standing override (R1, R2): a fill's value is cleared, so the Game is back as the
-   * feed left it; a correction's value stays until the feed's sync, queued here as a root admin's
+   * Removes a standing override (R1, R2): a fill's value is cleared, and the feed's next run
+   * writes whatever it states; a correction's value stays until the feed's sync, queued here as a root admin's
    * Sync now, writes the feed's. The override closes as released, carrying what it held, and its
    * open disagreement finding resolves. 404 ADMIN_OVERRIDE_NOT_FOUND; 409
    * ADMIN_OVERRIDE_ACTION_NOT_OFFERED for an override that no longer stands; Sync now's own

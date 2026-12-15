@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { squaresGameChoices, HomeAway, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -15,7 +15,7 @@ import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, sideNumberOfMatchSide } from '../../support/match-sides';
 import { rowSideTeam, testMatchResults } from '../../support/match-rows';
-import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
+import { SeasonSlotBracketSeatsResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type ProviderSyncFindingListResponse } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
 import { post, reg } from '../../support/provider-places';
@@ -405,6 +405,54 @@ describe('Provider game slate (#1728)', () => {
       expect(await kickoff()).toBe(entered.toISOString());
       expect(await overrides()).toEqual([['FILL', 'CLOSED', 'FEED_STATED', null]]);
       expect(await overrideFindings()).toEqual([]);
+    });
+
+    describe('what the admin then does with the override', () => {
+      const overrideIdOf = async (gameId: string) => (await getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameId }, select: { id: true } })).id;
+      const read = async (admin: { headers: Record<string, string> }, overrideId: string) => (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json<AdminOverrideResponse>().adminOverride;
+      const act = (admin: { headers: Record<string, string>; accessToken: string }, overrideId: string, action: 'removal' | 'put-back' | 'acknowledgement', note?: string) => getApp().inject({
+        method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: `Bearer ${admin.accessToken}` } } : { headers: admin.headers, payload: { note } }),
+      });
+
+      it('removes a kickoff fill by clearing the kickoff, closing the override with the kickoff it held, until the feed\'s next run states its day again', async () => {
+        const { admin, untimed, sync, gameOne, enter, overrides, kickoff } = await untimedWeek();
+        await enter(entered);
+        const overrideId = await overrideIdOf(gameOne.id);
+        const before = await read(admin, overrideId);
+
+        const response = await act(admin, overrideId, 'removal');
+        const cleared = await kickoff();
+        await sync([untimed]);
+
+        expect(before).toMatchObject({ fact: AdminOverrideFact.GAME_KICKOFF, kind: 'FILL', value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: entered.toISOString(), precision: 'DATE_TIME' } });
+        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }]);
+        expect(response.statusCode).toBe(200);
+        expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(before.actions[0]);
+        expect(cleared).toBeNull();
+        expect(await kickoff()).toBe(day.toISOString());
+        expect(await overrides()).toEqual([['FILL', 'CLOSED', 'RELEASED_BY_ADMIN', { at: entered.toISOString(), precision: 'DATE_TIME' }]]);
+      });
+
+      it('offers a replaced kickoff fill only its acknowledgement, on the override and on its finding, since the feed now states the kickoff: putting it back is refused and acknowledging resolves the finding', async () => {
+        const { admin, game, sync, gameOne, enter, overrideFindings, kickoff } = await untimedWeek();
+        await enter(entered);
+        await sync([game('g1', 'Bears', 'Lions', 0)]);
+        const overrideId = await overrideIdOf(gameOne.id);
+        const offered = (await read(admin, overrideId)).actions;
+        const findings = (await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: admin.headers })).json<ProviderSyncFindingListResponse>().findings;
+
+        const putBack = await act(admin, overrideId, 'put-back', 'Mine was right.');
+        const acknowledged = await act(admin, overrideId, 'acknowledgement');
+
+        expect(offered).toEqual([{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }]);
+        expect(findings.filter((finding) => finding.adminOverride?.id === overrideId).map((finding) => [finding.kind, finding.adminOverride?.fact, finding.actions]))
+          .toEqual([[ProviderSyncFindingKind.ADMIN_FILL_REPLACED, AdminOverrideFact.GAME_KICKOFF, [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]]]);
+        expect(codeOf(putBack)).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED']);
+        expect(acknowledged.statusCode).toBe(200);
+        expect(await kickoff()).toBe(KICKOFF.toISOString());
+        expect(await overrideFindings()).toEqual([{ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, status: ProviderSyncFindingStatus.RESOLVED, seenCount: 1 }]);
+        expect((await read(admin, overrideId)).actions).toEqual([]);
+      });
     });
   });
 

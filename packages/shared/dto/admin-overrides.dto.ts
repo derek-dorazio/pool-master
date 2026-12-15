@@ -36,7 +36,7 @@ export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
-    clearsValue: z.boolean().describe('True for a fill: its value is cleared, so the Game is as the feed left it. False for a correction: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
+    clearsValue: z.boolean().describe('True for a fill: its value is cleared, and the feed\'s next run writes whatever it states. False for a correction: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
     feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.'),
     resettles: z.boolean().describe('Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.'),
   }),

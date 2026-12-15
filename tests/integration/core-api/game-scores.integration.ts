@@ -37,6 +37,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { applyAdminOverrideSyncEffects, PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
+import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { Prisma } from '@prisma/client';
 import { ADMIN_OVERRIDE_SUBJECT_KEYS, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type AdminOverrideSubject, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -1179,8 +1180,8 @@ describe('period scores from the feed (#2476)', () => {
       })).map((row) => row.id);
       const onlyOverride = async (eventId: string, sideNumber: number, status: AdminOverrideStatus) => expectDefined((await overrideIds(eventId, sideNumber, status)).at(-1), 'the side\'s override');
       const read = async (admin: { headers: Record<string, string> }, overrideId: string) => (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json<AdminOverrideResponse>().adminOverride;
-      const act = (admin: { headers: Record<string, string> }, overrideId: string, action: 'removal' | 'keep' | 'put-back' | 'acknowledgement', note?: string) => getApp().inject({
-        method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: admin.headers.authorization } } : { headers: admin.headers, payload: { note } }),
+      const act = (admin: { headers: Record<string, string>; accessToken: string }, overrideId: string, action: 'removal' | 'keep' | 'put-back' | 'acknowledgement', note?: string) => getApp().inject({
+        method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: `Bearer ${admin.accessToken}` } } : { headers: admin.headers, payload: { note } }),
       });
       const consequenceOf = (override: OverrideAnswer, action: ProviderSyncFindingAction) => override.actions.find((each) => each.action === action);
       const scoresOf = (value: OverrideAnswer['value']) => (value?.fact === AdminOverrideFact.GAME_PERIOD_SCORES ? value.periods.map((period) => period.score) : null);
@@ -1534,7 +1535,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       orderBy: { match: { matchNumber: 'asc' } },
     })).map((game) => ({ id: game.id, sideResultIds: game.sideResults.map((result) => result.id) }));
     const [first, second] = withSides;
-    return { admin, first: expectDefined(first, 'first game'), second: expectDefined(second, 'second game') };
+    return { event, admin, first: expectDefined(first, 'first game'), second: expectDefined(second, 'second game') };
   }
 
   const kickoffOf = (gameId: string) => ({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }) as const;
@@ -1542,6 +1543,58 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
   const entryBy = (userId: string, subject: AdminOverrideSubject, kind: AdminOverrideKind = AdminOverrideKind.CORRECTION) => ({ subject, kind, enteredByUserId: userId, enteredAt: ENTERED_AT, note: 'Scoring change announced by the league' });
   const rowOf = (id: string) => getPrisma().adminOverride.findUniqueOrThrow({ where: { id } });
   const applyEffects = (effects: readonly AdminOverrideSyncEffect[]) => getAppPrisma().$transaction((tx) => applyAdminOverrideSyncEffects(tx, effects, HELD_AT));
+
+  it('reads one override by its id with its event, Game, side and what it held at close, standing or closed, and null for no such id', async () => {
+    const { event, admin, first } = await gamesWithSides();
+    const sideResultId = expectDefined(first.sideResultIds[1], 'side result');
+    const opened = await overrides().open(entryBy(admin.id, periodsOf(sideResultId)));
+    const standing = await overrides().find(opened.id);
+    await overrides().closeByAdmin(opened.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: FEED_PERIODS });
+
+    expect(standing).toMatchObject({ id: opened.id, fact: AdminOverrideFact.GAME_PERIOD_SCORES, status: AdminOverrideStatus.OPEN, subjectId: sideResultId, gameId: first.id, sideNumber: 2, sportEventId: event.id, closeReason: null, closedValue: null });
+    await expect(overrides().find(opened.id)).resolves.toMatchObject({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedValue: FEED_PERIODS });
+    await expect(overrides().find(randomUUID())).resolves.toBeNull();
+  });
+
+  it('names a Game\'s side results by side number (findSideResultIds), and none for a Game with no side result', async () => {
+    const { first } = await gamesWithSides();
+    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+
+    const found = await games.findSideResultIds(first.id);
+
+    expect([...found].sort((a, b) => a.sideNumber - b.sideNumber)).toEqual(first.sideResultIds.map((id, index) => ({ sideNumber: index + 1, id })));
+    await expect(games.findSideResultIds(randomUUID())).resolves.toEqual([]);
+  });
+
+  it('[leaves-others] resolves the open findings of a kind about the overrides named (PrismaProviderSyncFindingRepository.resolveOpenOfOverrides), by-sync with no one named and by-admin in the admin\'s name, leaving another override\'s and another kind\'s open, and says whether an override has an open one (hasOpenOfOverride)', async () => {
+    const { event, admin, first, second } = await gamesWithSides();
+    const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const [bySync, byAdmin, other] = [
+      await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result')))),
+      await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result')))),
+      await overrides().open(entryBy(admin.id, periodsOf(expectDefined(second.sideResultIds[0], 'side result')))),
+    ];
+    const raiseOf = (adminOverrideId: string, kind: ProviderSyncFindingKind) => ({
+      kind, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerId: null, providerValue: null, providerValueName: null, adminOverrideId,
+    });
+    const disagrees = ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE;
+    await findings.raise([raiseOf(bySync.id, disagrees), raiseOf(byAdmin.id, disagrees), raiseOf(other.id, disagrees), raiseOf(byAdmin.id, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)], ENTERED_AT);
+    const openBefore = await findings.hasOpenOfOverride({ kind: disagrees, adminOverrideId: byAdmin.id });
+
+    const counts = [
+      await findings.resolveOpenOfOverrides({ kind: disagrees, adminOverrideIds: [bySync.id], resolvedByUserId: null }, HELD_AT),
+      await findings.resolveOpenOfOverrides({ kind: disagrees, adminOverrideIds: [byAdmin.id], resolvedByUserId: admin.id }, HELD_AT),
+      await findings.resolveOpenOfOverrides({ kind: disagrees, adminOverrideIds: [], resolvedByUserId: null }, HELD_AT),
+    ];
+
+    const rows = await getPrisma().providerSyncFinding.findMany({ where: { adminOverrideId: { in: [bySync.id, byAdmin.id, other.id] } }, select: { adminOverrideId: true, kind: true, status: true, statusChangedByUserId: true } });
+    const stateOf = (adminOverrideId: string, kind: ProviderSyncFindingKind) => { const row = rows.find((each) => each.adminOverrideId === adminOverrideId && each.kind === kind); return [row?.status, row?.statusChangedByUserId]; };
+    expect(counts).toEqual([1, 1, 0]);
+    expect([stateOf(bySync.id, disagrees), stateOf(byAdmin.id, disagrees), stateOf(other.id, disagrees), stateOf(byAdmin.id, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]).toEqual([
+      ['RESOLVED', null], ['RESOLVED', admin.id], ['OPEN', null], ['OPEN', null],
+    ]);
+    expect([openBefore, await findings.hasOpenOfOverride({ kind: disagrees, adminOverrideId: byAdmin.id }), await findings.hasOpenOfOverride({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: byAdmin.id })]).toEqual([true, false, true]);
+  });
 
   it('keys each fact by the row ADMIN_OVERRIDE_SUBJECT_KEYS names, and the database refuses the fact under any other key', async () => {
     const { first } = await gamesWithSides();

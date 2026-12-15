@@ -1,0 +1,222 @@
+import {
+  AdminOverrideCloseReason,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  AdminOverrideStatus,
+  PeriodKind,
+  ProviderSyncFindingAction,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingStatus,
+  ProviderSyncKind,
+  StartPrecision,
+  type AdminOverrideRecord,
+  type StandingAdminOverride,
+  type StartWithPrecision,
+} from '@poolmaster/shared/domain';
+import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
+import { AdminOverrideActions, storedFactAccesses, type AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
+import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, syncFindingActionsOf, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+
+// What a root admin does with an override after entering it (#3281), and the one decision of the
+// entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
+// an admin's override*.
+
+const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
+const PERIODS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
+const AT = new Date('2027-01-12T18:00:00Z');
+const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
+const timedAt = (iso: string): StartWithPrecision => ({ at: new Date(iso), precision: StartPrecision.DATE_TIME });
+
+function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideRecord {
+  return {
+    id: 'override-1',
+    fact: AdminOverrideFact.GAME_PERIOD_SCORES,
+    kind: AdminOverrideKind.CORRECTION,
+    status: AdminOverrideStatus.OPEN,
+    subjectId: 'side-result-1',
+    gameId: 'game-1',
+    sideNumber: 1,
+    sportEventId: 'event-1',
+    enteredByUserId: 'admin-1',
+    enteredAt: new Date('2027-01-10T12:00:00Z'),
+    note: 'Scoring change announced by the league',
+    keptAgainstFeedValue: null,
+    heldFeedValue: null,
+    heldFeedValueAt: null,
+    closeReason: null,
+    closedValue: null,
+    ...overrides,
+  };
+}
+
+/** An override standing on the same subject. */
+const STANDING: StandingAdminOverride = {
+  id: 'override-3', fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, subjectId: 'side-result-1', gameId: 'game-1', sideNumber: 1,
+  enteredByUserId: 'admin-1', enteredAt: new Date('2027-01-11T12:00:00Z'), note: 'A later entry', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
+};
+
+/** The actions over one stored override, with what each collaborator was asked. */
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; openFinding?: boolean; standingNow?: boolean; resettles?: boolean } = {}) {
+  const calls: Array<readonly [string, ...unknown[]]> = [];
+  const access = <Value>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value>['syncKinds']): AdminOverrideFactAccess<Value> => ({
+    read: () => Promise.resolve(value),
+    write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
+    resettles: () => Promise.resolve(state.resettles ?? false),
+    syncKinds,
+  });
+  const actions = new AdminOverrideActions({
+    overrides: {
+      find: () => Promise.resolve(override),
+      standingOverride: () => Promise.resolve(state.standingNow === true ? STANDING : null),
+      open: (entry) => { calls.push(['open', entry.kind, entry.note, entry.subject]); return Promise.resolve({ ...STANDING, id: 'override-2', kind: entry.kind, note: entry.note }); },
+      keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
+      closeByAdmin: (id, close) => { calls.push(['closeByAdmin', id, close.reason, close.closedValue]); return Promise.resolve(true); },
+    },
+    facts: storedFactAccesses({
+      [AdminOverrideFact.GAME_KICKOFF]: access('kickoff', state.kickoff ?? null, []),
+      [AdminOverrideFact.GAME_PERIOD_SCORES]: access('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
+    }),
+    findings: {
+      resolveOfOverrideByAdmin: (kind, id, userId) => { calls.push(['resolve', kind, id, userId]); return Promise.resolve(1); },
+      overrideHasOpenFinding: () => Promise.resolve(state.openFinding ?? false),
+    },
+    sync: { syncSportEvent: (sportEventId, kinds) => { calls.push(['sync', sportEventId, kinds]); return Promise.resolve({ sport: 'BASKETBALL', eventId: 'x', requestedKinds: [...kinds], submittedAt: AT, syncRuns: [] }); } },
+    now: () => AT,
+  });
+  return { actions, calls };
+}
+const ADMIN = { userId: 'admin-2', email: 'admin@example.test' };
+const stored = (...scores: number[]) => PERIODS.toStored(quarters(...scores));
+
+describe('decideAdminEntry: a root admin\'s entry of a fact the feed also writes', () => {
+  it('is a FILL where the feed stated no value, and where it stated less than a full one (A1)', () => {
+    expect(decideAdminEntry(KICKOFF, null, null, timedAt('2027-01-12T18:00:00Z'))).toEqual({ refused: null, kind: AdminOverrideKind.FILL, supersedes: null, replaced: null });
+    const day = { at: new Date('2027-01-12T00:00:00Z'), precision: StartPrecision.DATE };
+    expect(decideAdminEntry(KICKOFF, null, day, timedAt('2027-01-12T18:00:00Z'))).toMatchObject({ refused: null, kind: AdminOverrideKind.FILL, replaced: KICKOFF.toStored(day) });
+  });
+
+  it('is a CORRECTION carrying the feed\'s value where the feed stated a full one and the fact may be corrected (A2)', () => {
+    expect(decideAdminEntry(PERIODS, null, quarters(3), quarters(7))).toEqual({ refused: null, kind: AdminOverrideKind.CORRECTION, supersedes: null, replaced: stored(3) });
+  });
+
+  it('refuses the value the fact already holds, the feed\'s or the standing entry\'s (A3)', () => {
+    expect(decideAdminEntry(PERIODS, null, quarters(7), quarters(7))).toEqual({ refused: AdminEntryRefusal.SAME_VALUE });
+    expect(decideAdminEntry(PERIODS, STANDING, quarters(7), quarters(7))).toEqual({ refused: AdminEntryRefusal.SAME_VALUE });
+  });
+
+  it('refuses a fill-only fact the feed states in full, and any entry of a fact no admin writes (A4)', () => {
+    expect(decideAdminEntry(KICKOFF, null, timedAt('2027-01-12T18:00:00Z'), timedAt('2027-01-12T19:00:00Z'))).toEqual({ refused: AdminEntryRefusal.FEED_STATES_IT });
+    expect(decideAdminEntry({ ...PERIODS, policy: AdminOverridePolicy.FEED_ONLY }, null, null, quarters(7))).toEqual({ refused: AdminEntryRefusal.FEED_STATES_IT });
+  });
+
+  it('replaces a standing entry with one of the same kind, carrying what it held (A5), even on a fill-only fact whose value is now full (A6)', () => {
+    const fill: StandingAdminOverride = { ...STANDING, fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, subjectId: 'game-1', sideNumber: null };
+    const held = timedAt('2027-01-12T18:00:00Z');
+    expect(decideAdminEntry(KICKOFF, fill, held, timedAt('2027-01-12T19:00:00Z'))).toEqual({ refused: null, kind: AdminOverrideKind.FILL, supersedes: fill, replaced: KICKOFF.toStored(held) });
+  });
+});
+
+describe('AdminOverrideActions', () => {
+  it('offers a standing fill only its removal, which clears the value, closes it as released with what it held and queues no sync (R2)', async () => {
+    const { actions, calls } = setup(record({ kind: AdminOverrideKind.FILL }), { periods: quarters(9) });
+
+    const view = await actions.get('override-1');
+    const result = await actions.remove('override-1', ADMIN);
+
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }]);
+    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.GAME_PERIOD_SCORES, sportEventId: 'event-1', consequence: view.consequences[0] });
+    expect(calls).toEqual([
+      ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, stored(9)],
+      ['periods.write', null],
+      ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+    ]);
+  });
+
+  it('removes a correction by closing it and queueing the fact\'s sync as the admin, writing no value itself (R1), and says when that settles the slot again', async () => {
+    const { actions, calls } = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), resettles: true });
+
+    const result = await actions.remove('override-1', ADMIN);
+
+    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: stored(3), resettles: true });
+    expect(calls).toEqual([
+      ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, stored(7)],
+      ['sync', 'event-1', [ProviderSyncKind.SCORES]],
+      ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+    ]);
+  });
+
+  it('offers keeping only to an open correction the feed disagrees with, and keeps it against exactly the value held', async () => {
+    const held = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7) });
+    const notHeld = setup(record(), { periods: quarters(7) });
+    const alreadyKept = setup(record({ status: AdminOverrideStatus.KEPT_OVER_FEED, heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7) });
+
+    await held.actions.keep('override-1', { userId: 'admin-2', note: 'The league confirmed it.' });
+
+    expect(held.calls).toEqual([
+      ['keepOverFeed', 'override-1', stored(3), 'The league confirmed it.'],
+      ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+    ]);
+    for (const { actions, calls } of [notHeld, alreadyKept]) {
+      await expect(actions.keep('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it('puts a replaced fill\'s value back as a new correction with the admin\'s note and resolves its finding, only while the finding is open, nothing stands on the value and it differs', async () => {
+    const replaced = record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: stored(7, 3, 14) });
+    const offered = setup(replaced, { periods: quarters(3), openFinding: true });
+
+    const result = await offered.actions.putBack('override-1', { userId: 'admin-2', note: 'The feed has one quarter.' });
+
+    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: stored(7, 3, 14), replaces: stored(3), resettles: false });
+    expect(offered.calls).toEqual([
+      ['periods.write', quarters(7, 3, 14)],
+      ['open', AdminOverrideKind.CORRECTION, 'The feed has one quarter.', { fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' }],
+      ['resolve', ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-2'],
+    ]);
+    for (const state of [{ periods: quarters(3), openFinding: false }, { periods: quarters(3), openFinding: true, standingNow: true }, { periods: quarters(7, 3, 14), openFinding: true }]) {
+      const { actions, calls } = setup(replaced, state);
+      await expect(actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it('never offers putting back a fill-only fact\'s value, and acknowledges a replaced fill by resolving its finding in the admin\'s name', async () => {
+    const replaced = record({ fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, sideNumber: null, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: KICKOFF.toStored(timedAt('2027-01-12T18:00:00Z')) });
+    const { actions, calls } = setup(replaced, { kickoff: timedAt('2027-01-12T19:00:00Z'), openFinding: true });
+
+    const view = await actions.get('override-1');
+    await actions.acknowledge('override-1', { userId: 'admin-2' });
+
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }]);
+    expect(calls).toEqual([['resolve', ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-2']]);
+  });
+
+  it('offers nothing on an override closed any other way, and answers 404 ADMIN_OVERRIDE_NOT_FOUND for none', async () => {
+    for (const closeReason of [AdminOverrideCloseReason.FEED_AGREED, AdminOverrideCloseReason.RELEASED_BY_ADMIN, AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN]) {
+      const { actions } = setup(record({ status: AdminOverrideStatus.CLOSED, closeReason, closedValue: closeReason === AdminOverrideCloseReason.FEED_AGREED ? null : stored(7) }), { periods: quarters(3), openFinding: true });
+      await expect(actions.get('override-1')).resolves.toMatchObject({ consequences: [] });
+    }
+    await expect(setup(null).actions.get('override-9')).rejects.toMatchObject({ statusCode: 404, code: 'ADMIN_OVERRIDE_NOT_FOUND' });
+  });
+});
+
+describe('periodsThatDiffer', () => {
+  it('names the periods whose points differ and those only one set has, in the order played, and none for equal sets', () => {
+    const overtime = { kind: PeriodKind.OVERTIME, periodNumber: 1, score: 2 };
+    expect(periodsThatDiffer([...quarters(7, 3, 14), overtime], quarters(7, 4, 14, 6))).toEqual([
+      { kind: PeriodKind.REGULAR, periodNumber: 2 }, { kind: PeriodKind.REGULAR, periodNumber: 4 }, { kind: PeriodKind.OVERTIME, periodNumber: 1 },
+    ]);
+    expect(periodsThatDiffer(quarters(7, 3), quarters(7, 3))).toEqual([]);
+  });
+});
+
+describe('syncFindingActionsOf', () => {
+  const replacedFill = (fact: AdminOverrideFact) => ({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, status: ProviderSyncFindingStatus.OPEN, adminOverride: { id: 'override-1', fact } });
+
+  it('offers putting a replaced fill\'s value back only for a fact an admin may correct, and leaves every other finding\'s actions as its kind gives them', () => {
+    expect(syncFindingActionsOf(replacedFill(AdminOverrideFact.GAME_PERIOD_SCORES))).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
+    expect(syncFindingActionsOf(replacedFill(AdminOverrideFact.GAME_KICKOFF))).toEqual([ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
+    expect(syncFindingActionsOf({ kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, adminOverride: null })).toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
+  });
+});

@@ -52,7 +52,7 @@ export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverri
     schema: {
       tags: ['Admin overrides'],
       summary: 'Remove a root admin override',
-      description: 'Removes a standing override. A fill\'s value is cleared, so the Game is as the feed left it. A correction\'s value stays until the feed\'s sync writes the feed\'s: that sync is queued here, as Sync now queues it, so its refusals apply (409 EVENT_NOT_LINKED and the others of submitEventSync). The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. ' + NOT_OFFERED,
+      description: 'Removes a standing override. A fill\'s value is cleared, and the feed\'s next run writes whatever it states. A correction\'s value stays until the feed\'s sync writes the feed\'s: that sync is queued here, as Sync now queues it, so its refusals apply (409 EVENT_NOT_LINKED and the others of submitEventSync). The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. ' + NOT_OFFERED,
       operationId: 'removeAdminOverride',
       params: OVERRIDE_PARAMS,
       response: { 200: schemaRef('AdminOverrideActionResponse'), ...errors(404, 409, 422) },
