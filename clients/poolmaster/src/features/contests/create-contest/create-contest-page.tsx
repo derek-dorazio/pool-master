@@ -10,7 +10,6 @@ import { createContest } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { ErrorState, FormPage } from '@/features/shared/ui';
@@ -25,6 +24,10 @@ import { CreateContestNameSection } from './create-contest-name-section';
 import { CreateContestRulesSection } from './create-contest-rules-section';
 import { useCreateContestForm } from './use-create-contest-form';
 import { sportLeaguesUsedReads } from '@/features/plans/use-sport-leagues-used';
+import { leagueContestReads } from '../use-league-contests-query';
+import { contestReads } from '../use-contest-query';
+import { managedContestReads } from '../use-managed-contest-query';
+import { contestOfferingReads } from '../use-contest-offerings-query';
 
 /**
  * Commissioner tools › Contests › Create contest: one page in four numbered sections. Event,
@@ -133,12 +136,11 @@ export function CreateContestPage() {
       void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
     },
     invalidates: (savedContestId) => [
-      QueryKeys.contests.byLeague(league?.id),
-      QueryKeys.contests.detail(savedContestId),
-      QueryKeys.managedContests.all,
+      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id)] : []),
+      ...contestReads(savedContestId),
+      ...managedContestReads(savedContestId),
       ...(league ? sportLeaguesUsedReads(league.id) : []),
-      // Start asks the league's offerings whether it already has the contest (#2693).
-      QueryKeys.contestOfferings.all,
+      // Start asks the league's offerings whether it already has the contest (#2693): its offerings above.
     ],
     onError: (error) => {
       const payload = { action: 'contest.create.failed', data: { leagueCode, sportEventId }, err: error };

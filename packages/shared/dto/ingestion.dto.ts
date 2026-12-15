@@ -171,7 +171,7 @@ export const ProviderSyncJobPayloadDtoSchema = z.object({
 }).describe('Serialized ingestion job details for a provider sync run.');
 export type ProviderSyncJobPayloadDto = z.infer<typeof ProviderSyncJobPayloadDtoSchema>;
 
-export const ProviderSyncWriteDispositionSchema = z.enum(['UNCHANGED', 'CREATED', 'UPDATED', 'DELETED']);
+export const ProviderSyncWriteDispositionSchema = z.enum(['UNCHANGED', 'CREATED', 'UPDATED', 'DELETED', 'HELD', 'ENTRY_REPLACED', 'ENTRY_AGREED']);
 export type ProviderSyncWriteDisposition = z.infer<typeof ProviderSyncWriteDispositionSchema>;
 
 export const ProviderSyncWriteDetailRowDtoSchema = z.object({

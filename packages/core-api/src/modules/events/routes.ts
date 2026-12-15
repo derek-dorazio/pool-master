@@ -917,12 +917,13 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Preview a slot\'s Re-settle',
-      description: 'The contests a Re-settle of one of the event\'s slots would reach (18.B), for the root admin\'s confirm: every contest covering the slot but a draft, '
-        + 'each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. '
+      description: 'What a Re-settle of one of the event\'s slots will do (18.B, #3300), for the root admin\'s confirm: how many contests it settles again and how many '
+        + 'stand because their league closed the championship year, with the leagues they are in, counted by the filter the Re-settle\'s job lists them by; '
+        + 'and whether the slot can be re-settled. Counts only: no contest or league is named. Changes nothing. A fixed number of reads however many contests. '
         + '404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only.',
       operationId: 'previewEventSlotResettle',
       params: RESETTLE_PARAMS,
-      response: { 200: schemaRef('SlotResettleResponse'), ...errors(401, 403, 404) },
+      response: { 200: schemaRef('SlotResettlePreviewResponse'), ...errors(401, 403, 404) },
     },
     handler: handler.previewEventSlotResettle,
   });
@@ -936,7 +937,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, '
         + 'and its league\'s commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). '
         + 'The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, '
-        + 'the slot\'s open findings that Re-settle corrects resolve. The answer lists the contests it reaches. '
+        + 'the slot\'s open findings that Re-settle corrects resolve. The answer is what it does, as previewEventSlotResettle offered it: counts only. '
         + '404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, '
         + 'and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only.',
       operationId: 'resettleEventSlot',
@@ -1026,11 +1027,13 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Enter a game\'s score at the end of a period',
-      description: 'On a test event, the admin\'s own result path. On a synced event (#2476), a one-off remediation for a game whose feed sends its periods late or not at all: '
-        + 'the Game\'s periods are then the admin\'s, and the scores sync leaves them as entered while the waived PERIOD_SCORES_DISAGREE finding it leaves on the Game stays waived; reopening or resolving that finding hands them back to the feed. The final score stays the feed\'s. '
+      description: 'On a test event, the admin\'s own result path, and `note` is null. On a synced event (#2476, #3281), an admin\'s entry over the feed, which needs a `note` saying why: '
+        + 'each side whose periods the entry changes takes an override, a fill where the feed had sent that side none and a correction where it had. The scores sync replaces a fill with the feed\'s own periods once it sends them, '
+        + 'and leaves a correction standing, raising FEED_DISAGREES_WITH_OVERRIDE, until the feed\'s whole set for the side agrees or the admin removes it. The final score stays the feed\'s. '
         + 'Both sides\' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. '
         + 'It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. '
         + `${PERIOD_REFUSALS} 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. `
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a synced Game already has that score on both sides. '
         + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
       operationId: 'recordEventMatchPeriodScore',
       params: PERIOD_PARAMS,
@@ -1045,11 +1048,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Enter a synced game\'s missing kickoff',
-      description: 'One-off remediation (#3066) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row\'s ENTER_KICKOFF action. '
-        + 'The kickoff is written through its owner (Game 1\'s is its match\'s) and its slot is dated again, as after any Game write. The Game\'s GAME_KICKOFF_MISSING finding is raised and waived in the admin\'s name: '
-        + 'while it stays waived the sync keeps the entered kickoff where the feed sends none or a day only, and the feed\'s first timed kickoff replaces it and resolves the finding. Entering it again corrects it. '
+      description: 'An admin\'s fill (#3066, #3281) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row\'s ENTER_KICKOFF action, with a `note` saying why. '
+        + 'The kickoff is written through its owner (Game 1\'s is its match\'s) and its slot is dated again, as after any Game write, and an override on the Game records who entered it, when and why. '
+        + 'The sync keeps the entered kickoff where the feed sends none or a day only; the feed\'s first timed kickoff replaces it and closes the override, raising ADMIN_FILL_REPLACED when it differs. Entering it again replaces the entry. '
         + '404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event. 409 GAME_KICKOFF_TEST_EVENT for a test event, whose kickoffs are set in its bracket. '
-        + '409 GAME_KICKOFF_FED when the feed sent the Game\'s kickoff with its time. Returns the bracket. Root admin only.',
+        + '409 GAME_KICKOFF_FED when the feed sent the Game\'s kickoff with its time. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the bracket. Root admin only.',
       operationId: 'enterGameKickoff',
       params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
       body: schemaRef('EnterGameKickoffRequest'),

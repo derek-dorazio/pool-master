@@ -27,6 +27,10 @@ const DISPOSITION_TONES = {
   CREATED: 'warning',
   UPDATED: 'warning',
   DELETED: 'warning',
+  // A root admin's override the write met (#3281): left standing reads quietly, closed or replaced stands out.
+  HELD: 'neutral',
+  ENTRY_AGREED: 'neutral',
+  ENTRY_REPLACED: 'warning',
 } as const satisfies Record<WriteDisposition, StatusBadgeProps['tone']>;
 
 /** One row a sync wrote (or left alone), with the JSON behind it. */
@@ -48,7 +52,7 @@ type CapturedPayload = { key: string; label: string; payload: unknown };
 /** The run's details read, as `QueryState` takes it. */
 type DetailQuery = {
   data: ProviderSyncRunDetail | undefined;
-  error: Error | null;
+  error: unknown;
   isError: boolean;
   refetch: () => unknown;
 };

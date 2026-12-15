@@ -32,6 +32,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     participant: null,
     seasonSlot: null,
     cup: null,
+    adminOverride: null,
     waiveNote: null,
     firstSeenAt: AT,
     lastSeenAt: AT,

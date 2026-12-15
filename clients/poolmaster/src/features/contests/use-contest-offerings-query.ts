@@ -1,6 +1,12 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
-import { listContestOfferings, type ContestOfferingListResponse } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { getContestOfferingAtSlotQueryKey, listContestOfferingsOptions, listContestOfferingsQueryKey } from '@/lib/api';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+
+/** A league's offerings and its offerings on one slot (#2020, #2693): what a new or changed contest in the league makes stale. */
+export function contestOfferingReads(leagueId: string): QueryKey[] {
+  const path = { path: { id: leagueId } };
+  return [readsOf(listContestOfferingsQueryKey, path), readsOf(getContestOfferingAtSlotQueryKey, path)];
+}
 
 /**
  * The league's offerings (#2020): each template with the Season slots a contest of it would cover,
@@ -9,11 +15,7 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useContestOfferingsQuery(leagueId: string | undefined) {
   return useQuery({
-    queryKey: QueryKeys.contestOfferings.byLeague(leagueId),
-    queryFn: leagueId === undefined ? skipToken : async (): Promise<ContestOfferingListResponse> => {
-      const response = await listContestOfferings({ path: { id: leagueId } });
-      return response.data;
-    },
+    ...readWhenKnown(listContestOfferingsOptions, leagueId === undefined ? null : { path: { id: leagueId } }),
     retry: false,
   });
 }

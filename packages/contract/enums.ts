@@ -1792,6 +1792,20 @@ export const ProviderSyncFindingKind = {
    */
   NEXT_SEASON_MISSING: 'NEXT_SEASON_MISSING',
   /**
+   * The feed sent a value that differs from a root admin's standing correction (#3281): the admin's
+   * value stays, and the feed's is held out on the override (`AdminOverride.heldFeedValue`).
+   * WARNING, one per override, bumped by each later run that still differs; it names the override
+   * (`adminOverrideId`). It resolves when the override closes or the admin keeps it over the feed,
+   * and never by a waive: the admin removes the override or keeps it.
+   */
+  FEED_DISAGREES_WITH_OVERRIDE: 'FEED_DISAGREES_WITH_OVERRIDE',
+  /**
+   * The feed stated a value that differs from the one a root admin had filled in (#3281): the
+   * feed's value was written and the fill closed. WARNING, one per override, naming it. It stays
+   * open until a root admin acknowledges it or puts their value back as a correction.
+   */
+  ADMIN_FILL_REPLACED: 'ADMIN_FILL_REPLACED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -1990,10 +2004,18 @@ export const ProviderSyncFindingAction = {
   RERUN_RATINGS: 'RERUN_RATINGS',
   /**
    * Settle the finding's COMPLETED slot again (18.B, domain-model-concepts §4 *Not in the model*), for a result, a box score or the
-   * slot itself changed after it completed: the confirm lists the contests it reaches, and the
+   * slot itself changed after it completed: the confirm says how many contests it reaches (#3300), and the
    * Re-settle resolves the finding once every one is settled again.
    */
   RESETTLE: 'RESETTLE',
+  /** Remove the override the feed disagrees with (FEED_DISAGREES_WITH_OVERRIDE): the feed's value is written by the next run. */
+  REMOVE_OVERRIDE: 'REMOVE_OVERRIDE',
+  /** Keep the override over the feed's value, with a reason (FEED_DISAGREES_WITH_OVERRIDE): a decision on the override, not a waive. */
+  KEEP_OVERRIDE: 'KEEP_OVERRIDE',
+  /** Enter the replaced fill's value again, as a correction with a note (ADMIN_FILL_REPLACED). */
+  PUT_VALUE_BACK: 'PUT_VALUE_BACK',
+  /** Accept that the feed's value replaced the fill (ADMIN_FILL_REPLACED). */
+  ACKNOWLEDGE_REPLACED_FILL: 'ACKNOWLEDGE_REPLACED_FILL',
   /** Mark it fixed. */
   RESOLVE: 'RESOLVE',
   /** Accept it as it is, with a note. */
@@ -2009,9 +2031,13 @@ export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingA
   [ProviderSyncFindingAction.COMPLETE_SLOT]: 2,
   [ProviderSyncFindingAction.RERUN_RATINGS]: 3,
   [ProviderSyncFindingAction.RESETTLE]: 4,
-  [ProviderSyncFindingAction.RESOLVE]: 5,
-  [ProviderSyncFindingAction.WAIVE]: 6,
-  [ProviderSyncFindingAction.REOPEN]: 7,
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 5,
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 6,
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 7,
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 8,
+  [ProviderSyncFindingAction.RESOLVE]: 9,
+  [ProviderSyncFindingAction.WAIVE]: 10,
+  [ProviderSyncFindingAction.REOPEN]: 11,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */
@@ -3823,4 +3849,73 @@ export const SportStatOrder = explicitOrder<SportStat>({
   [SportStat.RUNS_BATTED_IN]: 15,
   [SportStat.WALKS]: 16,
   [SportStat.STOLEN_BASES]: 17,
+});
+
+/**
+ * Which fact a root admin's override is about (rules/domain-model-conventions-rules.md §17 *A fed
+ * value and an admin's override*). A fact an admin can enter and an automatic writer also writes
+ * has a value here and a policy in core-api's one policy table; a fact with no value here can hold
+ * no override.
+ */
+export const AdminOverrideFact = {
+  /** A Game's kickoff. The subject is the Game. */
+  GAME_KICKOFF: 'GAME_KICKOFF',
+  /** One side's period scores in a Game, as one set. The subject is the Game side result. */
+  GAME_PERIOD_SCORES: 'GAME_PERIOD_SCORES',
+} as const;
+export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
+/** The order the values are declared in. */
+export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
+  [AdminOverrideFact.GAME_KICKOFF]: 0,
+  [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
+});
+
+/** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
+export const AdminOverrideKind = {
+  /** The feed stated none, or less than a full value. The feed's first full value replaces it. */
+  FILL: 'FILL',
+  /** The feed stated a different value. It stands until the feed agrees or an admin removes it. */
+  CORRECTION: 'CORRECTION',
+} as const;
+export type AdminOverrideKind = (typeof AdminOverrideKind)[keyof typeof AdminOverrideKind];
+/** The order the values are declared in. */
+export const AdminOverrideKindOrder = explicitOrder<AdminOverrideKind>({
+  [AdminOverrideKind.FILL]: 0,
+  [AdminOverrideKind.CORRECTION]: 1,
+});
+
+/** Where an admin's override stands. OPEN and KEPT_OVER_FEED both stand; a fact and subject have at most one standing. */
+export const AdminOverrideStatus = {
+  OPEN: 'OPEN',
+  /** A root admin decided to keep a correction over one feed value they were shown. */
+  KEPT_OVER_FEED: 'KEPT_OVER_FEED',
+  /** Final: the row is history. */
+  CLOSED: 'CLOSED',
+} as const;
+export type AdminOverrideStatus = (typeof AdminOverrideStatus)[keyof typeof AdminOverrideStatus];
+/** The order the values are declared in. */
+export const AdminOverrideStatusOrder = explicitOrder<AdminOverrideStatus>({
+  [AdminOverrideStatus.OPEN]: 0,
+  [AdminOverrideStatus.KEPT_OVER_FEED]: 1,
+  [AdminOverrideStatus.CLOSED]: 2,
+});
+
+/** Why an admin's override closed. */
+export const AdminOverrideCloseReason = {
+  /** The feed stated the value a fill stood in for. */
+  FEED_STATED: 'FEED_STATED',
+  /** The feed came to send the corrected value. */
+  FEED_AGREED: 'FEED_AGREED',
+  /** A root admin removed it. */
+  RELEASED_BY_ADMIN: 'RELEASED_BY_ADMIN',
+  /** A root admin entered a newer value, which opened a new override. */
+  SUPERSEDED_BY_ADMIN: 'SUPERSEDED_BY_ADMIN',
+} as const;
+export type AdminOverrideCloseReason = (typeof AdminOverrideCloseReason)[keyof typeof AdminOverrideCloseReason];
+/** The order the values are declared in. */
+export const AdminOverrideCloseReasonOrder = explicitOrder<AdminOverrideCloseReason>({
+  [AdminOverrideCloseReason.FEED_STATED]: 0,
+  [AdminOverrideCloseReason.FEED_AGREED]: 1,
+  [AdminOverrideCloseReason.RELEASED_BY_ADMIN]: 2,
+  [AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN]: 3,
 });

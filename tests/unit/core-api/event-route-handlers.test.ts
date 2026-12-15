@@ -3,18 +3,19 @@
  * the root admin's counts, the dates a body's ISO strings become, what each write answers with,
  * and the status each provider sync refusal is sent with.
  */
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { homeAwayPeriod, legacyMatch, MatchSide } from '../../support/match-sides';
 import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { ContestStatus, StartPrecision, RoundStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
-import type { SlotResettlePlan } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
+import type { SlotResettlePreview } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import type { SlotStatusSetResult } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import {
   IngestionService,
@@ -45,12 +46,10 @@ import { TestSeriesGameService } from '../../../packages/core-api/src/modules/ev
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
-/** What a Re-settle of slot-1 reaches: one contest, its year open. */
-const RESETTLE_PLAN: SlotResettlePlan = {
-  seasonSlotId: 'slot-1',
-  contests: [{ contestId: 'contest-1', contestName: 'Pick em', contestType: ContestType.PICK_EM, leagueId: 'league-1', leagueName: 'Office', championshipYear: 2026, yearClosed: false, resettledAt: null }],
-  contestsReached: 1,
+/** What a Re-settle of slot-1 does: one contest settled again, its year open. */
+const RESETTLE_PREVIEW: SlotResettlePreview = {
   canResettle: true,
+  consequence: { resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false },
 };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -144,6 +143,7 @@ function fakes() {
       requireEvent: fn(sportEvent()),
       requireReleasedEvent: fn(sportEvent()),
       requireTestEvent: fn(undefined),
+      requireTestDataSource: fn(TEST_DATA_SOURCE),
       createEvent: fn(adminSummary),
       updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
@@ -197,7 +197,7 @@ function fakes() {
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn<SlotStatusSetResult>({ changedCount: 1, consequence: CANCEL_CONSEQUENCE }), statusMoves: fn<SlotStatusMoveConsequence[]>([CANCEL_CONSEQUENCE]) };
-  const slotResettles = { preview: fn(RESETTLE_PLAN), resettle: fn(RESETTLE_PLAN) };
+  const slotResettles = { preview: fn(RESETTLE_PREVIEW), resettle: fn(RESETTLE_PREVIEW.consequence) };
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
   const typedServices: SportEventServices = {
     sportEvents: stubInstance(SportEventService, services.sportEvents),
@@ -574,13 +574,15 @@ describe('bracket', () => {
   it('edits a game, its date cleared, set or left alone', async () => {
     const { services, handlers } = fakes();
 
-    const edited = await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: null } }));
-    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: ISO } }));
-    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true } }));
+    const edited = await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: null }, authUser: admin }));
+    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { scheduledDate: ISO }, authUser: admin }));
+    await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true }, authUser: admin }));
 
+    // The kickoff is written as the test event's source, which the test-event check gives, and as a time of day.
+    expect(services.sportEvents.requireTestDataSource).toHaveBeenCalledWith(EVENT_ID, admin.userId);
     expect(services.bracket.updateMatch.mock.calls).toEqual([
-      [EVENT_ID, place, { scheduledDate: null }],
-      [EVENT_ID, place, { scheduledDate: AT }],
+      [EVENT_ID, place, { kickoff: { scheduled: null, source: TEST_DATA_SOURCE } }],
+      [EVENT_ID, place, { kickoff: { scheduled: { at: AT, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }],
       [EVENT_ID, place, { isNeutralSite: true }],
     ]);
     expect(edited.body).toMatchObject({ match: { id: 'm1', scheduledDate: null } });
@@ -592,26 +594,26 @@ describe('bracket', () => {
 
     for (const [handler, request] of [
       [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
-      [handlers.recordEventMatchPeriodScore, stubRequest({ params: periodParams, body: periodBody({ homeScore: 7, awayScore: 3 }), authUser: admin })],
+      [handlers.recordEventMatchPeriodScore, stubRequest({ params: periodParams, body: periodBody({ homeScore: 7, awayScore: 3, note: 'The scoreboard showed it.' }), authUser: admin })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
     ] as const) {
       expect((await callHandler(handler, request)).body).toEqual({ matches: [] });
     }
-    // The request's sides reach the period entry as they are, in the root admin's name: on a synced
-    // event it is the one-off remediation that holds the Game's periods from the feed (#2476).
-    expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), admin.userId);
+    // The request's sides reach the period entry as they are, with the root admin and the note: on
+    // a synced event the entry is an override of each side's periods it changes (#3281).
+    expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), { userId: admin.userId, note: 'The scoreboard showed it.' });
     expect(services.matchResults.enterResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }));
     expect(services.matchResults.cancelMatch).toHaveBeenCalledWith(EVENT_ID, place);
   });
 
-  it('enters a synced Game\'s kickoff in the root admin\'s name, as the instant sent, and answers the bracket', async () => {
+  it('enters a synced Game\'s kickoff as the root admin\'s own entry with its note, as the instant sent, and answers the bracket', async () => {
     const { handlers, services } = fakes();
     const kickoff = '2027-01-12T01:30:00.000Z';
 
-    const response = await callHandler(handlers.enterGameKickoff, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { kickoff }, authUser: admin }));
+    const response = await callHandler(handlers.enterGameKickoff, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { kickoff, note: 'The league published it.' }, authUser: admin }));
 
     expect(response.body).toEqual({ matches: [] });
-    expect(services.kickoffEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', new Date(kickoff), admin.userId);
+    expect(services.kickoffEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', new Date(kickoff), { kind: 'ADMIN', userId: admin.userId, note: 'The league published it.' });
   });
 
   it('proposes and sets a round\'s matchups', async () => {
@@ -635,10 +637,12 @@ describe('admin result writes on a test event only (#2074)', () => {
     const { services, handlers } = fakes();
     const notTest = new SportEventError('covers no test slot', 'SPORT_EVENT_NOT_TEST_DATA', 409);
     services.sportEvents.requireTestEvent.mockRejectedValue(notTest);
+    // A match edit makes the same check for the source it writes a kickoff as.
+    services.sportEvents.requireTestDataSource.mockRejectedValue(notTest);
 
     const writes = [
       [handlers.loadEventBracket, stubRequest({ params, body: { matches: [] } })],
-      [handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true } })],
+      [handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true }, authUser: admin })],
       [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
       [handlers.setEventRoundMatchups, stubRequest({ params: roundParams, body: { matches: [] } })],
@@ -650,8 +654,9 @@ describe('admin result writes on a test event only (#2074)', () => {
       await expect(callHandler(handler, request)).rejects.toBe(notTest);
     }
 
-    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledTimes(writes.length);
-    expect(services.sportEvents.requireTestEvent.mock.calls.every(([eventId]) => eventId === EVENT_ID)).toBe(true);
+    const checks = [...services.sportEvents.requireTestEvent.mock.calls, ...services.sportEvents.requireTestDataSource.mock.calls];
+    expect(checks).toHaveLength(writes.length);
+    expect(checks.every(([eventId]) => eventId === EVENT_ID)).toBe(true);
     for (const write of [
       services.bracket.loadBracket, services.bracket.updateMatch, services.bracket.setRoundMatchups,
       services.matchResults.enterResult, services.matchResults.recordPeriodScore, services.matchResults.cancelMatch,
@@ -701,19 +706,19 @@ describe('a slot\'s status set by hand', () => {
 describe('a slot\'s Re-settle', () => {
   const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
 
-  it('records the signed-in root admin as the one who re-settled, answers the contests it reaches, and refuses to run with no one signed in', async () => {
+  it('records the signed-in root admin as the one who re-settled, answers the slot and what it does, and refuses to run with no one signed in', async () => {
     const { handlers, slotResettles } = fakes();
 
-    await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: RESETTLE_PLAN }));
+    await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', consequence: RESETTLE_PREVIEW.consequence } }));
     expect(slotResettles.resettle).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', actorUserId: admin.userId });
 
     await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams }))).rejects.toThrow('without a signed-in user');
   });
 
-  it('previews the contests a Re-settle would reach without re-settling', async () => {
+  it('previews what a Re-settle would do without re-settling', async () => {
     const { handlers, slotResettles } = fakes();
 
-    await expect(callHandler(handlers.previewEventSlotResettle, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: RESETTLE_PLAN }));
+    await expect(callHandler(handlers.previewEventSlotResettle, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', ...RESETTLE_PREVIEW } }));
     expect(slotResettles.preview).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
     expect(slotResettles.resettle).not.toHaveBeenCalled();
   });

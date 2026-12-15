@@ -1,0 +1,196 @@
+/**
+ * Prisma adapter for AdminOverrideRepository, and the one writer of an override's status and
+ * close fields (#3281; rules/domain-model-conventions-rules.md §17 *A fed value and an admin's
+ * override*). The status moves only here, by a declared move of `ADMIN_OVERRIDE_STATUS_MOVES`,
+ * guarded by the statuses it moves from. A sync's effect on an override is written by
+ * `applyAdminOverrideSyncEffects`, which the fact's own sync write calls in its transaction, so
+ * the value and the override change together or not at all.
+ */
+
+import { Prisma, type PrismaClient } from '@prisma/client';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository } from '@poolmaster/shared/db';
+import {
+  ADMIN_OVERRIDE_STATUS_MOVES,
+  ADMIN_OVERRIDE_SUBJECT_KEYS,
+  AdminOverrideStatus,
+  STANDING_ADMIN_OVERRIDE_STATUSES,
+  statusMoveTo,
+  type AdminOverrideFact,
+  type AdminOverrideRecord,
+  type AdminOverrideStatusMove,
+  type AdminOverrideStoredValue,
+  type AdminOverrideSubject,
+  type AdminOverrideSyncEffect,
+  type StandingAdminOverride,
+} from '@poolmaster/shared/domain';
+import { toJsonValue } from './prisma-json-value';
+
+const STANDING_SELECT = {
+  id: true,
+  fact: true,
+  kind: true,
+  status: true,
+  sportEventRoundMatchGameId: true,
+  sportEventRoundMatchGameSideResultId: true,
+  enteredByUserId: true,
+  enteredAt: true,
+  note: true,
+  keptAgainstFeedValue: true,
+  heldFeedValue: true,
+  heldFeedValueAt: true,
+  sideResult: { select: { sportEventRoundMatchGameId: true, side: { select: { sideNumber: true } } } },
+} as const satisfies Prisma.AdminOverrideSelect;
+
+type StandingRow = Prisma.AdminOverrideGetPayload<{ select: typeof STANDING_SELECT }>;
+
+const RECORD_SELECT = {
+  ...STANDING_SELECT,
+  closeReason: true,
+  closedValue: true,
+  enteredBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
+  game: { select: { sportEventId: true } },
+  sideResult: { select: { sportEventRoundMatchGameId: true, side: { select: { sideNumber: true } }, game: { select: { sportEventId: true } } } },
+} as const satisfies Prisma.AdminOverrideSelect;
+
+type RecordRow = Prisma.AdminOverrideGetPayload<{ select: typeof RECORD_SELECT }>;
+
+const STANDING = { status: { in: [...STANDING_ADMIN_OVERRIDE_STATUSES] } } as const satisfies Prisma.AdminOverrideWhereInput;
+
+const CLOSE = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.CLOSED);
+const KEEP = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.KEPT_OVER_FEED);
+/** A kept override goes back to OPEN when the feed sends a value the admin never ruled on. */
+const REOPEN_KEPT = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.OPEN);
+
+export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  /**
+   * Cases:
+   * - a kickoff's override: keyed by one of the Games
+   * - a side's period scores' override: keyed by a side result of one of the Games
+   */
+  async standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
+    if (gameIds.length === 0 || facts.length === 0) return [];
+    const rows = await this.prisma.adminOverride.findMany({
+      where: {
+        ...STANDING,
+        fact: { in: [...facts] },
+        OR: [
+          { sportEventRoundMatchGameId: { in: [...gameIds] } },
+          { sideResult: { sportEventRoundMatchGameId: { in: [...gameIds] } } },
+        ],
+      },
+      select: STANDING_SELECT,
+      orderBy: { enteredAt: 'asc' },
+    });
+    return rows.map(toStanding);
+  }
+
+  async standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> {
+    const row = await this.prisma.adminOverride.findFirst({
+      where: { ...STANDING, fact: subject.fact, [ADMIN_OVERRIDE_SUBJECT_KEYS[subject.fact]]: subject.subjectId },
+      select: STANDING_SELECT,
+    });
+    return row === null ? null : toStanding(row);
+  }
+
+  async find(overrideId: string): Promise<AdminOverrideRecord | null> {
+    const row = await this.prisma.adminOverride.findUnique({ where: { id: overrideId }, select: RECORD_SELECT });
+    return row === null ? null : toRecord(row);
+  }
+
+  async open(entry: AdminOverrideEntry): Promise<StandingAdminOverride> {
+    return toStanding(await openAdminOverride(this.prisma, entry));
+  }
+
+  async keepOverFeed(overrideId: string, keep: AdminOverrideKeep): Promise<boolean> {
+    return moveStatus(this.prisma, overrideId, KEEP, { ...keep, keptAgainstFeedValue: toJsonValue(keep.keptAgainstFeedValue) });
+  }
+
+  async closeByAdmin(overrideId: string, { reason, closedByUserId, closedAt, closedValue }: AdminOverrideAdminClose): Promise<boolean> {
+    return moveStatus(this.prisma, overrideId, CLOSE, { closeReason: reason, closedByUserId, closedAt, closedValue: storedOrNull(closedValue) });
+  }
+}
+
+/** Opens a new override, standing OPEN (the column's default): the database refuses a second standing one. */
+function openAdminOverride(db: PrismaClient | Prisma.TransactionClient, { subject, kind, enteredByUserId, enteredAt, note }: AdminOverrideEntry): Promise<StandingRow> {
+  return db.adminOverride.create({
+    data: { fact: subject.fact, [ADMIN_OVERRIDE_SUBJECT_KEYS[subject.fact]]: subject.subjectId, kind, enteredByUserId, enteredAt, note },
+    select: STANDING_SELECT,
+  });
+}
+
+/** The columns that ride a status move: the kept fields with a keep, the close fields with a close, the held value with a reopen. */
+type MoveRiders = Pick<Prisma.AdminOverrideUncheckedUpdateManyInput,
+  'keptByUserId' | 'keptAt' | 'keptNote' | 'keptAgainstFeedValue' | 'heldFeedValue' | 'heldFeedValueAt' | 'closeReason' | 'closedByUserId' | 'closedAt' | 'closedValue'>;
+
+/** The one write of an override's status: a declared move, only while the row is still in a status it starts from. */
+async function moveStatus(db: PrismaClient | Prisma.TransactionClient, overrideId: string, move: AdminOverrideStatusMove, riders: MoveRiders): Promise<boolean> {
+  const moved = await db.adminOverride.updateMany({
+    where: { id: overrideId, status: { in: [...move.from] } },
+    data: { ...riders, status: move.to },
+  });
+  return moved.count === 1;
+}
+
+/**
+ * Writes what one sync did to the standing overrides of the values it reached, in that sync's
+ * transaction. An override that closed meanwhile is left as it closed.
+ *
+ * Cases:
+ * - held: the feed's differing value is recorded on a standing override, whose status stays
+ * - held against a kept override: the same, and the override goes back to OPEN
+ * - closed: the feed's value now stands, and the override closes with its reason
+ */
+export async function applyAdminOverrideSyncEffects(tx: Prisma.TransactionClient, effects: readonly AdminOverrideSyncEffect[], at: Date): Promise<void> {
+  // The overrides one sync reached, each row its own value (waits on #2834). A standing override
+  // is rare, and a held value is written only when it changes, so a run has few of these or none.
+  for (const effect of effects) await applySyncEffect(tx, effect, at);
+}
+
+function applySyncEffect(tx: Prisma.TransactionClient, effect: AdminOverrideSyncEffect, at: Date): Promise<boolean> {
+  if (effect.effect === 'CLOSE') return moveStatus(tx, effect.overrideId, CLOSE, { closeReason: effect.reason, closedAt: at, closedValue: storedOrNull(effect.closedValue) });
+  const held = { heldFeedValue: toJsonValue(effect.heldFeedValue), heldFeedValueAt: at };
+  return effect.reopens ? moveStatus(tx, effect.overrideId, REOPEN_KEPT, held) : writeHeldFeedValue(tx, effect.overrideId, held);
+}
+
+/** Records the feed's held-out value on an override that still stands, its status as it is. */
+async function writeHeldFeedValue(tx: Prisma.TransactionClient, overrideId: string, held: Pick<MoveRiders, 'heldFeedValue' | 'heldFeedValueAt'>): Promise<boolean> {
+  const written = await tx.adminOverride.updateMany({ where: { id: overrideId, ...STANDING }, data: held });
+  return written.count === 1;
+}
+
+function storedOrNull(value: AdminOverrideStoredValue | null): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  return value === null ? Prisma.DbNull : toJsonValue(value);
+}
+
+function toStanding(row: StandingRow): StandingAdminOverride {
+  if (row.status === AdminOverrideStatus.CLOSED) throw new Error(`Override ${row.id} is closed, and was read as standing.`);
+  return { ...subjectFieldsOf(row), status: row.status };
+}
+
+function toRecord(row: RecordRow): AdminOverrideRecord {
+  const sportEventId = row.game?.sportEventId ?? row.sideResult?.game.sportEventId;
+  if (sportEventId === undefined) throw new Error(`Override ${row.id} names no subject.`);
+  return { ...subjectFieldsOf(row), status: row.status, enteredBy: row.enteredBy, sportEventId, closeReason: row.closeReason, closedValue: row.closedValue };
+}
+
+function subjectFieldsOf(row: StandingRow): Omit<StandingAdminOverride, 'status'> {
+  const subjectId = row.sportEventRoundMatchGameId ?? row.sportEventRoundMatchGameSideResultId;
+  const gameId = row.sportEventRoundMatchGameId ?? row.sideResult?.sportEventRoundMatchGameId;
+  if (subjectId === null || gameId === undefined) throw new Error(`Override ${row.id} names no subject.`);
+  return {
+    id: row.id,
+    fact: row.fact,
+    kind: row.kind,
+    subjectId,
+    gameId,
+    sideNumber: row.sideResult?.side.sideNumber ?? null,
+    enteredByUserId: row.enteredByUserId,
+    enteredAt: row.enteredAt,
+    note: row.note,
+    keptAgainstFeedValue: row.keptAgainstFeedValue,
+    heldFeedValue: row.heldFeedValue,
+    heldFeedValueAt: row.heldFeedValueAt,
+  };
+}

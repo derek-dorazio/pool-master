@@ -2878,13 +2878,13 @@ export interface paths {
         };
         /**
          * Preview a slot's Re-settle
-         * @description The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm: every contest covering the slot but a draft, each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description What a Re-settle of one of the event's slots will do (18.B, #3300), for the root admin's confirm: how many contests it settles again and how many stand because their league closed the championship year, with the leagues they are in, counted by the filter the Re-settle's job lists them by; and whether the slot can be re-settled. Counts only: no contest or league is named. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["previewEventSlotResettle"];
         put?: never;
         /**
          * Re-settle a slot
-         * @description A root admin re-settles one of the event's COMPLETED slots after a result in it was corrected (18.B): every contest covering it is settled again from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, and its league's commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, the slot's open findings that Re-settle corrects resolve. The answer lists the contests it reaches. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A root admin re-settles one of the event's COMPLETED slots after a result in it was corrected (18.B): every contest covering it is settled again from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, and its league's commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, the slot's open findings that Re-settle corrects resolve. The answer is what it does, as previewEventSlotResettle offered it: counts only. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["resettleEventSlot"];
         delete?: never;
@@ -2963,7 +2963,7 @@ export interface paths {
         get?: never;
         /**
          * Enter a game's score at the end of a period
-         * @description On a test event, the admin's own result path. On a synced event (#2476), a one-off remediation for a game whose feed sends its periods late or not at all: the Game's periods are then the admin's, and the scores sync leaves them as entered while the waived PERIOD_SCORES_DISAGREE finding it leaves on the Game stays waived; reopening or resolving that finding hands them back to the feed. The final score stays the feed's. Both sides' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID when the event's sport keeps no score by period, or for the last period or past it, whose score is the final result. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description On a test event, the admin's own result path, and `note` is null. On a synced event (#2476, #3281), an admin's entry over the feed, which needs a `note` saying why: each side whose periods the entry changes takes an override, a fill where the feed had sent that side none and a correction where it had. The scores sync replaces a fill with the feed's own periods once it sends them, and leaves a correction standing, raising FEED_DISAGREES_WITH_OVERRIDE, until the feed's whole set for the side agrees or the admin removes it. The final score stays the feed's. Both sides' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID when the event's sport keeps no score by period, or for the last period or past it, whose score is the final result. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. 422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a synced Game already has that score on both sides. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["recordEventMatchPeriodScore"];
         post?: never;
@@ -2983,7 +2983,7 @@ export interface paths {
         get?: never;
         /**
          * Enter a synced game's missing kickoff
-         * @description One-off remediation (#3066) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row's ENTER_KICKOFF action. The kickoff is written through its owner (Game 1's is its match's) and its slot is dated again, as after any Game write. The Game's GAME_KICKOFF_MISSING finding is raised and waived in the admin's name: while it stays waived the sync keeps the entered kickoff where the feed sends none or a day only, and the feed's first timed kickoff replaces it and resolves the finding. Entering it again corrects it. 404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event. 409 GAME_KICKOFF_TEST_EVENT for a test event, whose kickoffs are set in its bracket. 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time. Returns the bracket. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description An admin's fill (#3066, #3281) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row's ENTER_KICKOFF action, with a `note` saying why. The kickoff is written through its owner (Game 1's is its match's) and its slot is dated again, as after any Game write, and an override on the Game records who entered it, when and why. The sync keeps the entered kickoff where the feed sends none or a day only; the feed's first timed kickoff replaces it and closes the override, raising ADMIN_FILL_REPLACED when it differs. Entering it again replaces the entry. 404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event. 409 GAME_KICKOFF_TEST_EVENT for a test event, whose kickoffs are set in its bracket. 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the bracket. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["enterGameKickoff"];
         post?: never;
@@ -4123,7 +4123,7 @@ export interface paths {
         };
         /**
          * Count sync findings that need an action
-         * @description The Findings menu's count (#3308): how many findings need a root admin's action now across every sport league, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING). One count. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The findings that need a root admin's action now, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING): the total is the Findings menu's count (#3308), and each sport league's share is its Issues number on the Sports page (#3303), so the two always agree. One read. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["countProviderSyncFindings"];
         put?: never;
@@ -4248,6 +4248,106 @@ export interface paths {
          * @description An OPEN SLOT_NAME_UNMATCHED finding's fix, "link to existing" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no "create new": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, or SLOT_NAME_PATTERN_TAKEN when the name already places a tournament. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["linkProviderSyncFindingSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-overrides/{overrideId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a root admin override
+         * @description One override of a fact the feed also writes: what its fact holds now, what the feed last said against it, and each action it offers now with what that action would do, which a confirm shows before the action is taken. A standing override offers REMOVE_OVERRIDE, and KEEP_OVERRIDE while it is an open correction the feed disagrees with; a fill the feed replaced offers PUT_VALUE_BACK (only for a fact a root admin may correct) and ACKNOWLEDGE_REPLACED_FILL while its finding is open. Read in a fixed number of queries. 404 ADMIN_OVERRIDE_NOT_FOUND. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["getAdminOverride"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-overrides/{overrideId}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a root admin override
+         * @description Removes a standing override. A fill's value is cleared, and the feed's next run writes whatever it states. A correction's value stays until the feed's sync writes the feed's: that sync is queued here, as Sync now queues it, so its refusals apply (409 EVENT_NOT_LINKED and the others of submitEventSync). The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. 404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when the override does not offer the action now (getAdminOverride lists what it offers). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["removeAdminOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-overrides/{overrideId}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a correction over the feed
+         * @description Keeps an open correction over the feed value held against it, with a note: that value is recorded as the one decided against, the override becomes KEPT_OVER_FEED and its FEED_DISAGREES_WITH_OVERRIDE finding resolves. The sync stays quiet until the feed sends another value, which opens it again. 404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when the override does not offer the action now (getAdminOverride lists what it offers). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["keepAdminOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-overrides/{overrideId}/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a replaced fill's value back
+         * @description Writes the value of a fill the feed replaced back over the feed's, as a new correction with the note, and resolves the fill's ADMIN_FILL_REPLACED finding. Offered only for a fact a root admin may correct, while that finding is open, nothing stands on the value and it differs from what the fact holds. 404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when the override does not offer the action now (getAdminOverride lists what it offers). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["putBackAdminOverrideValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-overrides/{overrideId}/acknowledgement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge a replaced fill
+         * @description Acknowledges that the feed replaced a fill: its ADMIN_FILL_REPLACED finding resolves in the root admin's name and the feed's value stays. 404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when the override does not offer the action now (getAdminOverride lists what it offers). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["acknowledgeAdminOverrideReplaced"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9611,6 +9711,8 @@ export interface components {
                 /** @description The side's score at the end of the period, earlier periods included. */
                 score: number;
             }[];
+            /** @description Why the admin is entering the score. Required on a synced event, where the entry stands over the feed's periods; null on a test event. */
+            note: string | null;
         };
         /** @description A root admin's kickoff for a synced Game whose feed has sent none, or its day only (#3066). */
         EnterGameKickoffRequest: {
@@ -9619,6 +9721,8 @@ export interface components {
              * @description The Game's kickoff, a time of day: the league's published start.
              */
             kickoff: string;
+            /** @description Why the admin is entering the kickoff, such as where the league published it. */
+            note: string;
         };
         /** @description Both sides of one match of a reseeded round. */
         RoundMatchupDto: {
@@ -10652,6 +10756,8 @@ export interface components {
                     failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
             })[];
+            /** @description Its open sync findings that need an action (ERROR and WARNING; an INFO finding needs none), a failed sync and a failing setup check among them: the Sports page's Issues number. The same read answers countProviderSyncFindings (its sportLeagues entry for this league, its total the Findings menu's count), so they always agree. 0 when none. */
+            issueCount: number;
             /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
             season: {
                 /**
@@ -10784,6 +10890,8 @@ export interface components {
                         failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
                 })[];
+                /** @description Its open sync findings that need an action (ERROR and WARNING; an INFO finding needs none), a failed sync and a failing setup check among them: the Sports page's Issues number. The same read answers countProviderSyncFindings (its sportLeagues entry for this league, its total the Findings menu's count), so they always agree. 0 when none. */
+                issueCount: number;
                 /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
                 season: {
                     /**
@@ -27921,34 +28029,80 @@ export interface components {
                 undoable: boolean;
             } | null);
         };
-        /** @description What a Re-settle of a Season slot reaches. */
-        SlotResettleResponse: {
-            /** Format: uuid */
+        /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
+        SlotResettleConsequenceDto: {
+            /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+            resettles: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+            standsYearClosed: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description What a Re-settle of one of an event's slots will do, for the root admin's confirm. */
+        SlotResettlePreviewResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot (SportLeagueSeasonSlotDto.id).
+             */
             seasonSlotId: string;
-            /** @description Every contest covering the slot but a draft, by contest id; each with yearClosed false is settled again. */
-            contests: {
-                /** Format: uuid */
-                contestId: string;
-                contestName: string;
-                /** @enum {string} */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
-                /** Format: uuid */
-                leagueId: string;
-                leagueName: string;
-                /** @description The league championship year the contest counts toward. */
-                championshipYear: number;
-                /** @description Whether its league has closed that championship year: its results stand, and Re-settle skips it. */
-                yearClosed: boolean;
-                /**
-                 * Format: date-time
-                 * @description When a Re-settle last settled the contest again; null for one never re-settled.
-                 */
-                resettledAt: string | null;
-            }[];
-            /** @description How many of the contests are settled again: those whose year is still open. */
-            contestsReached: number;
-            /** @description Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings. */
+            /** @description Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings. */
             canResettle: boolean;
+            /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
+            consequence: {
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            };
+        };
+        /** @description What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs. */
+        SlotResettleResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot re-settled (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description What the Re-settle does, worked out as previewEventSlotResettle offered it. Never null: a Re-settle always queues its job, or joins a correction's waiting under the same key. */
+            consequence: {
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            };
         };
         SeasonSeedGroupListResponse: {
             /** @description Every seed group of the slot's competition, in bracket order, with its name this Season. */
@@ -28367,7 +28521,7 @@ export interface components {
              * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              * @enum {string}
              */
-            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
             /**
              * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              * @enum {string}
@@ -28470,6 +28624,19 @@ export interface components {
                 /** @description A NAMED cup's own name; null for every other name kind. */
                 properName: string | null;
             } | null;
+            /** @description The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind. */
+            adminOverride: {
+                /**
+                 * Format: uuid
+                 * @description The override (AdminOverrideDto.id): what its actions are taken on.
+                 */
+                id: string;
+                /**
+                 * @description Which fact the override is of.
+                 * @enum {string}
+                 */
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+            } | null;
             /** @description Why it was waived; set only while WAIVED. */
             waiveNote: string | null;
             /**
@@ -28499,7 +28666,7 @@ export interface components {
             /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
             needsAction: boolean;
             /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
         };
         /** @description A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to. */
         ProviderSyncFindingSlotChoiceDto: {
@@ -28557,7 +28724,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -28660,6 +28827,19 @@ export interface components {
                     /** @description A NAMED cup's own name; null for every other name kind. */
                     properName: string | null;
                 } | null;
+                /** @description The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind. */
+                adminOverride: {
+                    /**
+                     * Format: uuid
+                     * @description The override (AdminOverrideDto.id): what its actions are taken on.
+                     */
+                    id: string;
+                    /**
+                     * @description Which fact the override is of.
+                     * @enum {string}
+                     */
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -28689,7 +28869,7 @@ export interface components {
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
                 /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             }[];
         };
         /** @description One sync finding. */
@@ -28702,7 +28882,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -28805,6 +28985,19 @@ export interface components {
                     /** @description A NAMED cup's own name; null for every other name kind. */
                     properName: string | null;
                 } | null;
+                /** @description The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind. */
+                adminOverride: {
+                    /**
+                     * Format: uuid
+                     * @description The override (AdminOverrideDto.id): what its actions are taken on.
+                     */
+                    id: string;
+                    /**
+                     * @description Which fact the override is of.
+                     * @enum {string}
+                     */
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -28834,13 +29027,20 @@ export interface components {
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
                 /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             };
         };
-        /** @description The Findings menu's count (#3308). */
+        /** @description The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read. */
         ProviderSyncFindingCountsResponse: {
             /** @description How many findings need a root admin's action now, across every sport league: those listProviderSyncFindings marks needsAction. */
             needsAction: number;
+            /** @description Each sport league with at least one, by id; one with none is left out. Their counts add up to needsAction (#3303). */
+            sportLeagues: {
+                /** Format: uuid */
+                sportLeagueId: string;
+                /** @description Its findings that need an action: the same number as its SportLeagueOverviewDto.issueCount. */
+                count: number;
+            }[];
         };
         /** @description A root admin resolving, waiving or reopening a finding. */
         ChangeProviderSyncFindingStatusRequest: {
@@ -28944,7 +29144,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -29047,6 +29247,19 @@ export interface components {
                     /** @description A NAMED cup's own name; null for every other name kind. */
                     properName: string | null;
                 } | null;
+                /** @description The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind. */
+                adminOverride: {
+                    /**
+                     * Format: uuid
+                     * @description The override (AdminOverrideDto.id): what its actions are taken on.
+                     */
+                    id: string;
+                    /**
+                     * @description Which fact the override is of.
+                     * @enum {string}
+                     */
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -29076,7 +29289,7 @@ export interface components {
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
                 /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             }[];
         };
         SeasonSlotGamesResponse: {
@@ -29133,7 +29346,7 @@ export interface components {
                      * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                      * @enum {string}
                      */
-                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                     /**
                      * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                      * @enum {string}
@@ -29236,6 +29449,19 @@ export interface components {
                         /** @description A NAMED cup's own name; null for every other name kind. */
                         properName: string | null;
                     } | null;
+                    /** @description The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind. */
+                    adminOverride: {
+                        /**
+                         * Format: uuid
+                         * @description The override (AdminOverrideDto.id): what its actions are taken on.
+                         */
+                        id: string;
+                        /**
+                         * @description Which fact the override is of.
+                         * @enum {string}
+                         */
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    } | null;
                     /** @description Why it was waived; set only while WAIVED. */
                     waiveNote: string | null;
                     /**
@@ -29265,7 +29491,7 @@ export interface components {
                     /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                     needsAction: boolean;
                     /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
                 }[];
             };
         };
@@ -35053,7 +35279,7 @@ export interface components {
                          * @description Write effect for the normalized row.
                          * @enum {string}
                          */
-                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED";
+                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED";
                         /** @description Provider id associated with this row, when applicable. */
                         providerId?: string;
                         /** @description Provider external id associated with this row, when applicable. */
@@ -35540,6 +35766,989 @@ export interface components {
             /** Format: uuid */
             jobId: string;
         };
+        /** @description A value of the fact an override is about, in that fact's own shape. */
+        AdminOverrideValueDto: {
+            /** @enum {string} */
+            fact: "GAME_KICKOFF";
+            /**
+             * Format: date-time
+             * @description The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * @description Whether the kickoff is a time of day or a day only.
+             * @enum {string}
+             */
+            precision: "DATE" | "DATE_TIME";
+        } | {
+            /** @enum {string} */
+            fact: "GAME_PERIOD_SCORES";
+            /** @description The side's points in each period, in the order played. */
+            periods: {
+                /**
+                 * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 * @enum {string}
+                 */
+                kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                /** @description The period's number within its kind. */
+                periodNumber: number;
+                /** @description The side's points in the period. */
+                score: number;
+            }[];
+        };
+        /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
+        AdminOverrideConsequenceDto: {
+            /** @enum {string} */
+            action: "REMOVE_OVERRIDE";
+            /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+            clearsValue: boolean;
+            /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+            feedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+            resettles: boolean;
+        } | {
+            /** @enum {string} */
+            action: "KEEP_OVERRIDE";
+            /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+            keptAgainst: {
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | {
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            };
+        } | {
+            /** @enum {string} */
+            action: "PUT_VALUE_BACK";
+            /** @description The fill's value, written back as a correction. */
+            valueBecomes: {
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | {
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            };
+            /** @description What the fact holds now, the feed's value; null for none. */
+            replaces: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+            resettles: boolean;
+        } | {
+            /** @enum {string} */
+            action: "ACKNOWLEDGE_REPLACED_FILL";
+        };
+        /** @description One root admin override of a fact the feed also writes. */
+        AdminOverrideDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Which fact it overrides.
+             * @enum {string}
+             */
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+            /**
+             * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+             * @enum {string}
+             */
+            kind: "FILL" | "CORRECTION";
+            /**
+             * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
+             * @enum {string}
+             */
+            status: "OPEN" | "KEPT_OVER_FEED" | "CLOSED";
+            /**
+             * Format: uuid
+             * @description The event its Game is in.
+             */
+            sportEventId: string;
+            /**
+             * Format: uuid
+             * @description The Game it is about, or whose side it is about.
+             */
+            gameId: string;
+            /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
+            sideNumber: number | null;
+            /** @description Why the root admin entered it. */
+            note: string;
+            /** @description The root admin who entered it; null when that account was deleted. */
+            enteredBy: {
+                /** Format: uuid */
+                id: string;
+                /** @description Their name, for display. */
+                displayName: string;
+            } | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            enteredAt: string;
+            /** @description What the fact holds now; null for none. While the override stands this is the admin's value. */
+            value: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+            heldFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /**
+             * Format: date-time
+             * @description When the feed first sent the value now held out; null with heldFeedValue.
+             */
+            heldFeedValueAt: string | null;
+            /** @description For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise. */
+            periodsDifferingFromFeed: {
+                /**
+                 * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 * @enum {string}
+                 */
+                kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                /** @description The period's number within its kind. */
+                periodNumber: number;
+            }[];
+            /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+            keptAgainstFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /**
+             * @description Why it closed; null while it stands.
+             * @enum {string|null}
+             */
+            closeReason: "FEED_STATED" | "FEED_AGREED" | "RELEASED_BY_ADMIN" | "SUPERSEDED_BY_ADMIN" | null;
+            /** @description What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree. */
+            closedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
+            actions: ({
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+                clearsValue: boolean;
+                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                feedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "KEEP_OVERRIDE";
+                /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+                keptAgainst: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                };
+            } | {
+                /** @enum {string} */
+                action: "PUT_VALUE_BACK";
+                /** @description The fill's value, written back as a correction. */
+                valueBecomes: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                };
+                /** @description What the fact holds now, the feed's value; null for none. */
+                replaces: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "ACKNOWLEDGE_REPLACED_FILL";
+            })[];
+        };
+        /** @description One root admin override. */
+        AdminOverrideResponse: {
+            /** @description One root admin override of a fact the feed also writes. */
+            adminOverride: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description Which fact it overrides.
+                 * @enum {string}
+                 */
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                /**
+                 * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+                 * @enum {string}
+                 */
+                kind: "FILL" | "CORRECTION";
+                /**
+                 * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
+                 * @enum {string}
+                 */
+                status: "OPEN" | "KEPT_OVER_FEED" | "CLOSED";
+                /**
+                 * Format: uuid
+                 * @description The event its Game is in.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The Game it is about, or whose side it is about.
+                 */
+                gameId: string;
+                /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
+                sideNumber: number | null;
+                /** @description Why the root admin entered it. */
+                note: string;
+                /** @description The root admin who entered it; null when that account was deleted. */
+                enteredBy: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description Their name, for display. */
+                    displayName: string;
+                } | null;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                enteredAt: string;
+                /** @description What the fact holds now; null for none. While the override stands this is the admin's value. */
+                value: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+                heldFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /**
+                 * Format: date-time
+                 * @description When the feed first sent the value now held out; null with heldFeedValue.
+                 */
+                heldFeedValueAt: string | null;
+                /** @description For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise. */
+                periodsDifferingFromFeed: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                }[];
+                /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+                keptAgainstFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /**
+                 * @description Why it closed; null while it stands.
+                 * @enum {string|null}
+                 */
+                closeReason: "FEED_STATED" | "FEED_AGREED" | "RELEASED_BY_ADMIN" | "SUPERSEDED_BY_ADMIN" | null;
+                /** @description What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree. */
+                closedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
+                actions: ({
+                    /** @enum {string} */
+                    action: "REMOVE_OVERRIDE";
+                    /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+                    clearsValue: boolean;
+                    /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                    feedValue: ({
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    } | null);
+                    /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                    resettles: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "KEEP_OVERRIDE";
+                    /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+                    keptAgainst: {
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    };
+                } | {
+                    /** @enum {string} */
+                    action: "PUT_VALUE_BACK";
+                    /** @description The fill's value, written back as a correction. */
+                    valueBecomes: {
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    };
+                    /** @description What the fact holds now, the feed's value; null for none. */
+                    replaces: ({
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    } | null);
+                    /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                    resettles: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "ACKNOWLEDGE_REPLACED_FILL";
+                })[];
+            };
+        };
+        /** @description A root admin's reason for keeping a correction over the feed, or for putting a replaced value back. */
+        AdminOverrideNoteRequest: {
+            /** @description Why: kept with the override. */
+            note: string;
+        };
+        /** @description What an action on an override did. */
+        AdminOverrideActionResponse: {
+            /**
+             * Format: uuid
+             * @description The override the action was taken on.
+             */
+            adminOverrideId: string;
+            /**
+             * Format: uuid
+             * @description Its event: what a screen reads again.
+             */
+            sportEventId: string;
+            /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
+            consequence: {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+                clearsValue: boolean;
+                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                feedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "KEEP_OVERRIDE";
+                /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+                keptAgainst: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                };
+            } | {
+                /** @enum {string} */
+                action: "PUT_VALUE_BACK";
+                /** @description The fill's value, written back as a correction. */
+                valueBecomes: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                };
+                /** @description What the fact holds now, the feed's value; null for none. */
+                replaces: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "ACKNOWLEDGE_REPLACED_FILL";
+            };
+        };
         /** @description How far ahead Starting soon reads. */
         UpcomingStartsQuery: {
             /**
@@ -35640,7 +36849,7 @@ export interface components {
                      * @description START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
                      * @enum {string}
                      */
-                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                 }[];
                 /** @description Its Games on the watch, earliest kickoff first, those with none last. */
                 games: {
@@ -35660,8 +36869,11 @@ export interface components {
                      * @enum {string|null}
                      */
                     kickoffPrecision: "DATE" | "DATE_TIME" | null;
-                    /** @description Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it. */
-                    kickoffEntered: boolean;
+                    /**
+                     * Format: uuid
+                     * @description The standing override of a kickoff a root admin entered (enterGameKickoff; AdminOverrideDto.id, read and removed through getAdminOverride and removeAdminOverride); null where the kickoff is the feed's. The sync keeps an entered kickoff until the feed sends a timed one, which replaces it.
+                     */
+                    kickoffOverrideId: string | null;
                     /**
                      * @description The feed's status of the Game.
                      * @enum {string}
@@ -35693,7 +36905,7 @@ export interface components {
                          * @description START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
                          * @enum {string}
                          */
-                        kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                        kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                     }[];
                 }[];
             }[];
@@ -46447,13 +47659,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What a Re-settle of a Season slot reaches. */
+            /** @description What a Re-settle of one of an event's slots will do, for the root admin's confirm. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlotResettleResponse"];
+                    "application/json": components["schemas"]["SlotResettlePreviewResponse"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -46506,7 +47718,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What a Re-settle of a Season slot reaches. */
+            /** @description What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -50955,7 +52167,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The Findings menu's count (#3308). */
+            /** @description The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -51400,6 +52612,372 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getAdminOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The override (AdminOverrideDto.id), as a finding about it or its value's source names it. */
+                overrideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One root admin override. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverrideResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    removeAdminOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The override (AdminOverrideDto.id), as a finding about it or its value's source names it. */
+                overrideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What an action on an override did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverrideActionResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    keepAdminOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The override (AdminOverrideDto.id), as a finding about it or its value's source names it. */
+                overrideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminOverrideNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description What an action on an override did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverrideActionResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    putBackAdminOverrideValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The override (AdminOverrideDto.id), as a finding about it or its value's source names it. */
+                overrideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminOverrideNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description What an action on an override did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverrideActionResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    acknowledgeAdminOverrideReplaced: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The override (AdminOverrideDto.id), as a finding about it or its value's source names it. */
+                overrideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What an action on an override did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverrideActionResponse"];
                 };
             };
             /** @description Standard API error envelope. */

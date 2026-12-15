@@ -1,7 +1,7 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { EventSyncKind } from '@poolmaster/shared/domain';
-import { listSyncableEvents, type SportEventDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listSyncableEventsOptions, type ListSyncableEventsResponse } from '@/lib/api';
+import { readWhenKnown } from '@/lib/api-reads';
 
 /**
  * The events of one Season that can run `kind` now, for the Run event sync page (#2003, #3136): the
@@ -9,11 +9,8 @@ import { QueryKeys } from '@/lib/query-keys';
  */
 export function useEventSyncEventsQuery(seasonId: string | null, kind: EventSyncKind) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.eventSyncEvents(seasonId, kind),
-    queryFn: seasonId === null ? skipToken : async (): Promise<SportEventDto[]> => {
-      const response = await listSyncableEvents({ query: { sportLeagueSeasonId: seasonId, kind } });
-      return response.data.events;
-    },
+    ...readWhenKnown(listSyncableEventsOptions, seasonId === null ? null : { query: { sportLeagueSeasonId: seasonId, kind } }),
+    select: (answer: ListSyncableEventsResponse) => answer.events,
     retry: false,
   });
 }

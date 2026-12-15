@@ -3,8 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import type { SportLeagueSeasonDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listSportLeagueSeasonsQueryKey, type SportLeagueSeasonDto } from '@/lib/api';
 import { seasonsNeedingDatesText } from './league-structure-rows';
 import { SlotDatesNotice } from './slot-dates-notice';
 
@@ -13,7 +12,7 @@ const season = (name: string, slotsNeedingDates: number) => ({ name, slotsNeedin
 /** The notice over a cache already holding the league's Seasons. */
 function renderNotice(seasons: Array<Pick<SportLeagueSeasonDto, 'name' | 'slotsNeedingDates'>>) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  queryClient.setQueryData(QueryKeys.sportLeagues.seasons('league-1'), seasons);
+  queryClient.setQueryData(listSportLeagueSeasonsQueryKey({ path: { sportLeagueId: 'league-1' } }), { seasons });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>
   );

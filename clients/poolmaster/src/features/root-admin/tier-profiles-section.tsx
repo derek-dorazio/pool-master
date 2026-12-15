@@ -5,13 +5,12 @@ import { TierProfileType, TierProfileTypeOrder } from '@poolmaster/shared/domain
 import { deletePlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { ProfileDeleteDialog } from './profile-delete-dialog';
 import { ProfileDialog, type ProfileDialogState } from './profile-dialog';
 import { profileWordsFacts } from './profile-words';
 import { PlatformTierProfileEditor } from './tier-profile-editor';
 import { describeLastTier, describeRanges, describeSources, describeTierLayout } from './tier-profile-format';
-import { usePlatformTierProfilesQuery } from './use-profiles';
+import { usePlatformTierProfilesQuery, tierProfileReads } from './use-profiles';
 
 const columnHelper = createColumnHelper<PlatformTierProfileDto>();
 
@@ -124,7 +123,7 @@ export function PlatformTierProfilesSection() {
       />
       {deleting ? (
         <ProfileDeleteDialog
-          invalidates={QueryKeys.rootAdmin.platformTierProfiles}
+          invalidates={tierProfileReads()}
           kindLabel="tier profile"
           name={deleting.name}
           onClose={() => setDeleting(null)}

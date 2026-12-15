@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { refreshAfterWrite, useInvalidatingMutation } from './mutation-hooks';
-import { QueryKeys } from './query-keys';
+import { listContestEntriesQueryKey, getContestQueryKey, listSportLeaguesQueryKey } from '@/lib/api';
 
 function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -22,8 +22,8 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     });
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
     const invalidates = vi.fn((variables: { contestId: string }) => [
-      QueryKeys.contests.detail(variables.contestId),
-      QueryKeys.contestEntries.byContest(variables.contestId),
+      getContestQueryKey({ path: { contestId: variables.contestId } }),
+      listContestEntriesQueryKey({ path: { contestId: variables.contestId } }),
     ]);
 
     const { result } = renderHook(
@@ -43,10 +43,10 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidates).toHaveBeenCalledWith({ contestId: "contest-1" });
     expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: QueryKeys.contests.detail('contest-1'),
+      queryKey: getContestQueryKey({ path: { contestId: 'contest-1' } }),
     });
     expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: QueryKeys.contestEntries.byContest('contest-1'),
+      queryKey: listContestEntriesQueryKey({ path: { contestId: 'contest-1' } }),
     });
   });
 
@@ -54,7 +54,7 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    const listKey = QueryKeys.rootAdmin.manageSport.sportLeagues('golf');
+    const listKey = listSportLeaguesQueryKey({ query: { sport: 'GOLF' } });
     let savedTours = ['Tour A'];
     let releaseFirstRead: () => void = () => undefined;
     const firstReadHeld = new Promise<void>((resolve) => {
@@ -81,7 +81,7 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
             savedTours = [...savedTours, 'Tour B'];
             return Promise.resolve();
           },
-          invalidates: [QueryKeys.rootAdmin.manageSport.leagues],
+          invalidates: [listSportLeaguesQueryKey()],
         }),
       { wrapper: createWrapper(queryClient) },
     );
@@ -102,7 +102,7 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const entriesKey = QueryKeys.contestEntries.byContest('contest-1');
+    const entriesKey = listContestEntriesQueryKey({ path: { contestId: 'contest-1' } });
     let entryStatus = 'SUBMITTED';
     let releaseFirstRead: () => void = () => undefined;
     const firstReadHeld = new Promise<void>((resolve) => {

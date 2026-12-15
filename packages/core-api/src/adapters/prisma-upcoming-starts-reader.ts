@@ -126,7 +126,6 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
             .filter((finding) => finding.sportEventId === game.sportEventId && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId))
             .map((finding) => ({ id: finding.id, kind: finding.kind })),
           sportEventId: game.sportEventId,
-          providerMappings: game.providerMappings.map((mapping) => ({ providerId: mapping.sportLeagueProviderMapping.providerLeague.providerId, externalId: mapping.externalId })),
         };
       }).sort(byStart((game) => game.kickoff));
       const openFindings = findingsOfSlot.get(slot.id) ?? [];

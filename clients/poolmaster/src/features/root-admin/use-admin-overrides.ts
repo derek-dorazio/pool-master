@@ -1,0 +1,59 @@
+import { useQuery } from '@tanstack/react-query';
+import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import {
+  acknowledgeAdminOverrideReplaced,
+  getAdminOverrideOptions,
+  getAdminOverrideQueryKey,
+  getEventBracketQueryKey,
+  keepAdminOverride,
+  putBackAdminOverrideValue,
+  removeAdminOverride,
+  type AdminOverrideActionResponse,
+  type AdminOverrideConsequenceDto,
+} from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
+import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { syncFindingReads } from './sync-finding-reads';
+import { sportLeagueOverviewReads } from './use-sport-league-overviews';
+import { upcomingStartReads } from './use-upcoming-starts';
+
+/** An action a root admin takes on an override, by the code the API names it with. */
+export type AdminOverrideAction = AdminOverrideConsequenceDto['action'];
+
+/** One root admin override (#3281) with what each action it offers now would do, read when its confirm or control opens. */
+export function useAdminOverrideQuery(overrideId: string, enabled: boolean) {
+  return useQuery({
+    ...getAdminOverrideOptions({ path: { overrideId } }),
+    select: (answer) => answer.adminOverride,
+    enabled,
+    retry: false,
+  });
+}
+
+/**
+ * Takes one action on an override. Keep and Put back carry the admin's note. The override, the
+ * findings about it, Upcoming starts and its event's games are read again.
+ */
+export function useAdminOverrideAction(overrideId: string, action: AdminOverrideAction, options: { onSuccess?: (answer: AdminOverrideActionResponse) => void } = {}) {
+  return useInvalidatingMutation({
+    mutationFn: async (note: string): Promise<AdminOverrideActionResponse> => {
+      const path = { overrideId };
+      switch (action) {
+        case ProviderSyncFindingAction.REMOVE_OVERRIDE: return (await removeAdminOverride({ path })).data;
+        case ProviderSyncFindingAction.KEEP_OVERRIDE: return (await keepAdminOverride({ path, body: { note } })).data;
+        case ProviderSyncFindingAction.PUT_VALUE_BACK: return (await putBackAdminOverrideValue({ path, body: { note } })).data;
+        case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL: return (await acknowledgeAdminOverrideReplaced({ path })).data;
+        default: return assertNever(action);
+      }
+    },
+    invalidates: (answer) => [
+      getAdminOverrideQueryKey({ path: { overrideId } }),
+      ...syncFindingReads(),
+      ...sportLeagueOverviewReads(),
+      ...upcomingStartReads(),
+      // The event's games show the value the action changed.
+      readsOf(getEventBracketQueryKey, { path: { eventId: answer.sportEventId } }),
+    ],
+    onSuccess: options.onSuccess,
+  });
+}

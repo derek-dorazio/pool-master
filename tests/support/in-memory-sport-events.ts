@@ -1172,7 +1172,8 @@ export class InMemorySportEvents {
     });
     return {
       // In memory a Provider is named by its code alone, which stands for its id.
-      findProviderIdsOfGame: unexercised('SportEventRoundMatchGameRepository.findProviderIdsOfGame'),
+      // In memory a side result has no id of its own: nothing here hangs an override on one.
+      findSideResultIds: unexercised('SportEventRoundMatchGameRepository.findSideResultIds'),
       findBySportEvent: async (sportEventId, providerCode) => this.gameRows
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
@@ -1191,7 +1192,7 @@ export class InMemorySportEvents {
           .filter((game) => inScope(game) && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
           .map((game) => mapped(game, providerCode));
       },
-      applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods }) => {
+      applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods, enterableFacts }) => {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
@@ -1226,7 +1227,7 @@ export class InMemorySportEvents {
           this.putGame(match, withSideScores(match, { ...game, ...values }, sides));
         }
         // Each Game's periods of play, with its score (#2476), as a period entry writes them.
-        for (const write of periods) await this.matchRepo().saveGamePeriodScores(write);
+        if (enterableFacts !== null) for (const write of periods) await this.matchRepo().saveGamePeriodScores({ ...write, source: enterableFacts.source });
       },
       recordProviderNotification: async (gameIds, receivedAt) => {
         for (const match of this.matchRows) {
@@ -1322,11 +1323,11 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, scheduled, ...patch }, _at, jobs) => {
+      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
         Object.assign(row, patch);
-        if (scheduled !== undefined) Object.assign(row, scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
+        if (kickoff !== undefined) Object.assign(row, kickoff.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
         setTeams(row, sides);
         if (spread !== undefined) row.sides = row.sides.map((side) => (side.sideNumber === 1 ? { ...side, spread } : side));
         row.games = row.games.map((game) => ({ ...game, isNeutralSite: isNeutralSite ?? game.isNeutralSite }));

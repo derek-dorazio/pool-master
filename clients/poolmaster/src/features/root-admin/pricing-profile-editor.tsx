@@ -5,10 +5,10 @@ import { PlatformPricingProfileWriteRequestSchema } from '@poolmaster/shared/dto
 import { createPlatformPricingProfile, type PlatformPricingProfileDto, type PlatformPricingProfileWriteRequest } from '@/lib/api';
 import { FormField, Input, useMutationActionWorkflow } from '@/features/shared/ui';
 import { numberFieldErrors } from '@/lib/number-field-errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { clearsSaveError } from './clears-save-error';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
+import { pricingProfileReads } from './use-profiles';
 
 const { shape } = PlatformPricingProfileWriteRequestSchema;
 const dollarsRange = (min: number, max: number) => `From ${formatDollars(min)} to ${formatDollars(max)}.`;
@@ -49,7 +49,7 @@ export function PlatformPricingProfileEditor(dialog: ProfileEditorProps<Platform
       const response = await createPlatformPricingProfile({ body });
       return response.data.platformPricingProfile;
     },
-    invalidateQueries: [QueryKeys.rootAdmin.platformPricingProfiles],
+    invalidateQueries: pricingProfileReads(),
     onSuccess: onSaved,
     successToast: { title: 'Pricing profile saved', tone: 'success' },
   });

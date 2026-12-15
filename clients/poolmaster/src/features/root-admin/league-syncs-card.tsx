@@ -13,10 +13,9 @@ import { syncLeagueEvents } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { SyncHealthChip } from './sync-health-chip';
-import { useSportLeagueSyncsQuery } from './use-sport-league-page';
+import { useSportLeagueSyncsQuery, leagueSyncReads } from './use-sport-league-page';
 
 const logger = getLogger().child({ feature: 'root-admin-league-page' });
 
@@ -33,7 +32,7 @@ export function LeagueSyncsCard({ isSynced, sportLeagueId }: { isSynced: boolean
       const response = await syncLeagueEvents({ path: { sportLeagueId }, body: {} });
       return response.data.job;
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.leagueSyncs(sportLeagueId)],
+    invalidates: leagueSyncReads(sportLeagueId),
     onSuccess: () => showToast({ title: 'Event list sync queued', tone: 'success' }),
     onError: (error) => {
       logger.warn({ action: 'leaguePage.syncNow.failed', data: { sportLeagueId }, err: error }, 'Sync now was refused');

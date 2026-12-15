@@ -1,17 +1,29 @@
-import { useQuery } from '@tanstack/react-query';
-import { getSeasonSlotBracketSeats, getSeasonSlotGames, listEventPlayerField, listEventSlotStatusMoves, listEventSlotTiebreakers } from '@/lib/api';
-import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
-import type {
-  SportEventPlayerFieldRowDto,
-  SeasonSlotBracketSeatsDto,
-  SeasonSlotGamesDto,
-  SlotStatusMoveConsequenceDto,
-  SportEventSlotTiebreakerDto,
+import { useQuery, type QueryKey } from '@tanstack/react-query';
+import {
+  getEventOverviewQueryKey,
+  getSeasonSlotBracketSeatsOptions,
+  getSeasonSlotGamesOptions,
+  listEventContestsQueryKey,
+  listEventFieldCandidatesQueryKey,
+  listEventPlayerFieldOptions,
+  listEventPlayerFieldQueryKey,
+  listEventSlotStatusMovesOptions,
+  listEventSlotStatusMovesQueryKey,
+  listEventSlotTiebreakersOptions,
+  listEventSlotTiebreakersQueryKey,
+  previewEventSlotPricesQueryKey,
+  type GetSeasonSlotBracketSeatsResponse,
+  type GetSeasonSlotGamesResponse,
+  type ListEventPlayerFieldResponse,
+  type ListEventSlotStatusMovesResponse,
+  type ListEventSlotTiebreakersResponse,
 } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
-import { eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
+import { readsOf, readWhenKnown } from '@/lib/api-reads';
+import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
+import { sharedEventReads, eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
 import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/slot-set-query-options';
+import { leagueEventOverviewReads } from './use-sport-league-page';
 
 /**
  * #236 — the tournament screens' reads of one sport event: the event, its round schedule, its
@@ -26,16 +38,30 @@ import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contest
  * page keep under the same keys (the event, its field, every slot's field and tiers). So a root
  * admin's save shows on those screens at once, not after their copies go stale.
  */
-export function eventWriteKeys(eventId: string) {
+export function eventWriteKeys(eventId: string): QueryKey[] {
+  return [...eventAdminReads(eventId), ...sharedEventReads(eventId)];
+}
+
+/**
+ * The root admin's own reads of one event: its overview,
+ * contests, field candidates, player rows, slot tiebreakers, status moves and price previews.
+ */
+function eventAdminReads(eventId: string): QueryKey[] {
+  const asked = { path: { eventId } };
   return [
-    QueryKeys.rootAdmin.manageSport.event(eventId),
-    QueryKeys.sportEvents.detail(eventId),
+    readsOf(getEventOverviewQueryKey, asked),
+    readsOf(listEventContestsQueryKey, asked),
+    readsOf(listEventFieldCandidatesQueryKey, asked),
+    readsOf(listEventPlayerFieldQueryKey, asked),
+    readsOf(listEventSlotTiebreakersQueryKey, asked),
+    readsOf(listEventSlotStatusMovesQueryKey, asked),
+    readsOf(previewEventSlotPricesQueryKey, asked),
   ];
 }
 
 /** The reads a change to an event's field reaches: the event's (with every slot's tiers its participants sit in, #2044) and the event list's counts. */
 export function fieldWriteKeys(eventId: string) {
-  return [...eventWriteKeys(eventId), QueryKeys.rootAdmin.manageSport.events];
+  return [...eventWriteKeys(eventId), ...leagueEventOverviewReads()];
 }
 
 /**
@@ -56,16 +82,14 @@ export function useSportEventFieldQuery(eventId: string) {
   return useQuery(eventFieldQueryOptions(eventId));
 }
 
-/** The field's player rows (#2025): each player of a field team, with their team and position. */
 /** The event's player rows (#2025), each with its tier in the player set of `seasonSlotId` when one is named (#2054). */
 export function useSportEventPlayerFieldQuery(eventId: string, seasonSlotId = '') {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.playerField(eventId, seasonSlotId),
-    queryFn: async (): Promise<SportEventPlayerFieldRowDto[]> => {
-      const response = await listEventPlayerField({ path: { eventId }, query: seasonSlotId === '' ? {} : { seasonSlotId } });
-      return response.data.players;
-    },
-    enabled: eventId !== '',
+    ...readWhenKnown(
+      listEventPlayerFieldOptions,
+      eventId === '' ? null : { path: { eventId }, query: seasonSlotId === '' ? {} : { seasonSlotId } },
+    ),
+    select: (answer: ListEventPlayerFieldResponse) => answer.players,
     retry: false,
   });
 }
@@ -87,12 +111,8 @@ export function useSportEventRoundsQuery(eventId: string) {
 /** Each slot's tiebreaker game and the Games it could be (#2048), for the Slots tab's dialog. */
 export function useSportEventSlotTiebreakersQuery(eventId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.slotTiebreakers(eventId),
-    queryFn: async (): Promise<SportEventSlotTiebreakerDto[]> => {
-      const response = await listEventSlotTiebreakers({ path: { eventId } });
-      return response.data.slots;
-    },
-    enabled: eventId !== '',
+    ...readWhenKnown(listEventSlotTiebreakersOptions, eventId === '' ? null : { path: { eventId } }),
+    select: (answer: ListEventSlotTiebreakersResponse) => answer.slots,
     retry: false,
   });
 }
@@ -103,11 +123,8 @@ export function useSportEventSlotTiebreakersQuery(eventId: string) {
  */
 export function useEventSlotStatusMovesQuery(eventId: string, seasonSlotId: string, enabled: boolean) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.slotStatusMoves(eventId, seasonSlotId),
-    queryFn: async (): Promise<SlotStatusMoveConsequenceDto[]> => {
-      const response = await listEventSlotStatusMoves({ path: { eventId, seasonSlotId } });
-      return response.data.moves;
-    },
+    ...listEventSlotStatusMovesOptions({ path: { eventId, seasonSlotId } }),
+    select: (answer: ListEventSlotStatusMovesResponse) => answer.moves,
     enabled,
     staleTime: 0,
     gcTime: 0,
@@ -115,38 +132,30 @@ export function useEventSlotStatusMovesQuery(eventId: string, seasonSlotId: stri
   });
 }
 
-/** A Season slot's bracket seats (#2182, #2053) and the Season's teams each seed group's seats can take; empty for a slot with none. */
 /**
  * A Season slot's confirmed games and the Season's feed games it can take (#2375), read from the
  * provider each time the dialog opens, with the open findings they settle.
  */
 export function useSeasonSlotGamesQuery(seasonSlotId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.seasonSlotGames(seasonSlotId),
-    queryFn: async (): Promise<SeasonSlotGamesDto> => {
-      const response = await getSeasonSlotGames({ path: { seasonSlotId } });
-      return response.data.slot;
-    },
-    enabled: seasonSlotId !== '',
+    ...readWhenKnown(getSeasonSlotGamesOptions, seasonSlotId === '' ? null : { path: { seasonSlotId } }),
+    select: (answer: GetSeasonSlotGamesResponse) => answer.slot,
     retry: false,
   });
 }
 
+/** A Season slot's bracket seats (#2182, #2053) and the Season's teams each seed group's seats can take; empty for a slot with none. */
 export function useSeasonSlotBracketSeatsQuery(seasonSlotId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seasonSlotId),
-    queryFn: async (): Promise<SeasonSlotBracketSeatsDto> => {
-      const response = await getSeasonSlotBracketSeats({ path: { seasonSlotId } });
-      return response.data.slot;
-    },
-    enabled: seasonSlotId !== '',
+    ...readWhenKnown(getSeasonSlotBracketSeatsOptions, seasonSlotId === '' ? null : { path: { seasonSlotId } }),
+    select: (answer: GetSeasonSlotBracketSeatsResponse) => answer.slot,
     retry: false,
   });
 }
 
 /** A bracket event's matches in match-number order (#698); empty until its bracket is loaded. */
 export function useSportEventBracketQuery(eventId: string) {
-  // The one read of an event's games, under the key the contest pages use too (#3136); an event
-  // write's `sportEvents.detail` invalidation covers it.
+  // The one read of an event's games, which the contest pages share (#3136); an event write's
+  // shared reads cover it.
   return useQuery(eventGamesQueryOptions(eventId));
 }

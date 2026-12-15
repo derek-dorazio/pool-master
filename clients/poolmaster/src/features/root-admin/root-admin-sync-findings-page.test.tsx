@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProviderSyncFindingDto } from '@/lib/api';
+import type { AdminOverrideResponse, ProviderSyncFindingDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminMapFindingParticipantPage } from './root-admin-map-finding-participant-page';
 import { RootAdminSyncFindingsPage } from './root-admin-sync-findings-page';
@@ -26,6 +26,10 @@ const mocks = vi.hoisted(() => ({
   rerunProviderSyncFindingRatings: vi.fn(),
   previewEventSlotResettle: vi.fn(),
   resettleEventSlot: vi.fn(),
+  getAdminOverride: vi.fn(),
+  keepAdminOverride: vi.fn(),
+  putBackAdminOverrideValue: vi.fn(),
+  acknowledgeAdminOverrideReplaced: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -51,6 +55,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     participant: null,
     seasonSlot: null,
     cup: null,
+    adminOverride: null,
     reason: null,
     reasonCount: null,
     waiveNote: null,
@@ -90,12 +95,10 @@ const RESULT_CHANGED = finding({
   sportEvent: { id: 'event-1', name: 'NFL Week 3', weekName: null }, provider: null, providerValue: null, providerValueName: null,
   seasonSlot: { id: 'slot-3', name: null, slotKind: 'WEEK', weekNumber: 3 }, actions: ['RESETTLE', 'RESOLVE', 'WAIVE'],
 });
-/** A contest a Re-settle of week 3 reaches, as its preview lists it. */
-function resettleContest(contestId: string, overrides: { contestName?: string; yearClosed?: boolean } = {}) {
-  return {
-    contestId, contestName: overrides.contestName ?? `Pool ${contestId}`, contestType: 'PICKEM', leagueId: 'league-1', leagueName: 'Office League',
-    championshipYear: 2026, yearClosed: overrides.yearClosed ?? false, resettledAt: null,
-  };
+/** What a Re-settle of week 3 does, in the API's counts: contests settled again, and those whose closed year stands. */
+function resettlePreview(resettles: number, standsYearClosed = 0, canResettle = true) {
+  const reach = (contests: number) => ({ contests, leagues: contests === 0 ? 0 : 1 });
+  return { seasonSlotId: 'slot-3', canResettle, consequence: { resettles: reach(resettles), standsYearClosed: reach(standsYearClosed), undoable: false } };
 }
 const WAIVED = finding({
   id: 'finding-3', status: 'WAIVED', needsAction: false, providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',
@@ -129,7 +132,7 @@ async function openFinding(id: string) {
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding(), WEBHOOK, WAIVED, UNMATCHED_NAME] } });
-  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 2 } });
+  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 2, sportLeagues: [] } });
   mocks.listProviderSyncFindingSlotChoices.mockResolvedValue({ data: { slots: SLOT_CHOICES } });
   mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: finding() } });
   mocks.listSportLeagueParticipants.mockResolvedValue({
@@ -363,20 +366,22 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
   });
 
-  it('reads a Re-settle\'s contests only once its confirm opens, lists each with the closed-year one marked, and queues it on confirm', async () => {
+  it('reads what a Re-settle will do only once its confirm opens, says it in the API\'s counts with the closed year\'s contests standing, and queues it on confirm', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    const plan = { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a', { contestName: 'Week pick\'em' }), resettleContest('contest-b', { yearClosed: true })], contestsReached: 1, canResettle: true };
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: plan });
-    mocks.resettleEventSlot.mockResolvedValue({ data: plan });
+    const preview = resettlePreview(2, 1);
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: preview });
+    mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', consequence: preview.consequence } });
     renderPage();
 
     await openFinding('finding-7');
     expect(mocks.previewEventSlotResettle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
 
-    expect(await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`)).toHaveTextContent('Week pick\'em · Office League · 2026');
-    expect(screen.getByTestId(`${DIALOG}-resettle-contest-contest-a`)).not.toHaveTextContent('Year closed');
-    expect(screen.getByTestId(`${DIALOG}-resettle-contest-contest-b`)).toHaveTextContent('Year closed: its results stand');
+    expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-consequence`)).toHaveTextContent(
+      'Re-settling settles 2 contests in 1 league again from the results stored now: where a result changed, standings, totals and finishes are rewritten and each league\'s commissioners are told. 1 contest in 1 league stand as they are: their leagues have closed the year. This cannot be undone.',
+    ));
+    expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled();
     expect(mocks.previewEventSlotResettle).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-3' } }));
     fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
 
@@ -385,24 +390,25 @@ describe('RootAdminSyncFindingsPage', () => {
     await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
   });
 
-  it('says a slot no contest covers re-settles only its findings, and still lets it be confirmed', async () => {
+  it('says a slot no contest covers settles no contest again, and still lets it be confirmed', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [], contestsReached: 0, canResettle: true } });
+    const preview = resettlePreview(0);
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: preview });
     renderPage();
 
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
 
-    expect(await screen.findByTestId(`${DIALOG}-resettle-none`)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-consequence`)).toHaveTextContent('Re-settling settles no contest again. This cannot be undone.'));
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled();
 
-    mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [], contestsReached: 0, canResettle: true } });
+    mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', consequence: preview.consequence } });
     fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
     await waitFor(() => expect(mocks.resettleEventSlot).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
   });
 
-  it('says the contests could not load, and offers nothing to confirm, when the Re-settle preview fails', async () => {
+  it('says what it will do could not be read, and offers nothing to confirm, when the Re-settle preview fails', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
     mocks.previewEventSlotResettle.mockResolvedValue({
       error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Sport event event-1 covers no Season slot slot-3.' } },
@@ -413,18 +419,18 @@ describe('RootAdminSyncFindingsPage', () => {
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
 
-    expect(await screen.findByTestId(`${DIALOG}-resettle-plan-error`)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-consequence`)).toHaveTextContent('Slot not found.'));
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
   });
 
   it('closes the Re-settle confirm on Cancel without queueing anything', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')], contestsReached: 1, canResettle: true } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(1) });
     renderPage();
 
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
-    await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`);
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled());
     fireEvent.click(within(screen.getByTestId(`${DIALOG}-resettle`)).getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
@@ -433,7 +439,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('keeps Re-settle off, and says why, when every contest on the slot is in a closed year', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-b', { yearClosed: true })], contestsReached: 0, canResettle: false } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(0, 1, false) });
     renderPage();
 
     await openFinding('finding-7');
@@ -445,7 +451,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('keeps the Re-settle confirm open with the server\'s reason when the slot is refused', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')], contestsReached: 1, canResettle: true } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(1) });
     mocks.resettleEventSlot.mockResolvedValue({
       error: { error: { code: 'SEASON_SLOT_NOT_COMPLETED', message: 'Season slot slot-3 is IN_PROGRESS, not COMPLETED.' } },
       response: { status: 409 },
@@ -454,7 +460,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
-    await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`);
+    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled());
     fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
 
     expect(await screen.findByTestId(`${DIALOG}-resettle-error`)).toBeInTheDocument();
@@ -468,6 +474,110 @@ describe('RootAdminSyncFindingsPage', () => {
     await openFinding('finding-7');
 
     expect(screen.queryByTestId(`${DIALOG}-RESETTLE`)).not.toBeInTheDocument();
+  });
+
+  describe('a finding about a root admin\'s override', () => {
+    const quarters = (...scores: number[]) => ({ fact: 'GAME_PERIOD_SCORES' as const, periods: scores.map((score, index) => ({ kind: 'REGULAR' as const, periodNumber: index + 1, score })) });
+    const override = (overrides: Partial<AdminOverrideResponse['adminOverride']>): AdminOverrideResponse => ({
+      adminOverride: {
+        id: 'override-1', fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1,
+        note: 'Late safety not in the feed', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-22T23:40:00.000Z',
+        value: quarters(7, 3, 14), heldFeedValue: quarters(7, 3, 12), heldFeedValueAt: '2026-11-23T00:10:00.000Z', periodsDifferingFromFeed: [{ kind: 'REGULAR', periodNumber: 3 }],
+        keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [],
+        ...overrides,
+      },
+    });
+    const DISAGREES = finding({
+      id: 'finding-9', kind: 'FEED_DISAGREES_WITH_OVERRIDE', providerValue: null, providerValueName: null,
+      adminOverride: { id: 'override-1', fact: 'GAME_PERIOD_SCORES' }, actions: ['REMOVE_OVERRIDE', 'KEEP_OVERRIDE'],
+    });
+    const REPLACED = finding({
+      id: 'finding-10', kind: 'ADMIN_FILL_REPLACED', providerValue: null, providerValueName: null,
+      adminOverride: { id: 'override-1', fact: 'GAME_PERIOD_SCORES' }, actions: ['PUT_VALUE_BACK', 'ACKNOWLEDGE_REPLACED_FILL'],
+    });
+    const CONFIRM = (action: string) => `${DIALOG}-override-${action}`;
+
+    it('offers only the override\'s own actions, and keeps a correction only after the confirm shows the feed value it is kept over and a reason is typed', async () => {
+      const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), resettles: true }, keep] }) });
+      mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: keep } });
+      renderPage();
+
+      const dialog = await openFinding('finding-9');
+      expect(within(dialog).getByTestId(`${DIALOG}-override`)).toHaveTextContent('Period scores');
+      expect(within(dialog).queryByTestId(`${DIALOG}-RESOLVE`)).not.toBeInTheDocument();
+      expect(mocks.getAdminOverride).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId(`${DIALOG}-KEEP_OVERRIDE`));
+
+      expect(await screen.findByTestId(`${CONFIRM('KEEP_OVERRIDE')}-consequence`)).toHaveTextContent('Your value stays over the feed\'s 7 · 3 · 12.');
+      expect(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-who`)).toHaveTextContent('Ada Admin');
+      expect(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-confirm`)).toBeDisabled();
+      fireEvent.change(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-note`), { target: { value: 'The league confirmed the safety.' } });
+      fireEvent.click(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-confirm`));
+
+      await waitFor(() => expect(mocks.keepAdminOverride).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-1' }, body: { note: 'The league confirmed the safety.' } })));
+      await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
+    });
+
+    it('says a removal of a correction asks the feed now and settles the slot again, as the API answered', async () => {
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), resettles: true }] }) });
+      renderPage();
+
+      await openFinding('finding-9');
+      fireEvent.click(screen.getByTestId(`${DIALOG}-REMOVE_OVERRIDE`));
+
+      const consequence = await screen.findByTestId(`${CONFIRM('REMOVE_OVERRIDE')}-consequence`);
+      expect(consequence).toHaveTextContent('Your correction is closed and the feed is asked for this game now.');
+      expect(consequence).toHaveTextContent('which last sent 7 · 3 · 12');
+      expect(consequence).toHaveTextContent('its slot is settled again');
+    });
+
+    it('puts a replaced fill\'s value back with a note, showing both values first, and acknowledges one with no note', async () => {
+      const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: quarters(7, 3, 14), replaces: quarters(3), resettles: false };
+      const acknowledge = { action: 'ACKNOWLEDGE_REPLACED_FILL' as const };
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [REPLACED] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ kind: 'FILL', status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: quarters(7, 3, 14), value: quarters(3), heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], actions: [putBack, acknowledge] }) });
+      mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack } });
+      mocks.acknowledgeAdminOverrideReplaced.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: acknowledge } });
+      renderPage();
+
+      await openFinding('finding-10');
+      fireEvent.click(screen.getByTestId(`${DIALOG}-PUT_VALUE_BACK`));
+      expect(await screen.findByTestId(`${CONFIRM('PUT_VALUE_BACK')}-consequence`)).toHaveTextContent('Your value 7 · 3 · 14 is written back over the feed\'s 3 as a correction');
+      fireEvent.change(screen.getByTestId(`${CONFIRM('PUT_VALUE_BACK')}-note`), { target: { value: 'The feed has one quarter.' } });
+      fireEvent.click(screen.getByTestId(`${CONFIRM('PUT_VALUE_BACK')}-confirm`));
+      await waitFor(() => expect(mocks.putBackAdminOverrideValue).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-1' }, body: { note: 'The feed has one quarter.' } })));
+
+      fireEvent.click(screen.getByTestId(`${DIALOG}-ACKNOWLEDGE_REPLACED_FILL`));
+      expect(await screen.findByTestId(`${CONFIRM('ACKNOWLEDGE_REPLACED_FILL')}-consequence`)).toHaveTextContent('The feed\'s value stays in use and this finding is closed.');
+      expect(screen.queryByTestId(`${CONFIRM('ACKNOWLEDGE_REPLACED_FILL')}-note`)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(`${CONFIRM('ACKNOWLEDGE_REPLACED_FILL')}-confirm`));
+      await waitFor(() => expect(mocks.acknowledgeAdminOverrideReplaced).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-1' } })));
+    });
+
+    it('offers no Yes, and says so, when the override no longer offers the action, and keeps the confirm open with the server\'s reason when it is refused', async () => {
+      const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
+      mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ status: 'CLOSED', closeReason: 'FEED_AGREED', actions: [] }) });
+      renderPage();
+
+      await openFinding('finding-9');
+      fireEvent.click(screen.getByTestId(`${DIALOG}-REMOVE_OVERRIDE`));
+      expect(await screen.findByTestId(`${CONFIRM('REMOVE_OVERRIDE')}-not-offered`)).toBeInTheDocument();
+      expect(screen.getByTestId(`${CONFIRM('REMOVE_OVERRIDE')}-confirm`)).toBeDisabled();
+      fireEvent.click(within(screen.getByTestId(CONFIRM('REMOVE_OVERRIDE'))).getByRole('button', { name: 'Cancel' }));
+
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [keep] }) });
+      mocks.keepAdminOverride.mockResolvedValue({ error: { error: { code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', message: 'Not offered' } } });
+      fireEvent.click(screen.getByTestId(`${DIALOG}-KEEP_OVERRIDE`));
+      fireEvent.change(await screen.findByTestId(`${CONFIRM('KEEP_OVERRIDE')}-note`), { target: { value: 'Mine.' } });
+      fireEvent.click(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-confirm`));
+
+      expect(await screen.findByText('That is no longer possible for this entry. Reload to see where it stands.')).toBeInTheDocument();
+      expect(screen.getByTestId(CONFIRM('KEEP_OVERRIDE'))).toBeInTheDocument();
+    });
   });
 
   it('resolves a finding with one click and reloads the findings', async () => {

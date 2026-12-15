@@ -5,12 +5,11 @@ import { formatDollars } from '@poolmaster/shared/domain';
 import { deletePlatformPricingProfile, type PlatformPricingProfileDto } from '@/lib/api';
 import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { PlatformPricingProfileEditor } from './pricing-profile-editor';
 import { ProfileDeleteDialog } from './profile-delete-dialog';
 import { ProfileDialog, type ProfileDialogState } from './profile-dialog';
 import { profileWordsFacts } from './profile-words';
-import { usePlatformPricingProfilesQuery } from './use-profiles';
+import { usePlatformPricingProfilesQuery, pricingProfileReads } from './use-profiles';
 import { describeSources } from './tier-profile-format';
 
 const columnHelper = createColumnHelper<PlatformPricingProfileDto>();
@@ -131,7 +130,7 @@ export function PlatformPricingProfilesSection() {
       />
       {deleting ? (
         <ProfileDeleteDialog
-          invalidates={QueryKeys.rootAdmin.platformPricingProfiles}
+          invalidates={pricingProfileReads()}
           kindLabel="pricing profile"
           name={deleting.name}
           onClose={() => setDeleting(null)}
