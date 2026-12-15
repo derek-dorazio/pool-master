@@ -45,7 +45,7 @@ export interface EventsModuleOptions {
   seasonSlotGamesService: EventHandlerDeps['slotGames'];
   seasonSlotWindowService: EventHandlerDeps['slotWindows'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
-  slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
+  slotStatuses: Pick<SlotStatusService, 'setSlotStatus' | 'statusMoves'>;
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
 }
 
@@ -860,6 +860,27 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.setSeasonSlotWindow,
   });
 
+  fastify.get('/:eventId/slots/:seasonSlotId/status-moves', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'List a slot\'s status moves, each with what it will do',
+      description: 'The statuses a root admin may set one of the event\'s slots to now (setEventSlotStatus), each with its consequence, for the confirm (#3300): '
+        + 'the contests it takes live or settles and the leagues they are in, those that go Final and whose leagues are emailed, the status the event takes, and whether it can be undone. '
+        + 'The same statuses as the slot\'s allowedStatusMoves, in the same order; none once the slot is COMPLETED or CANCELLED. '
+        + 'setEventSlotStatus answers the same consequence for the move it made, worked out by the same function. Counts only, a fixed number of reads however many contests cover the slot. Changes nothing, and grants nothing: the move checks again when it writes. '
+        + '404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only.',
+      operationId: 'listEventSlotStatusMoves',
+      params: {
+        type: 'object',
+        required: ['eventId', 'seasonSlotId'],
+        properties: { eventId: uuid, seasonSlotId: uuid },
+      },
+      response: { 200: schemaRef('SlotStatusMovesResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.listEventSlotStatusMoves,
+  });
+
   fastify.post('/:eventId/slots/:seasonSlotId/status', {
     ...write,
     schema: {
@@ -867,7 +888,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Set a slot\'s status',
       description: 'A root admin starts, completes or cancels one of the event\'s slots by hand (#2013), on a synced or a test event alike: to one of the slot\'s allowedStatusMoves. '
         + 'The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event\'s status refresh and its contests going live. '
-        + 'The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft), and the answer is the event. '
+        + 'The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft). The answer is what the move did, the consequence listEventSlotStatusMoves offered for it (#3300); the event as it stands after is read through getEvent. '
         + 'A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. '
         + 'Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. '
         + '409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only.',
@@ -878,7 +899,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         properties: { eventId: uuid, seasonSlotId: uuid },
       },
       body: schemaRef('SetSeasonSlotStatusRequest'),
-      response: { 200: schemaRef('SportEventResponse'), ...errors(400, 401, 403, 404, 409) },
+      response: { 200: schemaRef('SetSlotStatusResponse'), ...errors(400, 401, 403, 404, 409) },
     },
     handler: handler.setEventSlotStatus,
   });

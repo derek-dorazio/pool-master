@@ -124,11 +124,12 @@ export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotRese
   });
 }
 
-export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents'>): SlotStatusService {
+export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests'>): SlotStatusService {
   return new SlotStatusService({
     ...deps,
     slots: adapters.slotStatuses,
     sportEvents: adapters.sportEvents,
+    contests: adapters.contests,
   });
 }
 
