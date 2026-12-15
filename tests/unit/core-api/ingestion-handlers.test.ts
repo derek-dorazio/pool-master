@@ -155,6 +155,19 @@ describe('ingestion provider and run handlers', () => {
     );
   });
 
+  it('answers the last loaded document as the reader gives it, asking with null for an event or Season the query leaves out', async () => {
+    const wire = eventsDocumentWire();
+    const newest = { read: jest.fn().mockResolvedValue(wire) };
+    const handlers = handlersOver(service(), providerSettings(), { load: jest.fn() }, newest);
+
+    const season = await callHandler(handlers.getNewestProviderDocument, stubRequest({ query: { sportLeagueId: 'league-1', kind: 'EVENTS' } }));
+    await callHandler(handlers.getNewestProviderDocument, stubRequest({ query: { sportLeagueId: 'league-1', kind: 'FIELD', sportEventId: 'event-1', sportLeagueSeasonId: 'season-1' } }));
+
+    expect(season).toMatchObject({ statusCode: 200, body: wire });
+    expect(newest.read).toHaveBeenNthCalledWith(1, { sportLeagueId: 'league-1', kind: 'EVENTS', sportEventId: null, sportLeagueSeasonId: null });
+    expect(newest.read).toHaveBeenNthCalledWith(2, { sportLeagueId: 'league-1', kind: 'FIELD', sportEventId: 'event-1', sportLeagueSeasonId: 'season-1' });
+  });
+
   it('refuses a document in another shape version with 422 PROVIDER_DOCUMENT_SHAPE_VERSION before reading its content, and one that does not fit its kind with 400 naming the field; neither is loaded', async () => {
     const documents = { load: jest.fn() };
     const handlers = handlersOver(service(), providerSettings(), documents);
