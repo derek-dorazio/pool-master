@@ -7,7 +7,9 @@
 import { expect } from '@jest/globals';
 import type { LightMyRequestResponse } from 'fastify';
 import type { AuthResponse, ErrorEnvelope, UserResponse } from '@poolmaster/shared/dto';
+import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import {
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -134,7 +136,7 @@ function serviceReadingBefore(heldUserId: string, meanwhile: () => Promise<unkno
     const row = await findById(id);
     if (id === heldUserId && !held) {
       held = true;
-      await meanwhile();
+      await outsideUnitOfWork(meanwhile);
     }
     return row;
   };
@@ -159,7 +161,7 @@ describe('a member\'s own move that read the account before a root admin suspend
     const member = await createTestUser();
     const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'SUSPENDED'));
 
-    await expect(service.disableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id))
+    await expect(asWriteRoute(() => service.disableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id)))
       .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
 
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');

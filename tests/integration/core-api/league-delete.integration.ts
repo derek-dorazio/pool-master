@@ -80,7 +80,7 @@ describe('LeagueService.deleteInactiveLeague', () => {
     const other = await fullLeague(eventId);
     const before = await rowsOf(other.leagueId);
 
-    await runWithReadMemo(() => leagueService().deleteInactiveLeague(doomed.leagueId, doomed.leagueCode));
+    await runWithReadMemo(() => asWriteRoute(() => leagueService().deleteInactiveLeague(doomed.leagueId, doomed.leagueCode)));
 
     expect(await rowsOf(doomed.leagueId)).toEqual({ leagues: 0, contests: 0, entries: 0, invitations: 0, ownerInvitations: 0, seats: 0, memberships: 0, squads: 0 });
     expect(before).toEqual({ leagues: 1, contests: 1, entries: 1, invitations: 1, ownerInvitations: 1, seats: 1, memberships: 1, squads: 1 });
