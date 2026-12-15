@@ -500,7 +500,10 @@
     "ValuationSource.MANUAL": "epic #3280: #3287: a hand-placed tier as an AdminOverride per field row, not a whole-event freeze",
     "EventSlotsTab": "epic #3280: #3284: the event's Rounds and results tab",
     "useLineupPickValues": "epic #3017: #3140: ContestEntryDto participants carry tierNumber/price in lineup order, spends per event",
-    "lineupSpend": "epic #3017: #3140: ContestEntryDto participants carry tierNumber/price in lineup order, spends per event"
+    "lineupSpend": "epic #3017: #3140: ContestEntryDto participants carry tierNumber/price in lineup order, spends per event",
+    "useLeaderboardEventGames": "epic #3017: #3140: PickEmLeaderboardResponse.currentWeekGames, the board's current week games from the API",
+    "useEventGamesQuery": "epic #3017: #3140: GamePicksResponse.games carry each side's team, score and outcome, so a week's games read no event of their own",
+    "useEventTeamNamesQuery": "epic #3017: #3140: a week's games name their teams (GamePickTeamDto.shortName), so no field read names them"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1001,5 +1004,8 @@
   "ValuationSource.MANUAL": 9,
   "EventSlotsTab": 2,
   "useLineupPickValues": 0,
-  "lineupSpend": 0
+  "lineupSpend": 0,
+  "useLeaderboardEventGames": 0,
+  "useEventGamesQuery": 0,
+  "useEventTeamNamesQuery": 0
 }

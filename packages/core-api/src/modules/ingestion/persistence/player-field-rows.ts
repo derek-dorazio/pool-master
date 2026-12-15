@@ -6,10 +6,8 @@
  * count, tier and price read the rows with no team row; these rows never enter them.
  */
 
-import { SportEventParticipantStatus, type PrismaClient } from '@prisma/client';
-import { PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
-import { backgroundJobsInsert } from '../../../adapters/prisma-background-job-repository';
-import { forgettingFieldRows } from '../../../adapters/field-rows';
+import type { ContestConfigTemplateRepository, SportEventParticipantRepository, SportLeagueRosterRepository } from '@poolmaster/shared/db';
+import { PLAYER_PICK_CONTEST_TYPES, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../../domain-events/domain-event';
 import type { DomainEvents } from '../../domain-events/domain-events';
 
@@ -22,54 +20,48 @@ export interface PlayerFieldRowWrite {
 
 const NOTHING: PlayerFieldRowWrite = { created: 0, moved: 0, withdrawn: 0 };
 
+/** What a player row write reads and writes through. */
+export interface PlayerFieldRowPorts {
+  contestConfigTemplates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
+  sportEventParticipants: Pick<SportEventParticipantRepository, 'findRowLinks' | 'writePlayerRows'>;
+  sportLeagueRosters: Pick<SportLeagueRosterRepository, 'findPlayersOfTeams'>;
+}
+
 /**
  * Whether a sport league builds player rows on its events' fields: it does when it has an active
  * contest template of a contest type that picks players (`PLAYER_PICK_CONTEST_TYPES`). The field
  * sync asks it once per event.
  */
-async function leagueBuildsPlayerFieldRows(prisma: PrismaClient, sportLeagueId: string): Promise<boolean> {
-  const template = await prisma.contestConfigTemplate.findFirst({
-    where: { sportLeagueId, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
-    select: { id: true },
-  });
-  return template !== null;
+async function leagueBuildsPlayerFieldRows(ports: PlayerFieldRowPorts, sportLeagueId: string): Promise<boolean> {
+  const offered = (await ports.contestConfigTemplates.findOfferedContestTypes([sportLeagueId])).get(sportLeagueId) ?? [];
+  return offered.some((contestType) => PLAYER_PICK_CONTEST_TYPES.includes(contestType));
 }
 
 /**
  * Writes a draft event's player rows from its Season's roster, in a fixed number of statements
  * whatever the size of the field: the event's rows in one read, the roster rows of its field teams
- * (those not withdrawn) in one, and the writes in one transaction. A rostered player with no row
+ * (those not withdrawn) in one, and the writes in the caller's unit of work. A rostered player with no row
  * gets one on their team's row; a player whose roster team changed, or whose withdrawn row is back
  * on a field team's roster, moves to that team's row and is active; a player on no field team's
  * roster any more is withdrawn. Nothing is deleted, as for team rows. Roster rows hold only the
  * positions a field keeps, so every roster row is a player of the field. A write that changes any
  * row carries PLAYER_FIELD_ROWS_WRITTEN's follow-ups (#2028: the league's players are rated).
- *
- * Unguarded: a player row's status follows the feed's team lists: a listed player is ACTIVE on
- * their team and an unlisted one WITHDRAWN, whatever either was.
  */
 export async function writePlayerFieldRows(
-  prisma: PrismaClient,
+  ports: PlayerFieldRowPorts,
   input: { sportEventId: string; sportLeagueId: string; sportLeagueSeasonId: string },
   domainEvents: Pick<DomainEvents, 'collect'>,
 ): Promise<PlayerFieldRowWrite> {
   const { sportEventId, sportLeagueId, sportLeagueSeasonId } = input;
-  if (!(await leagueBuildsPlayerFieldRows(prisma, sportLeagueId))) return NOTHING;
+  if (!(await leagueBuildsPlayerFieldRows(ports, sportLeagueId))) return NOTHING;
 
-  const rows = await prisma.sportEventParticipant.findMany({
-    where: { sportEventId },
-    select: { id: true, participantId: true, status: true, teamSportEventParticipantId: true },
-  });
+  const rows = await ports.sportEventParticipants.findRowLinks(sportEventId);
   const teamRowIdByParticipantId = new Map(rows
     .filter((row) => row.teamSportEventParticipantId === null && row.status !== SportEventParticipantStatus.WITHDRAWN)
     .map((row) => [row.participantId, row.id]));
   const playerRows = rows.filter((row) => row.teamSportEventParticipantId !== null);
-  const roster = teamRowIdByParticipantId.size === 0 ? [] : await prisma.sportLeagueSeasonParticipantTeam.findMany({
-    // The field teams' players, through each team's row in the Season (#2337).
-    where: { sportLeagueId, sportLeagueSeasonId, seasonTeam: { participantId: { in: [...teamRowIdByParticipantId.keys()] } } },
-    select: { participantId: true, seasonTeam: { select: { participantId: true } } },
-  });
-  const teamRowIdByPlayerId = new Map(roster.map((row) => [row.participantId, teamRowIdByParticipantId.get(row.seasonTeam.participantId) as string]));
+  const roster = await ports.sportLeagueRosters.findPlayersOfTeams({ sportLeagueId, sportLeagueSeasonId, teamIds: [...teamRowIdByParticipantId.keys()] });
+  const teamRowIdByPlayerId = new Map(roster.map((row) => [row.playerParticipantId, teamRowIdByParticipantId.get(row.teamId) as string]));
   const playerRowByPlayerId = new Map(playerRows.map((row) => [row.participantId, row]));
 
   const toCreate = [...teamRowIdByPlayerId].filter(([playerId]) => !playerRowByPlayerId.has(playerId));
@@ -88,21 +80,12 @@ export async function writePlayerFieldRows(
   const moved = [...movedIdsByTeamRowId.values()].reduce((sum, ids) => sum + ids.length, 0);
   if (toCreate.length === 0 && moved === 0 && toWithdraw.length === 0) return NOTHING;
   const followUps = await domainEvents.collect({ type: DomainEventType.PLAYER_FIELD_ROWS_WRITTEN, sportLeagueId, sportEventId });
-  await forgettingFieldRows(() => prisma.$transaction([
-    ...(toCreate.length === 0 ? [] : [prisma.sportEventParticipant.createMany({
-      data: toCreate.map(([participantId, teamSportEventParticipantId]) => ({ sportEventId, participantId, teamSportEventParticipantId })),
-    })]),
-    // poolmaster-allow-query-in-loop: one statement per team row gaining players, in one transaction (waits on #2835)
-    ...[...movedIdsByTeamRowId].map(([teamSportEventParticipantId, ids]) => prisma.sportEventParticipant.updateMany({
-      where: { id: { in: ids } },
-      data: { teamSportEventParticipantId, status: SportEventParticipantStatus.ACTIVE },
-    })),
-    ...(toWithdraw.length === 0 ? [] : [prisma.sportEventParticipant.updateMany({
-      where: { id: { in: toWithdraw } },
-      data: { status: SportEventParticipantStatus.WITHDRAWN },
-    })]),
-    ...(followUps.jobs.length === 0 ? [] : [backgroundJobsInsert(prisma, followUps.jobs)]),
-  ]));
+  await ports.sportEventParticipants.writePlayerRows({
+    sportEventId,
+    created: toCreate.map(([participantId, teamSportEventParticipantId]) => ({ participantId, teamSportEventParticipantId })),
+    moved: [...movedIdsByTeamRowId].map(([teamSportEventParticipantId, ids]) => ({ teamSportEventParticipantId, ids })),
+    withdrawn: toWithdraw,
+  }, followUps.jobs);
   followUps.queued();
   return { created: toCreate.length, moved, withdrawn: toWithdraw.length };
 }

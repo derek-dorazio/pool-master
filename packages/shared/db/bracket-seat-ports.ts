@@ -2,7 +2,7 @@
  * The port for a postseason event's bracket seats (#2182): what the bracket is built from, and
  * what setting a seat's team writes. Seats belong to the event's Season slots.
  */
-import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
+import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, ProviderCode, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
@@ -137,6 +137,20 @@ export interface SeasonTeamRow {
   divisionId: string | null;
 }
 
+/** A provider's code for a conference or division, on the league provider mapping that names it. */
+export interface ConferenceCode {
+  providerCode: string;
+  sportLeagueProviderMappingId: string;
+}
+
+/** A conference with its codes and its divisions' codes at one provider (`BracketSeatRepository.findConferenceCodesAt`). */
+export interface ConferenceCodes {
+  id: string;
+  name: string;
+  providerCodes: readonly ConferenceCode[];
+  divisions: ReadonlyArray<{ id: string; providerCodes: readonly ConferenceCode[] }>;
+}
+
 /** A Season team as a root admin reads it back after setting the Season's teams. */
 export interface SeasonTeamView extends SeasonTeamRow {
   name: string;
@@ -202,6 +216,20 @@ export interface BracketSeatRepository {
    * conference or division moved. Teams left out keep their rows. Answers every team of the Season.
    */
   setSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<SeasonTeamView[]>;
+  /**
+   * The league's conferences, each with its name, its codes at the provider and its divisions'
+   * codes there (#2052), in one read: what a sync places a team by. Every conference is listed,
+   * one the provider codes no value for with no codes.
+   */
+  findConferenceCodesAt(sportLeagueId: string, providerCode: ProviderCode): Promise<ConferenceCodes[]>;
+  /**
+   * Gives each of these teams its Season row unless it has one (#2336): a team's row, once
+   * written, stands, here as against a concurrent writer. Answers how many rows this write added.
+   * A fixed number of statements however many teams.
+   */
+  addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<number>;
+  /** Whether the Season has any team row yet (#2907). */
+  hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean>;
   /**
    * Writes these seed groups' names this Season, all or none (10h.2f): a name set or replaced, a
    * null name's row removed. Groups left out keep theirs. One statement per group named.

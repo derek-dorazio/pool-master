@@ -62,8 +62,6 @@ import {
   type SurvivorContestRules,
   type SurvivorWeekOutcome,
   hasSportEventStarted,
-  matchHomeAwayOf,
-  type HomeAway,
   type ContestTiebreaker,
   tiebreakerGuessIssue,
   GamePickBasis,
@@ -78,6 +76,7 @@ import {
   laterBracketFirstRound,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
+import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionChange,
@@ -161,13 +160,7 @@ export interface SaveGamePicksInput extends GamePicksInput {
   tiebreakerValue?: number | null;
 }
 
-export interface GamePickTeam {
-  sportEventParticipantId: string;
-  participantId: string;
-  name: string;
-  /** The team's seed in the event, where the event seeds its field (#1753). */
-  seedNumber: number | null;
-}
+export type { GamePickTeam } from './week-games';
 
 /** A bracket seat a play-in feeds (10h.2f.2), as a pick screen draws it: its seed and the teams that may come through it. */
 export interface GamePickFedSeat {
@@ -183,12 +176,7 @@ interface TeamLookup {
 }
 
 /** One side of a game as a pick screen draws it (#2016). */
-export interface GamePickSide {
-  sideNumber: number;
-  /** Where the side plays the game's Game 1; NONE at a neutral site, or until the feed says. */
-  homeAway: HomeAway;
-  /** The team really on the side; null until it is decided. */
-  team: GamePickTeam | null;
+export interface GamePickSide extends WeekGameSide {
   /** The team the entry's own picks put on the side: in a bracket, its picks of the games before; else the real team. A fed seat's once its play-in is final. */
   predictedTeam: GamePickTeam | null;
   /** In a bracket, the play-in-fed seat the entry's picks put on the side (10h.2f.2), which a pick of the side names; else null. */
@@ -203,6 +191,8 @@ export interface GamePickGame {
   match: SportEventRoundMatch;
   /** The game's scheduled time, else its event's start. */
   kickoff: Date;
+  /** Whether `kickoff` is the game's own scheduled time (#3140). */
+  kickoffScheduled: boolean;
   /** The game's sides, side 1 first. */
   sides: GamePickSide[];
   locked: boolean;
@@ -536,14 +526,13 @@ function gameRow(
   const shownSides = sides ?? realSides(match);
   return {
     match,
-    kickoff: match.scheduledDate ?? setup.sportEvent.startDate,
-    sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => {
+    ...weekGameKickoff(match, setup.sportEvent.startDate),
+    sides: weekGameSidesOf(match, teams.byField).map((side) => {
       const predicted = predictedOn(shownSides, side.sideNumber);
       const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
+      const matchSide = match.sides.find((each) => each.sideNumber === side.sideNumber);
       return {
-        sideNumber: side.sideNumber,
-        homeAway: matchHomeAwayOf(match, side.sideNumber),
-        team: teams.byField(side.sportEventParticipantId),
+        ...side,
         // A fed seat's team is the one that came through it, once its play-in is final (10h.2f.2).
         predictedTeam: teams.byField(predicted === null ? null : pickedTeamOf(predicted, setup.games, setup.fedSeats)),
         predictedFedSeat: fedSeat === undefined ? null : {
@@ -551,8 +540,8 @@ function gameRow(
           seedNumber: fedSeat.seed,
           candidates: fedSeat.candidateParticipantIds.flatMap((participantId) => teams.byParticipant(participantId) ?? []),
         },
-        spread: side.spread,
-        pollRank: setup.slate === null ? null : pollRankOf(setup.slate.polls, match, side.sportEventParticipantId),
+        spread: matchSide?.spread ?? null,
+        pollRank: setup.slate === null ? null : pollRankOf(setup.slate.polls, match, matchSide?.sportEventParticipantId ?? null),
       };
     }),
     locked: !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now),
@@ -1398,18 +1387,13 @@ export class PredictionService {
   /** Each field row as a game names its team, by row id: null for a side still to be decided. */
   private async teamLookup(field: readonly SportEventParticipant[]): Promise<TeamLookup> {
     const participants = await this.deps.participants.findByIds(field.map((row) => row.participantId));
-    const nameByParticipantId = new Map(participants.map((participant) => [participant.id, participant.name]));
-    const teamOf = (row: SportEventParticipant): GamePickTeam => ({
-      sportEventParticipantId: row.id,
-      participantId: row.participantId,
-      name: nameByParticipantId.get(row.participantId) ?? '',
-      seedNumber: row.seedNumber ?? null,
-    });
+    const participantById = new Map(participants.map((participant) => [participant.id, participant]));
+    const teamOf = (row: SportEventParticipant): GamePickTeam => gamePickTeamOf(row, participantById.get(row.participantId));
     const teamByFieldId = new Map(field.map((row) => [row.id, teamOf(row)]));
     // A play-in team is in the event's field once seated (10h.2d), one row per participant.
     const teamByParticipantId = new Map(field.map((row) => [row.participantId, teamOf(row)]));
     return {
-      byField: (fieldId) => (fieldId === null ? null : teamByFieldId.get(fieldId) ?? null),
+      byField: teamByFieldRow(teamByFieldId),
       byParticipant: (participantId) => teamByParticipantId.get(participantId) ?? null,
     };
   }
