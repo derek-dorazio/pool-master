@@ -18,6 +18,7 @@ const RANGES: ProviderSettingRangesDto = {
   pollMinutes: { min: 1, max: 240 },
   leagueMinutes: { min: 1, max: 1440 },
   statCorrectionHours: { min: 1, max: 720 },
+  loadGapMinutes: { min: 1, max: 43200 },
 };
 
 function renderDialog(provider: ProviderSummaryDto, overrides: { isChecking?: boolean; onCheckNow?: () => void; onClose?: () => void } = {}) {

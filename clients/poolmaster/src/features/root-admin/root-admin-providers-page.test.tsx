@@ -73,6 +73,7 @@ const settingRanges = {
   pollMinutes: { min: 1, max: 240 },
   leagueMinutes: { min: 5, max: 600 },
   statCorrectionHours: { min: 1, max: 720 },
+  loadGapMinutes: { min: 1, max: 43200 },
 };
 
 function seed({ providers = [provider(), provider({ providerId: 'mock', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {

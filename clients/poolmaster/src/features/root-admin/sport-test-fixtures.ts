@@ -218,6 +218,7 @@ export function providerLeagueFixture(overrides: Partial<ProviderLeagueDto> = {}
     quietAfterMinutes: 360,
     typicalGameMinutes: 360,
     statCorrectionHours: 120,
+    loadExpectations: [],
     isEnabled: true,
     ...overrides,
   };
@@ -239,6 +240,7 @@ export function providerSettingsFixture(overrides: Partial<ProviderSettingsDto> 
     webhooksEnabled: true,
     webhookSecretSet: true,
     hasPlayerStats: false,
+    namesOurKeys: false,
     isEnabled: true,
     leagues: [
       providerLeagueFixture(),

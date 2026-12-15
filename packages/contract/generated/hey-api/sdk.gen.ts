@@ -2799,7 +2799,7 @@ export const updateProviderSettings = <ThrowOnError extends boolean = true>(opti
 /**
  * Change one of a provider's leagues
  *
- * The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. loadExpectations, when given, replaces the league's expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind's newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const updateProviderLeague = <ThrowOnError extends boolean = true>(options: Options<UpdateProviderLeagueData, ThrowOnError>): RequestResult<UpdateProviderLeagueResponses, UpdateProviderLeagueErrors, ThrowOnError> => (options.client ?? client).patch<UpdateProviderLeagueResponses, UpdateProviderLeagueErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

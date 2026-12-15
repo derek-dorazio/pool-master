@@ -97634,6 +97634,38 @@
             "maximum": 720,
             "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
           },
+          "loadExpectations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "syncKind": {
+                  "type": "string",
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES"
+                  ],
+                  "description": "The sync kind whose loads are expected."
+                },
+                "expectedGapMinutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 43200,
+                  "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                }
+              },
+              "required": [
+                "syncKind",
+                "expectedGapMinutes"
+              ],
+              "additionalProperties": false,
+              "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+            },
+            "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+          },
           "isEnabled": {
             "type": "boolean",
             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -97648,6 +97680,7 @@
           "quietAfterMinutes",
           "typicalGameMinutes",
           "statCorrectionHours",
+          "loadExpectations",
           "isEnabled"
         ],
         "additionalProperties": false,
@@ -97804,6 +97837,38 @@
                   "maximum": 720,
                   "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                 },
+                "loadExpectations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "syncKind": {
+                        "type": "string",
+                        "enum": [
+                          "EVENTS",
+                          "FIELD",
+                          "SCORES",
+                          "ROSTER",
+                          "BOX_SCORES"
+                        ],
+                        "description": "The sync kind whose loads are expected."
+                      },
+                      "expectedGapMinutes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 43200,
+                        "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                      }
+                    },
+                    "required": [
+                      "syncKind",
+                      "expectedGapMinutes"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                  },
+                  "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                },
                 "isEnabled": {
                   "type": "boolean",
                   "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -97818,6 +97883,7 @@
                 "quietAfterMinutes",
                 "typicalGameMinutes",
                 "statCorrectionHours",
+                "loadExpectations",
                 "isEnabled"
               ],
               "additionalProperties": false,
@@ -98067,6 +98133,38 @@
                       "maximum": 720,
                       "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                     },
+                    "loadExpectations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "syncKind": {
+                            "type": "string",
+                            "enum": [
+                              "EVENTS",
+                              "FIELD",
+                              "SCORES",
+                              "ROSTER",
+                              "BOX_SCORES"
+                            ],
+                            "description": "The sync kind whose loads are expected."
+                          },
+                          "expectedGapMinutes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 43200,
+                            "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                          }
+                        },
+                        "required": [
+                          "syncKind",
+                          "expectedGapMinutes"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                      },
+                      "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -98081,6 +98179,7 @@
                     "quietAfterMinutes",
                     "typicalGameMinutes",
                     "statCorrectionHours",
+                    "loadExpectations",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -98319,6 +98418,38 @@
                       "maximum": 720,
                       "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                     },
+                    "loadExpectations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "syncKind": {
+                            "type": "string",
+                            "enum": [
+                              "EVENTS",
+                              "FIELD",
+                              "SCORES",
+                              "ROSTER",
+                              "BOX_SCORES"
+                            ],
+                            "description": "The sync kind whose loads are expected."
+                          },
+                          "expectedGapMinutes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 43200,
+                            "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                          }
+                        },
+                        "required": [
+                          "syncKind",
+                          "expectedGapMinutes"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                      },
+                      "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -98333,6 +98464,7 @@
                     "quietAfterMinutes",
                     "typicalGameMinutes",
                     "statCorrectionHours",
+                    "loadExpectations",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -98381,6 +98513,39 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 720
+          },
+          "loadExpectations": {
+            "description": "The league's expected gaps between loads, replacing the ones it has as one set; an empty list removes them all. 422 PROVIDER_TAKES_NO_DOCUMENTS for a league of a provider the API calls over the network.",
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "syncKind": {
+                  "type": "string",
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES"
+                  ],
+                  "description": "The sync kind whose loads are expected."
+                },
+                "expectedGapMinutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 43200,
+                  "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                }
+              },
+              "required": [
+                "syncKind",
+                "expectedGapMinutes"
+              ],
+              "additionalProperties": false,
+              "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+            }
           },
           "isEnabled": {
             "type": "boolean"
@@ -98518,6 +98683,38 @@
                 "maximum": 720,
                 "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
               },
+              "loadExpectations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "syncKind": {
+                      "type": "string",
+                      "enum": [
+                        "EVENTS",
+                        "FIELD",
+                        "SCORES",
+                        "ROSTER",
+                        "BOX_SCORES"
+                      ],
+                      "description": "The sync kind whose loads are expected."
+                    },
+                    "expectedGapMinutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 43200,
+                      "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                    }
+                  },
+                  "required": [
+                    "syncKind",
+                    "expectedGapMinutes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                },
+                "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+              },
               "isEnabled": {
                 "type": "boolean",
                 "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -98532,6 +98729,7 @@
               "quietAfterMinutes",
               "typicalGameMinutes",
               "statCorrectionHours",
+              "loadExpectations",
               "isEnabled"
             ],
             "additionalProperties": false,
@@ -98653,13 +98851,37 @@
             ],
             "additionalProperties": false,
             "description": "A provider league's statCorrectionHours."
+          },
+          "loadGapMinutes": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The smallest value the API takes."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The largest value the API takes."
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes)."
           }
         },
         "required": [
           "requestsPerMinute",
           "pollMinutes",
           "leagueMinutes",
-          "statCorrectionHours"
+          "statCorrectionHours",
+          "loadGapMinutes"
         ],
         "additionalProperties": false,
         "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."
@@ -98894,6 +99116,38 @@
                             "maximum": 720,
                             "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
                           },
+                          "loadExpectations": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "syncKind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "EVENTS",
+                                    "FIELD",
+                                    "SCORES",
+                                    "ROSTER",
+                                    "BOX_SCORES"
+                                  ],
+                                  "description": "The sync kind whose loads are expected."
+                                },
+                                "expectedGapMinutes": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 43200,
+                                  "description": "The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it."
+                                }
+                              },
+                              "required": [
+                                "syncKind",
+                                "expectedGapMinutes"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The expected gap between a provider league's loads of one sync kind (#3282)."
+                            },
+                            "description": "The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue."
+                          },
                           "isEnabled": {
                             "type": "boolean",
                             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -98908,6 +99162,7 @@
                           "quietAfterMinutes",
                           "typicalGameMinutes",
                           "statCorrectionHours",
+                          "loadExpectations",
                           "isEnabled"
                         ],
                         "additionalProperties": false,
@@ -99043,13 +99298,37 @@
                 ],
                 "additionalProperties": false,
                 "description": "A provider league's statCorrectionHours."
+              },
+              "loadGapMinutes": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The smallest value the API takes."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The largest value the API takes."
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes)."
               }
             },
             "required": [
               "requestsPerMinute",
               "pollMinutes",
               "leagueMinutes",
-              "statCorrectionHours"
+              "statCorrectionHours",
+              "loadGapMinutes"
             ],
             "additionalProperties": false,
             "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."
@@ -128591,7 +128870,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. loadExpectations, when given, replaces the league's expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind's newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -128673,6 +128952,16 @@
             }
           },
           "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

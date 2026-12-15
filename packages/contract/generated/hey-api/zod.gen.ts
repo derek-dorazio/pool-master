@@ -28181,6 +28181,16 @@ export const zProviderLeagueDto = z.object({
     quietAfterMinutes: z.int().gte(1).lte(1440),
     typicalGameMinutes: z.int().gte(1).lte(1440),
     statCorrectionHours: z.int().gte(1).lte(720),
+    loadExpectations: z.array(z.object({
+        syncKind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        expectedGapMinutes: z.int().gte(1).lte(43200)
+    })),
     isEnabled: z.boolean()
 });
 
@@ -28233,6 +28243,16 @@ export const zProviderSettingsDto = z.object({
         quietAfterMinutes: z.int().gte(1).lte(1440),
         typicalGameMinutes: z.int().gte(1).lte(1440),
         statCorrectionHours: z.int().gte(1).lte(720),
+        loadExpectations: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            expectedGapMinutes: z.int().gte(1).lte(43200)
+        })),
         isEnabled: z.boolean()
     }))
 });
@@ -28301,6 +28321,16 @@ export const zProviderSummaryDto = z.object({
             quietAfterMinutes: z.int().gte(1).lte(1440),
             typicalGameMinutes: z.int().gte(1).lte(1440),
             statCorrectionHours: z.int().gte(1).lte(720),
+            loadExpectations: z.array(z.object({
+                syncKind: z.enum([
+                    'EVENTS',
+                    'FIELD',
+                    'SCORES',
+                    'ROSTER',
+                    'BOX_SCORES'
+                ]),
+                expectedGapMinutes: z.int().gte(1).lte(43200)
+            })),
             isEnabled: z.boolean()
         }))
     }).nullable()
@@ -28371,6 +28401,16 @@ export const zProviderSettingsResponse = z.object({
             quietAfterMinutes: z.int().gte(1).lte(1440),
             typicalGameMinutes: z.int().gte(1).lte(1440),
             statCorrectionHours: z.int().gte(1).lte(720),
+            loadExpectations: z.array(z.object({
+                syncKind: z.enum([
+                    'EVENTS',
+                    'FIELD',
+                    'SCORES',
+                    'ROSTER',
+                    'BOX_SCORES'
+                ]),
+                expectedGapMinutes: z.int().gte(1).lte(43200)
+            })),
             isEnabled: z.boolean()
         }))
     })
@@ -28383,6 +28423,16 @@ export const zUpdateProviderLeagueRequest = z.object({
     quietAfterMinutes: z.int().gte(1).lte(1440).optional(),
     typicalGameMinutes: z.int().gte(1).lte(1440).optional(),
     statCorrectionHours: z.int().gte(1).lte(720).optional(),
+    loadExpectations: z.array(z.object({
+        syncKind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        expectedGapMinutes: z.int().gte(1).lte(43200)
+    })).max(5).optional(),
     isEnabled: z.boolean().optional()
 });
 
@@ -28440,6 +28490,16 @@ export const zProviderLeagueResponse = z.object({
         quietAfterMinutes: z.int().gte(1).lte(1440),
         typicalGameMinutes: z.int().gte(1).lte(1440),
         statCorrectionHours: z.int().gte(1).lte(720),
+        loadExpectations: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            expectedGapMinutes: z.int().gte(1).lte(43200)
+        })),
         isEnabled: z.boolean()
     })
 });
@@ -28468,6 +28528,10 @@ export const zProviderSettingRangesDto = z.object({
         max: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     statCorrectionHours: z.object({
+        min: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    loadGapMinutes: z.object({
         min: z.int().gte(-9007199254740991).lte(9007199254740991),
         max: z.int().gte(-9007199254740991).lte(9007199254740991)
     })
@@ -28538,6 +28602,16 @@ export const zProviderListResponse = z.object({
                 quietAfterMinutes: z.int().gte(1).lte(1440),
                 typicalGameMinutes: z.int().gte(1).lte(1440),
                 statCorrectionHours: z.int().gte(1).lte(720),
+                loadExpectations: z.array(z.object({
+                    syncKind: z.enum([
+                        'EVENTS',
+                        'FIELD',
+                        'SCORES',
+                        'ROSTER',
+                        'BOX_SCORES'
+                    ]),
+                    expectedGapMinutes: z.int().gte(1).lte(43200)
+                })),
                 isEnabled: z.boolean()
             }))
         }).nullable()
@@ -28556,6 +28630,10 @@ export const zProviderListResponse = z.object({
             max: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
         statCorrectionHours: z.object({
+            min: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max: z.int().gte(-9007199254740991).lte(9007199254740991)
+        }),
+        loadGapMinutes: z.object({
             min: z.int().gte(-9007199254740991).lte(9007199254740991),
             max: z.int().gte(-9007199254740991).lte(9007199254740991)
         })

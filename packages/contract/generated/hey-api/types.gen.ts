@@ -42138,6 +42138,19 @@ export type ProviderLeagueDto = {
      */
     statCorrectionHours: number;
     /**
+     * The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.
+     */
+    loadExpectations: Array<{
+        /**
+         * The sync kind whose loads are expected.
+         */
+        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        /**
+         * The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.
+         */
+        expectedGapMinutes: number;
+    }>;
+    /**
      * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
      */
     isEnabled: boolean;
@@ -42240,6 +42253,19 @@ export type ProviderSettingsDto = {
          * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
          */
         statCorrectionHours: number;
+        /**
+         * The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.
+         */
+        loadExpectations: Array<{
+            /**
+             * The sync kind whose loads are expected.
+             */
+            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+            /**
+             * The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.
+             */
+            expectedGapMinutes: number;
+        }>;
         /**
          * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
          */
@@ -42389,6 +42415,19 @@ export type ProviderSummaryDto = {
              */
             statCorrectionHours: number;
             /**
+             * The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.
+             */
+            loadExpectations: Array<{
+                /**
+                 * The sync kind whose loads are expected.
+                 */
+                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+                /**
+                 * The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.
+                 */
+                expectedGapMinutes: number;
+            }>;
+            /**
              * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
              */
             isEnabled: boolean;
@@ -42522,6 +42561,19 @@ export type ProviderSettingsResponse = {
              */
             statCorrectionHours: number;
             /**
+             * The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.
+             */
+            loadExpectations: Array<{
+                /**
+                 * The sync kind whose loads are expected.
+                 */
+                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+                /**
+                 * The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.
+                 */
+                expectedGapMinutes: number;
+            }>;
+            /**
              * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
              */
             isEnabled: boolean;
@@ -42536,6 +42588,19 @@ export type UpdateProviderLeagueRequest = {
     quietAfterMinutes?: number;
     typicalGameMinutes?: number;
     statCorrectionHours?: number;
+    /**
+     * The league's expected gaps between loads, replacing the ones it has as one set; an empty list removes them all. 422 PROVIDER_TAKES_NO_DOCUMENTS for a league of a provider the API calls over the network.
+     */
+    loadExpectations?: Array<{
+        /**
+         * The sync kind whose loads are expected.
+         */
+        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        /**
+         * The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.
+         */
+        expectedGapMinutes: number;
+    }>;
     isEnabled?: boolean;
 };
 
@@ -42601,6 +42666,19 @@ export type ProviderLeagueResponse = {
          */
         statCorrectionHours: number;
         /**
+         * The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.
+         */
+        loadExpectations: Array<{
+            /**
+             * The sync kind whose loads are expected.
+             */
+            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+            /**
+             * The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.
+             */
+            expectedGapMinutes: number;
+        }>;
+        /**
          * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
          */
         isEnabled: boolean;
@@ -42664,6 +42742,19 @@ export type ProviderSettingRangesDto = {
      * A provider league's statCorrectionHours.
      */
     statCorrectionHours: {
+        /**
+         * The smallest value the API takes.
+         */
+        min: number;
+        /**
+         * The largest value the API takes.
+         */
+        max: number;
+    };
+    /**
+     * A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes).
+     */
+    loadGapMinutes: {
         /**
          * The smallest value the API takes.
          */
@@ -42818,6 +42909,19 @@ export type ProviderListResponse = {
                  */
                 statCorrectionHours: number;
                 /**
+                 * The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue.
+                 */
+                loadExpectations: Array<{
+                    /**
+                     * The sync kind whose loads are expected.
+                     */
+                    syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+                    /**
+                     * The longest the league may go between two loads of the kind while an event of a league syncing from it is in play, in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.
+                     */
+                    expectedGapMinutes: number;
+                }>;
+                /**
                  * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
                  */
                 isEnabled: boolean;
@@ -42871,6 +42975,19 @@ export type ProviderListResponse = {
          * A provider league's statCorrectionHours.
          */
         statCorrectionHours: {
+            /**
+             * The smallest value the API takes.
+             */
+            min: number;
+            /**
+             * The largest value the API takes.
+             */
+            max: number;
+        };
+        /**
+         * A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes).
+         */
+        loadGapMinutes: {
             /**
              * The smallest value the API takes.
              */
@@ -56692,6 +56809,10 @@ export type UpdateProviderLeagueErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
