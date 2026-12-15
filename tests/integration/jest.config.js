@@ -21,6 +21,8 @@ module.exports = {
     '^@poolmaster/contract/display-strings$': '<rootDir>/packages/contract/display-strings/index.ts',
     '^@poolmaster/contract$': '<rootDir>/packages/contract/index.ts',
     '^@poolmaster/shared/(.*)$': '<rootDir>/packages/shared/$1',
+    // The generated SDK imports its siblings as `./x.js` (ESM); `API_ROUTES` comes through it.
+    '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   globalSetup: '<rootDir>/tests/integration/global-setup.cjs',
   // Records which core-api query calls each file runs, for the repository query gate
