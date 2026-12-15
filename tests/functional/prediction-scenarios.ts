@@ -15,7 +15,7 @@ import {
   openContest,
   saveGamePicks,
   submitGamePicks,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, Sport } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,

@@ -34,7 +34,7 @@ the code as guesses:
 The key is a Postgres enum value as well as a domain constant (`rules/model-change-rules.md`
 applies; it is an additive enum change):
 
-1. Add it to `EmailTemplateKey` in `packages/shared/domain/enums.ts` and to
+1. Add it to `EmailTemplateKey` in `packages/contract/enums.ts` and to
    `PrismaEmailTemplateKey` in `schema.prisma`, with a migration of one
    `ALTER TYPE "PrismaEmailTemplateKey" ADD VALUE '…';`, named after main's latest migration.
 2. A new plan feature, if Step 1 chose one, goes in `PlanFeature` in the Emails group, with its

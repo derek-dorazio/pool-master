@@ -122,7 +122,7 @@ against the ticket: omissions and leftovers*. Work from the checklist you copied
 
 ```bash
 for name in <each name in the ticket's Retires section>; do
-  echo "== $name"; git grep -nw "$name" -- packages clients/poolmaster tests scripts docs rules .claude     ':!**/migrations/**' ':!packages/shared/generated/**'
+  echo "== $name"; git grep -nw "$name" -- packages clients/poolmaster tests scripts docs rules .claude     ':!**/migrations/**' ':!packages/contract/generated/**'
 done
 ```
 

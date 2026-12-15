@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
 import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJob, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../core/provider-interface';

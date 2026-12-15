@@ -431,8 +431,8 @@ function optionArms(node) {
   return [node];
 }
 
-/** Where the generated SDK is imported from: the shared package's hey-api client, or the web app's `@/lib/api`. */
-const SDK_MODULE = /^(@\/lib\/api|@poolmaster\/shared\/generated\/hey-api(\/index|\/sdk\.gen)?)$/;
+/** Where the generated SDK is imported from: the contract package's SDK entry, or the web app's `@/lib/api`. */
+const SDK_MODULE = /^(@\/lib\/api|@poolmaster\/contract\/sdk)$/;
 
 /** Each local name a file imports an SDK function under, by its operationId. */
 function sdkImports(source, operationIds) {
@@ -543,7 +543,7 @@ function productionClientFiles() {
 function main(argv) {
   const program = createCallerProgram();
   const entries = readRepositoryInputs({ program });
-  const document = JSON.parse(readFileSync(join(repoRoot, 'packages/shared/generated/openapi.json'), 'utf8'));
+  const document = JSON.parse(readFileSync(join(repoRoot, 'packages/contract/generated/openapi.json'), 'utf8'));
   const routes = readRouteQueryParameters(document);
   const clients = readClientQueryKeys(productionClientFiles(), routes);
   if (argv.includes('--list')) {

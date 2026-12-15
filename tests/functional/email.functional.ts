@@ -16,7 +16,7 @@ import {
   unsubscribeFromEmail,
   updateContestEntry,
   updateUserEmailPreference,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { ContestFormat, ParticipantType, ContestType } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,

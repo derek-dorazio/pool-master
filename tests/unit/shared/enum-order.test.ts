@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { join } from 'node:path';
-import * as enums from '@poolmaster/shared/domain/enums';
+// The enums module itself, not the contract's entry: the entry also holds what is not an enum.
+import * as enums from '../../../packages/contract/enums';
 import {
   alphabeticalOrder,
   compareByEnumOrder,
   explicitOrder,
   explicitOrderValues,
-} from '@poolmaster/shared/domain/enum-order';
+} from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import {
   ContestStatus,

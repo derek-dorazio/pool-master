@@ -33,7 +33,7 @@ import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 import type { SportEventParticipantService } from './sport-event-participant-service';

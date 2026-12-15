@@ -46,7 +46,7 @@ import type {
   TimeFormat,
   ColorScheme,
   PredictionVoidReason,
-} from './enums';
+} from '@poolmaster/contract';
 
 // --- Base ---
 

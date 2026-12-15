@@ -1,4 +1,4 @@
-import { ContestEntryStatus } from './enums';
+import { ContestEntryStatus } from '@poolmaster/contract';
 import { statusMoveTo, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 
 /**

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getEvent, listEvents } from '@poolmaster/shared/generated/hey-api';
+import { getEvent, listEvents } from '@poolmaster/contract/sdk';
 import { SportEventListResponseSchema, SportEventResponseSchema } from '@poolmaster/shared/dto';
 import { dateSyncedSlot, deleteTestSportLeagues } from '../support/test-slots';
 import { sportLeagueRowDefaults } from '../support/league-profiles';

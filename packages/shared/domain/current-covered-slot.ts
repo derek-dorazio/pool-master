@@ -1,4 +1,4 @@
-import { SeasonSlotStatus } from './enums';
+import { SeasonSlotStatus } from '@poolmaster/contract';
 import { isLocked } from './lock-time';
 
 /** What the current-slot rule reads of a covered slot: its status and its lock (#3078). */

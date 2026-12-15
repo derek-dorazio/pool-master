@@ -67,7 +67,7 @@ function hasJsonResponse(responses: Record<string, { content?: Record<string, un
 }
 
 function main() {
-  const specPath = resolve(__dirname, '../packages/shared/generated/openapi.json');
+  const specPath = resolve(__dirname, '../packages/contract/generated/openapi.json');
   const raw = readFileSync(specPath, 'utf-8');
   const spec = JSON.parse(raw) as OpenAPISpec;
 

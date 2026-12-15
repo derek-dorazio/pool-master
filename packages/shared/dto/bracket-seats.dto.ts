@@ -4,7 +4,7 @@
  * from a provider that sends seeds. Nothing seeds a seat on its own; seeds are never worked out.
  */
 import { z } from 'zod';
-import { PlayInOutcome, ProviderPlayoffSeeds } from '../domain/enums';
+import { PlayInOutcome, ProviderPlayoffSeeds } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 
 const SeasonSlotSeatTeamDtoSchema = z.object({

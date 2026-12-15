@@ -1,4 +1,4 @@
-import { ContestType } from './enums';
+import { ContestType } from '@poolmaster/contract';
 
 /**
  * Whether a contest of each contest type has its members choose their own picks (#2698): a random

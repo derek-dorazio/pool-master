@@ -2,7 +2,7 @@
  * The declared moves of a provider sync run's status and of a sync finding's status (#3160). Each
  * is written only in its repository adapter in core-api.
  */
-import { ProviderSyncFindingStatus, ProviderSyncRunStatus } from './enums';
+import { ProviderSyncFindingStatus, ProviderSyncRunStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**

@@ -6,7 +6,7 @@
  * depend on nothing in the module, so they are the right half to lift out: everything can
  * import them and they import nothing back.
  */
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 export class SquadOperationError extends Error {
   code: ApiErrorCode;

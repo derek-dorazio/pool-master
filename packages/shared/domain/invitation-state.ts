@@ -4,8 +4,7 @@
  * `expiresAt` has expired, and that is worked out here at read time, never stored. The list, the
  * preview and accepting all read it from here, and the web app shows what the API answers.
  */
-import { assertNever } from './assert-never';
-import { InvitationState, type InvitationStatus, type SquadOwnerInvitationStatus } from './enums';
+import { assertNever, InvitationState, type InvitationStatus, type SquadOwnerInvitationStatus } from '@poolmaster/contract';
 
 /** The stored statuses of both kinds of invitation. */
 type StoredInvitationStatus = InvitationStatus | SquadOwnerInvitationStatus;

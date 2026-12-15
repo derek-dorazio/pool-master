@@ -4,7 +4,7 @@ import type {
   ContestConfigTemplateListResponse,
   ContestOfferingListResponse,
   ContestResponse,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import { expectOk, type AuthHeaders } from './admin-api';
 import { bracketLoadMatch } from './match-sides';
 import { squaresGameIdsThroughApi } from './squares-games';

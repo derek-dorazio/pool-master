@@ -8,7 +8,7 @@
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a test is required, and
  * `npm run rules:check:query-scaling` fails a list route that has none.
  */
-import type { paths } from '@poolmaster/shared/generated/api-types';
+import type { paths } from '@poolmaster/contract/sdk';
 import { deliverQueuedIntegrationEmail } from './helpers';
 import { recordStatements, statementShape, type RecordedStatement } from './statement-log';
 

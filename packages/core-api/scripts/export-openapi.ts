@@ -3,7 +3,7 @@
  *
  * Sets DATABASE_URL to a dummy value so Prisma doesn't try to connect,
  * boots the app (without listening), calls app.swagger() to get the
- * generated spec, and writes it to packages/shared/generated/openapi.json.
+ * generated spec, and writes it to packages/contract/generated/openapi.json.
  *
  * Usage: npx tsx packages/core-api/scripts/export-openapi.ts
  */
@@ -115,7 +115,7 @@ async function main() {
 
   const outPath = process.env.OPENAPI_OUTPUT_PATH
     ? resolve(process.cwd(), process.env.OPENAPI_OUTPUT_PATH)
-    : resolve(__dirname, '../../../packages/shared/generated/openapi.json');
+    : resolve(__dirname, '../../../packages/contract/generated/openapi.json');
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(spec, null, 2) + '\n');
 

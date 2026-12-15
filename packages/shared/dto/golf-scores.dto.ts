@@ -5,7 +5,7 @@
  * scored is read back through SportEventParticipantDto's rounds and standing.
  */
 import { z } from 'zod';
-import { GolfRoundScoreChange } from '../domain/enums';
+import { GolfRoundScoreChange } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 import { GolfRoundUpdateSchema } from './live-score.dto';
 import { UploadRowResolutionDtoSchema } from './sport-catalog.dto';

@@ -7,7 +7,7 @@
  * (from a timed start). `LockTimeService` is the one writer; every reader asks `isLocked`.
  */
 import { calendarDayIn, wallClockInstant } from './calendar-weeks';
-import { LockSource, LockSourceOrder, SeasonSlotStatus, StartPrecision } from './enums';
+import { LockSource, LockSourceOrder, SeasonSlotStatus, StartPrecision } from '@poolmaster/contract';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;

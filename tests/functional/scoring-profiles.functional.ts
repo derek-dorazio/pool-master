@@ -1,4 +1,4 @@
-import { getSportLeague, listPlatformScoringProfiles, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
+import { getSportLeague, listPlatformScoringProfiles, updateSportLeague } from '@poolmaster/contract/sdk';
 import { Sport, SportStat } from '@poolmaster/shared/domain';
 import { PlatformScoringProfileListResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';

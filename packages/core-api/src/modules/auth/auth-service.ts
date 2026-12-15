@@ -25,7 +25,7 @@ import { readJwtSecret } from '../../core/config';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 // ---------------------------------------------------------------------------
 // Types

@@ -6,7 +6,7 @@ import { registerSchema } from './schema-registry';
 import {
   ParticipantStatus,
   ParticipantType,
-} from '../domain/enums';
+} from '@poolmaster/contract';
 import { DateTimeSchema, StringRecordSchema } from './common.dto';
 
 /** An admin-managed roster state: RETIRED and SUSPENDED are set by hand on the player page. */

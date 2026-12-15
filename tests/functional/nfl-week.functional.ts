@@ -15,7 +15,7 @@ import {
   loadEventBracket,
   recordEventMatchResult,
   releaseEvent,
-} from '@poolmaster/shared/generated/hey-api';
+} from '@poolmaster/contract/sdk';
 import {
   MatchStatus,
   ContestType,
