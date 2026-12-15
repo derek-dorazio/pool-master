@@ -7125,6 +7125,8 @@ model ProviderDocument {
 
   /// The newest document of a scope: not a missing level, the scope is the provider's own ids.
   @@index([providerLeagueId, syncKind, providerSeasonId, eventReadId, loadedAt(sort: Desc), id(sort: Desc)], map: "provider_documents_newest_idx")
+  /// Deleting a user sets their documents' loader to null without scanning the table.
+  @@index([loadedByUserId], map: "provider_documents_loaded_by_user_idx")
   @@map("provider_documents")
 }
 

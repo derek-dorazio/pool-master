@@ -85,21 +85,25 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
   }
 
   async createLeague(providerId: string, league: ProviderLeagueSettingsCreate): Promise<ProviderLeagueSettings | 'CODE_TAKEN'> {
-    const taken = await this.prisma.providerLeague.findUnique({ where: { providerId_code: { providerId, code: league.code } }, select: { id: true } });
-    if (taken !== null) return 'CODE_TAKEN';
     const { sport, ...columns } = league;
-    const row = await this.prisma.providerLeague.create({
-      data: {
-        ...columns,
-        provider: { connect: { id: providerId } },
-        sport: { connect: { sport } },
-        // A league added here is one no feed reads: it sends no webhook events and no playoff seeds.
-        webhookEventSet: PrismaProviderWebhookEventSet.NONE,
-        playoffSeeds: PrismaProviderPlayoffSeeds.NOT_SENT,
-      },
-      include: { sport: { select: { sport: true } } },
-    });
-    return toProviderLeague(row);
+    try {
+      const row = await this.prisma.providerLeague.create({
+        data: {
+          ...columns,
+          provider: { connect: { id: providerId } },
+          sport: { connect: { sport } },
+          // A league added here is one no feed reads: it sends no webhook events and no playoff seeds.
+          webhookEventSet: PrismaProviderWebhookEventSet.NONE,
+          playoffSeeds: PrismaProviderPlayoffSeeds.NOT_SENT,
+        },
+        include: { sport: { select: { sport: true } } },
+      });
+      return toProviderLeague(row);
+    } catch (error) {
+      // The provider's unique key on a league's code: the database decides, so two adds at once cannot both succeed.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return 'CODE_TAKEN';
+      throw error;
+    }
   }
 
   async findIdsByCodes(codes: readonly ProviderCode[]): Promise<Map<ProviderCode, string>> {

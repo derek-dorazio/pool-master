@@ -59,6 +59,9 @@ ALTER TABLE "provider_documents" ADD CONSTRAINT "provider_documents_scope_check"
 -- CreateIndex
 CREATE INDEX "provider_documents_newest_idx" ON "provider_documents"("provider_league_id", "sync_kind", "provider_season_id", "event_read_id", "loaded_at" DESC, "id" DESC);
 
+-- A user's delete nulls the loader of their documents by this index, never by a scan.
+CREATE INDEX "provider_documents_loaded_by_user_idx" ON "provider_documents"("loaded_by_user_id");
+
 -- AddForeignKey
 ALTER TABLE "provider_documents" ADD CONSTRAINT "provider_documents_provider_league_id_fkey" FOREIGN KEY ("provider_league_id") REFERENCES "provider_leagues"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
