@@ -33,7 +33,6 @@ afterAll(async () => {
 /** A football league synced from BALLDONTLIE whose 2027 regular season makes an event per week, with a nameless event on its week 5 and a named one on its week 6. */
 async function weekEvents() {
   const database = getFunctionalPrisma();
-  // The events are written through the app's repository, which names their sync provider from the provider rows.
   const sport = await database.sport.upsert({ where: { sport: 'FOOTBALL' }, create: { sport: 'FOOTBALL', ...sportRowKeys('FOOTBALL') }, update: {} });
   const league = await database.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(database)), ...sportPlay(sport.sport), sportId: sport.id, name: `FAPI Week League ${randomUUID().slice(0, 8)}` },

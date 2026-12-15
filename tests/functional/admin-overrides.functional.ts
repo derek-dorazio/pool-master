@@ -43,7 +43,6 @@ afterAll(async () => {
 /** A synced league's Game in a slot starting in two hours, whose kickoff the feed has not sent. */
 async function gameWithNoKickoff() {
   const database = getFunctionalPrisma();
-  // The event is written through the app's repository, which names its sync provider from the provider rows.
   const startsAt = new Date(Date.now() + 2 * HOUR);
   const sport = await database.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
   const league = await database.sportLeague.create({
