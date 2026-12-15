@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useSelectionStateQuery } from './use-selection-state';
+import { selectionStateAsked, useSelectionStateQuery } from './use-selection-state';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
+import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
@@ -26,7 +26,7 @@ import { ContestEntryFrame } from './contest-header';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestEventStart, contestRosterParticipantNoun } from './contest-sport';
 import { entryTiebreakerUi } from './contest-tiebreaker';
-import { entryWriteKeys, useContestEntryQuery } from './use-contest-entries';
+import { contestEntryReads, entryWriteReads, useContestEntryQuery } from './use-contest-entries';
 import { contestSchedule } from './use-contest-schedule';
 import { ContestEventSwitcher } from './contest-event-switcher';
 import { entryEventStatus, entrySlotIdOfEvent } from './contest-events';
@@ -35,7 +35,6 @@ import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { useContestQuery } from './use-contest-query';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 
 type SelectionState = SelectionStateResponse;
@@ -51,7 +50,7 @@ export function RosterContestEntryPage() {
   const displayPreferences = useDisplayPreferences();
   // Null opens the room on the contest's current event; the server says which one that is.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
-  const selectionStateQueryKey = QueryKeys.selectionStates.detail(contestId, entryId, requestedEventId ?? undefined);
+  const selectionStateQueryKey = getSelectionStateQueryKey(selectionStateAsked(contestId, entryId, requestedEventId ?? undefined));
   const groupToggleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Null until the viewer types: the fields show the entry's saved name and tiebreaker until then.
@@ -62,6 +61,8 @@ export function RosterContestEntryPage() {
   const [chosenGroupId, setExpandedGroupId] = useState<string | null | undefined>(undefined);
 
   const contestQuery = useContestQuery(contestId);
+  // No pick is written before the contest has loaded: the page shows none until then.
+  const entryReads = contestQuery.data ? entryWriteReads(contestQuery.data) : contestEntryReads(contestId);
 
   const entryQuery = useContestEntryQuery(contestId, entryId);
 
@@ -225,7 +226,7 @@ export function RosterContestEntryPage() {
       );
     },
     invalidates: [
-      ...entryWriteKeys(contestId),
+      ...entryReads,
       selectionStateQueryKey,
     ],
     onError: (error) => {
@@ -305,7 +306,7 @@ export function RosterContestEntryPage() {
       // read again here: this page already shows what changed.
       void refreshAfterWrite(
         queryClient,
-        [...entryWriteKeys(contestId), QueryKeys.contestEntries.detail(contestId, entryId)],
+        entryReads,
         { refetchType: 'none' },
       );
     },
@@ -352,7 +353,7 @@ export function RosterContestEntryPage() {
       queryClient.setQueryData<SelectionState>(selectionStateQueryKey, selectionState);
     },
     invalidates: [
-      ...entryWriteKeys(contestId),
+      ...entryReads,
     ],
     onError: (error) => {
       const payload = {

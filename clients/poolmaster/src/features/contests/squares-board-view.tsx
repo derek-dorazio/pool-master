@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import {
+  getSquaresBoardQueryKey,
   claimSquaresBox,
   clearSquaresBox,
   drawSquaresNumbers,
@@ -25,7 +26,6 @@ import {
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { MineMarker } from './mine-marker';
 import { formatClaimedCount, formatGridTaken, squaresBoardGame, squaresMomentRows, squaresPeriodNames } from './squares-board';
 import { SquaresScoreTable } from './squares-score-table';
@@ -33,7 +33,7 @@ import { SquaresGrid, type SquaresBoxAction } from './squares-grid';
 import { useSquaresBoardQuery } from './use-squares-board';
 import { useContestLeagueCode } from './use-contest-league';
 import { SquaresWinners } from './squares-winners';
-import { entryWriteKeys } from './use-contest-entries';
+import { entryWriteReads } from './use-contest-entries';
 import { useLandOnEntry } from './use-linked-entry';
 
 /** The tabs above a drawn board. */
@@ -65,7 +65,7 @@ export function SquaresBoardView({
   const logger = getLogger().child({ feature: 'squares-board' });
   const queryClient = useQueryClient();
   const contestId = contest.id;
-  const boardKey = QueryKeys.contests.squaresBoard(contestId);
+  const boardKey = getSquaresBoardQueryKey({ path: { contestId } });
   const boardQuery = useSquaresBoardQuery(contest);
   const leagueCode = useContestLeagueCode();
   // The entry a commissioner claims for; null is the entry on screen, else their own, else the first entry.
@@ -116,7 +116,7 @@ export function SquaresBoardView({
       setIsDrawConfirmOpen(false);
     },
     // The draw submits every entry holding a box.
-    invalidates: entryWriteKeys(contestId),
+    invalidates: entryWriteReads(contest),
     onError: (error) => logRefusal('squares.draw.failed', error),
   });
 

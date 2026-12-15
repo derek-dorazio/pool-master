@@ -5,9 +5,11 @@ import { setContestCoverage, type ContestOfferingDto, type SportEventDto } from 
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { ConfirmDialog, FormField, QueryState, Select, formatDateDisplay, showToast, useDisplayPreferences } from '@/features/shared/ui';
 import { useContestOfferingsQuery } from './use-contest-offerings-query';
+import { leagueContestReads } from './use-league-contests-query';
+import { contestReads } from './use-contest-query';
+import { managedContestReads } from './use-managed-contest-query';
 
 /**
  * "Change event": moves a contest still in Set up to another start of its contest type in its
@@ -64,9 +66,9 @@ export function ChangeContestEventDialog({
       showToast({ title: displayString('page.contests.changeEventDone'), tone: 'success' });
     },
     invalidates: [
-      QueryKeys.contests.byLeague(leagueId),
-      QueryKeys.contests.detail(contestId),
-      QueryKeys.managedContests.all,
+      ...leagueContestReads(leagueId),
+      ...contestReads(contestId),
+      ...managedContestReads(contestId),
     ],
     onError: (error) => {
       const payload = { action: 'contest.event.change.failed', data: { leagueCode, contestId }, err: error };

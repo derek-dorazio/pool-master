@@ -4,10 +4,10 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { buildContestEntry } from './test/contest-admin-fixtures';
 import { useContestEntriesQuery, useMyContestEntries } from './use-contest-entries';
+import { listContestEntriesQueryKey } from '@/lib/api';
 
 const listContestEntriesMock = vi.fn();
 const listMyContestEntriesMock = vi.fn();
@@ -21,7 +21,7 @@ function renderEntries(contestId: string, status: ContestStatus | undefined) {
   );
   const view = renderHook(() => useContestEntriesQuery(contestId, status), { wrapper });
   const refetchInterval = () => {
-    const query = queryClient.getQueryCache().find({ queryKey: QueryKeys.contestEntries.byContest(contestId) });
+    const query = queryClient.getQueryCache().find({ queryKey: listContestEntriesQueryKey({ path: { contestId: contestId } }) });
     return (query?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
   };
   return { ...view, refetchInterval };
