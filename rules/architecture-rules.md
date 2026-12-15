@@ -802,7 +802,10 @@ when it answers and roll back together when it throws, so no failure leaves half
 
 - **Where it opens.** The `unit-of-work` plugin wraps the handler of every POST, PUT, PATCH and
   DELETE route; the background job runner wraps each handler with the job's outcome; each
-  sweep's pass (`LockedSweep`) is one. GET, HEAD and OPTIONS handlers run with none. A service
+  sweep's pass (`LockedSweep`) is one. GET, HEAD and OPTIONS handlers run with none, and so does
+  a POST whose route declares `changesNothing: true` (a read whose question is a body, such as a
+  preview): a write in it throws, and the auth guard writes `x-changes-nothing` into the API
+  document from the same declaration, so the web gets query options for it. A service
   never opens or passes a transaction: repositories are built with the app's client
   (`unitOfWorkClient`), which hands each call to the open unit of work. A `$transaction(fn)`
   inside one joins it.
