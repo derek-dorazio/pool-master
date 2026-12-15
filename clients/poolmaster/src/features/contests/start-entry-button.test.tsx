@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { listMyContestEntriesQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
@@ -17,7 +18,7 @@ function renderButton() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <StartEntryButton action="make-picks" contestId="contest-1" label="Make your picks" leagueCode="BIGDAWGS" testId="start" />
+        <StartEntryButton action="make-picks" contest={{ id: 'contest-1', leagueId: 'league-1' }} label="Make your picks" leagueCode="BIGDAWGS" testId="start" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -38,6 +39,29 @@ describe('StartEntryButton — a refused new entry', () => {
   });
 });
 
+describe('StartEntryButton — a new entry', () => {
+  it('re-reads the viewer\'s entries in the contest\'s league, and leaves another league\'s as they were', async () => {
+    enterContestMock.mockResolvedValue({ data: { entry: { id: 'entry-9' } } });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const thisLeague = listMyContestEntriesQueryKey({ path: { id: 'league-1' } });
+    const otherLeague = listMyContestEntriesQueryKey({ path: { id: 'league-2' } });
+    queryClient.setQueryData(thisLeague, { entries: [], places: [] });
+    queryClient.setQueryData(otherLeague, { entries: [], places: [] });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <StartEntryButton action="make-picks" contest={{ id: 'contest-1', leagueId: 'league-1' }} label="Make your picks" leagueCode="BIGDAWGS" testId="start" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId('start'));
+
+    await waitFor(() => expect(queryClient.getQueryState(thisLeague)?.isInvalidated).toBe(true));
+    expect(queryClient.getQueryState(otherLeague)?.isInvalidated).toBe(false);
+  });
+});
+
 describe('StartEntryButton — the action it names', () => {
   it('names a first entry the member picks make-picks and one a draw deals join-draw, from the API\'s membersPick', () => {
     expect(firstEntryAction(true)).toBe('make-picks');
@@ -48,7 +72,7 @@ describe('StartEntryButton — the action it names', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
-          <StartEntryButton action="join-draw" contestId="contest-1" label="Join the draw" leagueCode="BIGDAWGS" testId="start" />
+          <StartEntryButton action="join-draw" contest={{ id: 'contest-1', leagueId: 'league-1' }} label="Join the draw" leagueCode="BIGDAWGS" testId="start" />
         </MemoryRouter>
       </QueryClientProvider>,
     );

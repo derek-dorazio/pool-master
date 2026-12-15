@@ -21,7 +21,6 @@ import {
 } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { extractErrorMessage } from '@/lib/errors';
-import { QueryKeys } from '@/lib/query-keys';
 import { formatEntryScore } from './bracket-layout';
 import { ContestSlotSwitcher } from './contest-event-switcher';
 import { currentSlot, entrySlotStatus, eventOfSlot } from './contest-events';
@@ -51,6 +50,7 @@ import { gameEntryFinish, submitClosed } from './game-entry-finish';
 import { useEntryName } from './use-entry-name';
 import { useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
+import { leaderboardReads } from './use-contest-leaderboard';
 
 /** Why a voided pick no longer counts: the API's reason, or the slot its game moved to. */
 function voidedPickText(
@@ -98,15 +98,12 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     entryId,
     feature: 'pick-em-entry-page',
     contestSeasonSlotId: shownSlot?.entrySlotId ?? '',
-    submitInvalidates: [
-      QueryKeys.contests.pickEmLeaderboard(contestId),
-      QueryKeys.contests.survivorLeaderboard(contestId),
-    ],
+    submitInvalidates: leaderboardReads(contestId),
   });
   const entryQuery = useContestEntryQuery(contestId, entryId);
   const leagueCode = useContestLeagueCode();
   const navigate = useNavigate();
-  const name = useEntryName({ contestId, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
+  const name = useEntryName({ contest, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
 
   const switchWeek = (next: string) => {
     saveMutation.reset();
