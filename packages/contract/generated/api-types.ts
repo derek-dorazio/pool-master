@@ -4123,7 +4123,7 @@ export interface paths {
         };
         /**
          * Count sync findings that need an action
-         * @description The Findings menu's count (#3308): how many findings need a root admin's action now across every sport league, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING). One count. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The findings that need a root admin's action now, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING): the total is the Findings menu's count (#3308), and each sport league's share is its Issues number on the Sports page (#3303), so the two always agree. One read. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["countProviderSyncFindings"];
         put?: never;
@@ -10652,6 +10652,8 @@ export interface components {
                     failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
             })[];
+            /** @description Its open sync findings that need an action (ERROR and WARNING; an INFO finding needs none), a failed sync and a failing setup check among them: the Sports page's Issues number. The same read answers countProviderSyncFindings (its sportLeagues entry for this league, its total the Findings menu's count), so they always agree. 0 when none. */
+            issueCount: number;
             /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
             season: {
                 /**
@@ -10784,6 +10786,8 @@ export interface components {
                         failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
                 })[];
+                /** @description Its open sync findings that need an action (ERROR and WARNING; an INFO finding needs none), a failed sync and a failing setup check among them: the Sports page's Issues number. The same read answers countProviderSyncFindings (its sportLeagues entry for this league, its total the Findings menu's count), so they always agree. 0 when none. */
+                issueCount: number;
                 /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
                 season: {
                     /**
@@ -28883,10 +28887,17 @@ export interface components {
                 actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             };
         };
-        /** @description The Findings menu's count (#3308). */
+        /** @description The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read. */
         ProviderSyncFindingCountsResponse: {
             /** @description How many findings need a root admin's action now, across every sport league: those listProviderSyncFindings marks needsAction. */
             needsAction: number;
+            /** @description Each sport league with at least one, by id; one with none is left out. Their counts add up to needsAction (#3303). */
+            sportLeagues: {
+                /** Format: uuid */
+                sportLeagueId: string;
+                /** @description Its findings that need an action: the same number as its SportLeagueOverviewDto.issueCount. */
+                count: number;
+            }[];
         };
         /** @description A root admin resolving, waiving or reopening a finding. */
         ChangeProviderSyncFindingStatusRequest: {
@@ -50991,7 +51002,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The Findings menu's count (#3308). */
+            /** @description The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read. */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -5,6 +5,7 @@
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
+  ProviderSyncFindingLeagueCount,
   ProviderSyncFindingLeagueValues,
   ProviderSyncFindingMovedSubject,
   ProviderSyncFindingRepository,
@@ -109,8 +110,14 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return this.prisma.providerSyncFinding.count({ where: { sportLeagueId: filter.sportLeagueId, severity: filter.severity, status: ProviderSyncFindingStatus.OPEN } });
   }
 
-  async countOpenOfSeverities(severities: readonly ProviderSyncFindingSeverity[]): Promise<number> {
-    return this.prisma.providerSyncFinding.count({ where: { status: ProviderSyncFindingStatus.OPEN, severity: { in: [...severities] } } });
+  async countOpenOfSeveritiesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]> {
+    const groups = await this.prisma.providerSyncFinding.groupBy({
+      by: ['sportLeagueId'],
+      where: { status: ProviderSyncFindingStatus.OPEN, severity: { in: [...severities] } },
+      _count: { _all: true },
+      orderBy: { sportLeagueId: 'asc' },
+    });
+    return groups.map((group) => ({ sportLeagueId: group.sportLeagueId, count: group._count._all }));
   }
 
   async resolveOpenOfEvent(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }, resolvedAt: Date): Promise<number> {
