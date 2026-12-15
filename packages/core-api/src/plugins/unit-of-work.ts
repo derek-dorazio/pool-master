@@ -1,7 +1,6 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteHandlerMethod } from 'fastify';
-import type { PrismaClient } from '@prisma/client';
-import { ROUTE_UNIT_OF_WORK, unitOfWork } from '../core/unit-of-work';
+import type { UnitOfWork } from '@poolmaster/shared/db';
 
 /** Methods that only read: their handlers run with no unit of work, so a write in one throws. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -28,9 +27,9 @@ class AnsweredRefusal extends Error {
   }
 }
 
-/** The client each write route's unit of work opens its transaction on: the app's one, from index.ts. */
+/** What each write route's handler runs in: the root's route unit of work, with the route limits. */
 export interface UnitOfWorkRoutesOptions {
-  prisma: PrismaClient;
+  unitOfWork: UnitOfWork;
 }
 
 /**
@@ -67,11 +66,11 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
       reply.then = (fulfilled) => { fulfilled(); };
       let returned: unknown;
       try {
-        returned = await unitOfWork(opts.prisma, async () => {
+        returned = await opts.unitOfWork.run(async () => {
           const answered = await answer();
           if (reply.statusCode >= 400) throw new AnsweredRefusal(answered);
           return answered;
-        }, ROUTE_UNIT_OF_WORK);
+        });
       } catch (error) {
         if (!(error instanceof AnsweredRefusal)) throw error;
         returned = error.returned;

@@ -20,6 +20,7 @@ import {
   logUnitOfWorkFailuresTo,
   mayFailOnConstraint,
   JOB_UNIT_OF_WORK,
+  ROUTE_UNIT_OF_WORK,
   keepWhateverTheOutcome,
   outsideUnitOfWork,
   unitOfWork,
@@ -63,7 +64,7 @@ async function suppressed(email: string): Promise<boolean> {
 
 async function appWithRoutes(register: (app: FastifyInstance) => void): Promise<FastifyInstance> {
   const app = buildTestFastify();
-  await app.register(unitOfWorkRoutes, { prisma: refusing });
+  await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(refusing, ROUTE_UNIT_OF_WORK) });
   register(app);
   await app.ready();
   return app;

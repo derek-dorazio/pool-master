@@ -138,11 +138,12 @@ The code is moving to §4 in five approved moves (Derek 2026-12-14), and row F h
 principle he set the same day, whose removal tickets follow. Until a move lands, the code
 it replaces still exists. **New code follows this page now**: it adds no new use of anything in
 the right-hand column, and a slice of the move deletes that column when it lands.
+Move B, the backend boundary (#3004, #3154), has landed: its row is gone, and the
+dependency-direction block in `eslint.config.js` holds it (§4).
 
 | Move | Lands | Until then, add no new |
 |---|---|---|
 | A. The full-season suite is the stability gate | Suite green and required on PRs that touch the API; a browser contest-setup journey per contest type | Scan, lint rule, check script, marker scheme, baseline, review lens or PR template, until moves B to E land. The one exception is the dependency-direction rule moves B and D add, which replaces custom scans |
-| B. Backend boundary (#3004, #3154) | One composition root; the Prisma client typed without raw queries for adapters | `getAppPrisma()` call or `new Prisma…Repository(...)` in a route file; Prisma call in a service (raw SQL outside the lock code no longer compiles, #3154) |
 | C. Route access (#3161) | `access` on every route, one enforcer | Per-route auth hook, public path list entry, authorization opt-out |
 | D. Web contract (#3162, epic #3017) | The contract package `packages/contract` holds the SDK, enums, display strings and word-only formatters (landed); the web depends on it alone, held by the dependency-direction rule (to come) | Web import of logic, limits or definitions from `@poolmaster/shared`; function, list or constant in `packages/contract` that decides, limits, filters, sorts or derives; entry in the web shared-imports list |
 | E. One owner per state; services get no queue (#3152, #3160) | A transition table and one `move` method per status; computed columns written by their owner's method only; job fan-out and re-queue as return values | Write of a status or computed column outside its owner; queue call from a service; `poolmaster-allow-direct-job` or `poolmaster-allow-computed-write` marker |

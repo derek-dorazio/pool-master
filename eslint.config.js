@@ -92,6 +92,12 @@ function asErrors(rules) {
  * so a `warn` would fail CI anyway while reading as advisory. The backlogs these
  * rules would have inherited were cleared first rather than tolerated.
  */
+/** core-api production source never imports the mock contest feed (#2039); two blocks carry it. */
+const MOCK_CONTEST_FEED_IMPORTS = {
+  group: ['@poolmaster/mock-contest-feed-provider', '@poolmaster/mock-contest-feed-provider/**', '**/mock-contest-feed-provider/**'],
+  message: 'The mock contest feed is test infrastructure; production source never imports it (#2039).',
+};
+
 export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -282,12 +288,7 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        {
-          patterns: [{
-            group: ['@poolmaster/mock-contest-feed-provider', '@poolmaster/mock-contest-feed-provider/**', '**/mock-contest-feed-provider/**'],
-            message: 'The mock contest feed is test infrastructure; production source never imports it (#2039).',
-          }],
-        },
+        { patterns: [MOCK_CONTEST_FEED_IMPORTS] },
       ],
     },
   },
@@ -870,6 +871,44 @@ export default tseslint.config(
       // import is gone (crypto.randomUUID replaced the package), and the rule
       // reports nothing repo-wide.
       'import-x/named': 'error',
+    },
+  },
+  {
+    // #3004 B6: the backend boundary, held by imports. A module or plugin (route, service, job,
+    // Fastify plugin) holds ports and services only: it never imports the Prisma client, a type
+    // from it included, nor an adapter or the composition root that builds them
+    // (rules/architecture-principles.md §4 *The target shape*). No exceptions.
+    // This block's no-restricted-imports replaces the core-api one above for these files, so it
+    // carries the mock contest feed's pattern too.
+    files: ['packages/core-api/src/modules/**/*.ts', 'packages/core-api/src/plugins/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{
+            name: '@prisma/client',
+            message: 'Only adapters and the composition root hold the Prisma client: take a port from @poolmaster/shared/db (#3004).',
+          }],
+          patterns: [
+            {
+              group: ['@prisma/client/**'],
+              message: 'Only adapters and the composition root hold the Prisma client: take a port from @poolmaster/shared/db (#3004).',
+            },
+            MOCK_CONTEST_FEED_IMPORTS,
+          ],
+        },
+      ],
+      'import-x/no-restricted-paths': [
+        'error',
+        {
+          zones: [{
+            target: ['packages/core-api/src/modules', 'packages/core-api/src/plugins'],
+            from: ['packages/core-api/src/adapters', 'packages/core-api/src/composition'],
+            message: 'A module or plugin takes its ports and services as options; only the composition root builds adapters (#3004).',
+          }],
+        },
+      ],
     },
   },
   {
