@@ -200,8 +200,8 @@ test('act 1: the root admin releases a four-team basketball tournament of two ro
         bracketLoadMatch({ matchNumber: 1, roundNumber: 2, home: null, away: null, isNeutralSite: true, scheduledDate: null, advancesTo: null }),
       ],
     }, 'put');
-    const released = await postJson<{ event: { status: string } }>(api, headers, `/api/v1/events/${eventId}/release`, undefined);
-    expect(released.event.status).toBe('SCHEDULED');
+    const released = await postJson<{ consequence: { eventBecomes: string } }>(api, headers, `/api/v1/events/${eventId}/release`, undefined);
+    expect(released.consequence.eventBecomes).toBe('SCHEDULED');
   } finally {
     await api.dispose();
   }

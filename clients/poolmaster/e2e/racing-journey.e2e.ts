@@ -249,13 +249,13 @@ test('act 1: the root admin builds a race — the seeded series, ten test driver
     await page.goto(`/manage/sports/auto-racing/events/${raceId}`);
     await page.getByTestId('root-admin-event-release-chip').click();
     await page.getByTestId('root-admin-sport-event-release').click();
-    const released = await submitAndRead<{ event: { status: string } }>(
+    const released = await submitAndRead<{ consequence: { eventBecomes: string } }>(
       page,
       'root-admin-sport-event-release-confirm',
       'POST',
       `/api/v1/events/${raceId}/release`,
     );
-    expect(released.event.status).toBe('SCHEDULED');
+    expect(released.consequence.eventBecomes).toBe('SCHEDULED');
   });
 
   await test.step('root admin logs out', async () => {
