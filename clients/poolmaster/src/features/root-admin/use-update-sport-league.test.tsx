@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { QueryKeys } from '@/lib/query-keys';
+import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
 import { bindApiMocks } from '@/test/msw-api';
 import { sportLeagueFixture } from './sport-test-fixtures';
 import { useUpdateSportLeague } from './use-update-sport-league';
@@ -30,7 +31,7 @@ describe('useUpdateSportLeague', () => {
 
     expect(invalidated.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(expect.arrayContaining([
       QueryKeys.rootAdmin.manageSport.leagues,
-      QueryKeys.sportLeagues.list(),
+      ...sportLeagueListReads(),
       QueryKeys.rootAdmin.platformTierProfiles,
       QueryKeys.rootAdmin.platformPricingProfiles,
     ]));

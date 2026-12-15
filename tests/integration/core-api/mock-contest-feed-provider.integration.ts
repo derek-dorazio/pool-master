@@ -69,6 +69,7 @@ const syncVerificationConfig: IngestionScheduleConfig = {
   BOX_SCORES: { enabled: false, intervals: { IN_SEASON: { intervalSeconds: 600 }, OFFSEASON: { intervalSeconds: 600 } } },
   EVENTS: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: { intervalMinutes: 360 } } },
   seasonLeadDays: 0,
+  nextSeasonLeadDays: 60,
 };
 
 function emptyLiveScorePersistenceResult() {

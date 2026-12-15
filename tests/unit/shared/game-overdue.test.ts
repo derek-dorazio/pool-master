@@ -3,7 +3,7 @@
  * its start plus its provider league's typical game length. The sync tick raises GAME_OVERDUE on it.
  */
 import { expect } from '@jest/globals';
-import { gameOverdueExpectedEnd, gamePostponedWaitStart, MatchStatus, OVERDUE_AFTER_MS, overdueStartCutoff, POSTPONED_NO_DATE_AFTER_MS } from '@poolmaster/shared/domain';
+import { gameOverdueExpectedEnd, gamePostponedWaitStart, MatchStatus, OVERDUE_AFTER_MS, overdueStartCutoff, POSTPONED_NO_DATE_AFTER_MS, slotSettleDueSince } from '@poolmaster/shared/domain';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
 const MINUTE = 60 * 1000;
@@ -66,5 +66,27 @@ describe('gamePostponedWaitStart', () => {
       expect(gamePostponedWaitStart({ status, scheduledDate: ago(2 * POSTPONED_NO_DATE_AFTER_MS) }, NOW)).toBeNull();
     }
     expect(gamePostponedWaitStart({ status: MatchStatus.POSTPONED, scheduledDate: null }, NOW)).toBeNull();
+  });
+});
+
+describe('slotSettleDueSince (#3301)', () => {
+  const typicalMs = TYPICAL_MINUTES * MINUTE;
+  const ago = (ms: number) => new Date(NOW.getTime() - ms);
+
+  it('is due a typical game length after the last Match\'s expected end, and not a minute before', () => {
+    const lastKickoff = ago(2 * typicalMs);
+    expect(slotSettleDueSince({ matchKickoffs: [ago(3 * typicalMs), lastKickoff], feedFinalAt: null, endsAt: null }, TYPICAL_MINUTES, NOW)).toEqual(NOW);
+    expect(slotSettleDueSince({ matchKickoffs: [ago(2 * typicalMs - MINUTE)], feedFinalAt: null, endsAt: null }, TYPICAL_MINUTES, NOW)).toBeNull();
+  });
+
+  it('runs the wait from the feed\'s final when that is later than the games\' expected end', () => {
+    expect(slotSettleDueSince({ matchKickoffs: [ago(10 * typicalMs)], feedFinalAt: ago(typicalMs - MINUTE), endsAt: null }, TYPICAL_MINUTES, NOW)).toBeNull();
+    expect(slotSettleDueSince({ matchKickoffs: [ago(10 * typicalMs)], feedFinalAt: ago(typicalMs + MINUTE), endsAt: null }, TYPICAL_MINUTES, NOW)).toEqual(ago(MINUTE));
+  });
+
+  it('falls back to the slot\'s posted end with no kickoff and no final, and is never due with none of them or no typical length', () => {
+    expect(slotSettleDueSince({ matchKickoffs: [null], feedFinalAt: null, endsAt: ago(typicalMs + MINUTE) }, TYPICAL_MINUTES, NOW)).toEqual(ago(MINUTE));
+    expect(slotSettleDueSince({ matchKickoffs: [], feedFinalAt: null, endsAt: null }, TYPICAL_MINUTES, NOW)).toBeNull();
+    expect(slotSettleDueSince({ matchKickoffs: [ago(10 * typicalMs)], feedFinalAt: null, endsAt: null }, undefined, NOW)).toBeNull();
   });
 });

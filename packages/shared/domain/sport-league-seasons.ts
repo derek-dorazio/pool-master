@@ -179,6 +179,19 @@ export function syncSeasonStateOf(seasons: ReadonlyArray<Pick<SportLeagueSeason,
 }
 
 /**
+ * Whether a league needs its next Season added (#3303): it has a Season still to end, and none of
+ * them runs past `leadDays` from `now`, so the Season under way ends within the lead and none comes
+ * after it. A league whose every Season has ended needs none: SEASON_MISSING (`isSeasonMissing`)
+ * already holds it, and one problem holds one finding. `seasonsNotEnded` are the league's Seasons not ended by `now` (the
+ * sync tick's `findSeasonSpans` read). The lead is the platform's one setting,
+ * `IngestionScheduleConfig.nextSeasonLeadDays`, the same for every league, fed or pushed.
+ */
+export function isNextSeasonNeeded(seasonsNotEnded: ReadonlyArray<Pick<SportLeagueSeason, 'endsAt'>>, now: Date, leadDays: number): boolean {
+  const leadEnd = now.getTime() + leadDays * DAY_MS;
+  return seasonsNotEnded.length > 0 && seasonsNotEnded.every((season) => season.endsAt.getTime() <= leadEnd);
+}
+
+/**
  * The Seasons the events sync reads (plan §6): the current Season and every later one, in date
  * order. None when the league has no current Season.
  */
