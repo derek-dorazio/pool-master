@@ -154,15 +154,34 @@ function applyAjvFixes(node: unknown): unknown {
   return permitNullInNullableEnum(distributeNullableOverAnyOf(collapseSingleAllOf(converted)));
 }
 
-export function zodToJsonSchema(schema: z.ZodType): Record<string, unknown> {
+/** The one conversion both exports share, so the two sides of a schema cannot drift apart. */
+function convert(schema: z.ZodType, io: 'output' | 'input'): Record<string, unknown> {
   // `cycles: 'throw'`: a recursive schema would come out as a local `$ref`, which the API
   // generators cannot follow once Fastify embeds the schema under `paths`. Zod 4 inlines a
   // reused sub-schema, so without a cycle the output holds no local ref at all.
   const converted = z.toJSONSchema(schema, {
     target: 'openapi-3.0',
-    io: 'output',
+    io,
     cycles: 'throw',
     override: adjustNode,
   });
   return applyAjvFixes(converted) as Record<string, unknown>;
+}
+
+/**
+ * A schema as JSON Schema: what every route's body and response use. Use this unless the schema
+ * has a codec leaf (below).
+ */
+export function zodToJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  return convert(schema, 'output');
+}
+
+/**
+ * The wire side of a schema with a codec leaf (#3282): a schema whose JSON form and decoded form
+ * differ, such as a provider document, whose dates are ISO strings on the wire and `Date`s once
+ * decoded. The wire side is what a route takes as a body and answers as a response, so both use
+ * this. A schema with no codec has one side and uses `zodToJsonSchema`.
+ */
+export function zodToWireJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  return convert(schema, 'input');
 }

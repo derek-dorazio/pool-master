@@ -1,5 +1,5 @@
-import type { PlanFeature } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import type { PlanFeature } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { buildLeagueAdminPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { EmptyState, LinkButton } from '@/features/shared/ui';

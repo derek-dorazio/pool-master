@@ -1,4 +1,4 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
@@ -27,7 +27,7 @@ import {
   type LeaderboardPickRow,
   type LeaderboardView,
 } from './contest-leaderboard';
-import { ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/contract';
 import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';

@@ -1,6 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { InvitationState, LeagueRole } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { InvitationState, LeagueRole } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
 import { Notice, Button, Heading, Input, StatusBadge, Text, Tile } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';

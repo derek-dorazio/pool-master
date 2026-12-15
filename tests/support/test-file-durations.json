@@ -212,7 +212,6 @@
     "tests/integration/core-api/prisma-slot-name-pattern-repository.integration.ts": 13,
     "tests/integration/core-api/profile-repositories.integration.ts": 12.8,
     "tests/integration/core-api/profile-routes.integration.ts": 14.9,
-    "tests/integration/core-api/provider-catalog.integration.ts": 12.4,
     "tests/integration/core-api/provider-game-slate.integration.ts": 22.4,
     "tests/integration/core-api/provider-link-queries.integration.ts": 16,
     "tests/integration/core-api/provider-remap.integration.ts": 13.2,

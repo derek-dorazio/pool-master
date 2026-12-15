@@ -1,6 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { sportLeagueNounOf, sportVocabulary } from '@poolmaster/shared/domain';
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { sportLeagueNounOf, sportVocabulary } from '@poolmaster/contract';
+import { slotLabel } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';

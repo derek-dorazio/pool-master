@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HomeAway, MatchSideOutcome } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome } from '@poolmaster/contract';
 import { homeAwayMatchFixture, MatchSide } from '@/features/contests/test/match-fixtures';
 import { billedSides, isTied, opposingSide, teamOn, winningSide } from './match-sides';
 

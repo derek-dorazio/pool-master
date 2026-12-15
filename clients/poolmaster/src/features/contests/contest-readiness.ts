@@ -1,5 +1,5 @@
-import { ContestOpeningReason } from '@poolmaster/shared/domain';
-import { displayString, enumLabel, sportWord } from '@poolmaster/shared/display-strings';
+import { ContestOpeningReason } from '@poolmaster/contract';
+import { displayString, enumLabel, sportWord } from '@poolmaster/contract/display-strings';
 import type { ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import { daysUntil } from '@/features/shared/ui';
 

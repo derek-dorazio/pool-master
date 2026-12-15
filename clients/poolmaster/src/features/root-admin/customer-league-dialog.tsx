@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { explicitOrderValues, LeaguePlanOrder } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { explicitOrderValues, LeaguePlanOrder } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { updateCustomerLeaguePlan, type CustomerLeagueDto } from '@/lib/api';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { commissionerNames } from './customer-league-columns';

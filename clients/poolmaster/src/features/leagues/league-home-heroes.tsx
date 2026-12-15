@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { contestBoardOf } from '@/features/contests/contest-board';
-import { ContestStatus, formatContestTypeName } from '@poolmaster/shared/domain';
+import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { firstEntryAction } from '@/features/contests/start-entry-action';

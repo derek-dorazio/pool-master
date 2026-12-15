@@ -23,6 +23,7 @@ import {
   TierSetKind,
   ValuationSource,
 } from '@poolmaster/shared/domain';
+import { EventReleaseConsequenceDtoSchema } from './admin-consequence.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { DateTimeSchema, EventSyncKindSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ParticipantDtoSchema } from './participants.dto';
@@ -172,6 +173,7 @@ export const SportEventDtoSchema = z.object({
   tierCount: z.number().int().describe('Pick tiers defined for the event. A tiered contest\'s entry picks this many tiers times the contest\'s picksPerTier.'),
   tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).describe('The picks per tier a tiered contest on the event\'s tier-set slot may take (#2107): 1 up to its smallest tier\'s size, in order, each with its roster and default scores that count. Empty while the event has no tiers or a tier is empty; the API then checks no picks-per-tier bound.'),
   releaseChecks: z.array(ReleaseCheckDtoSchema).nullable().describe('A DRAFT event\'s ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin\'s release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin\'s read of the one event; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
+  releaseConsequence: EventReleaseConsequenceDtoSchema.nullable().describe('What a root admin\'s release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin\'s read of the one event, beside releaseChecks; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
   lastAutoReleaseCheck: SportEventAutoReleaseCheckDtoSchema.nullable().describe(`The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. ${ADMIN_ONLY}`),
   adminCounts: SportEventAdminCountsDtoSchema.nullable().describe('The root admin\'s counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them.'),
   syncKinds: z.array(EventSyncKindSchema).describe(`The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. ${ADMIN_ONLY}`),
@@ -429,7 +431,7 @@ const MAX_INT32 = 2147483647;
 
 /** The field-row values a root admin's grid save patches. */
 const SportEventParticipantPatchShape = {
-  status: SportEventParticipantStatusDtoSchema.optional(),
+  status: z.never().optional().describe('Not set here: a field row\'s status moves one row at a time through setEventParticipantStatus, which answers what the move does (#3300). A save that sends it is refused with 400.'),
   ranking: z.number().int().min(1).max(MAX_INT32).nullable().optional(),
   seedNumber: z.number().int().min(1).max(MAX_INT32).nullable().optional(),
   oddsToWin: z.number().nullable().optional().describe('The odds to win, as the feed sends them. Kept on the grid save only for the test-data loader, which writes test odds in the feed\'s place (#2077).'),
@@ -444,6 +446,11 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; null clears.'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
+
+const SetFieldRowStatusRequestSchema = z.object({
+  toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantStatusMoves offers.'),
+}).describe('A root admin moves one field row\'s status by hand (#3300).');
+export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 
 export const SportEventParticipantResponseSchema = z.object({
   participant: SportEventParticipantDtoSchema,
@@ -493,4 +500,5 @@ registerSchema('SportEventParticipantListResponse', SportEventParticipantListRes
 registerSchema('AddSportEventParticipantsRequest', AddSportEventParticipantsRequestSchema);
 registerSchema('AddSportEventParticipantsResponse', AddSportEventParticipantsResponseSchema);
 registerSchema('UpdateSportEventParticipantsRequest', UpdateSportEventParticipantsRequestSchema);
+registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);

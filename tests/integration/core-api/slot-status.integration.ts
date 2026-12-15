@@ -26,7 +26,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { integrationLockTimes, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, integrationSlotTiebreakers } from '../helpers';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
-import { SportEventResponseSchema, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents } from '../../support/contest-rows';
 import { recordStatements, statementCounts } from '../statement-log';
@@ -677,11 +677,14 @@ describe('a root admin releasing a draft whose slot is already under way (#2049)
     expect(await eventStatus(event.id)).toBe(SportEventStatus.DRAFT);
     await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: event.id } });
 
+    const offered = SportEventResponseSchema.parse((await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: admin.headers })).json()).event.releaseConsequence;
     const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/release`, headers: admin.headers, payload: {} });
 
     expect(res.statusCode).toBe(200);
+    // The read said the release lands where the slot under way puts it (#3300), and the release answers the same.
+    expect(offered).toMatchObject({ eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false });
+    expect(res.json<ReleaseEventResponse>()).toEqual({ eventId: event.id, consequence: offered });
     // Released, then caught up with its slot in the same unit of work, with no refresh job (#3117).
-    expect(SportEventResponseSchema.parse(res.json()).event.status).toBe(SportEventStatus.IN_PROGRESS);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
     const refreshes = await getPrisma().backgroundJob.count({ where: { sportEventId: event.id, type: BackgroundJobType.REFRESH_EVENT_STATUS } });
     expect(refreshes).toBe(0);

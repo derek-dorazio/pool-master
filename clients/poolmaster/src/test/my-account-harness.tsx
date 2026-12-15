@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import type { EmailPreferencesResponse } from '@poolmaster/shared/dto';
-import { OptionalEmailCategory } from '@poolmaster/shared/domain';
+import type { EmailPreferencesResponse } from '@/lib/api';
+import { OptionalEmailCategory } from '@poolmaster/contract';
 import type { AuthSessionUser } from '@/features/auth/auth-session-cache';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { MyAccountPage } from '@/features/account/my-account/my-account-page';

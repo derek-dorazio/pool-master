@@ -16,6 +16,7 @@ import {
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
+  ProviderSyncStart,
   ProviderWebhookEventSet,
   Sport,
 } from '@poolmaster/shared/domain';
@@ -53,16 +54,21 @@ export const ProviderLeagueDtoSchema = z.object({
 }).describe('One of a provider\'s own leagues (#1997).');
 export type ProviderLeagueDto = z.infer<typeof ProviderLeagueDtoSchema>;
 
+const ProviderConnectionDtoSchema = z.object({
+  baseUrl: z.url().describe('Where the adapter calls the provider. Taken by each task within a minute.'),
+  requestsPerMinute: RequestsPerMinuteSchema.describe('The provider plan\'s request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.'),
+  webhookPollMinutes: PollMinutesSchema.describe('How often a notified event\'s scores are polled anyway while it is in play, in minutes.'),
+  webhookRoundPollMinutes: PollMinutesSchema.describe('How often a notified event played in rounds is polled while a round is under way, in minutes.'),
+}).describe('A provider\'s connection (#3282): one group, present for a provider the API calls over the network.');
+
 export const ProviderSettingsDtoSchema = z.object({
   id: z.uuid().describe('The Provider row.'),
   code: z.enum(ProviderCode).describe('Which provider the row is; it picks the adapter.'),
   name: z.string().describe('The provider\'s display name.'),
-  baseUrl: z.url().describe('Where the adapter calls the provider. Taken by each task within a minute.'),
-  requestsPerMinute: RequestsPerMinuteSchema.describe('The provider plan\'s request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.'),
+  syncStart: z.enum(ProviderSyncStart).describe('What starts the provider\'s syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.'),
+  connection: ProviderConnectionDtoSchema.nullable().describe('What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one.'),
   webhooksEnabled: z.boolean().describe('Whether the provider\'s webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet).'),
   webhookSecretSet: z.boolean().describe('Whether the provider\'s webhook signing secret is set in this environment (Secrets Manager). Read only.'),
-  webhookPollMinutes: PollMinutesSchema.describe('How often a notified event\'s scores are polled anyway while it is in play, in minutes.'),
-  webhookRoundPollMinutes: PollMinutesSchema.describe('How often a notified event played in rounds is polled while a round is under way, in minutes.'),
   hasPlayerStats: z.boolean().describe('Whether the provider plan includes player box scores.'),
   isEnabled: z.boolean().describe('Whether the provider is used at all. A change takes effect when the server tasks next start.'),
   leagues: z.array(ProviderLeagueDtoSchema).describe('The provider\'s own leagues, by code.'),
@@ -88,11 +94,14 @@ export const ProviderSummaryDtoSchema = z.object({
 export type ProviderSummaryDto = z.infer<typeof ProviderSummaryDtoSchema>;
 
 export const UpdateProviderRequestSchema = z.object({
-  baseUrl: z.url({ protocol: /^https$/ }).optional().describe('An https URL.'),
-  requestsPerMinute: RequestsPerMinuteSchema.optional(),
-  webhooksEnabled: z.boolean().optional().describe('true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider\'s signing secret is not set in this environment.'),
-  webhookPollMinutes: PollMinutesSchema.optional(),
-  webhookRoundPollMinutes: PollMinutesSchema.optional(),
+  connection: z.object({
+    baseUrl: z.url({ protocol: /^https$/ }).optional().describe('An https URL.'),
+    requestsPerMinute: RequestsPerMinuteSchema.optional(),
+    webhookPollMinutes: PollMinutesSchema.optional(),
+    webhookRoundPollMinutes: PollMinutesSchema.optional(),
+  }).refine((value) => Object.keys(value).length > 0, { error: 'At least one connection setting must be given.' })
+    .optional().describe('Changes to the provider\'s connection. Refused with 422 PROVIDER_NOT_CALLED for a provider that has none (its connection is null).'),
+  webhooksEnabled: z.boolean().optional().describe('true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider\'s signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection.'),
   hasPlayerStats: z.boolean().optional(),
   isEnabled: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, { error: 'At least one provider setting must be given.' })
@@ -112,6 +121,16 @@ export const UpdateProviderLeagueRequestSchema = z.object({
 }).refine((value) => Object.keys(value).length > 0, { error: 'At least one league setting must be given.' })
   .describe('Changes to one of a provider\'s leagues; omitted fields are left alone.');
 export type UpdateProviderLeagueRequest = z.infer<typeof UpdateProviderLeagueRequestSchema>;
+
+const CreateProviderLeagueRequestSchema = z.object({
+  code: z.string().trim().min(1).max(50).describe('The provider\'s own code for the league, unique among the provider\'s leagues. A loaded document names the league by it.'),
+  name: z.string().trim().min(1).max(100).describe('The provider\'s own name for the league.'),
+  sport: z.enum(Sport).describe('The sport the league plays.'),
+  quietAfterMinutes: LeagueMinutesSchema,
+  typicalGameMinutes: LeagueMinutesSchema,
+  statCorrectionHours: StatCorrectionHoursSchema,
+}).describe('A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events.');
+export type CreateProviderLeagueRequest = z.infer<typeof CreateProviderLeagueRequestSchema>;
 
 export const ProviderLeagueResponseSchema = z.object({
   league: ProviderLeagueDtoSchema,
@@ -280,6 +299,7 @@ registerSchema('ProviderSummaryDto', ProviderSummaryDtoSchema);
 registerSchema('UpdateProviderRequest', UpdateProviderRequestSchema);
 registerSchema('ProviderSettingsResponse', ProviderSettingsResponseSchema);
 registerSchema('UpdateProviderLeagueRequest', UpdateProviderLeagueRequestSchema);
+registerSchema('CreateProviderLeagueRequest', CreateProviderLeagueRequestSchema);
 registerSchema('ProviderLeagueResponse', ProviderLeagueResponseSchema);
 registerSchema('ProviderSettingRangesDto', ProviderSettingRangesDtoSchema);
 registerSchema('ProviderListResponse', ProviderListResponseSchema);

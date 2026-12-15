@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
-import { ContestEntryStatus, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';

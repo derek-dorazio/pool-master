@@ -17,6 +17,7 @@ import {
   type SportLeagueIssueTarget,
   type SportLeagueOverview,
   type SportLeagueParticipantOverview,
+  type SportLeagueProviderMapping,
   type SportLeagueSeasonDetail,
   type SportLeagueSeasonSlot,
   type SportLeagueConference,
@@ -31,6 +32,7 @@ import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
 import type {
   SportDto,
   SportLeagueDto,
+  SportLeagueProviderMappingDto,
   SportLeagueListResponse,
   SportLeagueIssueDto,
   SportLeagueEventOverviewDto,
@@ -66,6 +68,12 @@ export function mapSportContestTypesToDto(offer: SportContestTypes): SportLeague
   return { sport: offer.sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered };
 }
 
+/** A sport league's provider mapping as the web reads it: its Provider row id stays on the server. */
+function toSportLeagueProviderMappingDto(mapping: SportLeagueProviderMapping): SportLeagueProviderMappingDto {
+  const { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName, providerId } = mapping;
+  return { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName, providerId };
+}
+
 export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagueDto {
   return {
     id: sportLeague.id,
@@ -80,7 +88,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     currentSeasonId: sportLeague.currentSeasonId,
     timeZone: sportLeague.timeZone,
     isActive: sportLeague.isActive,
-    selectedProviderMapping: sportLeague.selectedProviderMapping === null ? null : { ...sportLeague.selectedProviderMapping },
+    selectedProviderMapping: sportLeague.selectedProviderMapping === null ? null : toSportLeagueProviderMappingDto(sportLeague.selectedProviderMapping),
     autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
     autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,

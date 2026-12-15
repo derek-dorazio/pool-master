@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { PerpetualTrophyDto, PerpetualTrophyPlateDto, SquadPerpetualPlateDto } from '@/lib/api';
 import { joinNames } from './cup-view';
 

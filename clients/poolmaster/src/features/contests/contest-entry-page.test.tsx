@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ApiMockAnswer, bindApiMocks } from '@/test/msw-api';
-import { Sport } from '@poolmaster/shared/domain';
+import { Sport } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';

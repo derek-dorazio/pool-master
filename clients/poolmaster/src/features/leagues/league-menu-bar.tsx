@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Settings } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { LeagueMenu, LinkButton } from '@/features/shared/ui';

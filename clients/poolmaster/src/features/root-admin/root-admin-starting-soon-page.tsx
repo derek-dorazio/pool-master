@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, explicitOrderValues, StartWatchAction, StartWatchHorizon, StartWatchHorizonOrder } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, explicitOrderValues, StartWatchAction, StartWatchHorizon, StartWatchHorizonOrder } from '@poolmaster/contract';
 import {
   Chip,
   DataGrid,

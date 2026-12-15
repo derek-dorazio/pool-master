@@ -1,5 +1,5 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/contract';
 import { z } from 'zod';
 
 /** A team's name and icon, as Create team and Edit team both submit them. */

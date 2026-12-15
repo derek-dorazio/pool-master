@@ -4,7 +4,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ExtendGiftForm } from './extend-gift-form';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 import { customerLeagueReads } from '@/features/root-admin/use-customers-query';

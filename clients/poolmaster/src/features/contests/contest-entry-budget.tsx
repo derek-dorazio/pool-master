@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { formatDollars, type Sport, type SportNoun } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { formatDollars, type Sport, type SportNoun } from '@poolmaster/contract';
 import { useState } from 'react';
 import type { SelectionStateResponse } from '@/lib/api';
 import {

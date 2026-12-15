@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/contract';
 import { useForm } from 'react-hook-form';
 import { createLeagueSquad } from '@/lib/api';
 import { buildLeaguePath } from '@/features/leagues/league-routing';

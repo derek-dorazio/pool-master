@@ -1,11 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
-import {
-  type LeaguePlan,
-  PlanCap,
-  type PlanFeature,
-  type PlanFeatureGroup,
-} from '@poolmaster/shared/domain';
+import { type LeaguePlan, PlanCap, type PlanFeature, type PlanFeatureGroup } from '@poolmaster/contract';
 import type { PlanConfig, PlanFeatureGroupDto } from '@/lib/api';
 import {
   PlanSettingsDraftSchema,

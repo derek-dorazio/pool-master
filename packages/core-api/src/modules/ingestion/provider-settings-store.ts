@@ -65,6 +65,18 @@ export class ProviderSettingsStore {
     return undefined;
   }
 
+  /**
+   * Looks among the rows held, and on a miss reads the rows once more and looks again (#3282): a
+   * provider league another task added seconds ago is found by a request that names it, without
+   * waiting for the next minute's read. One extra read per miss, and no more.
+   */
+  async lookingAgain<Found>(look: () => Found | undefined): Promise<Found | undefined> {
+    const held = look();
+    if (held !== undefined) return held;
+    await this.load();
+    return look();
+  }
+
   /** Takes a provider as just saved, so the saving task need not wait for the next read. */
   replace(saved: ProviderSettings): void {
     this.providers = this.providers.some((provider) => provider.id === saved.id)

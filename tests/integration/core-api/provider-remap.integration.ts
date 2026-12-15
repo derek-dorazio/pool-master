@@ -141,16 +141,21 @@ async function runRemapJob(league: { id: string; nextProviderLeagueId: string },
   await runner.drain();
 }
 
-/** BALLDONTLIE's football leagues, as the settings Save checks a switch against. */
-async function providerLookup(): Promise<SportDataProviderLookup> {
+/**
+ * BALLDONTLIE's football leagues, as the settings Save checks a switch against; `leaving` drops
+ * those codes, as the rows of a task that has not read a provider league another task added.
+ */
+async function providerLookup(leaving: readonly string[] = []): Promise<SportDataProviderLookup> {
   const provider = await balldontlie();
-  const leagues = await getPrisma().providerLeague.findMany({ where: { providerId: provider.id }, select: { id: true, code: true, isEnabled: true, sport: { select: { sport: true } } } });
+  const leagues = await getPrisma().providerLeague.findMany({ where: { providerId: provider.id, code: { notIn: [...leaving] } }, select: { id: true, code: true, isEnabled: true, sport: { select: { sport: true } } } });
+  const findLeague: SportDataProviderLookup['findLeague'] = (providerLeagueId) => {
+    const league = leagues.find((row) => row.id === providerLeagueId);
+    return league && { provider: { ...balldontlieTestProvider(), id: provider.id }, league: { code: league.code, isEnabled: league.isEnabled, sport: league.sport.sport } };
+  };
   return {
     allLeagues: () => [],
-    findLeague: (providerLeagueId) => {
-      const league = leagues.find((row) => row.id === providerLeagueId);
-      return league && { provider: { ...balldontlieTestProvider(), id: provider.id }, league: { code: league.code, isEnabled: league.isEnabled, sport: league.sport.sport } };
-    },
+    findLeague,
+    findLeagueLookingAgain: (providerLeagueId) => Promise.resolve(findLeague(providerLeagueId)),
     readsLeague: () => true,
   };
 }
@@ -213,6 +218,18 @@ describe('Provider switch (#2032)', () => {
       { providerValue: 'i-1', status: ProviderSyncFindingStatus.RESOLVED, statusChangedByUserId: null },
       { providerValue: 'w-1', status: ProviderSyncFindingStatus.RESOLVED, statusChangedByUserId: null },
     ]);
+  });
+
+  it('closes the open warnings of the provider a league switches away from, though the provider rows this task holds lack the provider league it leaves (#3380)', async () => {
+    const league = await footballLeague();
+    const provider = await balldontlie();
+    await new PrismaProviderSyncFindingRepository(getPrisma()).raise([{ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue: 'w-1', providerValueName: null }], NOW);
+    await runRemapJob(league);
+
+    await integrationSportEventServices(getPrisma(), await providerLookup(['nfl'])).sportLeagues.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
+
+    expect(await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { providerValue: true, status: true } }))
+      .toEqual([{ providerValue: 'w-1', status: ProviderSyncFindingStatus.RESOLVED }]);
   });
 
   it('refuses with 409, naming the contests, a switch to a feed that sends no poll while a ranked pick\'em of the league is open or set up, and allows it once the open one is final and the set up one counts every game', async () => {

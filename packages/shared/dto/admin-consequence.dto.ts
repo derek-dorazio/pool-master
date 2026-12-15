@@ -6,7 +6,7 @@
  * counts only: the web words the sentence.
  */
 import { z } from 'zod';
-import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
+import { SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
@@ -93,6 +93,42 @@ const SlotResettleResponseSchema = z.object({
 }).describe('What a root admin\'s Re-settle of a slot does. Its contests are settled again in background jobs.');
 export type SlotResettleResponse = z.infer<typeof SlotResettleResponseSchema>;
 
+/** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
+export const EventReleaseConsequenceDtoSchema = z.object({
+  eventBecomes: z.enum(SportEventStatus).describe('The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release\'s status refresh runs (a late release, #2049).'),
+  slotsToStart: z.number().int().min(0).describe('Its slots still to start, which commissioners can make contests on.'),
+  slotsStarted: z.number().int().min(0).describe('Its slots already started: a late release serves none of them.'),
+  locksTiers: z.boolean().describe('Whether its tiers and prices lock for good with the release: an event with a tier-set slot.'),
+  locksSeeds: z.boolean().describe('Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release.'),
+  undoable,
+}).describe('What releasing the draft event for contests does. It reaches no contest: none can be made on a draft.');
+export type EventReleaseConsequenceDto = z.infer<typeof EventReleaseConsequenceDtoSchema>;
+
+const ReleaseEventResponseSchema = z.object({
+  eventId: z.uuid().describe('The event released (SportEventDto.id).'),
+  consequence: EventReleaseConsequenceDtoSchema.describe('What the release did, worked out as the event\'s root admin read offered it (releaseConsequence). Never null: a release that cannot be made is refused.'),
+}).describe('What a root admin\'s release of a draft event did. The event as it stands after is read through getEvent.');
+export type ReleaseEventResponse = z.infer<typeof ReleaseEventResponseSchema>;
+
+const FieldRowStatusConsequenceDtoSchema = z.object({
+  toStatus: z.enum(SportEventParticipantStatus).describe('The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.'),
+  rebuildsBoards: ConsequenceContestReachDtoSchema.describe('The contests on the event whose boards are rebuilt with the row\'s new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row\'s status says.'),
+  undoable,
+}).describe('What moving one field row to a status by hand does.');
+export type FieldRowStatusConsequenceDto = z.infer<typeof FieldRowStatusConsequenceDtoSchema>;
+
+const FieldRowStatusMovesResponseSchema = z.object({
+  sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto.id).'),
+  moves: z.array(FieldRowStatusConsequenceDtoSchema).describe('One per status the row\'s status may move to, each with what the move does.'),
+}).describe('The status moves a root admin may make of a field row, for its confirm.');
+export type FieldRowStatusMovesResponse = z.infer<typeof FieldRowStatusMovesResponseSchema>;
+
+const SetFieldRowStatusResponseSchema = z.object({
+  sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto.id).'),
+  consequence: FieldRowStatusConsequenceDtoSchema.nullable().describe('What the move did, worked out as listEventParticipantStatusMoves offered it; null when the row already had that status, which writes nothing.'),
+}).describe('What a root admin\'s move of a field row\'s status did. The field as it stands after is read through listEventParticipants.');
+export type SetFieldRowStatusResponse = z.infer<typeof SetFieldRowStatusResponseSchema>;
+
 registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
 registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);
@@ -100,3 +136,8 @@ registerSchema('SetSlotStatusResponse', SetSlotStatusResponseSchema);
 registerSchema('SlotResettleConsequenceDto', SlotResettleConsequenceDtoSchema);
 registerSchema('SlotResettlePreviewResponse', SlotResettlePreviewResponseSchema);
 registerSchema('SlotResettleResponse', SlotResettleResponseSchema);
+registerSchema('EventReleaseConsequenceDto', EventReleaseConsequenceDtoSchema);
+registerSchema('ReleaseEventResponse', ReleaseEventResponseSchema);
+registerSchema('FieldRowStatusConsequenceDto', FieldRowStatusConsequenceDtoSchema);
+registerSchema('FieldRowStatusMovesResponse', FieldRowStatusMovesResponseSchema);
+registerSchema('SetFieldRowStatusResponse', SetFieldRowStatusResponseSchema);

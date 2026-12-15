@@ -9,7 +9,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, StartPrecision, RoundStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { ContestStatus, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -51,8 +51,12 @@ const RESETTLE_PREVIEW: SlotResettlePreview = {
   canResettle: true,
   consequence: { resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false },
 };
+/** What releasing the draft does: one slot to start, its tiers locking. */
+const RELEASE_CONSEQUENCE = { eventBecomes: SportEventStatus.SCHEDULED, slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
+const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true };
+
 const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
   toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventBecomes: null, undoable: false,
 };
@@ -121,7 +125,7 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   sportEventId: EVENT_ID,
   groups: [{ id: 'group-1', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],
-  seats: [{ id: 'seat-1', seedGroupId: 'group-1', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1' }],
+  seats: [{ id: 'seat-1', seedGroupId: 'group-1', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1', choices: [{ participantId: 'p1', name: 'Aces' }] }],
   playInLinks: [],
   providerSeeds: ProviderPlayoffSeeds.SENT,
 };
@@ -147,7 +151,7 @@ function fakes() {
       createEvent: fn(adminSummary),
       updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
-      releaseEvent: fn(adminSummary),
+      releaseEvent: fn({ sportEventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE }),
     },
     rounds: { listRoundViews: fn([round]), reschedule: fn([round]) },
     contests: { listContests: fn([contest]) },
@@ -158,6 +162,8 @@ function fakes() {
       addParticipants: fn({ added: 1, skipped: 0, total: 89 }),
       listFieldCandidates: fn([buildParticipant({ id: 'p-candidate' })]),
       updateParticipants: fn([fieldRow]),
+      statusMoves: fn<FieldRowStatusConsequence[]>([WITHDRAW_CONSEQUENCE]),
+      setStatus: fn<FieldRowStatusConsequence | null>(WITHDRAW_CONSEQUENCE),
       removeParticipant: fn(undefined),
     },
     tiers: {
@@ -317,11 +323,11 @@ describe('event writes', () => {
     ]);
   });
 
-  it('deletes an event with 204 and releases one with the event', async () => {
+  it('deletes an event with 204 and releases one answering the event\'s id and what the release did', async () => {
     const { handlers } = fakes();
 
     expect((await callHandler(handlers.deleteEvent, stubRequest({ params }))).statusCode).toBe(204);
-    expect((await callHandler(handlers.releaseEvent, stubRequest({ params }))).body).toMatchObject({ event: { id: EVENT_ID } });
+    expect((await callHandler(handlers.releaseEvent, stubRequest({ params }))).body).toEqual({ eventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE });
   });
 
 });
@@ -700,6 +706,22 @@ describe('a slot\'s status set by hand', () => {
 
     await expect(callHandler(handlers.listEventSlotStatusMoves, stubRequest({ params: slotParams }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', moves: [CANCEL_CONSEQUENCE] } }));
     expect(slotStatuses.statusMoves).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
+  });
+});
+
+describe('a field row\'s status set by hand', () => {
+  it('answers the row with what the move did, null when the row already had the status, and lists the moves the service offers with their consequences', async () => {
+    const { handlers, services } = fakes();
+    const rowParams = { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' };
+    const request = () => stubRequest({ params: rowParams, body: { toStatus: 'WITHDRAWN' }, authUser: admin });
+
+    await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: WITHDRAW_CONSEQUENCE } }));
+    expect(services.field.setStatus).toHaveBeenCalledWith(EVENT_ID, 'sep-1', 'WITHDRAWN');
+    services.field.setStatus.mockResolvedValueOnce(null);
+    await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: null } }));
+
+    await expect(callHandler(handlers.listEventParticipantStatusMoves, stubRequest({ params: rowParams }))).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', moves: [WITHDRAW_CONSEQUENCE] } }));
+    expect(services.field.statusMoves).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
   });
 });
 

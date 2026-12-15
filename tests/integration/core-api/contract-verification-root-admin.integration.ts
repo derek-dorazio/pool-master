@@ -45,6 +45,8 @@ import {
   SportListResponseSchema,
 } from '@poolmaster/shared/dto';
 import type {
+  FieldRowStatusMovesResponse,
+  SetFieldRowStatusResponse,
   ContestConfigTemplateListResponse,
   ContestConfigTemplateResponse,
   ErrorEnvelope,
@@ -56,6 +58,7 @@ import type {
   ProviderManualSyncSubmissionResponse,
   ProviderSyncRunDetailDto,
   SportEventListResponse,
+  ReleaseEventResponse,
   SportEventResponse,
   SportLeagueSeasonSlotResponse,
   SportEventRoundListResponse,
@@ -105,7 +108,6 @@ import {
   integrationAdapters,
 } from '../helpers';
 import type {
-  ProviderParticipant,
   ProviderPayloadCapture,
   ProviderPayloadDiagnostics,
   SportDataProvider,
@@ -208,7 +210,6 @@ class OperationalContractProvider implements SportDataProvider {
           lastName: 'Hart',
           nationality: 'US',
           status: SportEventParticipantStatus.ACTIVE,
-          metadata: {},
         },
         {
           externalId: 'golfer-2',
@@ -219,23 +220,9 @@ class OperationalContractProvider implements SportDataProvider {
           lastName: 'Vale',
           nationality: 'US',
           status: SportEventParticipantStatus.ACTIVE,
-          metadata: {},
         },
       ],
     };
-  }
-
-  async getParticipants(): Promise<ProviderParticipant[]> {
-    return [
-      {
-        externalId: 'golfer-1',
-        providerId: this.providerId,
-        sport: 'GOLF',
-        name: 'Avery Hart',
-        status: SportEventParticipantStatus.ACTIVE,
-        metadata: {},
-      },
-    ];
   }
 
   async getLiveScores(): Promise<LiveScoreResult> {
@@ -379,6 +366,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     prefix: '/api/v1/ingestion',
     ingestionService,
     providerRegistry: registry,
+    providerDocuments: providerRows.documentService,
     leagueEventsSync,
     providerRemap: new ProviderRemapService({
       now: () => new Date(),
@@ -1498,23 +1486,52 @@ describe('Contract verification (root admin)', () => {
       expect(oversizedSaveRes.statusCode).toBe(400);
       expect(zErrorEnvelope.safeParse(oversizedSaveRes.json()).success).toBe(true);
 
-      // updateEventParticipants (200): a withdrawn golfer reinstated with status ACTIVE is back
-      // in the field.
-      const withdrawRes = await getApp().inject({
+      // updateEventParticipants (400): the grid's save does not set a status; that is the row's
+      // own status route (#3300).
+      const gridStatusRes = await getApp().inject({
         method: 'PATCH',
         url: `/api/v1/events/${eventId}/participants`,
         headers: rootAdmin.headers,
         payload: { participants: [{ sportEventParticipantId: fieldRowId, status: 'WITHDRAWN' }] },
       });
-      expect(withdrawRes.statusCode).toBe(200);
-      const reinstateRes = await getApp().inject({
-        method: 'PATCH',
-        url: `/api/v1/events/${eventId}/participants`,
+      expect(gridStatusRes.statusCode).toBe(400);
+      expect(zErrorEnvelope.safeParse(gridStatusRes.json()).success).toBe(true);
+
+      // listEventParticipantStatusMoves (200) and setEventParticipantStatus (200): a golfer
+      // withdrawn and reinstated through its own route, each move answering the consequence the
+      // read offered.
+      const movesRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status-moves`, headers: rootAdmin.headers });
+      expect(movesRes.statusCode).toBe(200);
+      const moves = movesRes.json<FieldRowStatusMovesResponse>();
+      expect(moves.moves.map((each) => each.toStatus)).toEqual(['WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED']);
+      const withdrawRes = await getApp().inject({
+        method: 'POST',
+        url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status`,
         headers: rootAdmin.headers,
-        payload: { participants: [{ sportEventParticipantId: fieldRowId, status: 'ACTIVE' }] },
+        payload: { toStatus: 'WITHDRAWN' },
+      });
+      expect(withdrawRes.statusCode).toBe(200);
+      expect(withdrawRes.json<SetFieldRowStatusResponse>()).toEqual({
+        sportEventParticipantId: fieldRowId,
+        consequence: moves.moves.find((each) => each.toStatus === 'WITHDRAWN'),
+      });
+      const reinstateRes = await getApp().inject({
+        method: 'POST',
+        url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status`,
+        headers: rootAdmin.headers,
+        payload: { toStatus: 'ACTIVE' },
       });
       expect(reinstateRes.statusCode).toBe(200);
-      const reinstated = SportEventParticipantListResponseSchema.safeParse(reinstateRes.json());
+      const missingRowRes = await getApp().inject({
+        method: 'POST',
+        url: `/api/v1/events/${eventId}/participants/${randomUUID()}/status`,
+        headers: rootAdmin.headers,
+        payload: { toStatus: 'ACTIVE' },
+      });
+      expect(missingRowRes.statusCode).toBe(404);
+      expect(zErrorEnvelope.safeParse(missingRowRes.json()).success).toBe(true);
+      const reinstatedRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants`, headers: rootAdmin.headers });
+      const reinstated = SportEventParticipantListResponseSchema.safeParse(reinstatedRes.json());
       expect(reinstated.success).toBe(true);
       expect(reinstated.data?.participants.find((row) => row.id === fieldRowId)).toMatchObject({ status: 'ACTIVE' });
 
@@ -1633,8 +1650,8 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
       expect(releaseRes.statusCode).toBe(200);
-      expect(SportEventResponseSchema.safeParse(releaseRes.json()).success).toBe(true);
-      expect(releaseRes.json<SportEventResponse>().event.status).toBe('SCHEDULED');
+      // The release answers what it did (#3300); the route's response schema checks its shape.
+      expect(releaseRes.json<ReleaseEventResponse>()).toMatchObject({ eventId, consequence: { eventBecomes: 'SCHEDULED', undoable: false } });
 
       // --- the slot tier routes (#2044): reads 200, every write 409 once the tier-set slot is released ---
       const slotTiersRes = await getApp().inject({ method: 'GET', url: slotRoute('tiers'), headers: rootAdmin.headers });
@@ -1946,9 +1963,9 @@ describe('Contract verification (root admin)', () => {
         expect(listedBody.providers.find((summary) => summary.settings?.['code'] === 'BALLDONTLIE')?.settings).not.toHaveProperty('priority');
         expect(listedBody.settingRanges).not.toHaveProperty('priority');
 
-        const savedRes = await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { requestsPerMinute: 600, webhookPollMinutes: 20 });
+        const savedRes = await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: 600, webhookPollMinutes: 20 } });
         expect(savedRes.statusCode).toBe(200);
-        expect(ProviderSettingsResponseSchema.parse(savedRes.json()).provider).toMatchObject({ code: 'BALLDONTLIE', requestsPerMinute: 600, webhookPollMinutes: 20, webhookSecretSet: true });
+        expect(ProviderSettingsResponseSchema.parse(savedRes.json()).provider).toMatchObject({ code: 'BALLDONTLIE', syncStart: 'SCHEDULED', connection: { requestsPerMinute: 600, webhookPollMinutes: 20 }, webhookSecretSet: true });
         expect(savedRes.json<{ provider: Record<string, unknown> }>().provider).not.toHaveProperty('priority');
 
         const leagueRes = await patch(`/api/v1/ingestion/provider-settings/${before.id}/leagues/${mlb.id}`, { typicalGameMinutes: 200, quietAfterMinutes: 120 });
@@ -1956,17 +1973,17 @@ describe('Contract verification (root admin)', () => {
         expect(ProviderLeagueResponseSchema.parse(leagueRes.json()).league).toMatchObject({ id: mlb.id, code: 'mlb', typicalGameMinutes: 200, quietAfterMinutes: 120 });
 
         const refusals = await Promise.all([
-          patch(`/api/v1/ingestion/provider-settings/${randomUUID()}`, { requestsPerMinute: 10 }),
+          patch(`/api/v1/ingestion/provider-settings/${randomUUID()}`, { connection: { requestsPerMinute: 10 } }),
           patch(`/api/v1/ingestion/provider-settings/${before.id}/leagues/${randomUUID()}`, { typicalGameMinutes: 10 }),
-          patch(`/api/v1/ingestion/provider-settings/${before.id}`, { requestsPerMinute: 0 }),
-          patch(`/api/v1/ingestion/provider-settings/${before.id}`, { requestsPerMinute: 10 }, member.headers),
+          patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: 0 } }),
+          patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: 10 } }, member.headers),
         ]);
         expect(refusals.map((res) => res.statusCode)).toEqual([404, 404, 400, 403]);
         for (const res of refusals) expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
         expect(refusals.slice(0, 2).map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NOT_FOUND', 'PROVIDER_LEAGUE_NOT_FOUND']);
       } finally {
         // Put the seeded row back as it was, for every test after this one.
-        await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { requestsPerMinute: before.requestsPerMinute, webhookPollMinutes: before.webhookPollMinutes });
+        await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: before.requestsPerMinute, webhookPollMinutes: before.webhookPollMinutes } });
         await patch(`/api/v1/ingestion/provider-settings/${before.id}/leagues/${mlb.id}`, { typicalGameMinutes: mlb.typicalGameMinutes, quietAfterMinutes: mlb.quietAfterMinutes });
       }
     });

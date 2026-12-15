@@ -84,7 +84,6 @@ describe('Premier League teams', () => {
       sport: Sport.SOCCER,
       name: 'Arsenal',
       abbreviation: 'ARS',
-      metadata: {},
     });
     expect(toEplTeamParticipant(Sport.SOCCER, { id: 99, name: 'Newcomers FC', abbreviation: null }, BALLDONTLIE_PATHS.epl.teams).abbreviation).toBeUndefined();
   });

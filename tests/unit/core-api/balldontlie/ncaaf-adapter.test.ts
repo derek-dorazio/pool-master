@@ -181,14 +181,14 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
     });
   });
 
-  it('lists every college football team after the NFL\'s', async () => {
+  it('lists every college football team, read from the college league alone', async () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.FOOTBALL);
+    const teams = await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'ncaaf', providerSeasonId: '2025' });
 
     expect(teams.slice(-5).map((team) => team.name)).toEqual(['Indiana Hoosiers', 'Ohio State Buckeyes', 'Oregon Ducks', 'Miami Hurricanes', 'Navy Midshipmen']);
-    expect(teams.length).toBeGreaterThan(5);
+    expect(teams).toHaveLength(5);
     expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/teams?']);
   });
 });

@@ -5,6 +5,7 @@ import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/mod
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { eventsReadBy } from '../../support/event-read-id';
 
 /**
  * A league's box score read (#2026): a league must be on a provider plan with player stats, or it
@@ -47,11 +48,12 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
   const sync = new GameBoxScoreSync({
     now: () => new Date(),
     sportLeagues: { findById: () => Promise.resolve(league) },
+    sportEvents: eventsReadBy('2026'),
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: options.hasPlayerStats ?? true })] },
     // The jobs a change queues are the writer's own test's subject.
     domainEvents: { collect: () => Promise.resolve({ jobs: [], queued: () => undefined }) },
     boxScoreSource: {
-      listBoxScores: (sportLeagueId, ids) => {
+      listBoxScores: (sportLeagueId, _eventReadId, ids) => {
         asked.push(ids);
         return options.source?.(sportLeagueId, ids) ?? Promise.resolve([{ providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', teamExternalId: '12', stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }] }]);
       },
@@ -82,7 +84,7 @@ describe('GameBoxScoreSync', () => {
   it('reads the box scores of the Games its provider has ids for, writes them, and resolves the stats-plan finding', async () => {
     const { sync, asked, resolved, rows } = harness();
 
-    const result = await sync.syncGames('league-nfl', ['game-1', 'game-unmapped']);
+    const result = await sync.syncGames('league-nfl', 'event-1', ['game-1', 'game-unmapped']);
 
     expect(result).toEqual({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 1, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
     expect(asked).toEqual([['7001']]);
@@ -93,7 +95,7 @@ describe('GameBoxScoreSync', () => {
   it('reads nothing and raises the stats-plan error when the league\'s provider plan has no player stats', async () => {
     const { sync, asked, raised, rows } = harness({ hasPlayerStats: false });
 
-    await expect(sync.syncGames('league-nfl', ['game-1'])).resolves.toEqual({ planHasStats: false });
+    await expect(sync.syncGames('league-nfl', 'event-1', ['game-1'])).resolves.toEqual({ planHasStats: false });
 
     expect(asked).toEqual([]);
     expect(rows()).toEqual([]);
@@ -103,7 +105,7 @@ describe('GameBoxScoreSync', () => {
   it('writes nothing and raises the stats-plan error when the provider refuses the league\'s stats reads', async () => {
     const { sync, raised, resolved, rows } = harness({ source: () => Promise.reject(new ProviderSeasonScheduleError('refused', 'PROVIDER_LEAGUE_REFUSED', 422)) });
 
-    await expect(sync.syncGames('league-nfl', ['game-1'])).resolves.toEqual({ planHasStats: false });
+    await expect(sync.syncGames('league-nfl', 'event-1', ['game-1'])).resolves.toEqual({ planHasStats: false });
 
     expect(rows()).toEqual([]);
     expect(raised).toEqual([PLAN_HAS_NO_STATS]);
@@ -113,12 +115,12 @@ describe('GameBoxScoreSync', () => {
   it('lets any other read failure through for the caller to retry', async () => {
     const { sync, raised } = harness({ source: () => Promise.reject(new Error('socket hang up')) });
 
-    await expect(sync.syncGames('league-nfl', ['game-1'])).rejects.toThrow('socket hang up');
+    await expect(sync.syncGames('league-nfl', 'event-1', ['game-1'])).rejects.toThrow('socket hang up');
     expect(raised).toEqual([]);
   });
 
   it('refuses a league that does not exist or that no provider syncs', async () => {
-    await expect(harness({ league: null }).sync.syncGames('league-nfl', [])).rejects.toThrow('was not found');
-    await expect(harness({ league: buildSportLeague({ selectedProviderMapping: null }) }).sync.syncGames('league-nfl', [])).rejects.toThrow('No provider syncs');
+    await expect(harness({ league: null }).sync.syncGames('league-nfl', 'event-1', [])).rejects.toThrow('was not found');
+    await expect(harness({ league: buildSportLeague({ selectedProviderMapping: null }) }).sync.syncGames('league-nfl', 'event-1', [])).rejects.toThrow('No provider syncs');
   });
 });

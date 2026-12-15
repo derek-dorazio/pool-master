@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { LeagueDto } from '@/lib/api';
 import { SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import { buildLeaguePath } from './league-routing';

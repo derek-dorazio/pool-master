@@ -44,6 +44,11 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts'),
       },
       {
+        // A regex: the spec is read with `?raw`, which a plain alias does not match.
+        find: /^@poolmaster\/contract\/sdk\/openapi\.json/,
+        replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/openapi.json'),
+      },
+      {
         find: '@poolmaster/contract/sdk',
         replacement: path.resolve(import.meta.dirname, '../../packages/contract/sdk.ts'),
       },
@@ -54,22 +59,6 @@ export default defineConfig({
       {
         find: '@poolmaster/contract',
         replacement: path.resolve(import.meta.dirname, '../../packages/contract/index.ts'),
-      },
-      {
-        find: '@poolmaster/shared/dto',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/dto/index.ts'),
-      },
-      {
-        find: '@poolmaster/shared/api-routes',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/api-routes.ts'),
-      },
-      {
-        find: '@poolmaster/shared/domain',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared/domain/index.ts'),
-      },
-      {
-        find: '@poolmaster/shared',
-        replacement: path.resolve(import.meta.dirname, '../../packages/shared'),
       },
     ],
   },

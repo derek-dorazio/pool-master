@@ -1,4 +1,4 @@
-import type { Sport } from '@poolmaster/shared/domain';
+import type { Sport } from '@poolmaster/contract';
 import { useQueries } from '@tanstack/react-query';
 import { listEventsOptions, listEventsQueryKey, type SportEventListResponse } from '@/lib/api';
 

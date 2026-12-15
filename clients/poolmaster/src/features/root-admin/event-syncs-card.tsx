@@ -1,6 +1,7 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncKind, SportLeagueSyncHealth, type EventSyncKind } from '@poolmaster/shared/domain';
-import { refreshEventParticipants, submitEventSync, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncKind, SportLeagueSyncHealth } from '@poolmaster/contract';
+import type { EventSyncKind, SportEventDto, SportEventOverviewDto } from '@/lib/api';
+import { refreshEventParticipants, submitEventSync, getEventOverviewQueryKey } from '@/lib/api';
 import {
   Button,
   LoadingState,
@@ -16,7 +17,6 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { SyncHealthChip } from './sync-health-chip';
 import { fieldWriteKeys } from './use-sport-event';
-import { getEventOverviewQueryKey } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 
 const logger = getLogger().child({ feature: 'root-admin-event-page' });

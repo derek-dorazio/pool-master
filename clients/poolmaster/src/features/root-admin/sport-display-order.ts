@@ -1,4 +1,4 @@
-import { explicitOrder, type ExplicitEnumOrder, type Sport } from '@poolmaster/shared/domain';
+import { explicitOrder, type ExplicitEnumOrder, type Sport } from '@poolmaster/contract';
 
 /**
  * The sports' display order as a grid's sport column sorts by it (#2042): each sport's place

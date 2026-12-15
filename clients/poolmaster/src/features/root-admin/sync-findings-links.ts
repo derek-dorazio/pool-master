@@ -1,4 +1,4 @@
-import { ProviderSyncFindingStatus, type ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingStatus, type ProviderSyncFindingSeverity } from '@poolmaster/contract';
 import { encodeGridState } from '@/features/shared/ui';
 import { FINDINGS_PATH } from './manage-navigation';
 import { SYNC_FINDING_LEAGUE_COLUMN } from './sync-finding-columns';

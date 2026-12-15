@@ -7,6 +7,8 @@
  * the backend suite transpiles to CommonJS -- the same reason the scanner tests
  * spawn their scripts instead of importing them.
  */
+import assert from 'node:assert/strict';
+
 import { RuleTester } from 'eslint';
 import tseslintParser from '@typescript-eslint/parser';
 
@@ -29,7 +31,7 @@ import noNodeEnvReads from '../no-node-env-reads.mjs';
 import oneClock from '../one-clock.mjs';
 import noSportBranching from '../no-sport-branching.mjs';
 import noClockYearOrLeagueTables from '../no-clock-year-or-league-tables.mjs';
-import noEnumStringLiterals from '../no-enum-string-literals.mjs';
+import noEnumStringLiterals, { contractEnumDeclarations } from '../no-enum-string-literals.mjs';
 import noDtoShapedLocalTypes from '../no-dto-shaped-local-types.mjs';
 import noLocalEnums from '../no-local-enums.mjs';
 import noPositionalPick from '../no-positional-pick.mjs';
@@ -1499,6 +1501,13 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     { code: "// poolmaster-allow-enum-literal: nothing here\nconst x = 1;", errors: [{ messageId: 'unusedAllow' }] },
   ],
 });
+
+// The rule's definition of a contract enum: a const object whose every value equals its key. An
+// object with other values, and a type, are not enums.
+assert.deepEqual(
+  [...contractEnumDeclarations('x.ts', "export const ContestStatus = { OPEN: 'OPEN', FINAL: 'FINAL' } as const;\nexport const LIMITS = { MAX: 'max' };\nexport type Thing = { a: string };\n")],
+  [['ContestStatus', ['OPEN', 'FINAL']]],
+);
 
 // #2107: no local copy of a generated hey-api type under another name. Shapes come from the real
 // generated file (LeagueDto: id, leagueCode, name, description, isActive, memberCount, ...).

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ContestStatus } from '@poolmaster/shared/domain';
+import type { ContestStatus } from '@poolmaster/contract';
 import {
   getContestEntryOptions,
   getContestEntryQueryKey,

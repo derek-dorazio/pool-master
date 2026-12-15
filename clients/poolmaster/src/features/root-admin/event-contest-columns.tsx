@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { ContestStatusOrder, type ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { ContestStatusOrder, type ContestStatus } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { StatusBadge, Text } from '@/features/shared/ui';
 import type { SportEventContestDto } from '@/lib/api';
 import { CONTEST_STATUS_TONES } from '@/features/contests/contest-status';

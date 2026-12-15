@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import type { LeagueDto } from '@/lib/api';
 import {
   buildContestBreadcrumb,

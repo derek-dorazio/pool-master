@@ -1,6 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
-import { formatTiebreakerGuess } from '@poolmaster/shared/domain';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { formatTiebreakerGuess } from '@poolmaster/contract';
 import type { ContestTiebreakerDto } from '@/lib/api';
 import type { EntryTiebreakerUi } from './scoring-family-ui/types';
 

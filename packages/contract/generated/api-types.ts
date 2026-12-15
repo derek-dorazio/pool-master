@@ -2172,7 +2172,7 @@ export interface paths {
         put?: never;
         /**
          * Release a draft sport event for contests
-         * @description DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. The answer is what the release did (#3300), as the event's root admin read offered it in releaseConsequence; the event as it stands after is read through getEvent. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["releaseEvent"];
         delete?: never;
@@ -2288,7 +2288,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport event's field
-         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row's status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateEventParticipants"];
         trace?: never;
@@ -2327,6 +2327,46 @@ export interface paths {
          * @description Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league's correction window, whose Season facts a sync must not rewrite (#2357). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["refreshEventParticipants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/participants/{sportEventParticipantId}/status-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a field row's status moves, each with what it will do
+         * @description The statuses a root admin may move one row of the event's field to (setEventParticipantStatus), each with its consequence, for the confirm (#3300): the contests on the event whose boards are rebuilt with the row's new status and the leagues they are in, and whether it can be undone. One per status the row's status may move to. setEventParticipantStatus answers the same consequence for the move it made, worked out by the same function. Counts only, two reads however many contests are on the event. Changes nothing. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["listEventParticipantStatusMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/participants/{sportEventParticipantId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a field row's status
+         * @description A root admin moves one row of the event's field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. The rebuild of the event's contests' boards is written with it; on a draft, a team's player rows follow it. A synced event's next field sync writes the feed's status over it (#3286). The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["setEventParticipantStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3989,7 +4029,7 @@ export interface paths {
         head?: never;
         /**
          * Change a provider's settings
-         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderSettings"];
         trace?: never;
@@ -4012,6 +4052,46 @@ export interface paths {
          * @description The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderLeague"];
+        trace?: never;
+    };
+    "/api/v1/ingestion/provider-settings/{providerId}/leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a league to a provider whose reads return loaded documents
+         * @description Adds one of the provider's own leagues (#3282), enabled, which a sport league can then be mapped to and synced from; the task that takes the request serves it at once, and another task reads the provider rows again the first time a request or a sync names a league it does not hold. 404 PROVIDER_NOT_FOUND. 409 PROVIDER_LEAGUE_CODE_TAKEN when the provider already has a league with the code. 422 PROVIDER_LEAGUES_NOT_ADDABLE for a provider the API calls over the network (connection is not null), whose leagues are the ones its feed reads. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["createProviderLeague"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingestion/provider-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load a provider document
+         * @description Loads one document for a provider whose reads return loaded documents (#3282): what that provider states for one sync kind and scope. The document is stored as the newest of its scope, and the sync of its kind is queued for each Season or event it is for, the same jobs "Sync now" queues; both are written together or not at all, and the answer comes at once (202). Follow the syncs on Activity. Loading a document again replaces what the provider states for that scope: a sync of an unchanged document changes nothing. A document states its whole scope, so an event or participant left out of it is one the provider no longer states. A body over 5 MB answers 413. 400 FST_ERR_VALIDATION naming each field that does not fit the kind's shape. 404 PROVIDER_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND naming the league code. 422 PROVIDER_DOCUMENT_SHAPE_VERSION for a shapeVersion that is not the kind's current one; PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; PROVIDER_LEAGUE_DISABLED for a provider league that is switched off; PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the Season id, event read id or game ids the document names (the message names it); PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores under an event read id with no FIELD document loaded, which names the games each event takes; PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now. A refused load stores nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["loadProviderDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/ingestion/sync-runs/{syncRunId}": {
@@ -8665,6 +8745,61 @@ export interface components {
                 max: number;
             };
         };
+        /** @description A contest's scoring definition with its settings: a participant-scored contest's, or a pick'em's. The definition must be the one the contest's setup scores by; omitted, the contest takes its setup's settings. */
+        ContestScoringRequest: {
+            /** @enum {string} */
+            scoringDefinition: "STROKES_TO_PAR_TOTAL";
+            /** @description To-par total settings: what an unplayed round scores against par. */
+            settings: {
+                /** @description What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule. */
+                unplayedRoundToPar: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "FINISH_POSITION_POINTS";
+            /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
+            settings: {
+                /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
+                places: {
+                    /** @description The finishing place, 1 the winner. */
+                    place: number;
+                    /** @description What that place scores. */
+                    points: number;
+                }[];
+                /** @description What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0. */
+                didNotFinishPoints: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "KNOCKOUT_ROUND_POINTS";
+            /** @description Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus. */
+            settings: {
+                /** @description What a win in the contest's first covered round scores. */
+                pointsPerWin: number;
+                /** @description What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same. */
+                roundMultiplier: number;
+                /** @description What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed. */
+                upsetBonusPerSeed: number;
+            };
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "COMPOSITE_TOTAL";
+            /** @description Composite total settings: none. The contest's scoring profile weighs each stat. */
+            settings: Record<string, never>;
+        } | {
+            /** @enum {string} */
+            scoringDefinition: "CORRECT_PICK";
+            /** @description Pick'em settings: what a correct pick scores and what it names. */
+            settings: {
+                /** @description What a correct pick scores; in a confidence pool, times the pick's confidence. */
+                pointsPerWin: number;
+                /**
+                 * @description STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+                 * @enum {string}
+                 */
+                pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+            };
+        };
         /** @description Finish-position points settings: what each place scores and the "did not finish" value. */
         FinishPositionPointsSettings: {
             /** @description What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1. */
@@ -8695,6 +8830,440 @@ export interface components {
              * @enum {string}
              */
             pickBasis: "STRAIGHT_UP" | "AGAINST_THE_SPREAD";
+        };
+        /** @description The contests a root admin action reaches and the leagues they are in: counts only. */
+        ConsequenceContestReachDto: {
+            /** @description How many contests. */
+            contests: number;
+            /** @description How many leagues those contests are in. */
+            leagues: number;
+        };
+        /** @description What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set. */
+        SlotStatusMoveConsequenceDto: {
+            /** @enum {string} */
+            toStatus: "IN_PROGRESS";
+            /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
+            startsNow: boolean;
+            /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
+            goesLive: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /**
+             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+             * @enum {string|null}
+             */
+            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        } | {
+            /** @enum {string} */
+            toStatus: "COMPLETED";
+            /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
+            resultsFinal: boolean;
+            /** @description The Matches played in the slot. */
+            matches: number;
+            /** @description Those of `matches` not decided yet. */
+            matchesNotDecided: number;
+            /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+            settles: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+            finishes: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /**
+             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+             * @enum {string|null}
+             */
+            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        } | {
+            /** @enum {string} */
+            toStatus: "CANCELLED";
+            /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+            settles: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+            finishes: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /**
+             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+             * @enum {string|null}
+             */
+            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description The moves a root admin may make of one of an event's slots, each with what it will do. */
+        SlotStatusMovesResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description One per status a root admin may set the slot to now, in the order of the slot's allowedStatusMoves and naming the same statuses; empty once the slot is COMPLETED or CANCELLED. */
+            moves: ({
+                /** @enum {string} */
+                toStatus: "IN_PROGRESS";
+                /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
+                startsNow: boolean;
+                /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
+                goesLive: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | {
+                /** @enum {string} */
+                toStatus: "COMPLETED";
+                /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
+                resultsFinal: boolean;
+                /** @description The Matches played in the slot. */
+                matches: number;
+                /** @description Those of `matches` not decided yet. */
+                matchesNotDecided: number;
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | {
+                /** @enum {string} */
+                toStatus: "CANCELLED";
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            })[];
+        };
+        /** @description What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent. */
+        SetSlotStatusResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot the move was made on (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description What the move did, worked out as listEventSlotStatusMoves offered it; null when the slot already had the status, so nothing changed. */
+            consequence: ({
+                /** @enum {string} */
+                toStatus: "IN_PROGRESS";
+                /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
+                startsNow: boolean;
+                /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
+                goesLive: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null) | ({
+                /** @enum {string} */
+                toStatus: "COMPLETED";
+                /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
+                resultsFinal: boolean;
+                /** @description The Matches played in the slot. */
+                matches: number;
+                /** @description Those of `matches` not decided yet. */
+                matchesNotDecided: number;
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null) | ({
+                /** @enum {string} */
+                toStatus: "CANCELLED";
+                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
+                settles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
+                finishes: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /**
+                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
+                 * @enum {string|null}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null);
+        };
+        /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
+        SlotResettleConsequenceDto: {
+            /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+            resettles: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+            standsYearClosed: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description What a Re-settle of one of an event's slots will do, for the root admin's confirm. */
+        SlotResettlePreviewResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings. */
+            canResettle: boolean;
+            /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
+            consequence: {
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            };
+        };
+        /** @description What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs. */
+        SlotResettleResponse: {
+            /**
+             * Format: uuid
+             * @description The Season slot re-settled (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description What the Re-settle does, worked out as previewEventSlotResettle offered it. Never null: a Re-settle always queues its job, or joins a correction's waiting under the same key. */
+            consequence: {
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            };
+        };
+        /** @description What releasing the draft event for contests does. It reaches no contest: none can be made on a draft. */
+        EventReleaseConsequenceDto: {
+            /**
+             * @description The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+             * @enum {string}
+             */
+            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+            /** @description Its slots still to start, which commissioners can make contests on. */
+            slotsToStart: number;
+            /** @description Its slots already started: a late release serves none of them. */
+            slotsStarted: number;
+            /** @description Whether its tiers and prices lock for good with the release: an event with a tier-set slot. */
+            locksTiers: boolean;
+            /** @description Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release. */
+            locksSeeds: boolean;
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description What a root admin's release of a draft event did. The event as it stands after is read through getEvent. */
+        ReleaseEventResponse: {
+            /**
+             * Format: uuid
+             * @description The event released (SportEventDto.id).
+             */
+            eventId: string;
+            /** @description What the release did, worked out as the event's root admin read offered it (releaseConsequence). Never null: a release that cannot be made is refused. */
+            consequence: {
+                /**
+                 * @description The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+                 * @enum {string}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                /** @description Its slots still to start, which commissioners can make contests on. */
+                slotsToStart: number;
+                /** @description Its slots already started: a late release serves none of them. */
+                slotsStarted: number;
+                /** @description Whether its tiers and prices lock for good with the release: an event with a tier-set slot. */
+                locksTiers: boolean;
+                /** @description Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release. */
+                locksSeeds: boolean;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            };
+        };
+        /** @description What moving one field row to a status by hand does. */
+        FieldRowStatusConsequenceDto: {
+            /**
+             * @description The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+             * @enum {string}
+             */
+            toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            /** @description The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says. */
+            rebuildsBoards: {
+                /** @description How many contests. */
+                contests: number;
+                /** @description How many leagues those contests are in. */
+                leagues: number;
+            };
+            /** @description Whether a root admin can take the action back afterwards. */
+            undoable: boolean;
+        };
+        /** @description The status moves a root admin may make of a field row, for its confirm. */
+        FieldRowStatusMovesResponse: {
+            /**
+             * Format: uuid
+             * @description The field row (SportEventParticipantDto.id).
+             */
+            sportEventParticipantId: string;
+            /** @description One per status the row's status may move to, each with what the move does. */
+            moves: {
+                /**
+                 * @description The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+                 * @enum {string}
+                 */
+                toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says. */
+                rebuildsBoards: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            }[];
+        };
+        /** @description What a root admin's move of a field row's status did. The field as it stands after is read through listEventParticipants. */
+        SetFieldRowStatusResponse: {
+            /**
+             * Format: uuid
+             * @description The field row (SportEventParticipantDto.id).
+             */
+            sportEventParticipantId: string;
+            /** @description What the move did, worked out as listEventParticipantStatusMoves offered it; null when the row already had that status, which writes nothing. */
+            consequence: {
+                /**
+                 * @description The status the field row moves to: ACTIVE returns it to the field; WITHDRAWN, ELIMINATED or DISQUALIFIED takes it out.
+                 * @enum {string}
+                 */
+                toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description The contests on the event whose boards are rebuilt with the row's new status: every one covering a slot of the event that has a board stored. A pick of a row taken out stays on its entry and scores as the row's status says. */
+                rebuildsBoards: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null;
         };
         /**
          * @description Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
@@ -10245,7 +10814,7 @@ export interface components {
              * @description The provider.
              * @enum {string}
              */
-            providerCode: "BALLDONTLIE";
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's name, e.g. "BALLDONTLIE". */
             providerName: string;
             /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -10309,7 +10878,7 @@ export interface components {
                  * @description The provider.
                  * @enum {string}
                  */
-                providerCode: "BALLDONTLIE";
+                providerCode: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's name, e.g. "BALLDONTLIE". */
                 providerName: string;
                 /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -10449,7 +11018,7 @@ export interface components {
                      * @description The provider.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's name, e.g. "BALLDONTLIE". */
                     providerName: string;
                     /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -10594,7 +11163,7 @@ export interface components {
                      * @description The provider.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's name, e.g. "BALLDONTLIE". */
                     providerName: string;
                     /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
@@ -12022,7 +12591,7 @@ export interface components {
              * @description The provider whose code it is.
              * @enum {string}
              */
-            provider: "BALLDONTLIE";
+            provider: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's own code for the league the code is from. */
             providerLeagueCode: string;
             /** @description The provider's own name for that league. */
@@ -12046,7 +12615,7 @@ export interface components {
                  * @description The provider whose code it is.
                  * @enum {string}
                  */
-                provider: "BALLDONTLIE";
+                provider: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's own code for the league the code is from. */
                 providerLeagueCode: string;
                 /** @description The provider's own name for that league. */
@@ -12073,7 +12642,7 @@ export interface components {
                      * @description The provider whose code it is.
                      * @enum {string}
                      */
-                    provider: "BALLDONTLIE";
+                    provider: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's own code for the league the code is from. */
                     providerLeagueCode: string;
                     /** @description The provider's own name for that league. */
@@ -12089,7 +12658,7 @@ export interface components {
              * @description The provider whose code it is.
              * @enum {string}
              */
-            provider: "BALLDONTLIE";
+            provider: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's own code for the league the code is from. */
             providerLeagueCode: string;
             /** @description The provider's own name for that league. */
@@ -12115,7 +12684,7 @@ export interface components {
                  * @description The provider whose code it is.
                  * @enum {string}
                  */
-                provider: "BALLDONTLIE";
+                provider: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's own code for the league the code is from. */
                 providerLeagueCode: string;
                 /** @description The provider's own name for that league. */
@@ -12142,7 +12711,7 @@ export interface components {
                  * @description The provider whose code it is.
                  * @enum {string}
                  */
-                provider: "BALLDONTLIE";
+                provider: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's own code for the league the code is from. */
                 providerLeagueCode: string;
                 /** @description The provider's own name for that league. */
@@ -12168,7 +12737,7 @@ export interface components {
                      * @description The provider whose code it is.
                      * @enum {string}
                      */
-                    provider: "BALLDONTLIE";
+                    provider: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's own code for the league the code is from. */
                     providerLeagueCode: string;
                     /** @description The provider's own name for that league. */
@@ -12198,7 +12767,7 @@ export interface components {
                      * @description The provider whose code it is.
                      * @enum {string}
                      */
-                    provider: "BALLDONTLIE";
+                    provider: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's own code for the league the code is from. */
                     providerLeagueCode: string;
                     /** @description The provider's own name for that league. */
@@ -12224,7 +12793,7 @@ export interface components {
                          * @description The provider whose code it is.
                          * @enum {string}
                          */
-                        provider: "BALLDONTLIE";
+                        provider: "BALLDONTLIE" | "POOLMASTER";
                         /** @description The provider's own code for the league the code is from. */
                         providerLeagueCode: string;
                         /** @description The provider's own name for that league. */
@@ -13751,7 +14320,7 @@ export interface components {
              * @description The provider that has this id for the event.
              * @enum {string}
              */
-            providerCode: "BALLDONTLIE";
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
             /** @description That provider's name. */
             providerName: string;
             /** @description The provider's own id for the event, as it sends it. */
@@ -13859,7 +14428,7 @@ export interface components {
                  * @description The provider that has this id for the event.
                  * @enum {string}
                  */
-                providerCode: "BALLDONTLIE";
+                providerCode: "BALLDONTLIE" | "POOLMASTER";
                 /** @description That provider's name. */
                 providerName: string;
                 /** @description The provider's own id for the event, as it sends it. */
@@ -14325,6 +14894,24 @@ export interface components {
                  */
                 value: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
             })[] | null;
+            /** @description What a root admin's release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin's read of the one event, beside releaseChecks; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released. */
+            releaseConsequence: {
+                /**
+                 * @description The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+                 * @enum {string}
+                 */
+                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                /** @description Its slots still to start, which commissioners can make contests on. */
+                slotsToStart: number;
+                /** @description Its slots already started: a late release serves none of them. */
+                slotsStarted: number;
+                /** @description Whether its tiers and prices lock for good with the release: an event with a tier-set slot. */
+                locksTiers: boolean;
+                /** @description Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release. */
+                locksSeeds: boolean;
+                /** @description Whether a root admin can take the action back afterwards. */
+                undoable: boolean;
+            } | null;
             /** @description The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.) */
             lastAutoReleaseCheck: {
                 /**
@@ -14410,7 +14997,7 @@ export interface components {
                      * @description The provider that has this id for the event.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description That provider's name. */
                     providerName: string;
                     /** @description The provider's own id for the event, as it sends it. */
@@ -14876,6 +15463,24 @@ export interface components {
                      */
                     value: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
                 })[] | null;
+                /** @description What a root admin's release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin's read of the one event, beside releaseChecks; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released. */
+                releaseConsequence: {
+                    /**
+                     * @description The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+                     * @enum {string}
+                     */
+                    eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                    /** @description Its slots still to start, which commissioners can make contests on. */
+                    slotsToStart: number;
+                    /** @description Its slots already started: a late release serves none of them. */
+                    slotsStarted: number;
+                    /** @description Whether its tiers and prices lock for good with the release: an event with a tier-set slot. */
+                    locksTiers: boolean;
+                    /** @description Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release. */
+                    locksSeeds: boolean;
+                    /** @description Whether a root admin can take the action back afterwards. */
+                    undoable: boolean;
+                } | null;
                 /** @description The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.) */
                 lastAutoReleaseCheck: {
                     /**
@@ -14931,7 +15536,7 @@ export interface components {
                      * @description The provider that has this id for the event.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE";
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
                     /** @description That provider's name. */
                     providerName: string;
                     /** @description The provider's own id for the event, as it sends it. */
@@ -15397,6 +16002,24 @@ export interface components {
                      */
                     value: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
                 })[] | null;
+                /** @description What a root admin's release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin's read of the one event, beside releaseChecks; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released. */
+                releaseConsequence: {
+                    /**
+                     * @description The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release's status refresh runs (a late release, #2049).
+                     * @enum {string}
+                     */
+                    eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                    /** @description Its slots still to start, which commissioners can make contests on. */
+                    slotsToStart: number;
+                    /** @description Its slots already started: a late release serves none of them. */
+                    slotsStarted: number;
+                    /** @description Whether its tiers and prices lock for good with the release: an event with a tier-set slot. */
+                    locksTiers: boolean;
+                    /** @description Whether its seeds lock with the release: an event that plays matches, whose upset bonus reads the seeds as they stood at release. */
+                    locksSeeds: boolean;
+                    /** @description Whether a root admin can take the action back afterwards. */
+                    undoable: boolean;
+                } | null;
                 /** @description The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. (Admin-only: operational detail no member surface reads.) */
                 lastAutoReleaseCheck: {
                     /**
@@ -16250,11 +16873,8 @@ export interface components {
             participants: {
                 /** Format: uuid */
                 sportEventParticipantId: string;
-                /**
-                 * @description The field row's place in its event (#2184): ACTIVE while it competes; WITHDRAWN, ELIMINATED (a missed cut or a knock-out) or DISQUALIFIED once it is out.
-                 * @enum {string}
-                 */
-                status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description Not set here: a field row's status moves one row at a time through setEventParticipantStatus, which answers what the move does (#3300). A save that sends it is refused with 400. */
+                status?: unknown;
                 ranking?: number | null;
                 seedNumber?: number | null;
                 /** @description The odds to win, as the feed sends them. Kept on the grid save only for the test-data loader, which writes test odds in the feed's place (#2077). */
@@ -16264,6 +16884,14 @@ export interface components {
                 /** @description Moves the participant last into this tier as a manual tier, in the same save. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for. */
                 tierKey?: string;
             }[];
+        };
+        /** @description A root admin moves one field row's status by hand (#3300). */
+        SetFieldRowStatusRequest: {
+            /**
+             * @description The status to move the row to: one of the moves listEventParticipantStatusMoves offers.
+             * @enum {string}
+             */
+            toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
         };
         /** @description One field row. */
         SportEventParticipantResponse: {
@@ -22199,8 +22827,11 @@ export interface components {
             sportEventId: string;
             /** @description Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started. */
             acceptsPicks: boolean;
-            /** @enum {string} */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+            /**
+             * @description The contest's type, always a roster type: the room serves roster contests only (#716, #3370).
+             * @enum {string}
+             */
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "CLUTCH_CARD";
             /**
              * Format: date-time
              * @description When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
@@ -22273,7 +22904,11 @@ export interface components {
                     sportEventParticipantId: string;
                     participantId: string;
                     participantName: string;
-                    status?: string | null;
+                    /**
+                     * @description The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */
@@ -23131,7 +23766,11 @@ export interface components {
                     sportEventParticipantId: string;
                     participantId: string;
                     participantName: string;
-                    status?: string | null;
+                    /**
+                     * @description The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */
@@ -27904,329 +28543,6 @@ export interface components {
                 }[];
             };
         };
-        /** @description The contests a root admin action reaches and the leagues they are in: counts only. */
-        ConsequenceContestReachDto: {
-            /** @description How many contests. */
-            contests: number;
-            /** @description How many leagues those contests are in. */
-            leagues: number;
-        };
-        /** @description What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set. */
-        SlotStatusMoveConsequenceDto: {
-            /** @enum {string} */
-            toStatus: "IN_PROGRESS";
-            /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
-            startsNow: boolean;
-            /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
-            goesLive: {
-                /** @description How many contests. */
-                contests: number;
-                /** @description How many leagues those contests are in. */
-                leagues: number;
-            };
-            /**
-             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-             * @enum {string|null}
-             */
-            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-            /** @description Whether a root admin can take the action back afterwards. */
-            undoable: boolean;
-        } | {
-            /** @enum {string} */
-            toStatus: "COMPLETED";
-            /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
-            resultsFinal: boolean;
-            /** @description The Matches played in the slot. */
-            matches: number;
-            /** @description Those of `matches` not decided yet. */
-            matchesNotDecided: number;
-            /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
-            settles: {
-                /** @description How many contests. */
-                contests: number;
-                /** @description How many leagues those contests are in. */
-                leagues: number;
-            };
-            /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
-            finishes: {
-                /** @description How many contests. */
-                contests: number;
-                /** @description How many leagues those contests are in. */
-                leagues: number;
-            };
-            /**
-             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-             * @enum {string|null}
-             */
-            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-            /** @description Whether a root admin can take the action back afterwards. */
-            undoable: boolean;
-        } | {
-            /** @enum {string} */
-            toStatus: "CANCELLED";
-            /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
-            settles: {
-                /** @description How many contests. */
-                contests: number;
-                /** @description How many leagues those contests are in. */
-                leagues: number;
-            };
-            /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
-            finishes: {
-                /** @description How many contests. */
-                contests: number;
-                /** @description How many leagues those contests are in. */
-                leagues: number;
-            };
-            /**
-             * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-             * @enum {string|null}
-             */
-            eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-            /** @description Whether a root admin can take the action back afterwards. */
-            undoable: boolean;
-        };
-        /** @description The moves a root admin may make of one of an event's slots, each with what it will do. */
-        SlotStatusMovesResponse: {
-            /**
-             * Format: uuid
-             * @description The Season slot (SportLeagueSeasonSlotDto.id).
-             */
-            seasonSlotId: string;
-            /** @description One per status a root admin may set the slot to now, in the order of the slot's allowedStatusMoves and naming the same statuses; empty once the slot is COMPLETED or CANCELLED. */
-            moves: ({
-                /** @enum {string} */
-                toStatus: "IN_PROGRESS";
-                /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
-                startsNow: boolean;
-                /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
-                goesLive: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /**
-                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-                 * @enum {string|null}
-                 */
-                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            } | {
-                /** @enum {string} */
-                toStatus: "COMPLETED";
-                /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
-                resultsFinal: boolean;
-                /** @description The Matches played in the slot. */
-                matches: number;
-                /** @description Those of `matches` not decided yet. */
-                matchesNotDecided: number;
-                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
-                settles: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
-                finishes: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /**
-                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-                 * @enum {string|null}
-                 */
-                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            } | {
-                /** @enum {string} */
-                toStatus: "CANCELLED";
-                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
-                settles: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
-                finishes: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /**
-                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-                 * @enum {string|null}
-                 */
-                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            })[];
-        };
-        /** @description What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent. */
-        SetSlotStatusResponse: {
-            /**
-             * Format: uuid
-             * @description The Season slot the move was made on (SportLeagueSeasonSlotDto.id).
-             */
-            seasonSlotId: string;
-            /** @description What the move did, worked out as listEventSlotStatusMoves offered it; null when the slot already had the status, so nothing changed. */
-            consequence: ({
-                /** @enum {string} */
-                toStatus: "IN_PROGRESS";
-                /** @description Whether the slot's posted start and its locks move to now: true only for a test slot still to start, which has no feed. False for a real slot, whose contests lock and go live at the feed's starts whatever its status, and which goes back to SCHEDULED at its Matches' next refresh if none has started. */
-                startsNow: boolean;
-                /** @description The open contests the start locks and takes live, whose leagues are emailed that the contest is live; zero unless `startsNow`. */
-                goesLive: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /**
-                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-                 * @enum {string|null}
-                 */
-                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            } | null) | ({
-                /** @enum {string} */
-                toStatus: "COMPLETED";
-                /** @description Whether the slot's play is complete by its scoring family's own rule (every Match decided, or the feed calling a stroke-play event final). False means its contests settle on the results as they stand. */
-                resultsFinal: boolean;
-                /** @description The Matches played in the slot. */
-                matches: number;
-                /** @description Those of `matches` not decided yet. */
-                matchesNotDecided: number;
-                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
-                settles: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
-                finishes: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /**
-                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-                 * @enum {string|null}
-                 */
-                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            } | null) | ({
-                /** @enum {string} */
-                toStatus: "CANCELLED";
-                /** @description The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game. */
-                settles: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed. */
-                finishes: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /**
-                 * @description The status the event takes with the move, since an event follows its slots; null when it stays where it is (a draft always does).
-                 * @enum {string|null}
-                 */
-                eventBecomes: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | null;
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            } | null);
-        };
-        /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
-        SlotResettleConsequenceDto: {
-            /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
-            resettles: {
-                /** @description How many contests. */
-                contests: number;
-                /** @description How many leagues those contests are in. */
-                leagues: number;
-            };
-            /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
-            standsYearClosed: {
-                /** @description How many contests. */
-                contests: number;
-                /** @description How many leagues those contests are in. */
-                leagues: number;
-            };
-            /** @description Whether a root admin can take the action back afterwards. */
-            undoable: boolean;
-        };
-        /** @description What a Re-settle of one of an event's slots will do, for the root admin's confirm. */
-        SlotResettlePreviewResponse: {
-            /**
-             * Format: uuid
-             * @description The Season slot (SportLeagueSeasonSlotDto.id).
-             */
-            seasonSlotId: string;
-            /** @description Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings. */
-            canResettle: boolean;
-            /** @description What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by. */
-            consequence: {
-                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
-                resettles: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
-                standsYearClosed: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            };
-        };
-        /** @description What a root admin's Re-settle of a slot does. Its contests are settled again in background jobs. */
-        SlotResettleResponse: {
-            /**
-             * Format: uuid
-             * @description The Season slot re-settled (SportLeagueSeasonSlotDto.id).
-             */
-            seasonSlotId: string;
-            /** @description What the Re-settle does, worked out as previewEventSlotResettle offered it. Never null: a Re-settle always queues its job, or joins a correction's waiting under the same key. */
-            consequence: {
-                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
-                resettles: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
-                standsYearClosed: {
-                    /** @description How many contests. */
-                    contests: number;
-                    /** @description How many leagues those contests are in. */
-                    leagues: number;
-                };
-                /** @description Whether a root admin can take the action back afterwards. */
-                undoable: boolean;
-            };
-        };
         SeasonSeedGroupListResponse: {
             /** @description Every seed group of the slot's competition, in bracket order, with its name this Season. */
             groups: {
@@ -28372,6 +28688,16 @@ export interface components {
              * @description The team that holds it; null while it is empty.
              */
             participantId: string | null;
+            /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+            choices: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description The team's name. */
+                name: string;
+            }[];
         };
         /** @description A Season slot's bracket seats, set before or after its event exists. */
         SeasonSlotBracketSeatsDto: {
@@ -28440,6 +28766,16 @@ export interface components {
                  * @description The team that holds it; null while it is empty.
                  */
                 participantId: string | null;
+                /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+                choices: {
+                    /**
+                     * Format: uuid
+                     * @description The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /** @description The team's name. */
+                    name: string;
+                }[];
             }[];
             /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */
             playInLinks: {
@@ -28534,6 +28870,16 @@ export interface components {
                      * @description The team that holds it; null while it is empty.
                      */
                     participantId: string | null;
+                    /** @description The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description The team (ParticipantDto.id).
+                         */
+                        participantId: string;
+                        /** @description The team's name. */
+                        name: string;
+                    }[];
                 }[];
                 /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */
                 playInLinks: {
@@ -34781,24 +35127,32 @@ export interface components {
              * @description Which provider the row is; it picks the adapter.
              * @enum {string}
              */
-            code: "BALLDONTLIE";
+            code: "BALLDONTLIE" | "POOLMASTER";
             /** @description The provider's display name. */
             name: string;
             /**
-             * Format: uri
-             * @description Where the adapter calls the provider. Taken by each task within a minute.
+             * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+             * @enum {string}
              */
-            baseUrl: string;
-            /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-            requestsPerMinute: number;
+            syncStart: "SCHEDULED" | "ON_LOAD";
+            /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+            connection: {
+                /**
+                 * Format: uri
+                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 */
+                baseUrl: string;
+                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                requestsPerMinute: number;
+                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                webhookPollMinutes: number;
+                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                webhookRoundPollMinutes: number;
+            } | null;
             /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
             webhooksEnabled: boolean;
             /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
             webhookSecretSet: boolean;
-            /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-            webhookPollMinutes: number;
-            /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-            webhookRoundPollMinutes: number;
             /** @description Whether the provider plan includes player box scores. */
             hasPlayerStats: boolean;
             /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -34873,24 +35227,32 @@ export interface components {
                  * @description Which provider the row is; it picks the adapter.
                  * @enum {string}
                  */
-                code: "BALLDONTLIE";
+                code: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's display name. */
                 name: string;
                 /**
-                 * Format: uri
-                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                 * @enum {string}
                  */
-                baseUrl: string;
-                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                requestsPerMinute: number;
+                syncStart: "SCHEDULED" | "ON_LOAD";
+                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                connection: {
+                    /**
+                     * Format: uri
+                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     */
+                    baseUrl: string;
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    requestsPerMinute: number;
+                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                    webhookPollMinutes: number;
+                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                    webhookRoundPollMinutes: number;
+                } | null;
                 /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
                 webhooksEnabled: boolean;
                 /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
                 webhookSecretSet: boolean;
-                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                webhookPollMinutes: number;
-                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                webhookRoundPollMinutes: number;
                 /** @description Whether the provider plan includes player box scores. */
                 hasPlayerStats: boolean;
                 /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -34929,16 +35291,19 @@ export interface components {
         };
         /** @description Changes to a provider's settings; omitted fields are left alone. */
         UpdateProviderRequest: {
-            /**
-             * Format: uri
-             * @description An https URL.
-             */
-            baseUrl?: string;
-            requestsPerMinute?: number;
-            /** @description true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment. */
+            /** @description Changes to the provider's connection. Refused with 422 PROVIDER_NOT_CALLED for a provider that has none (its connection is null). */
+            connection?: {
+                /**
+                 * Format: uri
+                 * @description An https URL.
+                 */
+                baseUrl?: string;
+                requestsPerMinute?: number;
+                webhookPollMinutes?: number;
+                webhookRoundPollMinutes?: number;
+            };
+            /** @description true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection. */
             webhooksEnabled?: boolean;
-            webhookPollMinutes?: number;
-            webhookRoundPollMinutes?: number;
             hasPlayerStats?: boolean;
             isEnabled?: boolean;
         };
@@ -34955,24 +35320,32 @@ export interface components {
                  * @description Which provider the row is; it picks the adapter.
                  * @enum {string}
                  */
-                code: "BALLDONTLIE";
+                code: "BALLDONTLIE" | "POOLMASTER";
                 /** @description The provider's display name. */
                 name: string;
                 /**
-                 * Format: uri
-                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                 * @enum {string}
                  */
-                baseUrl: string;
-                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                requestsPerMinute: number;
+                syncStart: "SCHEDULED" | "ON_LOAD";
+                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                connection: {
+                    /**
+                     * Format: uri
+                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     */
+                    baseUrl: string;
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    requestsPerMinute: number;
+                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                    webhookPollMinutes: number;
+                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                    webhookRoundPollMinutes: number;
+                } | null;
                 /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
                 webhooksEnabled: boolean;
                 /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
                 webhookSecretSet: boolean;
-                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                webhookPollMinutes: number;
-                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                webhookRoundPollMinutes: number;
                 /** @description Whether the provider plan includes player box scores. */
                 hasPlayerStats: boolean;
                 /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -35015,6 +35388,21 @@ export interface components {
             typicalGameMinutes?: number;
             statCorrectionHours?: number;
             isEnabled?: boolean;
+        };
+        /** @description A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events. */
+        CreateProviderLeagueRequest: {
+            /** @description The provider's own code for the league, unique among the provider's leagues. A loaded document names the league by it. */
+            code: string;
+            /** @description The provider's own name for the league. */
+            name: string;
+            /**
+             * @description The sport the league plays.
+             * @enum {string}
+             */
+            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+            quietAfterMinutes: number;
+            typicalGameMinutes: number;
+            statCorrectionHours: number;
         };
         /** @description A provider league as saved. */
         ProviderLeagueResponse: {
@@ -35120,24 +35508,32 @@ export interface components {
                      * @description Which provider the row is; it picks the adapter.
                      * @enum {string}
                      */
-                    code: "BALLDONTLIE";
+                    code: "BALLDONTLIE" | "POOLMASTER";
                     /** @description The provider's display name. */
                     name: string;
                     /**
-                     * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                     * @enum {string}
                      */
-                    baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                    requestsPerMinute: number;
+                    syncStart: "SCHEDULED" | "ON_LOAD";
+                    /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                    connection: {
+                        /**
+                         * Format: uri
+                         * @description Where the adapter calls the provider. Taken by each task within a minute.
+                         */
+                        baseUrl: string;
+                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                        requestsPerMinute: number;
+                        /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                        webhookPollMinutes: number;
+                        /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                        webhookRoundPollMinutes: number;
+                    } | null;
                     /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
                     webhooksEnabled: boolean;
                     /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
                     webhookSecretSet: boolean;
-                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                    webhookPollMinutes: number;
-                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                    webhookRoundPollMinutes: number;
                     /** @description Whether the provider plan includes player box scores. */
                     hasPlayerStats: boolean;
                     /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
@@ -37212,6 +37608,756 @@ export interface components {
                  */
                 lastSignInAt: string | null;
             }[];
+        };
+        /** @description A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys. */
+        ProviderDocument: {
+            /** @enum {string} */
+            kind: "EVENTS";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The provider's own id for the Season the document covers (a Season's provider id). */
+            providerSeasonId: string;
+            /** @description Every event of the Season, as the provider states them. An event left out is one the provider no longer states. */
+            events: ({
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names one of our events.
+                 * @enum {string}
+                 */
+                idKind: "EVENT";
+                /** @description The provider's own name for the event. */
+                name: string;
+            } | {
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names a Season's slate of games; its events are named by their competitions.
+                 * @enum {string}
+                 */
+                idKind: "SEASON_SLATE";
+                name?: unknown;
+            })[];
+            /** @description The league's teams, each with its conference and division codes, for a league whose participants are teams. Left out, the sync adds no Season team from a list. */
+            leagueParticipants?: {
+                /** @description The provider's own id for the participant. */
+                externalId: string;
+                name: string;
+                firstName?: string;
+                lastName?: string;
+                nationality?: string;
+                /** @description A team's abbreviation as the provider states it; none for a player. */
+                abbreviation?: string;
+                /**
+                 * @description The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+                 * @enum {string}
+                 */
+                status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /** @description The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept. */
+                ranking?: number;
+                /** @description The participant's seed in the event, where the provider seeds the field. */
+                seed?: number;
+                /** @description A participant's odds to win, valid only for the event they were quoted for. */
+                odds?: {
+                    toWin: number;
+                    /** @description The provider's id of the event the odds were quoted for. */
+                    eventExternalId: string;
+                };
+                /** @description A team's conference and division; left out where the provider names none. */
+                conference?: {
+                    /** @description The provider's own code for the conference, read through the league's conference provider mappings. */
+                    providerCode: string;
+                    /** @description The provider's own code for the division, read within the conference. */
+                    divisionProviderCode?: string;
+                };
+            }[];
+            /** @description The Season's regular-season games, for a league whose slots are placed by calendar week. Left out, none is read. */
+            regularSeasonGames?: {
+                providerGameId: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startsAt: string;
+                completed: boolean;
+                /** @description The two teams by the provider's ids, home first. */
+                readonly teams: (string)[];
+            }[];
+        } | {
+            /** @enum {string} */
+            kind: "FIELD";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place. */
+            eventReadId: string;
+            /** @description One event with its field and, where the provider lists them, its games. */
+            event: {
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names one of our events.
+                 * @enum {string}
+                 */
+                idKind: "EVENT";
+                /** @description The provider's own name for the event. */
+                name: string;
+                /** @description The event's field. */
+                participants: {
+                    /** @description The provider's own id for the participant. */
+                    externalId: string;
+                    name: string;
+                    firstName?: string;
+                    lastName?: string;
+                    nationality?: string;
+                    /** @description A team's abbreviation as the provider states it; none for a player. */
+                    abbreviation?: string;
+                    /**
+                     * @description The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+                     * @enum {string}
+                     */
+                    status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept. */
+                    ranking?: number;
+                    /** @description The participant's seed in the event, where the provider seeds the field. */
+                    seed?: number;
+                    /** @description A participant's odds to win, valid only for the event they were quoted for. */
+                    odds?: {
+                        toWin: number;
+                        /** @description The provider's id of the event the odds were quoted for. */
+                        eventExternalId: string;
+                    };
+                    /** @description A team's conference and division; left out where the provider names none. */
+                    conference?: {
+                        /** @description The provider's own code for the conference, read through the league's conference provider mappings. */
+                        providerCode: string;
+                        /** @description The provider's own code for the division, read within the conference. */
+                        divisionProviderCode?: string;
+                    };
+                }[];
+                /** @description The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not. */
+                games?: {
+                    /** @description The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first. */
+                    games: {
+                        providerGameId: string;
+                        /** @description 1 for a single game and a series' first; a series' games in the order they are played. */
+                        gameNumber: number;
+                        /** @description A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start. */
+                        startsAt?: {
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 datetime string.
+                             */
+                            at: string;
+                            /**
+                             * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                             * @enum {string}
+                             */
+                            precision: "DATE" | "DATE_TIME";
+                        };
+                    }[];
+                    /** @description The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none. */
+                    slotPlace?: {
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | {
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    };
+                    /** @description Both teams, or null while the game is listed with its teams still to come. Never one without the other. */
+                    teams: {
+                        homeExternalId: string;
+                        awayExternalId: string;
+                    } | null;
+                    /** @description Game 1's kickoff and how precisely it is stated; null when none is. */
+                    scheduledAt: {
+                        /**
+                         * Format: date-time
+                         * @description ISO 8601 datetime string.
+                         */
+                        at: string;
+                        /**
+                         * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null;
+                }[];
+            } | {
+                /** @description The provider's own id for the event. */
+                externalId: string;
+                venue?: string;
+                location?: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startDate: string;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                endDate?: string;
+                rounds?: number;
+                /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
+                providerSlots: {
+                    /** @description Null for a game the provider names no place for. */
+                    place: ({
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    } | null);
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    endsAt: string;
+                    /** @description For a game with no place: the provider's ids of the teams playing it. */
+                    readonly teams?: string[];
+                    /** @description The provider's ids for the play's games, where it names them. */
+                    readonly gameIds?: string[];
+                }[];
+                /** @description The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race). */
+                readonly teams?: string[];
+                /** @description The event's sessions, where the provider lists them. Left out where it lists none. */
+                sessions?: {
+                    /** @description The provider's own id for the session. */
+                    providerSessionId: string;
+                    /** @description The session's type exactly as the provider names it; the league's session type mappings name it. */
+                    sessionType: string;
+                    /**
+                     * Format: date-time
+                     * @description When the session starts; null while it is not scheduled.
+                     */
+                    startsAt: string | null;
+                }[];
+                /**
+                 * @description How the event is decided, where the provider names it.
+                 * @enum {string}
+                 */
+                format?: "INDIVIDUAL_SCORE" | "INDIVIDUAL_MATCH" | "TEAM_SCORE" | "TEAM_MATCH" | "OTHER";
+                /**
+                 * @description The id names a Season's slate of games; its events are named by their competitions.
+                 * @enum {string}
+                 */
+                idKind: "SEASON_SLATE";
+                name?: unknown;
+                /** @description The event's field. */
+                participants: {
+                    /** @description The provider's own id for the participant. */
+                    externalId: string;
+                    name: string;
+                    firstName?: string;
+                    lastName?: string;
+                    nationality?: string;
+                    /** @description A team's abbreviation as the provider states it; none for a player. */
+                    abbreviation?: string;
+                    /**
+                     * @description The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+                     * @enum {string}
+                     */
+                    status?: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept. */
+                    ranking?: number;
+                    /** @description The participant's seed in the event, where the provider seeds the field. */
+                    seed?: number;
+                    /** @description A participant's odds to win, valid only for the event they were quoted for. */
+                    odds?: {
+                        toWin: number;
+                        /** @description The provider's id of the event the odds were quoted for. */
+                        eventExternalId: string;
+                    };
+                    /** @description A team's conference and division; left out where the provider names none. */
+                    conference?: {
+                        /** @description The provider's own code for the conference, read through the league's conference provider mappings. */
+                        providerCode: string;
+                        /** @description The provider's own code for the division, read within the conference. */
+                        divisionProviderCode?: string;
+                    };
+                }[];
+                /** @description The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not. */
+                games?: {
+                    /** @description The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first. */
+                    games: {
+                        providerGameId: string;
+                        /** @description 1 for a single game and a series' first; a series' games in the order they are played. */
+                        gameNumber: number;
+                        /** @description A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start. */
+                        startsAt?: {
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 datetime string.
+                             */
+                            at: string;
+                            /**
+                             * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                             * @enum {string}
+                             */
+                            precision: "DATE" | "DATE_TIME";
+                        };
+                    }[];
+                    /** @description The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none. */
+                    slotPlace?: {
+                        /** @enum {string} */
+                        matchType: "SEASON_PLACE";
+                        /** @enum {string} */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The provider's own week or round within the season type; null where it names none. */
+                        place: number | null;
+                    } | {
+                        /** @enum {string} */
+                        matchType: "PROVIDER_CODE";
+                        /** @description The provider's own code for the place, such as a tournament id. */
+                        code: string;
+                    };
+                    /** @description Both teams, or null while the game is listed with its teams still to come. Never one without the other. */
+                    teams: {
+                        homeExternalId: string;
+                        awayExternalId: string;
+                    } | null;
+                    /** @description Game 1's kickoff and how precisely it is stated; null when none is. */
+                    scheduledAt: {
+                        /**
+                         * Format: date-time
+                         * @description ISO 8601 datetime string.
+                         */
+                        at: string;
+                        /**
+                         * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null;
+                }[];
+            };
+        } | {
+            /** @enum {string} */
+            kind: "SCORES";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place. */
+            eventReadId: string;
+            scores: {
+                /** @enum {string} */
+                category: "GOLF";
+                /** @description Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event. */
+                externalEventId: string;
+                rounds: {
+                    /** @description Provider-side participant identifier; resolved to SportEventParticipant.id before persistence. */
+                    participantExternalId: string;
+                    round: number;
+                    /** @description Per-round strokes. Null when the provider only exposes cumulative scoreToPar without per-round detail. Persistence skips rounds with null strokes. */
+                    strokes: number | null;
+                    scoreToPar: number;
+                    /** @description Number of completed holes in this round when the provider reports an in-progress round. Playoff holes are not part of any round (#118). */
+                    thru?: number;
+                    /**
+                     * @description How the golfer's round ended, as its FIELD Game side records it; null while they are still playing it. A withdrawal is DID_NOT_FINISH, a disqualification DISQUALIFIED.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                    /** @description True on the last round of a golfer the cut eliminated: that round is FINISHED, and the cut is their standing's (ELIMINATED). Left out otherwise. */
+                    missedCut?: boolean;
+                    /** Format: date-time */
+                    completedAt?: string;
+                    /** @description The golfer's place on the leaderboard where the feed states one (#2352); the same on each of the golfer's rounds. Left out when the feed states none (a golfer out at the cut, or no place yet): the place is then worked out from to-par. */
+                    place?: {
+                        /** @description The golfer's place on the event's leaderboard, as the feed states it. */
+                        position: number;
+                        /** @description True when the feed shows the place as shared ("T4"). */
+                        tied: boolean;
+                    };
+                }[];
+                /** @description The feed calls the tournament final (#2013): its slot completes on it. Absent or false while it is played. */
+                final?: boolean;
+                /** @description The feed called the tournament off, cancelled or abandoned (18.A): its FIELD Games not yet completed are cancelled, so a slot none of whose rounds was completed is CANCELLED. Absent or false otherwise. */
+                cancelled?: boolean;
+            } | {
+                /** @enum {string} */
+                category: "GAME";
+                games: {
+                    /** @description Provider-side game identifier; the Game mapped to it takes its score (#2007). */
+                    providerGameId: string;
+                    /** @description The game's number in its best-of series, in the order the provider plays them (#2007); left out for a single game, which is its match's Game 1. */
+                    gameNumber?: number;
+                    /** @description Provider-side identifier of the team the provider lists at home. */
+                    homeTeamExternalId: string;
+                    /** @description Provider-side identifier of the team the provider lists away. */
+                    awayTeamExternalId: string;
+                    /**
+                     * Format: date-time
+                     * @description When the game kicks off, where the feed says (10h.2d). A competition whose field comes from its seats links a game to its match only if it kicks off after both sides were set, so a game without it is not linked there.
+                     */
+                    scheduledAt?: string;
+                    /** @enum {string} */
+                    state: "SCHEDULED" | "IN_PROGRESS" | "FINAL" | "POSTPONED" | "CANCELLED";
+                    /** @description The home team's score; null before the game starts. */
+                    homeScore: number | null;
+                    /** @description The away team's score; null before the game starts. */
+                    awayScore: number | null;
+                    /** @description The home team's shoot-out score, for a game level after extra time and settled by a shoot-out (#1532); left out or null otherwise. */
+                    homeShootoutScore?: number | null;
+                    /** @description The away team's shoot-out score, beside `homeShootoutScore`. */
+                    awayShootoutScore?: number | null;
+                    /** @description Each period the feed says is over, with both teams' points in it (#2476), and the one in play only once the game is FINAL; left out where the feed sends no period scores. A FINAL game's periods are checked against its slot's period count and its total before they are written. */
+                    periodScores?: {
+                        /** @enum {string} */
+                        kind: "REGULAR" | "OVERTIME";
+                        /** @description The period's number within its kind: the first quarter is REGULAR 1, the first overtime OVERTIME 1. */
+                        periodNumber: number;
+                        /** @description The points the team the provider lists at home scored in the period. */
+                        home: number;
+                        /** @description The points the team the provider lists away scored in the period. */
+                        away: number;
+                    }[];
+                }[];
+            } | {
+                /** @enum {string} */
+                category: "RACE";
+                /** @description Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event. */
+                externalEventId: string;
+                sessions: {
+                    providerSessionId: string;
+                    /** @description The session's type, exactly as the provider sends it ("Race"). */
+                    sessionType: string;
+                    /** Format: date-time */
+                    startsAt: string | null;
+                    /** @description Whether the provider marks the session final: its results are official. */
+                    isOfficial: boolean;
+                    runners: {
+                        /** @description Provider-side runner identifier; resolved to the event's field before persistence. */
+                        participantExternalId: string;
+                        /**
+                         * @description How the runner's session ended: FINISHED with a place, or how they went out.
+                         * @enum {string}
+                         */
+                        status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START";
+                        /** @description The runner's finishing place; null unless FINISHED. */
+                        position: number | null;
+                    }[];
+                }[];
+            };
+        } | {
+            /** @enum {string} */
+            kind: "ROSTER";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The provider's own id for the Season the document covers (a Season's provider id). */
+            providerSeasonId: string;
+            /** @description Every player of the league's roster for the Season. */
+            players: {
+                /** @description The provider's own id for the player. */
+                externalId: string;
+                name: string;
+                /** @description The provider's id for the player's team; null when they are on no team, or on several with none stated (teamsUnstated). */
+                teamExternalId: string | null;
+                /**
+                 * @description True when the provider lists the player on several teams and does not say which is theirs now. Left out otherwise.
+                 * @enum {boolean}
+                 */
+                teamsUnstated?: true;
+                /** @description The team's name as the provider states it with the player; null when it states none. */
+                teamName: string | null;
+                /** @description The provider's code for the player's position, mapped by the league's position provider mappings; null when it states none. */
+                positionCode: string | null;
+                /** @description The player's ids at other providers, where this provider states them. Left out where it states none. */
+                readonly crossReferenceIds?: {
+                    /** @enum {string} */
+                    providerCode: "BALLDONTLIE" | "POOLMASTER";
+                    externalId: string;
+                }[];
+            }[];
+        } | {
+            /** @enum {string} */
+            kind: "BOX_SCORES";
+            /**
+             * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+             * @enum {number}
+             */
+            shapeVersion: 1;
+            /**
+             * @description The provider the document is loaded for.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER";
+            /** @description That provider's own code for the league (a ProviderLeague's code). */
+            providerLeagueCode: string;
+            /** @description The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place. */
+            eventReadId: string;
+            /** @description Every player's line in each of the event's games the provider has a box score for. */
+            lines: {
+                /** @description The provider's own id for the game. */
+                providerGameId: string;
+                /** @description The provider's own id for the player. */
+                playerExternalId: string;
+                /** @description The player's name as the provider states it with the line; null where it states none. */
+                playerName: string | null;
+                /** @description The provider's id for the team the player played for in this game; null where it names none. */
+                teamExternalId: string | null;
+                /** @description Each stat the provider states a value for; a stat it leaves out is not here. */
+                readonly stats: {
+                    /** @enum {string} */
+                    stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                    value: number;
+                }[];
+            }[];
+        };
+        /** @description What loading a provider document did. */
+        ProviderDocumentLoadResponse: {
+            /**
+             * Format: uuid
+             * @description The stored document.
+             */
+            providerDocumentId: string;
+            /** @description How many syncs of the document's kind the load queued: one for each Season or event it is for. Follow them on Activity. */
+            syncsQueued: number;
         };
         /** @enum {string} */
         ClientLogLevel: "debug" | "info" | "warn" | "error" | "fatal";
@@ -44812,13 +45958,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One sport event. */
+            /** @description What a root admin's release of a draft event did. The event as it stands after is read through getEvent. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SportEventResponse"];
+                    "application/json": components["schemas"]["ReleaseEventResponse"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -45481,6 +46627,146 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listEventParticipantStatusMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                sportEventParticipantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status moves a root admin may make of a field row, for its confirm. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldRowStatusMovesResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setEventParticipantStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                sportEventParticipantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFieldRowStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description What a root admin's move of a field row's status did. The field as it stands after is read through listEventParticipants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetFieldRowStatusResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51961,6 +53247,183 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createProviderLeague: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Provider row (ProviderSettingsDto.id). */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProviderLeagueRequest"];
+            };
+        };
+        responses: {
+            /** @description A provider league as saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderLeagueResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    loadProviderDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderDocument"];
+            };
+        };
+        responses: {
+            /** @description What loading a provider document did. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDocumentLoadResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

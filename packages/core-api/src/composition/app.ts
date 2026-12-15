@@ -92,12 +92,11 @@ import { ProviderNotificationService } from '../modules/ingestion/provider-notif
 import { GamePlayerScoreService } from '../modules/player-scores/game-player-score-service';
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from '../modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from '../modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
-import { setProviderCatalog } from '../adapters/provider-catalog';
 import { IngestionService } from '../modules/ingestion/ingestion-service';
 import { plansModule } from '../modules/plans/routes';
 import { createPlanEntitlements } from '../modules/plans/wiring';
@@ -220,6 +219,7 @@ import {
   buildLockTimeService,
   buildParticipantService,
   buildPredictionService,
+  buildProviderDocumentService,
   buildProviderSettingsService,
   buildProviderSyncFindingService,
   buildProviderSyncRunLedger,
@@ -270,8 +270,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The providers come from their rows (#1997): read, and their adapters registered, when the app is ready.
   const registry = edges.providerRegistry;
   const providerSettings = new ProviderSettingsStore(adapters.providerSettings, app.log);
-  // Sport league and event reads name their sync provider from these rows (#2063).
-  setProviderCatalog(providerSettings);
   const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
   const providers = providerLookupOf(providerSettings, registry);
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
@@ -811,6 +809,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const gameBoxScoreSync = new GameBoxScoreSync({
     now: now,
     sportLeagues: adapters.sportLeagues,
+    sportEvents: adapters.sportEvents,
     providers: providerSettings,
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
@@ -825,6 +824,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats` (#2026). */
   const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
+  const providerSyncsOnSchedule = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.syncStart === ProviderSyncStart.SCHEDULED;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
     now: now,
@@ -840,6 +840,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagueSendsNotifications: providerLeagueSendsNotifications(providerSettings),
     statCorrectionHours: providerLeagueStatCorrectionHours(providerSettings),
     providerHasPlayerStats,
+    providerSyncsOnSchedule,
     jobLock,
     sweeps: lockedSweeps,
     logger: app.log,
@@ -1126,6 +1127,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     providerRemap,
     activity,
     providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
+    providerDocuments: buildProviderDocumentService(adapters, { providers: providerSettings, jobs: backgroundJobs, now, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
   app.register(adminOverridesModule, {

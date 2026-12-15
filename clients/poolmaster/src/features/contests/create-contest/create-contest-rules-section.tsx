@@ -1,10 +1,10 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { type Sport, sportVocabulary } from '@poolmaster/contract';
 import type { ReactElement } from 'react';
 import { FormSection, InlineError, LoadingState } from '@/features/shared/ui';
 import { ContestRulesFields } from '../contest-rules-fields';
 import type { ContestRulesBounds } from '../contest-rules-form';
-import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
+import type { ContestScoringBoundsDto } from '@/lib/api';
 import type { ScoringSettingsFieldsProps } from '../contest-scoring-settings';
 import type { CreateContestFormValues } from './create-contest-helpers';
 

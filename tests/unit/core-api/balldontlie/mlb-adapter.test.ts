@@ -135,7 +135,7 @@ describe('BalldontlieAdapter (MLB)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.BASEBALL);
+    const teams = await harness.adapter.getLeagueParticipants(Sport.BASEBALL, { providerLeagueCode: 'mlb', providerSeasonId: '2025' });
 
     expect(teams).toHaveLength(12);
     expect(teams[0]).toMatchObject({ externalId: '14', name: 'Toronto Blue Jays', sport: Sport.BASEBALL, conference: { providerCode: 'American' } });

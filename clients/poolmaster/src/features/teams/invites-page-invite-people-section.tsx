@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useState, type SubmitEvent } from 'react';
 import { generateInviteLink, sendLeagueInvitations, type LeagueInvitationDto } from '@/lib/api';
 import {

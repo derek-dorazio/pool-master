@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { TeamIconKey } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { TeamIconKey } from '@poolmaster/contract';
 import { Link } from 'react-router';
 import { MineMarker } from '@/features/contests/mine-marker';
 import { Chip, Text } from '@/features/shared/ui';

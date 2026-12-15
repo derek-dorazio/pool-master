@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { SeasonSlotStatus } from '@poolmaster/contract';
 import type { ConsequenceContestReachDto, SlotStatusMoveConsequenceDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 

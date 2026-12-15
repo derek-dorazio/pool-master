@@ -331,13 +331,13 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await expect(page.getByTestId('root-admin-sport-event-release')).toBeEnabled();
       await page.getByTestId('root-admin-sport-event-release').click();
       await expect(page.getByTestId('root-admin-sport-event-release-modal')).toBeVisible();
-      const released = await submitAndRead<{ event: { status: string } }>(
+      const released = await submitAndRead<{ consequence: { eventBecomes: string } }>(
         page,
         'root-admin-sport-event-release-confirm',
         'POST',
         `/api/v1/events/${eventId}/release`,
       );
-      expect(released.event.status).toBe('SCHEDULED');
+      expect(released.consequence.eventBecomes).toBe('SCHEDULED');
       await expect(page.getByTestId('root-admin-event-release-chip')).toHaveCount(0);
 
       // Released, automatic tiers leave the Field section and a golfer's tier is no longer editable.

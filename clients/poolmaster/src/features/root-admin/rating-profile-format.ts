@@ -1,4 +1,4 @@
-import { profileWords, type ProfileWords } from '@poolmaster/shared/display-strings';
+import { profileWords, type ProfileWords } from '@poolmaster/contract/display-strings';
 import type { PlatformRatingProfileDto } from '@/lib/api';
 
 /** A rating profile's words on screen: the name and line seeded for its code, or its code while none are. */

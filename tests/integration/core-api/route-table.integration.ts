@@ -44,7 +44,7 @@ import { requestFor, routeLabel, routeTable, type IdValues, type Route, type Sam
 import { ROUTE_TABLE_EXCEPTIONS, type RouteTableCheck, type RouteTableException } from '../route-table-exceptions';
 import { ACCESS_REFUSALS, hasCallerOneRoleShort, heldRoleOf, holderOf, oneRoleShort, rolesOf, type RouteTableCallers } from '../route-table-gates';
 import { AccessRole, REQUEST_LIMITS } from '../../../packages/core-api/src/plugins/route-access';
-import { CREATE_BUILDER_OPERATIONS, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
+import { CREATE_BUILDER_OPERATIONS, CREATED_PROVIDER_LEAGUE_CODE_PREFIX, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
 import { isIdPathParameter } from '../../../packages/core-api/src/plugins/id-path-parameters';
@@ -97,6 +97,7 @@ afterAll(async () => {
   // The test data first: it takes the events made in the suite's own sport leagues, which hold their slots.
   await cleanupTestData();
   await deleteTestSportLeagues(getPrisma(), createdSportLeagueIds);
+  await getPrisma().providerLeague.deleteMany({ where: { code: { startsWith: CREATED_PROVIDER_LEAGUE_CODE_PREFIX } } });
   await teardownIntegrationTests();
 });
 

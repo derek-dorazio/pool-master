@@ -1,6 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { displayString } from '@poolmaster/shared/display-strings';
-import type { SquaresContestRules } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import type { SquaresContestRules } from '@/lib/api';
 import { useState } from 'react';
 import { getSquaresBoardQueryKey, updateContestConfiguration } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';

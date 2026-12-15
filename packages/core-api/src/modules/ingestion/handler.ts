@@ -4,12 +4,18 @@
  */
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type {
-  EventSyncRequest,
-  UpdateProviderLeagueRequest,
-  UpdateProviderRequest,
+import {
+  ProviderDocumentHeaderSchema,
+  ProviderDocumentSchema,
+  type CreateProviderLeagueRequest,
+  type ProviderDocumentLoadResponse,
+  type ProviderDocumentWire,
+  type EventSyncRequest,
+  type UpdateProviderLeagueRequest,
+  type UpdateProviderRequest,
 } from '@poolmaster/shared/dto';
 import { type ProviderSettingsService } from './provider-settings-service';
+import { requireCurrentShapeVersion, type ProviderDocumentService } from './provider-document-service';
 import type { IngestionService } from './ingestion-service';
 import {
   ProviderSyncRunNotFoundError,
@@ -28,11 +34,14 @@ import {
 export function createIngestionHandlers(
   ingestionService: IngestionService,
   providerSettings: ProviderSettingsService,
+  providerDocuments: Pick<ProviderDocumentService, 'load'>,
 ) {
   return {
     listProviders,
     updateProvider,
     updateProviderLeague,
+    createProviderLeague,
+    loadProviderDocument,
     getSyncRun,
     submitEventSync,
   };
@@ -51,6 +60,31 @@ export function createIngestionHandlers(
   ) {
     const saved = await providerSettings.updateProvider(request.params.providerId, request.body);
     return reply.send({ provider: toProviderSettingsDto(saved.provider, saved.webhookSecretSet) });
+  }
+
+  async function createProviderLeague(
+    request: FastifyRequest<{ Params: { providerId: string }; Body: CreateProviderLeagueRequest }>,
+    reply: FastifyReply,
+  ) {
+    const saved = await providerSettings.createLeague(request.params.providerId, request.body);
+    return reply.code(201).send({ league: toProviderLeagueDto(saved) });
+  }
+
+  /**
+   * The body is checked here against the document schema, the one definition of a document: the
+   * route attaches the published schema's own verdict instead of answering with it, so a document
+   * in another shape version is refused by its code before its content is read.
+   */
+  async function loadProviderDocument(request: FastifyRequest<{ Body: ProviderDocumentWire }>, reply: FastifyReply) {
+    const header = ProviderDocumentHeaderSchema.safeParse(request.body);
+    if (header.success) requireCurrentShapeVersion(header.data);
+    const parsed = ProviderDocumentSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '));
+    }
+    const loaded = await providerDocuments.load(parsed.data, requireAuthUser(request).userId);
+    const response: ProviderDocumentLoadResponse = loaded;
+    return reply.code(202).send(response);
   }
 
   async function updateProviderLeague(

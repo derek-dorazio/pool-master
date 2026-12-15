@@ -82,7 +82,6 @@ describe('a college football season as one provider event', () => {
       name: 'Navy Midshipmen',
       abbreviation: 'NAVY',
       conference: { providerCode: 'American' },
-      metadata: {},
     });
   });
 

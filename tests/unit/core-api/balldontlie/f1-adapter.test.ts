@@ -232,7 +232,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const drivers = await harness.adapter.getParticipants(Sport.AUTO_RACING);
+    const drivers = await harness.adapter.getLeagueParticipants(Sport.AUTO_RACING, { providerLeagueCode: 'f1', providerSeasonId: '2025' });
 
     expect(drivers.map((driver) => driver.name)).toEqual(['Lando Norris', 'Charles Leclerc', 'Oscar Piastri', 'Lewis Hamilton']);
   });

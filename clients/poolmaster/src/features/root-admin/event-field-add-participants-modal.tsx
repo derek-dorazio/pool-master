@@ -1,4 +1,4 @@
-import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { type Sport, sportVocabulary } from '@poolmaster/contract';
 import { extractErrorMessage } from '@/lib/errors';
 import { useMemo, useState } from 'react';
 import { addEventParticipants } from '@/lib/api';

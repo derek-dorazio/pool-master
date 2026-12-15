@@ -19,6 +19,7 @@ import {
   openContest,
   proposeEventRoundMatchups,
   recordEventMatchResult,
+  getEvent,
   releaseEvent,
   saveGamePicks,
   setEventRoundMatchups,
@@ -51,10 +52,10 @@ import {
   disconnectFunctionalPrisma,
   expectFunctionalError,
   getFunctionalPrisma,
+  runAutomaticResettles,
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
-import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -205,7 +206,7 @@ async function releasedKnockout(options: {
   });
   expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-  expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
+  expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
   const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
   const gameId = (place: MatchPlace) => expectDefined(bracket.find((match) => isAtPlace(match, place)), describeMatchPlace(place)).id;
@@ -484,14 +485,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // The correction re-settles the final's slot by itself half an hour later, made due now here:
     // the corrected total applies, so Alice and Bob, level on points and both 10 away from 130, now
     // share first.
-    expect(await automaticResettlesDueNow(getFunctionalPrisma(), { sportEventId: eventId })).toBe(1);
+    expect(await runAutomaticResettles(eventId, contestId)).toBe(1);
     const places = async () => (await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestId }, orderBy: [{ position: 'asc' }, { contestEntryId: 'asc' }] }))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition]);
     const tied = [...[entries.alice, entries.bob].sort().map((entryId) => [entryId, 31, 'T1']), [entries.cara, 15, '3']];
-    // The Re-settle runs as the server's background jobs: wait for them.
-    for (let attempt = 0; attempt < 100 && JSON.stringify(await places()) !== JSON.stringify(tied); attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
     expect(await places()).toEqual(tied);
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
   });

@@ -1,5 +1,5 @@
-import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 
 /**
  * Where an entry stands, in the one line under its name on a pick screen (#1769): "Not submitted ·

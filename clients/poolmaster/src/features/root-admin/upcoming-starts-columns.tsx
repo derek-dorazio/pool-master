@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { StartPrecision, StartWatchStateOrder, type StartWatchState } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { StartPrecision, StartWatchStateOrder, type StartWatchState } from '@poolmaster/contract';
 import { StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
 import { sportLeagueFilterOptions } from './sport-league-filter-options';
 import { START_WATCH_BADGE_TONES, startsInText, upcomingStartAt, upcomingStartName, type UpcomingStartRow } from './upcoming-starts-rows';

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { ContestEntryStatus, ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { entryCurrentSlotStatus } from '@/features/contests/contest-events';
 import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';

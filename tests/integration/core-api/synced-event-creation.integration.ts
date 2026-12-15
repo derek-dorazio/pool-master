@@ -142,6 +142,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     leagueSendsNotifications: () => true,
     statCorrectionHours: () => undefined,
     providerHasPlayerStats: () => true,
+      providerSyncsOnSchedule: () => true,
     jobLock: heldHere(),
     // A tick a day after the last, so each league's events sync is due again even off season,
     // whose default interval is the longest (these leagues' Seasons have not started).

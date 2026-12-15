@@ -8,12 +8,13 @@ import type { ProviderRegistry } from './core/provider-registry';
 import type { ProviderSettingsStore } from './provider-settings-store';
 
 export function providerLookupOf(
-  store: Pick<ProviderSettingsStore, 'all' | 'findLeague'>,
+  store: Pick<ProviderSettingsStore, 'all' | 'findLeague' | 'lookingAgain'>,
   registry: Pick<ProviderRegistry, 'byCode'>,
 ): SportDataProviderLookup {
   return {
     allLeagues: () => store.all().flatMap((provider) => provider.leagues.map((league) => ({ provider, league }))),
     findLeague: (providerLeagueId) => store.findLeague(providerLeagueId),
+    findLeagueLookingAgain: (providerLeagueId) => store.lookingAgain(() => store.findLeague(providerLeagueId)),
     readsLeague: (providerCode, providerLeagueCode) => registry.byCode(providerCode)?.servesLeague(providerLeagueCode) ?? false,
   };
 }
@@ -22,5 +23,6 @@ export function providerLookupOf(
 export const NO_PROVIDERS: SportDataProviderLookup = {
   allLeagues: () => [],
   findLeague: () => undefined,
+  findLeagueLookingAgain: () => Promise.resolve(undefined),
   readsLeague: () => false,
 };

@@ -1,6 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateParticipantRequest } from '@poolmaster/contract/sdk/schemas';
-import { ParticipantAddedBy } from '@poolmaster/shared/domain';
+import { ParticipantAddedBy } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { SportLeagueParticipantOverviewDto, UpdateParticipantData } from '@/lib/api';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';

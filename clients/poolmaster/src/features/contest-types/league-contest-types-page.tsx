@@ -1,7 +1,7 @@
-import { displayString, sportWord } from '@poolmaster/shared/display-strings';
+import { displayString, sportWord } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'react-router';
-import type { Sport } from '@poolmaster/shared/domain';
+import type { Sport } from '@poolmaster/contract';
 import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import {

@@ -1261,7 +1261,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
   it('raises one SEASON_TEAMS_UNSOURCED warning for a Season whose slate and regular season name none of the listed teams, writing them no row, and resolves it on the sync whose regular-season read names one (#2907)', async () => {
     const prisma = getPrisma();
     const { league, seasonId } = await weekLeague();
-    const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+    const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
     const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; teams: readonly [string, string] }> = [];
     const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason });
     const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
@@ -1389,10 +1389,6 @@ class SeasonFeedProvider implements SportDataProvider {
     return null;
   }
 
-  async getParticipants(): Promise<ProviderParticipant[]> {
-    return [];
-  }
-
   async getLiveScores(eventId: string): Promise<LiveScoreResult> {
     return { category: 'GOLF', externalEventId: eventId, rounds: [] };
   }
@@ -1415,7 +1411,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
   const put = (seasonSlotId: string | undefined, gameIds: readonly string[], viewer: TestUserResult) =>
     getApp().inject({ method: 'PUT', url: `/api/v1/events/season-slots/${seasonSlotId ?? ''}/games`, headers: viewer.headers, payload: { gameIds } });
   const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2027-12-04T21:00:00Z')) });
-  const team = (externalId: string) => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+  const team = (externalId: string) => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
 
   it('lists the Season\'s feed games with no code, proposing those in the slot\'s window, confirms the one listed, and the events sync then the field sync hand the slot\'s event exactly that game', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
@@ -1967,7 +1963,7 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
  */
 describe('the sync jobs run twice over the same feed', () => {
   const weekFive = (start = '2027-10-07T00:15:00Z') => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), start, '2027-10-12T00:15:00Z')]);
-  const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+  const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
   /** Week 5's detail as the feed sends it: four teams and two games coded to the week. */
   const weekFiveDetail = (externalId: string): SportEventDetail => ({
     ...weekFive(), idKind: ProviderEventIdKind.EVENT, externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: 'NFL Week 5', venue: undefined, endDate: undefined,

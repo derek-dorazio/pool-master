@@ -30,6 +30,7 @@ import {
   EmailSkipReason,
   GameSideStatus,
   RaceResultRowError,
+  SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildPickEmLeaderboard, buildProviderMapping, buildSportLeague, buildSurvivorLeaderboard, buildUser } from '../../factories';
@@ -391,19 +392,19 @@ describe('toLeagueDto', () => {
 });
 
 describe('toSelectionGroupDto', () => {
-  it('sends a participant\'s omitted status, price, ranking and order as null, and lists the selected ids', () => {
+  it('sends a participant\'s status always, its omitted price, ranking and order as null, and lists the selected ids', () => {
     const group: SelectionGroup = {
       groupId: 'g1',
       groupName: 'Tier 1',
       groupNumber: 1,
       picksFromGroup: 1,
       participants: [
-        { sportEventParticipantId: 'sep1', participantId: 'p1', participantName: 'One', seedNumber: null, isAvailable: true, isSelected: true },
+        { sportEventParticipantId: 'sep1', participantId: 'p1', participantName: 'One', status: SportEventParticipantStatus.ACTIVE, seedNumber: null, isAvailable: true, isSelected: true },
         {
           sportEventParticipantId: 'sep2',
           participantId: 'p2',
           participantName: 'Two',
-          status: 'ACTIVE',
+          status: SportEventParticipantStatus.WITHDRAWN,
           price: 12,
           ranking: 3,
           seedNumber: 2,
@@ -417,8 +418,8 @@ describe('toSelectionGroupDto', () => {
     const dto = toSelectionGroupDto(group);
 
     expect(dto.selectedParticipantIds).toEqual(['sep1']);
-    expect(dto.participants[0]).toEqual(expect.objectContaining({ status: null, price: null, ranking: null, orderIndex: null }));
-    expect(dto.participants[1]).toEqual(expect.objectContaining({ status: 'ACTIVE', price: 12, ranking: 3, orderIndex: 1 }));
+    expect(dto.participants[0]).toEqual(expect.objectContaining({ status: SportEventParticipantStatus.ACTIVE, price: null, ranking: null, orderIndex: null }));
+    expect(dto.participants[1]).toEqual(expect.objectContaining({ status: SportEventParticipantStatus.WITHDRAWN, price: 12, ranking: 3, orderIndex: 1 }));
   });
 });
 
@@ -444,7 +445,7 @@ describe('sport catalog mappers', () => {
     expect(dto.contestTypes).not.toBe(offered);
   });
 
-  it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name, and null for a league not synced', () => {
+  it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name and without its Provider row id, and null for a league not synced', () => {
     const base: SportLeagueSummary = {
       ...buildSportLeague({ id: 'sl1', sportId: 's1', name: 'NFL', createdAt: AT, updatedAt: AT }),
       sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 1, participantCount: 0, sportEventCount: 0, contestTypes: [],
@@ -453,8 +454,10 @@ describe('sport catalog mappers', () => {
 
     const synced = mapSportLeagueToDto({ ...base, selectedProviderMapping: mapping });
 
-    expect(synced.selectedProviderMapping).toEqual(mapping);
-    expect(synced.selectedProviderMapping).not.toBe(mapping);
+    expect(synced.selectedProviderMapping).toStrictEqual({
+      id: mapping.id, providerLeagueId: mapping.providerLeagueId, providerLeagueCode: 'nfl', providerLeagueName: 'NFL',
+      providerCode: mapping.providerCode, providerName: 'BALLDONTLIE', providerId: mapping.providerId,
+    });
     expect(synced.selectedProviderMapping?.providerName).toBe('BALLDONTLIE');
     expect(mapSportLeagueToDto({ ...base, selectedProviderMapping: null }).selectedProviderMapping).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
 import { entrySlotIdOf } from './test/covered-slots';

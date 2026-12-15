@@ -1,5 +1,5 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/contract';
 import { useState } from 'react';
 import type { LeagueSetupGuideStepDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

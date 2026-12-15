@@ -1,5 +1,5 @@
-import { displayString, type DisplayStringValues, sportWord } from '@poolmaster/shared/display-strings';
-import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/shared/domain';
+import { displayString, type DisplayStringValues, sportWord } from '@poolmaster/contract/display-strings';
+import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
 
@@ -44,7 +44,7 @@ export function contestScoreUnit(sport: Sport | null | undefined): string {
  * "Scratched" for a horse.
  */
 export function unavailableParticipantLabel(participant: SelectionParticipant, sport: Sport | null): string {
-  return participant.status ? formatParticipantStatusLabel(participant.status, sport) : displayString('page.contests.sportUnavailable');
+  return formatParticipantStatusLabel(participant.status, sport);
 }
 
 /** A participant as the room names it: "(1) Duke" when the event seeds its field (#701), else the name. */

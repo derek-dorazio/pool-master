@@ -195,7 +195,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.FOOTBALL);
+    const teams = await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2025' });
 
     expect(teams).toHaveLength(14);
     expect(teams[0]).toMatchObject({ externalId: '17', name: 'Kansas City Chiefs', sport: Sport.FOOTBALL });
@@ -206,16 +206,16 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl' });
+    const teams = await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2025' });
 
     expect(teams).toHaveLength(14);
     expect(teams[0]).toMatchObject({ externalId: '17', name: 'Kansas City Chiefs', conference: { providerCode: 'AFC' } });
     expect(requestLine(harness.api)).toEqual(['/nfl/v1/teams?']);
-    await expect(harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'cfl' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
+    await expect(harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'cfl', providerSeasonId: '2025' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
 
     const refused = setup({ ...defaultRoutes, '/nfl/v1/teams': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
     restore = () => { harness.restore(); refused.restore(); };
-    await expect(refused.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
+    await expect(refused.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2025' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
   });
 
   it('gives the season\'s playoff seeds from its standings, by feed id, only when asked, and refuses a code it does not read or a plan that refuses the standings', async () => {
@@ -232,13 +232,6 @@ describe('BalldontlieAdapter (NFL)', () => {
     const refused = setup({ ...defaultRoutes, '/nfl/v1/standings': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
     restore = () => { harness.restore(); refused.restore(); };
     await expect(refused.adapter.getPlayoffSeeds(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
-  });
-
-  it('lists no participants for a sport it does not cover', async () => {
-    const harness = setup();
-    restore = harness.restore;
-
-    await expect(harness.adapter.getParticipants(Sport.TENNIS)).resolves.toEqual([]);
   });
 
   describe('a week read by its Season slot\'s code (#2182)', () => {

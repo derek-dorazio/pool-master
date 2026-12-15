@@ -117,7 +117,9 @@ Secrets stay out of the database:
 | `BALLDONTLIE_WEBHOOK_SECRET` | The webhook signing secret. While unset the row's webhook switch is refused on the Providers page (422 `PROVIDER_WEBHOOK_SECRET_MISSING`), a switch already on is logged at startup, every delivery is refused (403), and live scores are polled. |
 
 Which providers run is never read from the environment: core-api builds one adapter per enabled
-Provider row whose key is set, and nothing else (#2039). Functional and integration tests register
+Provider row, and nothing else (#2039): a provider the API calls needs its key set, and the
+provider of loaded documents (below) needs nothing. A deployed task fails to start when an enabled
+row's adapter could not be built. Functional and integration tests register
 their own fake provider through `buildApp`'s provider factory, from test code.
 
 A sport's leagues are read one by one: a league the vendor plan refuses (401/403) or whose read
@@ -159,6 +161,88 @@ There is no health check loop and no route calls a provider live (#1999). A prov
 the Providers page comes from its own sync runs of the last hour: HEALTHY when none failed, DOWN
 when all did, DEGRADED when some did, and unknown when none finished
 (`providerHealthOfRuns`).
+
+### A provider of loaded documents (#3282)
+
+A league with no licensed feed is synced from the **PoolMaster provider** (`ProviderCode.POOLMASTER`,
+seeded by migration): a `Provider` row whose reads answer from documents a root admin loads rather
+than from calls over the network. It is a provider like any other: a sport league is mapped to one
+of its provider leagues and selects that mapping, its Seasons and slots are mapped by the
+provider's own ids, and the same sync jobs read it through the same `SportDataProvider` interface
+(`adapters/stored-documents/stored-document-provider.ts`) and write through the same writers. No
+route writes a fed fact for it directly.
+
+Two columns on `Provider` say how a provider differs, and nothing reads a provider's code to decide:
+
+| Column | What it says |
+|---|---|
+| Connection group (`baseUrl`, `requestsPerMinute`, `webhookPollMinutes`, `webhookRoundPollMinutes`) | All set for a provider the API calls over the network, all null for one it never calls (a CHECK holds the group together). The Providers page shows `connection: null` as "Not called"; changing a connection or switching webhooks on for such a provider is refused (422 `PROVIDER_NOT_CALLED`). |
+| `syncStart` | `SCHEDULED`: the sync tick starts its syncs by the clock, which needs the connection group (a second CHECK). `ON_LOAD`: the tick queues none of its syncs; a load starts them, and Sync now works as for any provider. The tick still queues the findings check for every synced league. |
+
+**Provider leagues.** A called provider's leagues are the ones its feed reads, seeded by migration.
+The provider of loaded documents takes new ones through the API:
+`POST /api/v1/ingestion/provider-settings/{providerId}/leagues` (`createProviderLeague`, root
+admin; 409 `PROVIDER_LEAGUE_CODE_TAKEN`, 422 `PROVIDER_LEAGUES_NOT_ADDABLE` for a called
+provider). The task that takes the request serves the league at once. Another task holds it from
+its next read of the provider rows, within a minute, and sooner when it is asked for: a load, a
+sync being turned on, or a sync job that names a provider league the task's rows lack reads the
+rows once more and looks again before it answers that the league is unknown
+(`ProviderSettingsStore.lookingAgain`). A repository read of a sport league or event joins its
+selected mapping's provider league and provider (`SYNC_PROVIDER_SELECT`), so it never depends on
+the task's rows (#3366).
+
+**Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
+the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:
+the `SportDataProvider` payload types are inferred from the same schemas, so a document and a
+licensed feed's adapter hand the sync the same types. Dates travel as ISO strings and are decoded
+by one codec.
+
+| Kind | Scope | Holds |
+|---|---|---|
+| `EVENTS` | a Season (`providerSeasonId`) | the Season's events, and optionally the league's participants and its regular-season games |
+| `ROSTER` | a Season | the players |
+| `FIELD` | an event read id (`eventReadId`) | the event's detail: its participants, and for a Season's slate its games |
+| `SCORES` | an event read id | the live score result |
+| `BOX_SCORES` | an event read id | the player stat lines, each naming its game |
+
+An event read id is the id the event's reads are asked with (`feedEventIdOf`): the event's own id
+at the provider, or its Season's id for an event found by its Season slots. A Season's `FIELD`
+document holds the whole Season's games, and each event takes its own from them by its feed scope
+(`eventReadSelectionOf`, the same pick the BALLDONTLIE adapter makes); a Season's `SCORES` document
+is cut to the games the newest `FIELD` document gives the event.
+
+**Loading.** `POST /api/v1/ingestion/provider-documents` (`loadProviderDocument`, root admin, body
+up to 5 MB, under the request limit every signed-in route has) stores the document in `ProviderDocument` as the newest
+of its scope and queues the sync of its kind for each Season or event it is for, in one write, and
+answers 202 with `{ providerDocumentId, syncsQueued }`. The jobs are the ones Sync now queues, so a
+load shows on Activity like any sync. Refusals store nothing: 400 naming each field that does not
+fit, 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
+404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422
+`PROVIDER_LEAGUE_DISABLED` for a provider league that is switched off, 422
+`PROVIDER_DOCUMENT_SCOPE_UNKNOWN` when nothing synced from the provider league has the id the
+document names (a `FIELD` document before the `EVENTS` document that makes its event), 422
+`PROVIDER_DOCUMENT_FIELD_NOT_LOADED` for game scores under an id with no `FIELD` document loaded
+(it names the games each event takes), and 422
+`PROVIDER_DOCUMENT_NOTHING_TO_SYNC` when its events take no sync of the kind now (scores for an
+event not yet released).
+
+**What a document means.** The newest document of a scope is the provider's whole answer for it.
+Loading the same document again changes nothing. A document that leaves out an event or a
+participant it stated before states that the provider no longer has it, exactly as a feed's next
+answer would. And a read with **no** document for its scope is not an empty answer: it fails
+(`ProviderDocumentNotLoadedError`), so the run fails and writes nothing. Per read:
+
+| Read | With no document for its scope |
+|---|---|
+| Season's events, roster | fails; the events or roster sync writes nothing |
+| League participants, regular-season games | answered from the Season's `EVENTS` document: fails when none is loaded; none when the loaded document leaves the part out |
+| Event detail (field) | fails; the field sync withdraws nobody |
+| Live scores | fails; game scores also when no `FIELD` document names the event's games (the load refuses that first; the read fails only when the `FIELD` document has since become unreadable) |
+| Box scores | fails |
+| Playoff seeds, a Season's games for a re-map | not offered by this provider |
+
+A stored document is validated again when it is read, and one stored in an older shape version
+fails its read naming the document, so it is loaded again in the current shape.
 
 ### Rate limit and retries
 

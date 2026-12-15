@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { SelectionParticipant } from './contest-entry-selection';
 import { DrawLineup } from './contest-entry-draw';
@@ -6,7 +7,7 @@ import { DrawLineup } from './contest-entry-draw';
 const GOLFER = { one: 'golfer', many: 'golfers' };
 
 function participant(id: string, name: string, overrides: Partial<SelectionParticipant> = {}): SelectionParticipant {
-  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, seedNumber: null, isAvailable: true, isSelected: true, ...overrides };
+  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, isAvailable: true, isSelected: true, ...overrides };
 }
 
 describe('DrawLineup', () => {

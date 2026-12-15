@@ -119,6 +119,7 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerLeagueName: 'NBA',
     providerCode: ProviderCode.BALLDONTLIE,
     providerName: 'BALLDONTLIE',
+    providerRowId: 'provider-bdl',
     providerId: 'balldontlie',
     ...overrides,
   };

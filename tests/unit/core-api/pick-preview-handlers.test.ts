@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, ContestType } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
 import { PredictionService, type GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -32,7 +32,7 @@ const LINEUP: LineupPreview = {
     groupNumber: 1,
     picksFromGroup: 1,
     participants: [{
-      sportEventParticipantId: HOME, participantId: HOME, participantName: 'Golfer', isAvailable: true, isSelected: true, seedNumber: null,
+      sportEventParticipantId: HOME, participantId: HOME, participantName: 'Golfer', status: SportEventParticipantStatus.ACTIVE, isAvailable: true, isSelected: true, seedNumber: null,
     }],
   }],
   pickCount: 1,

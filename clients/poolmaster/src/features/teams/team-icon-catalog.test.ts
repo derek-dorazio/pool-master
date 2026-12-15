@@ -1,4 +1,4 @@
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { getTeamIconOption, TEAM_ICON_OPTIONS } from './team-icon-catalog';
 

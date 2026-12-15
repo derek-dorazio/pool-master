@@ -1,5 +1,5 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus, CupContestCount, CupName, CupStatus } from '@poolmaster/shared/domain';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { ContestStatus, CupContestCount, CupName, CupStatus } from '@poolmaster/contract';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, formatDateDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
 

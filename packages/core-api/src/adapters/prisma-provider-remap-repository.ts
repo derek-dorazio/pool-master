@@ -7,7 +7,7 @@ import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingW
 import { BackgroundJobType, ParticipantType, ProviderSyncFindingReason, type BackgroundJobStatus, type SportLeagueProviderMapping, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
 import { eventNameIn, eventNamesOf } from './event-names';
-import { catalogProviderLeague } from './provider-catalog';
+import { SELECTED_MAPPING_SELECT } from './prisma-sync-provider';
 import type { RepositoryClient } from '../core/repository-client';
 
 function expectMapping(mapping: SportLeagueProviderMapping | null): SportLeagueProviderMapping {
@@ -51,13 +51,12 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   private async findMappingWhere(where: Prisma.SportLeagueProviderMappingWhereInput): Promise<RemapProviderMapping | null> {
     const row = await this.prisma.sportLeagueProviderMapping.findFirst({
       where,
-      select: { id: true, sportLeagueId: true, providerLeagueId: true, sportLeague: { select: { name: true, timeZone: true, sport: { select: { sport: true } } } } },
+      select: { ...SELECTED_MAPPING_SELECT, sportLeagueId: true, sportLeague: { select: { name: true, timeZone: true, sport: { select: { sport: true } } } } },
     });
     if (row === null) return null;
     return {
       ...expectMapping(toSelectedProviderMapping(row)),
       sportLeagueId: row.sportLeagueId,
-      providerRowId: catalogProviderLeague(row.providerLeagueId).provider.id,
       sportLeague: { name: row.sportLeague.name, sport: row.sportLeague.sport.sport, timeZone: row.sportLeague.timeZone },
     };
   }

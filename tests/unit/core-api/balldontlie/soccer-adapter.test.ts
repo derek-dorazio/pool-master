@@ -164,11 +164,15 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.SOCCER);
+    const season = { providerSeasonId: '2025' };
+    const teams = [
+      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeagueCode: 'epl', ...season }),
+      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeagueCode: 'worldcup', ...season }),
+    ];
 
     expect(teams).toHaveLength(14);
-    expect(teams[0]).toMatchObject({ externalId: '1', name: 'Arsenal', metadata: {} });
-    expect(teams[10]).toMatchObject({ externalId: '9', name: 'Argentina', metadata: {} });
+    expect(teams[0]).toMatchObject({ externalId: '1', name: 'Arsenal' });
+    expect(teams[10]).toMatchObject({ externalId: '9', name: 'Argentina' });
     expect([...requestLine(harness.api)].sort()).toEqual(['/epl/v2/teams?', '/fifa/worldcup/v1/teams?']);
   });
 

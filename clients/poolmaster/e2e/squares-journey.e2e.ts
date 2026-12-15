@@ -190,8 +190,8 @@ test('act 1: the root admin releases an American football event of one game betw
         bracketLoadMatch({ matchNumber: 1, roundNumber: 1, home: rowOf(TEAMS.home), away: rowOf(TEAMS.away), isNeutralSite: true, scheduledDate: KICKOFF, advancesTo: null }),
       ],
     }, 'put');
-    const released = await postJson<{ event: { status: string } }>(api, headers, `/api/v1/events/${event.id}/release`, undefined);
-    expect(released.event.status).toBe('SCHEDULED');
+    const released = await postJson<{ consequence: { eventBecomes: string } }>(api, headers, `/api/v1/events/${event.id}/release`, undefined);
+    expect(released.consequence.eventBecomes).toBe('SCHEDULED');
     // The picker offers the game's Game 1 (#2050).
     const [match] = matches;
     journey.gameId = (await squaresGameIdsThroughApi(api, headers, event.id)).get(match.id);

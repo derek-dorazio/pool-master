@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getLogger } from '@/lib/logger';
 import { ErrorState, formatDateTimeDisplay, LoadingState, Notice, refetchFailed, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
@@ -276,8 +276,8 @@ export function RosterContestEntryPage() {
       await queryClient.cancelQueries({ queryKey: selectionStateQueryKey });
       const previousSelectionState = queryClient.getQueryData<SelectionState>(selectionStateQueryKey);
 
-      const lineupRules = previousSelectionState ? lineupRulesFor(previousSelectionState.contestType) : null;
-      if (previousSelectionState && lineupRules) {
+      if (previousSelectionState) {
+        const lineupRules = lineupRulesFor(previousSelectionState.contestType);
         queryClient.setQueryData<SelectionState>(
           selectionStateQueryKey,
           lineupRules.applySelection(previousSelectionState, participantId, entryId),
@@ -435,7 +435,7 @@ export function RosterContestEntryPage() {
   const lineupSummary = picksHidden ? null : selectionState.lineupSummary ?? null;
   const submitBlockedReason = picksHidden
     ? null
-    : lineupRulesFor(contest.contestType)?.submitBlockedReason(selectionState) ?? null;
+    : lineupRulesFor(selectionState.contestType).submitBlockedReason(selectionState);
   const finalSubmitDisabled =
     !isMyEntry
     || !isEditable
