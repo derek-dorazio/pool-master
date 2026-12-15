@@ -187,6 +187,7 @@ const integrationSns = snsSigner();
 const confirmedSnsSubscriptions: string[] = [];
 /** The shared app's job runner, and whether a test holds its jobs back. */
 let backgroundJobRunner: BackgroundJobRunner | undefined;
+let everyJobRunner: BackgroundJobRunner | undefined;
 let backgroundJobsHeld = false;
 
 /**
@@ -584,7 +585,13 @@ export function integrationEventSyncJobs(
 }
 
 /** The shared app's Provider rows, once it is built. */
-let sharedProviderSettings: { all(): readonly ProviderSettings[] } | undefined;
+let sharedProviderSettings: ProviderSettingsStore | undefined;
+
+/** The shared app's Provider rows as it holds them, for a test that builds a provider's adapter from them as the app's start does. */
+export function getProviderRows(): ProviderSettingsStore {
+  if (sharedProviderSettings === undefined) throw new Error('The shared app is not built yet: call setupIntegrationTests() first.');
+  return sharedProviderSettings;
+}
 
 /** Get the shared Fastify app instance (created once per test suite). */
 export function getApp(): FastifyInstance {
@@ -706,6 +713,14 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     abandonedRuns: { failRunsOfJob: (job) => parts.providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
   });
   backgroundJobRunner = runner;
+  // The same runner over every handler the app has, for a test that follows a whole chain of jobs.
+  everyJobRunner = new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld,
+    now,
+    unitOfWork: parts.jobUnitOfWork,
+    jobs: adapters.backgroundJobs,
+    handlers: parts.jobHandlers,
+    abandonedRuns: { failRunsOfJob: (job) => parts.providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
+  });
   parts.backgroundJobs.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
 
   await testApp.ready();
@@ -770,6 +785,19 @@ export async function deliverQueuedIntegrationEmail(): Promise<void> {
 /** Runs every due background job the app has queued, and resolves once none is left. */
 export async function drainBackgroundJobs(): Promise<void> {
   await backgroundJobRunner?.drain();
+}
+
+/**
+ * Runs `call` and then every job it queued, and every job those queue in turn, each by the app's
+ * own handler whatever its type: for a test about a whole chain of jobs. The shared runner, which
+ * fails a job of a type no test app expects, is held meanwhile.
+ */
+export async function runningEveryBackgroundJob<Result>(call: () => Promise<Result>): Promise<Result> {
+  return holdingBackgroundJobs(async () => {
+    const result = await call();
+    await everyJobRunner?.drain();
+    return result;
+  });
 }
 
 /**

@@ -300,7 +300,7 @@ async function findingStatuses(sportLeagueId: string): Promise<Record<string, Pr
 }
 
 describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
-  const write = (sportLeagueId: string, headers: Record<string, string>) => getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${sportLeagueId}/provider-identity-mappings`, headers: { authorization: headers.authorization } });
+  const write = (sportLeagueId: string, accessToken: string) => getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${sportLeagueId}/provider-identity-mappings`, headers: { authorization: `Bearer ${accessToken}` } });
   const position = (sportLeagueId: string, code: string) => getPrisma().sportLeaguePosition.create({ data: { sportLeagueId, code, displayOrder: code.length, isFieldEligible: true }, select: { id: true } });
   const positionCodes = async (sportLeagueId: string) => (await getPrisma().sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueId }, select: { providerCode: true }, orderBy: { providerCode: 'asc' } })).map((row) => row.providerCode);
 
@@ -313,10 +313,10 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'NORTH' });
     const slots = await getPrisma().sportLeagueCompetitionSlot.count({ where: { sportLeagueId: league.sportLeagueId } });
 
-    const first = await write(league.sportLeagueId, admin.headers);
-    const second = await write(league.sportLeagueId, admin.headers);
+    const first = await write(league.sportLeagueId, admin.accessToken);
+    const second = await write(league.sportLeagueId, admin.accessToken);
     await position(league.sportLeagueId, 'RB');
-    const afterAdded = await write(league.sportLeagueId, admin.headers);
+    const afterAdded = await write(league.sportLeagueId, admin.accessToken);
 
     expect([first.statusCode, second.statusCode, afterAdded.statusCode]).toEqual([200, 200, 200]);
     expect(first.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots, positions: 1, conferences: 1, divisions: 0, seedGroups: 0 } });
@@ -336,7 +336,7 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     await position(licensed.id, 'QB');
     await position(unsynced.id, 'QB');
 
-    const refusals = [await write(licensed.id, admin.headers), await write(unsynced.id, admin.headers), await write(randomUUID(), admin.headers), await write(licensed.id, member.headers)];
+    const refusals = [await write(licensed.id, admin.accessToken), await write(unsynced.id, admin.accessToken), await write(randomUUID(), admin.accessToken), await write(licensed.id, member.accessToken)];
 
     expect(refusals.map((res) => res.statusCode)).toEqual([422, 422, 404, 403]);
     expect(refusals.slice(0, 3).map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NAMES_ITS_OWN_VALUES', 'SPORT_LEAGUE_NOT_SYNCED', 'SPORT_LEAGUE_NOT_FOUND']);
@@ -403,15 +403,15 @@ describe('a provider league\'s expected gaps between loads (#3282)', () => {
 });
 
 describe('createTestDataProvider (#3282)', () => {
-  const create = (headers: Record<string, string>) => getApp().inject({ method: 'POST', url: '/api/v1/ingestion/provider-settings/test-data', headers: { authorization: headers.authorization } });
+  const create = (accessToken: string) => getApp().inject({ method: 'POST', url: '/api/v1/ingestion/provider-settings/test-data', headers: { authorization: `Bearer ${accessToken}` } });
 
   it('makes the test data provider once however often it is called, answers its id, lets a league be added and a document loaded for it, and refuses a member (403)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const member = await createTestUser();
     const prisma = getPrisma();
     try {
-      const refused = await create(member.headers);
-      const [first, second] = [await create(admin.headers), await create(admin.headers)];
+      const refused = await create(member.accessToken);
+      const [first, second] = [await create(admin.accessToken), await create(admin.accessToken)];
 
       expect([refused.statusCode, first.statusCode, second.statusCode]).toEqual([403, 200, 200]);
       const { providerId } = first.json<ProviderCreatedResponse>();
