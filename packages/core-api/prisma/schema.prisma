@@ -5766,8 +5766,9 @@ model SportLeaguePositionProviderMapping {
   sportLeaguePositionId        String   @map("sport_league_position_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own code for the position, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own code for the position, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the position's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(50)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -5871,8 +5872,9 @@ model SportLeagueConferenceProviderMapping {
   conferenceId                 String   @map("conference_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own code for the conference, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own code for the conference, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the conference's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -5901,8 +5903,9 @@ model SportLeagueConferenceDivisionProviderMapping {
   divisionId                   String   @map("division_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own code for the division, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own code for the division, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the division's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -6278,8 +6281,9 @@ model SportLeagueCompetitionSeedGroupProviderMapping {
   seedGroupId                  String   @map("seed_group_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own value for the group, exactly as its feed sends it.
-  /// Source: MIGRATION. Write: ONCE.
+  /// The provider's own value for the group, exactly as its feed or document sends it. For a
+  /// provider that names our keys (`Provider.namesOurKeys`) it is the group's own code.
+  /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
   providerValue                String   @map("provider_value") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -6444,7 +6448,8 @@ model SportLeagueCompetitionSlot {
 /// How one provider's games are matched to a slot definition (#2002, plan §1): inclusion only, so
 /// a provider value no row names is never synced. Keyed by the league's own provider mapping, so
 /// the slot and the provider league are always the same sport league's. Set by migration; slice 12
-/// adds NAME_PATTERN rows from findings. Database checks: `providerValue` is set exactly for
+/// adds NAME_PATTERN rows from findings, and the identity mapping action (#3282) adds a
+/// PROVIDER_CODE row holding the definition's own key for a provider that names our keys. Database checks: `providerValue` is set exactly for
 /// PROVIDER_CODE and NAME_PATTERN; `providerSeasonType` is set exactly for SEASON_PLACE, and
 /// `providerPlace` only for SEASON_PLACE.
 /// Definitive for: none, a provider mapping of SportLeagueCompetitionSlot.
@@ -6462,7 +6467,8 @@ model SportLeagueCompetitionSlotProviderMapping {
   /// tournament name (NAME_PATTERN). Null for SEASON_PLACE, which matches by its typed season type
   /// and place, for CALENDAR_WEEK, which matches by the global date rule, and for DATE_WINDOW and
   /// REST_OF_PHASE, which match by the Season slot's window.
-  /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
+  /// An identity mapping action's row is a PROVIDER_CODE holding the definition's own key (#3282).
+  /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN; identity mapping action). Write: ONCE.
   providerValue                String?                     @map("provider_value") @db.VarChar(200)
   /// A SEASON_PLACE mapping's season type (#2442): the part of its season the provider puts the
   /// slot's games in. The season types a league's mappings name are the only ones its games are

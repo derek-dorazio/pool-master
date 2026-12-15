@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
-import { ProviderLeagueResponseSchema, ProviderListResponseSchema, type ProviderCreatedResponse, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
@@ -414,8 +414,8 @@ describe('createTestDataProvider (#3282)', () => {
       const [first, second] = [await create(admin.accessToken), await create(admin.accessToken)];
 
       expect([refused.statusCode, first.statusCode, second.statusCode]).toEqual([403, 200, 200]);
-      const { providerId } = first.json<ProviderCreatedResponse>();
-      expect(second.json<ProviderCreatedResponse>()).toEqual({ providerId });
+      const { providerId } = ProviderCreatedResponseSchema.parse(first.json());
+      expect(ProviderCreatedResponseSchema.parse(second.json())).toEqual({ providerId });
       expect(await prisma.provider.findMany({ where: { code: ProviderCode.TEST_DATA }, select: { id: true, syncStart: true, namesOurKeys: true, isEnabled: true, baseUrl: true } }))
         .toEqual([{ id: providerId, syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, isEnabled: true, baseUrl: null }]);
 

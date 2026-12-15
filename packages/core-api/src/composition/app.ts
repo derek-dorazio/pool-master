@@ -277,7 +277,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
   const providers = providerLookupOf(providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
-  const testDataAllowed = allowsTestData(readAppEnv());
+  const testDataAllowed = allowsTestData(readAppEnv(edges.env));
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
   const seasonSchedule = new ProviderSeasonScheduleReader(adapters.sportLeagues, registry);
   const webhookProviderIds = () => providerWebhooks.onProviderIds();
