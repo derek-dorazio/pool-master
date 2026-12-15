@@ -1,0 +1,129 @@
+/**
+ * What a root admin's move of a field row's status will do, against Postgres through the app's own
+ * routes (#3300, `rules/service-rules.md` §4 *A root admin action answers its consequence before it
+ * is taken*): the read that offers each move counts the contests whose leaderboards the move
+ * rebuilds, the move answers the same consequence, and the grid's save no longer sets a status.
+ */
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import type { FieldRowStatusConsequenceDto, FieldRowStatusMovesResponse, SetFieldRowStatusResponse } from '@poolmaster/shared/dto';
+import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { expectDefined } from '../../support/expect-defined';
+import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { get } from '../list-route-seeds';
+import { expectFixedQueries } from '../query-scaling';
+import { seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+type Season = Awaited<ReturnType<typeof seedSeasonOfTwoWeeks>>;
+
+const movesUrl = (eventId: string, rowId: string) => `/api/v1/events/${eventId}/participants/${rowId}/status-moves`;
+
+/** One of the event's field rows. */
+async function fieldRowOf(season: Season): Promise<string> {
+  return (await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: season.event.id }, select: { id: true } })).id;
+}
+
+/** The contest's board stored the way the app stores it: a read of its leaderboard by a member. */
+async function boardFor(season: Season) {
+  const res = await get(`/api/v1/contests/${season.contest.id}/pick-em-leaderboard`, season.commissioner);
+  expect(res.statusCode).toBe(200);
+  expect(await getPrisma().contestLeaderboardSnapshot.count({ where: { contestId: season.contest.id } })).toBeGreaterThan(0);
+}
+
+async function offered(admin: TestUserResult, eventId: string, rowId: string): Promise<FieldRowStatusConsequenceDto[]> {
+  const res = await get(movesUrl(eventId, rowId), admin);
+  expect(res.statusCode).toBe(200);
+  const body = res.json<FieldRowStatusMovesResponse>();
+  expect(body.sportEventParticipantId).toBe(rowId);
+  return body.moves;
+}
+
+async function move(admin: TestUserResult, eventId: string, rowId: string, toStatus: SportEventParticipantStatus) {
+  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants/${rowId}/status`, headers: admin.headers, payload: { toStatus } });
+  expect(res.statusCode).toBe(200);
+  return res.json<SetFieldRowStatusResponse>();
+}
+
+describe('a root admin is told what a field row\'s status move will do before making it (#3300)', () => {
+  it('offers each status the row may take with the contests whose boards it rebuilds, and each move answers what was offered', async () => {
+    const season = await seedSeasonOfTwoWeeks();
+    const admin = await createTestUser({ displayName: 'Field Row Moves Admin', isRootAdmin: true });
+    const rowId = await fieldRowOf(season);
+    await boardFor(season);
+
+    const fromActive = await offered(admin, season.event.id, rowId);
+    expect(fromActive.map((each) => each.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
+    expect(fromActive[0]).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 1, leagues: 1 }, undoable: true });
+
+    const withdrawn = await move(admin, season.event.id, rowId, SportEventParticipantStatus.WITHDRAWN);
+    expect(withdrawn).toEqual({ sportEventParticipantId: rowId, consequence: fromActive[0] });
+    expect((await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId } })).status).toBe(SportEventParticipantStatus.WITHDRAWN);
+
+    const fromWithdrawn = await offered(admin, season.event.id, rowId);
+    const back = expectDefined(fromWithdrawn.find((each) => each.toStatus === SportEventParticipantStatus.ACTIVE));
+    expect(await move(admin, season.event.id, rowId, SportEventParticipantStatus.ACTIVE)).toEqual({ sportEventParticipantId: rowId, consequence: back });
+    expect((await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId } })).status).toBe(SportEventParticipantStatus.ACTIVE);
+  });
+
+  it('answers a null consequence and changes nothing when the row already has the status', async () => {
+    const season = await seedSeasonOfTwoWeeks();
+    const admin = await createTestUser({ displayName: 'Field Row Same Admin', isRootAdmin: true });
+    const rowId = await fieldRowOf(season);
+
+    expect(await move(admin, season.event.id, rowId, SportEventParticipantStatus.ACTIVE)).toEqual({ sportEventParticipantId: rowId, consequence: null });
+  });
+
+  it('refuses a status sent through the grid\'s save with 400, leaving the row as it was', async () => {
+    const season = await seedSeasonOfTwoWeeks();
+    const admin = await createTestUser({ displayName: 'Field Row Grid Admin', isRootAdmin: true });
+    const rowId = await fieldRowOf(season);
+
+    const res = await getApp().inject({
+      method: 'PATCH',
+      url: `/api/v1/events/${season.event.id}/participants`,
+      headers: admin.headers,
+      payload: { participants: [{ sportEventParticipantId: rowId, status: SportEventParticipantStatus.WITHDRAWN }] },
+    });
+    expect(res.statusCode).toBe(400);
+    expect((await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId } })).status).toBe(SportEventParticipantStatus.ACTIVE);
+  });
+
+  it('answers 404 for a row that is not on the event, and 403 to anyone but a root admin', async () => {
+    const season = await seedSeasonOfTwoWeeks();
+    const admin = await createTestUser({ displayName: 'Field Row Missing Admin', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Field Row Member' });
+    const rowId = await fieldRowOf(season);
+
+    expect((await get(movesUrl(season.event.id, randomUUID()), admin)).statusCode).toBe(404);
+    expect((await get(movesUrl(season.event.id, rowId), member)).statusCode).toBe(403);
+    const memberMove = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/participants/${rowId}/status`, headers: member.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN } });
+    expect(memberMove.statusCode).toBe(403);
+  });
+
+  it('reads a row\'s moves in 4 statements whatever the number of moves offered', async () => {
+    const season = await seedSeasonOfTwoWeeks();
+    const admin = await createTestUser({ displayName: 'Field Row Scaling Admin', isRootAdmin: true });
+    const rowId = await fieldRowOf(season);
+    await boardFor(season);
+
+    await expectFixedQueries({
+      route: 'GET /api/v1/events/{eventId}/participants/{sportEventParticipantId}/status-moves',
+      fixedBy: 'the statuses a field row may move to (SPORT_EVENT_PARTICIPANT_STATUS_MOVES)',
+      call: () => get(movesUrl(season.event.id, rowId), admin),
+      rowsShown: (response) => {
+        expect(response.statusCode).toBe(200);
+        const { moves } = response.json<FieldRowStatusMovesResponse>();
+        expect(moves.every((each) => each.rebuildsBoards.contests === 1)).toBe(true);
+        return moves.length;
+      },
+      statements: 4,
+    });
+  });
+});

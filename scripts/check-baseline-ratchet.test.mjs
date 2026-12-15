@@ -63,13 +63,6 @@ describe('check-baseline-ratchet (#1619)', () => {
     assert.deepEqual(findRaises(readFloors(base), readFloors(better)), []);
   });
 
-  it('counts a new allow pattern in the web shared-import baseline as a raise, so widening the allowlist needs a declaration (#2107)', () => {
-    const readImports = read('scripts/web-shared-imports-baseline.json');
-    const base = JSON.stringify({ $allowed: [{ pattern: '^format', reason: 'r' }], getSportDefinition: 3 });
-    const head = JSON.stringify({ $allowed: [{ pattern: '^format', reason: 'r' }, { pattern: '^get', reason: 'r' }], getSportDefinition: 2 });
-    assert.deepEqual(findRaises(readImports(base), readImports(head)), [{ key: '$allowed:^get', was: 0, now: 1 }]);
-  });
-
   it('refuses a declared raise with no reason', () => {
     const text = JSON.stringify({ raises: [{ file: 'f.json', key: 'a.tsx', now: 2, reason: ' ' }] });
     assert.throws(() => declaredRaises(text, 'f.json'), /needs a reason/);
@@ -79,12 +72,10 @@ describe('check-baseline-ratchet (#1619)', () => {
     for (const { file, read: readBaseline } of BASELINES) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       const entries = readBaseline(text);
-      // A baseline whose last grandfathered entry is gone lists only its comment (and, for the web's
-      // shared imports, its allowed name patterns, which read as `$allowed:` keys), and reads as
-      // holding no counted entry.
+      // A baseline whose last grandfathered entry is gone lists only its comment, and reads as
+      // holding no entry.
       if (file.endsWith('.json') && Object.keys(JSON.parse(text)).every((key) => key.startsWith('$'))) {
-        const counted = [...entries.keys()].filter((key) => !key.startsWith('$allowed:'));
-        assert.equal(counted.length, 0, `${file} lists no entry but read some`);
+        assert.equal(entries.size, 0, `${file} lists no entry but read some`);
         continue;
       }
       assert.ok(entries.size > 0, `${file} read as empty`);

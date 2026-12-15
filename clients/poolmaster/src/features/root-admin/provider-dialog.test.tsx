@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderSettingRangesDto, ProviderSummaryDto } from '@/lib/api';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { bindApiMocks } from '@/test/msw-api';
 import { ProviderDialog } from './provider-dialog';
 import { providerSettingsFixture, providerSummaryFixture } from './sport-test-fixtures';

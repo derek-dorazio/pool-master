@@ -655,10 +655,13 @@ layer is forbidden to know.
     signed-out page (from the browser's locale) both need it, and it decides nothing a member's
     data could change, so it has one home here rather than a copy on each side.
   - It imports only itself, `i18next` and `zod` (for `./sdk/schemas`). `packages/shared` depends on it; it never imports
-    `packages/shared` or `packages/core-api`.
+    `packages/shared` or `packages/core-api`, and lint refuses either, by package name or by a
+    relative path out of the package (`eslint.config.js`).
   - `packages/shared/domain`, `packages/shared/display-strings` and `packages/shared/api-routes`
     re-export it, so the API's imports stay as they were. The web app imports the contract
-    itself, never those re-exports. A config file or script imports it by its package name, never
+    itself, never those re-exports: its only workspace dependency is the contract, and lint
+    refuses an import of `@poolmaster/shared`, the API, an undeclared package or a relative path
+    into another package, with no exception. A config file or script imports it by its package name, never
     by a relative path into `packages/`; `turbo` builds it before `dev`, and the web's own
     aliases point the app and its tests at its source.
 - Do not create parallel handwritten clients when the shared generated client can be extended with thin app-specific configuration.
