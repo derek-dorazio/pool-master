@@ -93,7 +93,7 @@ import { GamePlayerScoreService } from '../modules/player-scores/game-player-sco
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
 import { ProviderSyncKind, ProviderSyncStart } from '@poolmaster/shared/domain';
-import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from '../modules/ingestion/notified-provider-cadence';
+import { notifiedProviderCadenceOf, providerLeagueLoadExpectations, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from '../modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from '../modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
@@ -276,6 +276,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   setProviderCatalog(providerSettings);
   const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
   const providers = providerLookupOf(providerSettings, registry);
+  // Whether this environment allows made-up test data (#3282): read once, as the environment is.
+  const testDataAllowed = allowsTestData(readAppEnv());
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
   const seasonSchedule = new ProviderSeasonScheduleReader(adapters.sportLeagues, registry);
   const webhookProviderIds = () => providerWebhooks.onProviderIds();
@@ -467,7 +469,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed);
   const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -854,6 +856,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     schedule: ingestionConfigService,
     quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
     typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
+    loadExpectations: providerLeagueLoadExpectations(providerSettings),
+    documents: adapters.providerDocuments,
     providerHasPlayerStats,
     findings: syncFindings,
     logger: app.log.child({ module: 'ingestion.providerFindings' }),
@@ -1131,8 +1135,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagueEventsSync,
     providerRemap,
     activity,
-    providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, allowsTestData: allowsTestData(readAppEnv()), logger: app.log }),
-    providerDocuments: buildProviderDocumentService(adapters, { providers: providerSettings, jobs: backgroundJobs, now, logger: app.log }),
+    providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
+    providerDocuments: buildProviderDocumentService(adapters, { providers: providerSettings, jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
   app.register(adminOverridesModule, {

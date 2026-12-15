@@ -5,8 +5,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
-import { MatchStatus, OVERDUE_AFTER_MS, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportLeague } from '@poolmaster/shared/domain';
+import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, SeasonSpanView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import { MatchStatus, OVERDUE_AFTER_MS, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type ProviderLoadExpectation, type SportLeague } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
@@ -86,13 +86,19 @@ function checkOf(options: {
   seasons?: SeasonSpanView[];
   /** How many findings each raise opens: by default as many as it raises. */
   opens?: (raises: readonly unknown[]) => number;
+  /** Each provider league's expected gaps between loads: by default none. */
+  loadExpectations?: Record<string, readonly ProviderLoadExpectation[]>;
+  /** When each provider league's newest document of a kind was loaded: by default never. */
+  loads?: ProviderDocumentLoadTime[];
 }) {
   const findings = {
     raiseOfSourceCounted: mockFn<ProviderSyncFindingService['raiseOfSourceCounted']>(async (_providerSourceId, raises) => (options.opens ?? ((all) => all.length))(raises)),
     resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _providerSourceId: string, _heldGameIds: readonly string[]) => 0),
     resolveSlotFindingsNoLongerHeld: jest.fn(async (_kind: SlotFindingKind, _providerSourceId: string, _heldSeasonSlotIds: readonly string[]) => 0),
     resolveLeagueFindingsNoLongerHeld: jest.fn(async (_kind: LeagueFindingKind, _providerSourceId: string, _heldSportLeagueIds: readonly string[]) => 0),
+    resolveLoadOverdueNoLongerHeld: jest.fn(async (_providerSourceId: string, _held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]) => 0),
   };
+  const documents = { findNewestLoadTimes: jest.fn(async (_providerLeagueIds: readonly string[]) => options.loads ?? []) };
   let now = NOW;
   const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'> = {
     findLiveEvents: jest.fn(async () => options.live ?? []),
@@ -115,6 +121,8 @@ function checkOf(options: {
     // Each provider league's own quiet window: a golf round's is hours, a game's minutes.
     quietAfterMs: (providerLeagueId) => (providerLeagueId === PGA_PROVIDER_LEAGUE ? minutes(240) : minutes(20)),
     typicalGameMinutes: (providerLeagueId) => (providerLeagueId === UNKNOWN_PROVIDER_LEAGUE ? undefined : TYPICAL_GAME_MINUTES),
+    loadExpectations: (providerLeagueId) => options.loadExpectations?.[providerLeagueId] ?? [],
+    documents,
     providerHasPlayerStats: (providerCode) => !(options.noStatsProviders ?? []).includes(providerCode),
     findings,
     now: () => now,
@@ -125,6 +133,7 @@ function checkOf(options: {
     run: () => check.run({ providerCode: ProviderCode.BALLDONTLIE }),
     findings,
     dueWork,
+    documents,
     logger,
     advance: (ms: number) => { now = new Date(now.getTime() + ms); },
   };
@@ -819,6 +828,95 @@ describe('ProviderFindingsCheck', () => {
       const kindsRaised = findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => raises.map((raise) => raise.kind));
       expect(kindsRaised.filter((kind) => kind === 'SLOT_NOT_SETTLED')).toHaveLength(2);
       expect(kindsRaised.filter((kind) => kind === 'NEXT_SEASON_MISSING')).toHaveLength(2);
+    });
+  });
+
+  describe('the load overdue finding (#3282)', () => {
+    const TOUR_PROVIDER_LEAGUE = 'tour-provider-league';
+    const tour = () => league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: TOUR_PROVIDER_LEAGUE, providerLeagueCode: 'tour' }) });
+    const SCORES_EVERY_15 = { [TOUR_PROVIDER_LEAGUE]: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }] };
+    const overdueRaises = (findings: ReturnType<typeof checkOf>['findings']) => findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'PROVIDER_LOAD_OVERDUE');
+    /** An event of the league whose play got under way this many minutes ago. */
+    const inPlayFor = (sportLeagueId: string, playMinutes: number) => liveEvent(sportLeagueId, { games: [{ scheduledDate: at(-minutes(playMinutes)), playedAsField: true }] });
+    const loaded = (syncKind: ProviderSyncKind, minutesAgo: number): ProviderDocumentLoadTime => ({ providerLeagueId: TOUR_PROVIDER_LEAGUE, syncKind, loadedAt: at(-minutes(minutesAgo)) });
+
+    it('raises a WARNING naming the league and the sync kind once play has been under way for the expected gap with no load of the kind, and keeps it open', async () => {
+      const league = tour();
+      const { run, findings } = checkOf({ leagues: [league], live: [inPlayFor(league.id, 15)], loadExpectations: SCORES_EVERY_15 });
+
+      await run();
+
+      expect(overdueRaises(findings)).toEqual([{ kind: 'PROVIDER_LOAD_OVERDUE', severity: 'WARNING', sportLeagueId: league.id, sportEventId: null, providerValue: null, providerValueName: null, syncKind: 'SCORES' }]);
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping?.providerId, [{ sportLeagueId: league.id, syncKind: 'SCORES' }]);
+    });
+
+    it('raises nothing a minute short of the gap, and resolves what was open', async () => {
+      const league = tour();
+      const { run, findings } = checkOf({ leagues: [league], live: [inPlayFor(league.id, 14)], loadExpectations: SCORES_EVERY_15 });
+
+      await run();
+
+      expect(overdueRaises(findings)).toEqual([]);
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping?.providerId, []);
+    });
+
+    it('counts the gap from the newest load of the kind once one came after play got under way: a load 10 minutes ago holds nothing, one 20 minutes ago holds it', async () => {
+      const league = tour();
+      const fresh = checkOf({ leagues: [league], live: [inPlayFor(league.id, 120)], loadExpectations: SCORES_EVERY_15, loads: [loaded(ProviderSyncKind.SCORES, 10)] });
+      const stale = checkOf({ leagues: [league], live: [inPlayFor(league.id, 120)], loadExpectations: SCORES_EVERY_15, loads: [loaded(ProviderSyncKind.SCORES, 20)] });
+
+      await fresh.run();
+      await stale.run();
+
+      expect(overdueRaises(fresh.findings)).toEqual([]);
+      expect(overdueRaises(stale.findings).map((raise) => raise.syncKind)).toEqual(['SCORES']);
+    });
+
+    it('judges each sync kind by its own gap and its own loads: a fresh FIELD load does not stand in for SCORES', async () => {
+      const league = tour();
+      const { run, findings } = checkOf({
+        leagues: [league],
+        live: [inPlayFor(league.id, 120)],
+        loadExpectations: { [TOUR_PROVIDER_LEAGUE]: [{ syncKind: ProviderSyncKind.FIELD, expectedGapMinutes: 60 }, { syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }] },
+        loads: [loaded(ProviderSyncKind.FIELD, 5)],
+      });
+
+      await run();
+
+      expect(overdueRaises(findings).map((raise) => raise.syncKind)).toEqual(['SCORES']);
+    });
+
+    it('raises nothing while no event of the league is in play, however old its newest load, and resolves what was open', async () => {
+      const league = tour();
+      const { run, findings } = checkOf({ leagues: [league], live: [], loadExpectations: SCORES_EVERY_15, loads: [loaded(ProviderSyncKind.SCORES, DAY_MINUTES)] });
+
+      await run();
+
+      expect(overdueRaises(findings)).toEqual([]);
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping?.providerId, []);
+    });
+
+    it('reads neither the events in play nor the loads for leagues whose provider league expects none, and resolves what was open', async () => {
+      const nfl = league();
+      const { run, findings, documents, dueWork } = checkOf({ leagues: [nfl], schedule: { ...SCHEDULE, SCORES: { ...SCHEDULE.SCORES, enabled: false } } });
+
+      await run();
+
+      expect(documents.findNewestLoadTimes).not.toHaveBeenCalled();
+      expect(dueWork.findLiveEvents).not.toHaveBeenCalled();
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, []);
+    });
+
+    it('reads the loads of the expecting provider leagues once, however many leagues sync from one', async () => {
+      const first = tour();
+      const second = tour();
+      const { run, findings, documents } = checkOf({ leagues: [first, second], live: [inPlayFor(first.id, 30), inPlayFor(second.id, 5)], loadExpectations: SCORES_EVERY_15 });
+
+      await run();
+
+      expect(documents.findNewestLoadTimes).toHaveBeenCalledTimes(1);
+      expect(documents.findNewestLoadTimes).toHaveBeenCalledWith([TOUR_PROVIDER_LEAGUE]);
+      expect(overdueRaises(findings).map((raise) => raise.sportLeagueId)).toEqual([first.id]);
     });
   });
 });

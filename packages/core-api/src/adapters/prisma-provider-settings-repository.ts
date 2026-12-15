@@ -8,8 +8,13 @@ import type { ProviderCode, ProviderConnection, ProviderLeagueSettings, Provider
 import type { RepositoryClient } from '../core/repository-client';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 
+const LEAGUE_INCLUDE = {
+  sport: { select: { sport: true } },
+  syncExpectations: { select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } },
+} satisfies Prisma.ProviderLeagueInclude;
+
 const PROVIDER_INCLUDE = {
-  leagues: { include: { sport: { select: { sport: true } } }, orderBy: { code: 'asc' } },
+  leagues: { include: LEAGUE_INCLUDE, orderBy: { code: 'asc' } },
 } satisfies Prisma.ProviderInclude;
 
 type ProviderRow = Prisma.ProviderGetPayload<{ include: typeof PROVIDER_INCLUDE }>;
@@ -26,6 +31,7 @@ function toProviderLeague(row: ProviderLeagueRow): ProviderLeagueSettings {
     quietAfterMinutes: row.quietAfterMinutes,
     typicalGameMinutes: row.typicalGameMinutes,
     statCorrectionHours: row.statCorrectionHours,
+    loadExpectations: row.syncExpectations,
     isEnabled: row.isEnabled,
   };
 }
@@ -92,9 +98,15 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
 
   async updateLeague(providerId: string, leagueId: string, updates: ProviderLeagueSettingsUpdate): Promise<ProviderLeagueSettings | null> {
     // One statement scoped to the provider, so a league of another provider is never changed.
-    const { count } = await this.prisma.providerLeague.updateMany({ where: { id: leagueId, providerId }, data: updates });
+    const { loadExpectations, ...columns } = updates;
+    const { count } = await this.prisma.providerLeague.updateMany({ where: { id: leagueId, providerId }, data: columns });
     if (count === 0) return null;
-    const row = await this.prisma.providerLeague.findUniqueOrThrow({ where: { id: leagueId }, include: { sport: { select: { sport: true } } } });
+    if (loadExpectations !== undefined) {
+      // The league's expectations are replaced as one set, in two statements however many it has.
+      await this.prisma.providerLeagueSyncExpectation.deleteMany({ where: { providerLeagueId: leagueId } });
+      await this.prisma.providerLeagueSyncExpectation.createMany({ data: loadExpectations.map((expectation) => ({ ...expectation, providerLeagueId: leagueId })) });
+    }
+    const row = await this.prisma.providerLeague.findUniqueOrThrow({ where: { id: leagueId }, include: LEAGUE_INCLUDE });
     return toProviderLeague(row);
   }
 
@@ -110,7 +122,7 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
           webhookEventSet: PrismaProviderWebhookEventSet.NONE,
           playoffSeeds: PrismaProviderPlayoffSeeds.NOT_SENT,
         },
-        include: { sport: { select: { sport: true } } },
+        include: LEAGUE_INCLUDE,
       });
       return toProviderLeague(row);
     } catch (error) {

@@ -343,6 +343,7 @@ export type {
   EventDocumentKind,
   ProviderDocumentEventTarget,
   ProviderDocumentGameTarget,
+  ProviderDocumentLoadTime,
   ProviderDocumentRepository,
   ProviderDocumentScope,
   ProviderDocumentSeasonTarget,

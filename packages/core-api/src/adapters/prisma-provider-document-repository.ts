@@ -3,15 +3,7 @@
  * provider's answer for it, and the rows of ours a document's load syncs.
  */
 import type { Prisma } from '@prisma/client';
-import type {
-  ProviderDocumentEventTarget,
-  ProviderDocumentGameTarget,
-  ProviderDocumentRepository,
-  ProviderDocumentScope,
-  ProviderDocumentSeasonTarget,
-  ProviderDocumentWrite,
-  StoredProviderDocument,
-} from '@poolmaster/shared/db';
+import type { ProviderDocumentEventTarget, ProviderDocumentGameTarget, ProviderDocumentLoadTime, ProviderDocumentRepository, ProviderDocumentScope, ProviderDocumentSeasonTarget, ProviderDocumentWrite, StoredProviderDocument } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -61,6 +53,17 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
       orderBy: [{ loadedAt: 'desc' }, { id: 'desc' }],
       select: { id: true, shapeVersion: true, document: true, loadedAt: true },
     });
+  }
+
+  async findNewestLoadTimes(providerLeagueIds: readonly string[]): Promise<ProviderDocumentLoadTime[]> {
+    if (providerLeagueIds.length === 0) return [];
+    const rows = await this.prisma.providerDocument.groupBy({
+      by: ['providerLeagueId', 'syncKind'],
+      where: { providerLeagueId: { in: [...providerLeagueIds] } },
+      _max: { loadedAt: true },
+      orderBy: [{ providerLeagueId: 'asc' }, { syncKind: 'asc' }],
+    });
+    return rows.flatMap(({ providerLeagueId, syncKind, _max }) => (_max.loadedAt === null ? [] : [{ providerLeagueId, syncKind, loadedAt: _max.loadedAt }]));
   }
 
   async findSeasonTargets(providerLeagueId: string, providerSeasonId: string): Promise<ProviderDocumentSeasonTarget[]> {

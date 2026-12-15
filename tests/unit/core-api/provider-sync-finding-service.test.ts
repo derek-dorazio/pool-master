@@ -121,6 +121,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfEventValues: resolve('resolveOpenOfEventValues'),
     resolveOpenOfSyncRun: resolve('resolveOpenOfSyncRun'),
     resolveOpenOfProviders: resolve('resolveOpenOfProviders'),
+    resolveOpenOfLeaguesAtSyncKind: resolve('resolveOpenOfLeaguesAtSyncKind'),
+    resolveOpenOfProviderExceptLeagueSyncKinds: resolve('resolveOpenOfProviderExceptLeagueSyncKinds'),
     resolveOpenOfProviderExceptValues: resolve('resolveOpenOfProviderExceptValues'),
     resolveOpenOfProviderExceptSlots: resolve('resolveOpenOfProviderExceptSlots'),
     resolveOpenOfSeasonSlots: resolve('resolveOpenOfSeasonSlots'),
@@ -516,6 +518,21 @@ describe('ProviderSyncFindingService findings a sync raises and resolves by its 
     await findings.raiseOfSource(SOURCE, []);
 
     expect(table.raised).toEqual([[{ ...raise, providerId: PROVIDER.id }]]);
+  });
+
+  it('resolves the Provider\'s load overdue findings no longer held but for the leagues and sync kinds still overdue, and those a load of a kind is for, asking nothing for a source with no Provider row or a load for no league', async () => {
+    const { findings, table } = service();
+    const held = [{ sportLeagueId: LEAGUE.id, syncKind: ProviderSyncKind.SCORES }];
+
+    await findings.resolveLoadOverdueNoLongerHeld(SOURCE, held);
+    await findings.resolveLoadOverdueNoLongerHeld('mock-contest-feed', held);
+    await findings.resolveLoadOverdueOfLoad(PROVIDER.id, { sportLeagueIds: [LEAGUE.id], syncKind: ProviderSyncKind.FIELD });
+    await findings.resolveLoadOverdueOfLoad(PROVIDER.id, { sportLeagueIds: [], syncKind: ProviderSyncKind.FIELD });
+
+    expect(table.resolved).toEqual([
+      { resolveOpenOfProviderExceptLeagueSyncKinds: { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: PROVIDER.id, except: held } },
+      { resolveOpenOfLeaguesAtSyncKind: { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: PROVIDER.id, sportLeagueIds: [LEAGUE.id], syncKind: ProviderSyncKind.FIELD } },
+    ]);
   });
 
   it('resolves the Provider\'s open Game findings and league findings no longer held, and the subjects a finding moved from, asking nothing for a source with no Provider row', async () => {

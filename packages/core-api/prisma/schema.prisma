@@ -7097,16 +7097,18 @@ model SportLeagueSeasonCompetitionSlotGameProviderMapping {
 /// How long a provider league may go between loads of one sync kind while a slot it feeds is in
 /// progress (#3282): past it the findings check raises PROVIDER_LOAD_OVERDUE on each league syncing
 /// from it, and the next load of the kind resolves it. A kind with no row has no expectation and
-/// is never overdue. Set by a root admin on the provider league.
+/// is never overdue. Set by a root admin on the provider league, whose save replaces the league's
+/// rows as one set.
 /// Definitive for: the expected gap between a provider league's loads of a sync kind.
 model ProviderLeagueSyncExpectation {
   id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (ProviderLeague). Write: ONCE.
   providerLeagueId   String                 @map("provider_league_id") @db.Uuid
-  /// Source: ADMIN (set the expected gap). Write: ONCE.
+  /// Source: ADMIN (Providers page). Write: ONCE.
   syncKind           PrismaProviderSyncKind @map("sync_kind")
-  /// The longest gap between loads of the kind, in minutes; a CHECK holds it positive.
-  /// Source: ADMIN (set the expected gap). Write: UPDATED.
+  /// The longest gap between loads of the kind, in minutes; a CHECK holds it from a minute to
+  /// thirty days (`PROVIDER_LOAD_GAP_MINUTES_RANGE`).
+  /// Source: ADMIN (Providers page). Write: ONCE.
   expectedGapMinutes Int                    @map("expected_gap_minutes")
   createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz

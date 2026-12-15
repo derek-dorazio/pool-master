@@ -1,4 +1,4 @@
-import { ProviderCode, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
@@ -32,7 +32,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       const row = rows.find((each) => each.id === providerId);
       if (row === undefined) return Promise.reject(new Error('The service reads the provider before it adds a league'));
       if (row.leagues.some((each) => each.code === league.code)) return Promise.resolve('CODE_TAKEN' as const);
-      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, isEnabled: true };
+      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true };
       rows = rows.map((each) => (each.id === providerId ? { ...each, leagues: [...each.leagues, saved] } : each));
       return Promise.resolve(saved);
     },
@@ -40,7 +40,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       const row = rows.find((each) => each.id === providerId);
       const league = row?.leagues.find((each) => each.id === leagueId);
       if (row === undefined || league === undefined) return Promise.resolve(null);
-      const saved = { ...league, ...updates };
+      const saved: ProviderLeagueSettings = { ...league, ...updates };
       rows = rows.map((each) => (each.id === providerId ? { ...each, leagues: each.leagues.map((one) => (one.id === leagueId ? saved : one)) } : each));
       return Promise.resolve(saved);
     },
@@ -106,6 +106,36 @@ describe('ProviderSettingsService (#1997)', () => {
 
     await expect(service.updateLeague(PROVIDER_ID, '00000000-0000-4000-8000-000000000000', { isEnabled: false }))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
+  });
+
+  describe('a provider league\'s expected gaps between loads (#3282)', () => {
+    const TOUR = { ...BALLDONTLIE_TEST_LEAGUES[0], id: '00000000-0000-4000-8000-00000000aa01', providerId: poolmasterTestProvider().id, code: 'tour' };
+    const EXPECTATIONS = [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }];
+
+    it('saves them on a league of a provider whose reads return loaded documents, and this task holds them at once', async () => {
+      const { service, store } = await setup({ rows: [poolmasterTestProvider({ leagues: [TOUR] })] });
+
+      const saved = await service.updateLeague(TOUR.providerId, TOUR.id, { loadExpectations: EXPECTATIONS });
+
+      expect(saved.loadExpectations).toEqual(EXPECTATIONS);
+      expect(store.findLeague(TOUR.id)?.league.loadExpectations).toEqual(EXPECTATIONS);
+    });
+
+    it('refuses them with 422 PROVIDER_TAKES_NO_DOCUMENTS on a league of a provider the API calls, naming the provider and saving nothing', async () => {
+      const { service, store } = await setup();
+      const mlb = BALLDONTLIE_TEST_LEAGUES.find((league) => league.code === 'mlb');
+
+      await expect(service.updateLeague(PROVIDER_ID, mlb?.id ?? '', { typicalGameMinutes: 200, loadExpectations: EXPECTATIONS }))
+        .rejects.toMatchObject({ code: 'PROVIDER_TAKES_NO_DOCUMENTS', statusCode: 422, message: 'BALLDONTLIE is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.' });
+      expect(store.findLeague(mlb?.id ?? '')?.league).toMatchObject({ typicalGameMinutes: mlb?.typicalGameMinutes, loadExpectations: [] });
+    });
+
+    it('takes an empty list for any league: there is nothing to refuse in having no expectation', async () => {
+      const { service } = await setup();
+      const mlb = BALLDONTLIE_TEST_LEAGUES.find((league) => league.code === 'mlb');
+
+      await expect(service.updateLeague(PROVIDER_ID, mlb?.id ?? '', { loadExpectations: [] })).resolves.toMatchObject({ loadExpectations: [] });
+    });
   });
 
   describe('a provider that is never called (#3282)', () => {

@@ -509,7 +509,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }));
+  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true);
 }
 
 /**
@@ -528,7 +528,7 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
     webhookProviderIds: () => webhooks.onProviderIds(),
     providers: providerLookupOf(store, registry),
     settingsService: buildProviderSettingsService(adapters, { store, webhooks, allowsTestData: true }),
-    documentService: buildProviderDocumentService(adapters, { providers: store, jobs: integrationBackgroundJobs(prisma).queue, now: () => new Date() }),
+    documentService: buildProviderDocumentService(adapters, { providers: store, jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), allowsTestData: true, now: () => new Date() }),
   };
 }
 

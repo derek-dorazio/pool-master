@@ -100,6 +100,14 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */
   resolveOpenOfSyncRun(question: OpenOfKind & { sportLeagueId: string; sportEventId: string | null; providerId: string; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
+  /** A Provider's findings about one sync kind in these leagues (#3282): the leagues a load of the kind is for. */
+  resolveOpenOfLeaguesAtSyncKind(question: OpenOfKind & { providerId: string; sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
+  /**
+   * A Provider's findings about a sync kind in every league, but those about a league and sync
+   * kind in `except` (#3282): the loads still overdue. A finding naming no sync kind always stays
+   * open, the list empty or not: missing data never resolves a finding (#2997).
+   */
+  resolveOpenOfProviderExceptLeagueSyncKinds(question: OpenOfKind & { providerId: string; except: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[] }, resolvedAt: Date): Promise<number>;
   /**
    * Providers' findings in every league, in one statement however many Providers are named (#3150).
    *

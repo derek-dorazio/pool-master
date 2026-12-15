@@ -26,6 +26,7 @@ import {
   type ProviderSyncFinding,
   type ProviderSyncFindingRaise,
   type ProviderSyncFindingStatusAction,
+  type ProviderSyncKind,
   type ProviderSyncRun,
   type SportLeague,
 } from '@poolmaster/shared/domain';
@@ -679,6 +680,27 @@ export class ProviderSyncFindingService {
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfProviders({ kind, providers: [{ providerId: provider.id, exceptSportLeagueIds: heldSportLeagueIds }] }, this.now());
+  }
+
+  /**
+   * The findings check found these leagues and sync kinds of the Provider (by its adapter's source
+   * id) still overdue for a load (#3282). Every other OPEN PROVIDER_LOAD_OVERDUE finding of the
+   * Provider resolves, in one statement. Returns how many did.
+   */
+  async resolveLoadOverdueNoLongerHeld(providerSourceId: string, held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined) return 0;
+    return this.deps.repository.resolveOpenOfProviderExceptLeagueSyncKinds({ kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider.id, except: held }, this.now());
+  }
+
+  /**
+   * A document of `syncKind` was loaded for these leagues from the Provider (#3282): their OPEN
+   * PROVIDER_LOAD_OVERDUE findings about the kind resolve, in the load's unit of work. Returns how
+   * many did.
+   */
+  async resolveLoadOverdueOfLoad(providerId: string, load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }): Promise<number> {
+    if (load.sportLeagueIds.length === 0) return 0;
+    return this.deps.repository.resolveOpenOfLeaguesAtSyncKind({ kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId, ...load }, this.now());
   }
 
   /** The Provider answered again: its rate-limit findings resolve. Returns how many did. */

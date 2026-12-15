@@ -27,8 +27,8 @@ CREATE TABLE "provider_league_sync_expectations" (
     CONSTRAINT "provider_league_sync_expectations_pkey" PRIMARY KEY ("id")
 );
 
--- A gap is a positive number of minutes.
-ALTER TABLE "provider_league_sync_expectations" ADD CONSTRAINT "provider_league_sync_expectations_gap_check" CHECK ("expected_gap_minutes" > 0);
+-- A gap is from a minute to thirty days (PROVIDER_LOAD_GAP_MINUTES_RANGE).
+ALTER TABLE "provider_league_sync_expectations" ADD CONSTRAINT "provider_league_sync_expectations_gap_check" CHECK ("expected_gap_minutes" BETWEEN 1 AND 43200);
 
 -- CreateIndex
 CREATE UNIQUE INDEX "provider_league_sync_expectations_league_kind_key" ON "provider_league_sync_expectations"("provider_league_id", "sync_kind");

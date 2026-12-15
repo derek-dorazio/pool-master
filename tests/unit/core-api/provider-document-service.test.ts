@@ -10,6 +10,7 @@ import {
   SportEventStatus,
   type BackgroundJobRequest,
   type ProviderLeagueSettings,
+  type ProviderSyncKind,
   type ProviderSettings,
   type SportEvent,
 } from '@poolmaster/shared/domain';
@@ -44,6 +45,7 @@ const LEAGUE: ProviderLeagueSettings = {
   quietAfterMinutes: 90,
   typicalGameMinutes: 150,
   statCorrectionHours: 120,
+  loadExpectations: [],
   isEnabled: true,
 };
 
@@ -71,6 +73,7 @@ function setup({
   fieldLoaded = true,
   /** The rows another task has saved, which this task holds only after reading its rows again. */
   providersAfterReread = undefined as ProviderSettings[] | undefined,
+  allowsTestData = true,
 } = {}) {
   let held = providers;
   const reread = jest.fn(() => { held = providersAfterReread ?? providers; });
@@ -90,6 +93,7 @@ function setup({
     findGameTargets: jest.fn().mockResolvedValue(games),
     findNewest: jest.fn().mockResolvedValue(fieldLoaded ? { id: 'field-1', shapeVersion: 1, document: fieldDocumentWire(), loadedAt: NOW } : null),
   };
+  const resolveLoadOverdueOfLoad = jest.fn((_providerId: string, _load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }) => Promise.resolve(0));
   const service = new ProviderDocumentService({
     providers: {
       byCode: (code) => held.find((provider) => provider.code === code),
@@ -103,10 +107,12 @@ function setup({
     documents,
     sportEvents: { findByIds: jest.fn().mockResolvedValue(events) },
     jobs: queue,
+    findings: { resolveLoadOverdueOfLoad },
+    allowsTestData,
     now: () => NOW,
   });
   const load = (wire: ProviderDocumentWire) => service.load(ProviderDocumentSchema.decode(wire), ADMIN);
-  return { load, stored, documents, wake, reread };
+  return { load, stored, documents, wake, reread, resolveLoadOverdueOfLoad };
 }
 
 describe('ProviderDocumentService.load', () => {
@@ -226,6 +232,56 @@ describe('ProviderDocumentService.load', () => {
     expect(strokePlay.stored).toHaveLength(1);
   });
 
+  it('resolves the load overdue findings about its kind in the leagues it is for, each league once, under the provider\'s row', async () => {
+    const sportLeagueId = randomUUID();
+    const seasons = [{ sportLeagueId, sportLeagueSeasonId: randomUUID() }, { sportLeagueId, sportLeagueSeasonId: randomUUID() }];
+    const { load, resolveLoadOverdueOfLoad } = setup({ seasons });
+
+    await load(eventsDocumentWire());
+
+    expect(resolveLoadOverdueOfLoad.mock.calls).toEqual([[POOLMASTER.id, { sportLeagueIds: [sportLeagueId], syncKind: 'EVENTS' }]]);
+  });
+
+  it('resolves an event document\'s kind for the league of every event read by its id, whether or not the event takes a sync now', async () => {
+    const playing = syncedEvent();
+    const cancelled = syncedEvent({ status: SportEventStatus.CANCELLED });
+    const { load, resolveLoadOverdueOfLoad } = setup({ events: [playing, cancelled] });
+
+    await load(fieldDocumentWire());
+
+    expect(resolveLoadOverdueOfLoad.mock.calls).toEqual([[POOLMASTER.id, { sportLeagueIds: [...new Set([playing.sportLeagueId, cancelled.sportLeagueId])], syncKind: 'FIELD' }]]);
+  });
+
+  describe('a test data document (#3282)', () => {
+    const TEST_DATA: ProviderSettings = { ...POOLMASTER, id: randomUUID(), code: ProviderCode.TEST_DATA, name: 'Test data' };
+    const seasons = [{ sportLeagueId: randomUUID(), sportLeagueSeasonId: randomUUID() }];
+
+    it('loads where the environment allows test data', async () => {
+      const { load, stored } = setup({ providers: [TEST_DATA], seasons });
+
+      await expect(load(eventsDocumentWire({ providerCode: 'TEST_DATA' }))).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1 });
+      expect(stored).toHaveLength(1);
+    });
+
+    it('is refused with 403 TEST_DATA_NOT_ALLOWED where it does not, storing nothing, queueing nothing and resolving nothing', async () => {
+      const { load, stored, wake, documents, resolveLoadOverdueOfLoad } = setup({ providers: [TEST_DATA], seasons, allowsTestData: false });
+
+      await expect(load(eventsDocumentWire({ providerCode: 'TEST_DATA' }))).rejects.toMatchObject({ name: 'ProviderDocumentError', statusCode: 403, code: 'TEST_DATA_NOT_ALLOWED' });
+      expect(stored).toEqual([]);
+      expect(wake).not.toHaveBeenCalled();
+      expect(documents.findSeasonTargets).not.toHaveBeenCalled();
+      expect(resolveLoadOverdueOfLoad).not.toHaveBeenCalled();
+    });
+
+    it('does not hold back another provider\'s document where test data is not allowed', async () => {
+      const { load, stored } = setup({ seasons, allowsTestData: false });
+
+      await load(eventsDocumentWire());
+
+      expect(stored).toHaveLength(1);
+    });
+  });
+
   describe('a refused load stores nothing and queues nothing', () => {
     const refusals: readonly (readonly [string, Parameters<typeof setup>[0], ProviderDocumentWire, number, string, string])[] = [
       ['a provider with no row', { providers: [] }, eventsDocumentWire(), 404, 'PROVIDER_NOT_FOUND', 'There is no provider POOLMASTER.'],
@@ -239,11 +295,12 @@ describe('ProviderDocumentService.load', () => {
     ];
 
     it.each(refusals)('refuses a document for %s, saying which', async (_what, world, wire, statusCode, code, message) => {
-      const { load, stored, wake } = setup({ providers: [POOLMASTER, balldontlieTestProvider()], ...world });
+      const { load, stored, wake, resolveLoadOverdueOfLoad } = setup({ providers: [POOLMASTER, balldontlieTestProvider()], ...world });
 
       await expect(load(wire)).rejects.toMatchObject({ name: 'ProviderDocumentError', statusCode, code, message });
       expect(stored).toEqual([]);
       expect(wake).not.toHaveBeenCalled();
+      expect(resolveLoadOverdueOfLoad).not.toHaveBeenCalled();
     });
   });
 });

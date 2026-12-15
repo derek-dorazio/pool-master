@@ -22,6 +22,7 @@ export type ProviderSettingsErrorCode =
   | 'PROVIDER_LEAGUES_NOT_ADDABLE'
   | 'PROVIDER_LEAGUE_CODE_TAKEN'
   | 'PROVIDER_NOT_CALLED'
+  | 'PROVIDER_TAKES_NO_DOCUMENTS'
   | 'PROVIDER_WEBHOOK_SECRET_MISSING'
   | 'TEST_DATA_NOT_ALLOWED';
 
@@ -31,6 +32,7 @@ const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
   PROVIDER_LEAGUES_NOT_ADDABLE: 422,
   PROVIDER_LEAGUE_CODE_TAKEN: 409,
   PROVIDER_NOT_CALLED: 422,
+  PROVIDER_TAKES_NO_DOCUMENTS: 422,
   PROVIDER_WEBHOOK_SECRET_MISSING: 422,
   TEST_DATA_NOT_ALLOWED: 403,
 };
@@ -136,8 +138,19 @@ export class ProviderSettingsService {
     return saved;
   }
 
-  /** Saves one of a provider's leagues. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. */
+  /**
+   * Saves one of a provider's leagues. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such
+   * league; 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps between loads given to a league of a
+   * provider the API calls over the network, which nothing is loaded for. A refusal saves nothing.
+   */
   async updateLeague(providerId: string, leagueId: string, updates: ProviderLeagueSettingsUpdate): Promise<ProviderLeagueSettings> {
+    if (updates.loadExpectations !== undefined && updates.loadExpectations.length > 0) {
+      // Read from the table, not the rows held: the provider may have been made on another task.
+      const provider = await this.deps.repository.findById(providerId);
+      if (provider !== null && isConnectedProvider(provider)) {
+        throw new ProviderSettingsError(`${provider.name} is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.`, 'PROVIDER_TAKES_NO_DOCUMENTS');
+      }
+    }
     const saved = await this.deps.repository.updateLeague(providerId, leagueId, updates);
     if (saved === null) {
       throw new ProviderSettingsError(`Provider ${providerId} has no league ${leagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND');

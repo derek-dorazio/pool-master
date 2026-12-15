@@ -137,6 +137,8 @@ export interface SportLeagueServiceDeps {
   participants: ParticipantRepository;
   /** Which contest types each sport league's active templates offer (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
+  /** Whether this environment allows made-up test data (`allowsTestData`, #3282). */
+  allowsTestData: boolean;
   /** Where a labelled test slot is added (#2004) and removed (#2075). */
   seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>;
   /** Which providers can sync a sport league's events (domain-model-concepts §1 *The sync owns events*). */
@@ -186,12 +188,17 @@ export class SportLeagueService {
    * A labelled test slot of one of the league's slot definitions, in its current Season (#2004,
    * plan §2): QA's test events are made on these, and the sync never reads or writes them. 404
    * SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON,
-   * TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON; 409 TEST_SLOT_LABEL_TAKEN.
+   * TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON; 409 TEST_SLOT_LABEL_TAKEN; 403
+   * TEST_DATA_NOT_ALLOWED in an environment that allows no test data (#3282), where nothing is made.
    */
   async createTestSlot(
     sportLeagueId: string,
     input: { slotDefinitionId: string; label: string; startsAt: Date; endsAt: Date | null },
   ): Promise<SportLeagueSeasonSlot> {
+    if (!this.deps.allowsTestData) {
+      this.deps.logger?.warn({ action: 'sportLeagues.testSlotRefused', sportLeagueId }, 'Refused to make a test slot where test data is not allowed');
+      throw new SportCatalogError('This environment allows no test data, so no test slot can be made here.', 'TEST_DATA_NOT_ALLOWED', 403);
+    }
     const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
     if (!sportLeague) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     if (sportLeague.currentSeasonId === null) {

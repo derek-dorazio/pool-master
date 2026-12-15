@@ -4,13 +4,24 @@
  * and edited on the Providers page. Each environment's database holds its own values; the API key
  * and webhook secret stay in Secrets Manager.
  */
-import { ProviderCode, ProviderSyncStart, type ProviderWebhookEventSet, type Sport } from '@poolmaster/contract';
+import { ProviderCode, ProviderSyncStart, type ProviderSyncKind, type ProviderWebhookEventSet, type Sport } from '@poolmaster/contract';
 
 /** The ranges each provider setting is held to, in the API and the database alike. */
 export const PROVIDER_REQUESTS_PER_MINUTE_RANGE = { min: 1, max: 6000 } as const;
 export const PROVIDER_POLL_MINUTES_RANGE = { min: 1, max: 240 } as const;
 export const PROVIDER_LEAGUE_MINUTES_RANGE = { min: 1, max: 1440 } as const;
 export const PROVIDER_STAT_CORRECTION_HOURS_RANGE = { min: 1, max: 720 } as const;
+/** The expected gap between a provider league's loads of a sync kind: a minute to thirty days. */
+export const PROVIDER_LOAD_GAP_MINUTES_RANGE = { min: 1, max: 43_200 } as const;
+
+/**
+ * How long a provider league may go between loads of one sync kind while an event of a league
+ * syncing from it is in play (#3282); past it PROVIDER_LOAD_OVERDUE is raised.
+ */
+export interface ProviderLoadExpectation {
+  syncKind: ProviderSyncKind;
+  expectedGapMinutes: number;
+}
 
 /** One of a provider's own leagues. */
 export interface ProviderLeagueSettings {
@@ -28,6 +39,8 @@ export interface ProviderLeagueSettings {
   typicalGameMinutes: number;
   /** How long after a contest picking players settles its Games' box scores are still read, in hours. */
   statCorrectionHours: number;
+  /** The expected gap between its loads, one per sync kind that has one, by sync kind (#3282). */
+  loadExpectations: readonly ProviderLoadExpectation[];
   isEnabled: boolean;
 }
 
@@ -84,7 +97,8 @@ export type ProviderSettingsUpdate = Partial<Pick<ProviderSettings, 'webhooksEna
 /** A league a root admin adds to a provider whose leagues are not its feed's (#3282). */
 export type ProviderLeagueSettingsCreate = Pick<ProviderLeagueSettings, 'code' | 'name' | 'sport' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours'>;
 
-export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'isEnabled'>>;
+/** `loadExpectations`, when given, replaces the league's expectations as one set. */
+export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations' | 'isEnabled'>>;
 
 /** A provider row made while the API runs (#3282): one the API never calls, with no league yet. */
 export type ProviderSettingsCreate = Pick<ProviderSettings, 'code' | 'name' | 'syncStart' | 'namesOurKeys'>;
@@ -100,3 +114,8 @@ export const TEST_DATA_PROVIDER: ProviderSettingsCreate = {
   syncStart: ProviderSyncStart.ON_LOAD,
   namesOurKeys: true,
 };
+
+/** Whether the provider is the one of made-up test documents (#3282), which only an environment that allows test data may load. */
+export function isTestDataProvider(provider: Pick<ProviderSettings, 'code'>): boolean {
+  return provider.code === TEST_DATA_PROVIDER.code;
+}
