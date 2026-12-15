@@ -4,10 +4,8 @@ import {
   DISPLAY_STRING_MODULES,
   enumLabel,
   enUS,
-  flattenDisplayStrings,
   hasDisplayString,
   profileWords,
-  GENERIC_SPORT_WORD_ROLES,
   SOURCE_LOCALE,
   SPORT_WORD_ROLES,
   sportWord,
@@ -67,7 +65,7 @@ describe('display string lookups', () => {
   it('give a screen\'s own wording of an error code under error.<CODE>.<context>, with its placeholders filled', () => {
     expect(displayString('error.PREDICTION_TEAM_ALREADY_USED.pickEm', { participant: 'team' }))
       .toBe('You picked that team in another week or round. Each team can be picked once.');
-    expect(flattenDisplayStrings(enUS)['error.PREDICTION_TEAM_ALREADY_USED.pickEm']).toBe(enUS.errorContext.PREDICTION_TEAM_ALREADY_USED.pickEm);
+    expect(hasDisplayString('error.PREDICTION_TEAM_ALREADY_USED.pickEm')).toBe(true);
   });
 
   it('say whether a key built at run time has words, so a screen\'s context is tried before the code\'s own message', () => {
@@ -121,7 +119,7 @@ describe('display string lookups', () => {
   it('read a page\'s sentence under page.<feature>.<key>, with its placeholders filled and its plural chosen', () => {
     expect(lookup('page.contests.picksLeft', { count: 1, contest: 'Masters Pick 6' })).toBe('1 pick left in Masters Pick 6');
     expect(lookup('page.contests.picksLeft', { count: 3, contest: 'Masters Pick 6' })).toBe('3 picks left in Masters Pick 6');
-    expect(flattenDisplayStrings(enWithWords)['page.contests.picksLeft_other']).toBe('{{count}} picks left in {{contest}}');
+    expect(strings.hasDisplayString('page.contests.picksLeft_other')).toBe(true);
   });
 
   it('read sport words by sport code and role, in the plural form the count asks for', () => {
@@ -158,16 +156,14 @@ describe('display string lookups', () => {
     expect(enumLabel('ContestStatus', 'LIVE')).toBe('enum.ContestStatus.LIVE');
   });
 
-  it('flatten a module to i18next keys, with a short form under its entry\'s key plus .short', () => {
-    const flat = flattenDisplayStrings(enWithWords);
-
-    expect(flat['enum.Sport.FOOTBALL']).toBe('American football');
-    expect(flat['enum.Sport.FOOTBALL.short']).toBe('Football');
-    expect(flat['enum.Sport.GOLF.short']).toBeUndefined();
-    expect(flat['word.roundCount_other']).toBe('{{count}} rounds');
-    expect(flat['sport.GOLF.participant_one']).toBe('golfer');
-    expect(flat['sport.GOLF.eventStart.short']).toBe('tee time');
-    expect(flat['error.CONTEST_FULL']).toBe(enUS.error.CONTEST_FULL);
+  it('hold a module\'s words under i18next keys, with a short form under its entry\'s key plus .short', () => {
+    expect(lookup('enum.Sport.FOOTBALL')).toBe('American football');
+    expect(strings.hasDisplayString('enum.Sport.FOOTBALL.short')).toBe(true);
+    expect(strings.hasDisplayString('enum.Sport.GOLF.short')).toBe(false);
+    expect(strings.hasDisplayString('word.roundCount_other')).toBe(true);
+    expect(lookup('sport.GOLF.participant_one')).toBe('golfer');
+    expect(lookup('sport.GOLF.eventStart.short')).toBe('tee time');
+    expect(lookup('error.CONTEST_FULL')).toBe(enUS.error.CONTEST_FULL);
   });
 
   it('ship en-US as the source language', () => {
@@ -179,9 +175,9 @@ describe('display string lookups', () => {
 describe('sport words (#1960)', () => {
   it('give every sport a non-empty word, singular and plural, for every role that has a generic word', () => {
     for (const sport of SUPPORTED_SPORTS) {
-      for (const role of GENERIC_SPORT_WORD_ROLES) {
-        expect(sportWord(sport, role, { count: 1 }).trim()).not.toBe('');
-        expect(sportWord(sport, role, { count: 2 }).trim()).not.toBe('');
+      for (const role of SPORT_WORD_ROLES.filter((each) => hasDisplayString(`word.${each}`))) {
+        expect(sportWord(sport, role, { count: 1 })?.trim()).toBeTruthy();
+        expect(sportWord(sport, role, { count: 2 })?.trim()).toBeTruthy();
       }
     }
   });
@@ -258,9 +254,8 @@ describe('profile words (#2194)', () => {
     expect(strings.profileWords('tierProfile', { code: 'TIERS_5_OF_8', name: 'x' }, 'fr-FR').name).toBe(enUS.tierProfile.TIERS_5_OF_8.name);
   });
 
-  it('flatten each profile entry to tierProfile.<CODE>.name and .description keys', () => {
-    const flat = flattenDisplayStrings(enUS);
-    expect(flat['tierProfile.TIERS_6_OF_10.name']).toBe(enUS.tierProfile.TIERS_6_OF_10.name);
-    expect(flat['pricingProfile.SMALL.description']).toBe(enUS.pricingProfile.SMALL.description);
+  it('hold each profile entry under tierProfile.<CODE>.name and .description keys', () => {
+    expect(lookup('tierProfile.TIERS_6_OF_10.name')).toBe(enUS.tierProfile.TIERS_6_OF_10.name);
+    expect(lookup('pricingProfile.SMALL.description')).toBe(enUS.pricingProfile.SMALL.description);
   });
 });

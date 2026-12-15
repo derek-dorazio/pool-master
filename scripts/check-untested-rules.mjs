@@ -39,7 +39,7 @@ export function codeWithoutComments(text) {
 
 /** The quoted codes in `API_ERROR_CODES`. */
 export function readErrorCodes(text) {
-  const body = /export const API_ERROR_CODES = \[([\s\S]*?)\]/.exec(text);
+  const body = /const API_ERROR_CODES = \[([\s\S]*?)\]/.exec(text);
   if (!body) throw new Error(`API_ERROR_CODES not found in ${ERROR_CODES_FILE}`);
   return [...body[1].matchAll(/'([A-Z][A-Z0-9_]*)'/g)].map((match) => match[1]);
 }

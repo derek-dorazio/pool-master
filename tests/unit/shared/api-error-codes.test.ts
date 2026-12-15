@@ -7,11 +7,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@jest/globals';
-import { API_ERROR_CODES, isApiErrorCode } from '@poolmaster/contract';
+import { isApiErrorCode } from '@poolmaster/contract';
 
 const repoRoot = path.resolve(__dirname, '../../..');
 const LIST_FILE = path.join(repoRoot, 'packages/contract/api-error-codes.ts');
 const SOURCE_ROOTS = ['packages/core-api/src', 'packages/shared/dto', 'packages/shared/domain'];
+
+/** The listed codes, read from the list's own source: the list itself is not exported. */
+const API_ERROR_CODES = [...(/const API_ERROR_CODES = \[([\s\S]*?)\] as const;/.exec(readFileSync(LIST_FILE, 'utf8'))?.[1] ?? '').matchAll(/'([A-Z][A-Z0-9_]*)'/g)].map((match) => match[1]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -34,6 +37,8 @@ describe('API error-code list', () => {
   });
 
   it('lists each code once, in alphabetical order so additions are easy to review', () => {
+    expect(API_ERROR_CODES.length).toBeGreaterThan(0);
+    expect(API_ERROR_CODES.filter((code) => !isApiErrorCode(code))).toEqual([]);
     expect(new Set(API_ERROR_CODES).size).toBe(API_ERROR_CODES.length);
     expect([...API_ERROR_CODES]).toEqual([...API_ERROR_CODES].sort());
   });

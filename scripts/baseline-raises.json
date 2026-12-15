@@ -3266,19 +3266,7 @@
     },
     {
       "file": "scripts/dead-exports.json",
-      "key": "own:packages/contract/api-error-codes.ts",
-      "now": 1,
-      "reason": "#3162 D2: the file moved from packages/shared into packages/contract with its exports unchanged; the same own-file exports it had, counted under its new path"
-    },
-    {
-      "file": "scripts/dead-exports.json",
       "key": "own:packages/contract/display-strings/display-strings.ts",
-      "now": 2,
-      "reason": "#3162 D2: the file moved from packages/shared into packages/contract with its exports unchanged; the same own-file exports it had, counted under its new path"
-    },
-    {
-      "file": "scripts/dead-exports.json",
-      "key": "own:packages/contract/display-strings/sport-word-roles.ts",
       "now": 1,
       "reason": "#3162 D2: the file moved from packages/shared into packages/contract with its exports unchanged; the same own-file exports it had, counted under its new path"
     }

@@ -9,7 +9,7 @@
 const SPORT_NOUN_ROLES = ['participant', 'player', 'event', 'sportLeague', 'round', 'match', 'game'] as const;
 
 /** Roles every sport has a word for: its own, or the generic `word.<role>`. */
-export const GENERIC_SPORT_WORD_ROLES = [
+const GENERIC_SPORT_WORD_ROLES = [
   ...SPORT_NOUN_ROLES,
   'eliminated',
   'withdrawn',

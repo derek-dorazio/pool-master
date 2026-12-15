@@ -115,7 +115,7 @@ export type SportWordLookup = <R extends SportWordRole>(source: SportWordSource,
  * A module as flat i18next keys: `enum.ContestStatus.LIVE` for an entry's name and
  * `enum.ContestStatus.LIVE.short` for its short form, when it has one.
  */
-export function flattenDisplayStrings(module: DisplayStringsModule): Record<string, string> {
+function flattenDisplayStrings(module: DisplayStringsModule): Record<string, string> {
   const flat: Record<string, string> = {};
   const add = (key: string, entry: DisplayEntry): void => {
     if (typeof entry === 'string') {
