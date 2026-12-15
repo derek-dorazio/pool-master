@@ -118,7 +118,7 @@ function EditContestForm({
   const { salaryCap } = managedContest;
   // The contest's scoring settings (#2018, #2452): its definition is fixed, its settings change
   // within the API's bounds, and a pick'em's pick basis stays its setup's (#2378).
-  const scoringSettingsUi = scoringSettingsUiFor(managedContest.scoring);
+  const scoringSettingsUi = scoringSettingsUiFor(configuration.scoring);
   const { Fields: ScoringFields } = scoringSettingsUi;
   const [rulesError, setRulesError] = useState<string | null>(null);
   const form = useForm<EditContestFormValues>({
@@ -126,7 +126,7 @@ function EditContestForm({
     defaultValues: {
       contestName: contest.name,
       ...toContestRulesValues(configuration),
-      ...scoringSettingsUi.toValues(managedContest.scoring, EMPTY_SCORING_SETTINGS_VALUES),
+      ...scoringSettingsUi.toValues(configuration.scoring, EMPTY_SCORING_SETTINGS_VALUES),
     },
   });
   const values = form.watch();
@@ -134,7 +134,7 @@ function EditContestForm({
   // configuration to send, with the scoring settings when the definition takes any.
   const parseRules = (submitted: EditContestFormValues): EditContestParse => {
     const rules = parseContestRules(submitted, contestType, bounds, participant);
-    const scoring = scoringSettingsUi.parse(submitted, managedContest.scoring);
+    const scoring = scoringSettingsUi.parse(submitted, configuration.scoring);
     if (rules.error !== null) {
       return { configuration: null, error: rules.error, scoring: null, draft: null };
     }
@@ -213,7 +213,7 @@ function EditContestForm({
           participant={participant}
           rulesError={parsedPreview.error}
           contestType={contestType}
-          scoring={managedContest.scoring}
+          scoring={configuration.scoring}
           tiebreaker={managedContest.tiebreaker}
           tierCount={tierCount}
         />

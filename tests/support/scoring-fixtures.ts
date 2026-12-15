@@ -18,6 +18,9 @@ export const DOUBLING_KNOCKOUT_SCORING: ContestScoring = {
 /** Survivor: correct picks, with no settings (#2018). */
 export const CORRECT_PICK_SCORING: ContestScoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null };
 
+/** Squares: a box wins each period, with no settings. */
+export const SQUARES_SCORING: ContestScoring = { scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN };
+
 /** Pick'em straight up, a correct pick scoring 1 (#2018). */
 export const PICK_EM_SCORING: PickEmScoring = {
   scoringDefinition: ScoringDefinition.CORRECT_PICK,

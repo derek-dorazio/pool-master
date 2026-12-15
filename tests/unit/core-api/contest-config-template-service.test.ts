@@ -4,7 +4,7 @@
  */
 import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import {
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateNotFoundError,
@@ -14,7 +14,7 @@ import {
   ContestConfigTemplateService,
   ContestConfigTemplateRulesProblemError,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
-import { TEST_SCORING } from '../../support/scoring-fixtures';
+import { PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 
 /** A slot definition of the PGA TOUR's regular season: a tournament of its own. */
 function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): ContestTemplateSlot {
@@ -107,7 +107,7 @@ describe('ContestConfigTemplateService.listTemplates', () => {
 
     expect(listed.map((row) => row.id)).toEqual(['every-tournament', 'masters-special']);
     expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [{ id: 'open' }, { id: 'masters' }] });
-    expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null });
+    expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null, scoring: TEST_SCORING });
   });
 
   it('lists every active template of every league for active=true alone, leaving out a switched-off one', async () => {
@@ -166,7 +166,7 @@ describe('ContestConfigTemplateService.listTemplates of player picks (#2030)', (
 
 describe('ContestConfigTemplateService.updateTemplate', () => {
   it('refuses a squares template sent no entry limit with CONTEST_ENTRY_LIMIT_FIXED, and lists the limit as fixed, since squares takes one entry per team (#2629)', async () => {
-    const squares = template({ id: 'sq', contestType: ContestType.SQUARES, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1 });
+    const squares = template({ id: 'sq', contestType: ContestType.SQUARES, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1, scoring: SQUARES_SCORING });
     const { store, service } = templateStore([squares]);
 
     await expect(service.updateTemplate('sq', { configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null } }))
@@ -419,13 +419,28 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
         expect(store.get('draw')?.scoring).toEqual(draw().scoring);
       });
+
+      it('refuses pick\'em settings on a survivor template, whose correct picks take no settings (422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH), and keeps its scoring settings-free', async () => {
+        const survivorRules = { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true } as const;
+        const survivor = () => template({
+          id: 'survivor', sportLeagueId: 'nfl', contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
+          rules: survivorRules,
+          scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null },
+        });
+        const { store, service } = templateStore([survivor()], { nfl });
+        const pickEmSettings = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } };
+
+        await expect(service.updateTemplate('survivor', { configuration: { ...survivorRules, maxEntriesPerSquad: null, scoring: pickEmSettings } }))
+          .rejects.toBeInstanceOf(ContestConfigTemplateScoringMismatchError);
+        expect(store.get('survivor')?.scoring).toEqual(survivor().scoring);
+      });
     });
   });
 });
 
 describe('ContestConfigTemplateService ranked pick\'em top N (#2165)', () => {
   const pickEm = (sportLeagueId: string) => template({
-    id: `${sportLeagueId}-pick-em`, sportLeagueId, contestType: ContestType.PICK_EM, rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
+    id: `${sportLeagueId}-pick-em`, sportLeagueId, contestType: ContestType.PICK_EM, rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, scoring: PICK_EM_SCORING,
   });
   const ranked = (rankedTopN: number) => ({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN, maxEntriesPerSquad: null } as const);
 

@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
-import { ContestScoringBoundsDtoSchema, ContestScoringDtoSchema } from './contest-scoring.dto';
+import {
+  BracketScoringDtoSchema,
+  ContestScoringBoundsDtoSchema,
+  PickEmScoringDtoSchema,
+  RosterScoringDtoSchema,
+  SquaresScoringDtoSchema,
+  SurvivorScoringDtoSchema,
+} from './contest-scoring.dto';
 import { registerSchema } from './schema-registry';
 import { TieredRosterChoiceDtoSchema } from './events.dto';
 import {
@@ -10,7 +17,6 @@ import {
   ContestOpeningReason,
   ContestRulesEditRequestSchema,
   ContestRulesRequestSchema,
-  ContestRulesWithEntryLimitSchema,
   ContestStatus,
   ContestFormat,
   extendRules,
@@ -233,18 +239,46 @@ const persistedConfigurationFields = {
   maxEntriesPerSquad: nullablePositiveIntSchema,
 };
 
+/**
+ * Each contest type's scoring, carried by that type's rules (#3379): the one place a contest
+ * type is paired with the scoring it takes, for the contest's answer and its setup's.
+ */
+const SCORING_OF = {
+  roster: { scoring: RosterScoringDtoSchema.describe('How the contest scores (#2018): its participant scoring definition with its settings.') },
+  pickEm: { scoring: PickEmScoringDtoSchema.describe('How the pick\'em scores (#2018, #2452): correct picks, with what one scores and names.') },
+  survivor: { scoring: SurvivorScoringDtoSchema.describe('How the survivor scores: correct picks, with no settings.') },
+  squares: { scoring: SquaresScoringDtoSchema.describe('How the grid scores (#711): a box wins a period.') },
+  bracket: { scoring: BracketScoringDtoSchema.describe('How the bracket scores (#721): knockout round points.') },
+} as const;
+
 export const ContestConfigurationDtoSchema = z.discriminatedUnion('contestType', [
-  extendRules(TieredContestRulesSchema, persistedConfigurationFields),
-  extendRules(BudgetContestRulesSchema, persistedConfigurationFields),
-  extendRules(RandomDrawContestRulesSchema, persistedConfigurationFields),
-  extendRules(ClutchCardContestRulesSchema, persistedConfigurationFields),
-  extendRules(PickEmContestRulesSchema, persistedConfigurationFields),
-  extendRules(SquaresContestRulesSchema, persistedConfigurationFields),
+  extendRules(TieredContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(BudgetContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(RandomDrawContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(ClutchCardContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(PickEmContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.pickEm }),
+  extendRules(SquaresContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.squares }),
   // Last, with bracket, as in every rules union: see the note above `ContestRules`.
-  extendRules(SurvivorContestRulesSchema, persistedConfigurationFields),
-  extendRules(BracketContestRulesSchema, persistedConfigurationFields),
-]).describe('Persisted commissioner-managed contest rules, one shape per contest type.');
+  extendRules(SurvivorContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.survivor }),
+  extendRules(BracketContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.bracket }),
+]).describe('The contest\'s rules and its scoring, one shape per contest type (#3379).');
 export type ContestConfigurationDto = z.infer<typeof ContestConfigurationDtoSchema>;
+
+const templateConfigurationFields = { maxEntriesPerSquad: MaxEntriesPerSquadSchema };
+
+/** A template's rules, entries-per-team limit and scoring, one shape per contest type (#3379). */
+const ContestTemplateConfigurationDtoSchema = z.discriminatedUnion('contestType', [
+  extendRules(TieredContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(BudgetContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(RandomDrawContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(ClutchCardContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(PickEmContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.pickEm }),
+  extendRules(SquaresContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.squares }),
+  // Last, with bracket, as in every rules union: see the note above `ContestRules`.
+  extendRules(SurvivorContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.survivor }),
+  extendRules(BracketContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.bracket }),
+]).describe('A template\'s rules, entries-per-team limit and scoring, one shape per contest type (#3379).');
+export type ContestTemplateConfigurationDto = z.infer<typeof ContestTemplateConfigurationDtoSchema>;
 
 const ContestRulesLimitsDtoSchema = registerSchema('ContestRulesLimitsDto', z.object({
   rosterSizeMax: z.number().int().min(1).describe('The most members of the field a budget entry may pick (BudgetContestRules.rosterSize).'),
@@ -281,10 +315,9 @@ export const ContestConfigTemplateDtoSchema = z.object({
   sortOrder: z.number().int().describe('Display order for template selection.'),
   isDefault: z.boolean().describe('Whether the template should be preselected in the create flow.'),
   active: z.boolean().describe('Whether the template is currently selectable.'),
-  configuration: ContestRulesWithEntryLimitSchema.describe('The rules and entries-per-team limit a contest made from the template copies.'),
+  configuration: ContestTemplateConfigurationDtoSchema.describe('The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring\'s settings, never its definition.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules a contest from the template may set (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
-  scoring: ContestScoringDtoSchema.describe('How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting a contest from the template may set (#2018).'),
   byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.'),
@@ -381,7 +414,6 @@ export const ContestManagementDetailDtoSchema = z.object({
   configuration: ContestConfigurationDtoSchema.describe('Current commissioner-managed contest configuration.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules the commissioner may set on the contest (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
-  scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
