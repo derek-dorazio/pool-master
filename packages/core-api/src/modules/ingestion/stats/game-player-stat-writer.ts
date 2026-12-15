@@ -289,7 +289,8 @@ export class GamePlayerStatWriter {
     ));
     const rows = changed.flatMap((gameId) => [...(rowsByGame.get(gameId)?.values() ?? [])]);
     const finalRead = new Set(finalReadGameIds);
-    const scored = games.filter((game) => changed.includes(game.sportEventRoundMatchGameId) || finalRead.has(game.sportEventRoundMatchGameId));
+    const changedIds = new Set(changed);
+    const scored = games.filter((game) => changedIds.has(game.sportEventRoundMatchGameId) || finalRead.has(game.sportEventRoundMatchGameId));
     await this.options.unitOfWork.run(async () => {
       await this.options.stats.replaceGameStats({ sportLeagueId, sportEventRoundMatchGameIds: changed, rows });
       if (scored.length === 0) return;
@@ -303,7 +304,7 @@ export class GamePlayerStatWriter {
       changedGameIds: changed,
       rowsWritten: rows.length,
       notInGame,
-      changedAfterSettlement: games.filter((game) => game.coveredBySettledPlayerPickContest && changed.includes(game.sportEventRoundMatchGameId)),
+      changedAfterSettlement: games.filter((game) => game.coveredBySettledPlayerPickContest && changedIds.has(game.sportEventRoundMatchGameId)),
     };
   }
 }
