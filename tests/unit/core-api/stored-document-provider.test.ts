@@ -225,6 +225,55 @@ describe('StoredDocumentProvider', () => {
     expect(findNewest).toHaveBeenCalledTimes(1);
   });
 
+  it('answers an own event\'s game scores whole, since its FIELD document names the event itself and no Season to cut from', async () => {
+    const own = scoresDocumentWire({ eventReadId: 'open-1', scores: { category: 'GAME', games: [gameScore('game-1'), gameScore('game-2')] } });
+    const { provider } = providerOver([fieldDocumentWire(), own]);
+
+    const scores = await provider.getLiveScores('open-1', scope({ providerSeasonId: null }));
+
+    expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-1', 'game-2']);
+  });
+
+  it('gives an event that is its whole Season every game of the Season\'s document, and every game\'s score', async () => {
+    const { provider } = providerOver([SLATE_FIELD, SLATE_SCORES]);
+
+    const detail = await provider.getEventDetails(DOCUMENT_SEASON_ID, scope());
+    const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope());
+
+    expect(detail?.games?.map((game) => game.games[0].providerGameId)).toEqual(['game-1', 'game-2', 'game-3']);
+    expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-1', 'game-2', 'game-3']);
+  });
+
+  it('answers only the Season\'s events starting in the date range asked for, both ends included', async () => {
+    const { provider } = providerOver([eventsDocumentWire()]);
+    const options = { providerLeagueCode: DOCUMENT_LEAGUE_CODE, providerSeasonId: DOCUMENT_SEASON_ID, seasonTypes: [] };
+    const start = new Date('2026-07-16T00:00:00.000Z');
+
+    const within = await provider.getUpcomingEvents(Sport.GOLF, { from: start, to: start }, options);
+    const after = await provider.getUpcomingEvents(Sport.GOLF, { from: new Date('2026-07-17T00:00:00.000Z'), to: new Date('2026-12-31T00:00:00.000Z') }, options);
+
+    expect(within.map((event) => event.externalId)).toEqual(['open-1']);
+    expect(after).toEqual([]);
+  });
+
+  it('answers no detail, fails the scores read and reads no document for an event with no scope or one naming a league it does not have', async () => {
+    const { provider, findNewest } = providerOver([fieldDocumentWire(), SLATE_SCORES]);
+    const elsewhere = scope({ providerLeagueCode: 'another-league' });
+
+    await expect(provider.getEventDetails('open-1', null)).resolves.toBeNull();
+    await expect(provider.getEventDetails('open-1', elsewhere)).resolves.toBeNull();
+    await expect(provider.getLiveScores('open-1', null)).rejects.toThrow('PoolMaster reads no enabled league with an event open-1.');
+    await expect(provider.getLiveScores('open-1', elsewhere)).rejects.toThrow('PoolMaster reads no enabled league with an event open-1.');
+    expect(findNewest).not.toHaveBeenCalled();
+  });
+
+  it('fails a Season read that names no Season, reading no document', async () => {
+    const { provider, findNewest } = providerOver([rosterDocumentWire()]);
+
+    await expect(provider.getRoster(Sport.GOLF, { providerLeagueCode: DOCUMENT_LEAGUE_CODE })).rejects.toThrow('PoolMaster reads Harbor Tour by Season, and none was named.');
+    expect(findNewest).not.toHaveBeenCalled();
+  });
+
   it('answers the box score lines of the games asked for, and reads nothing when none is asked for', async () => {
     const line = (providerGameId: string) => ({ providerGameId, playerExternalId: 'p-1', playerName: null, teamExternalId: null, stats: [] });
     const { provider, findNewest } = providerOver([boxScoresDocumentWire({ lines: [line('game-1'), line('game-2')] })]);
