@@ -2,9 +2,8 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { recordingDerivations } from '../../support/event-derivations';
 import { expect } from '@jest/globals';
 import type { SeasonSlotWindowTarget } from '@poolmaster/shared/db';
-import { SeasonSlotStatus, SlotWindowStatus, type BackgroundJobRequest, type SlotWindow } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, SlotWindowStatus, type SlotWindow } from '@poolmaster/shared/domain';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
-import { testDomainEvents } from '../../support/domain-events';
 
 // A root admin's date window on a Season slot, with the slot as a test fake: what is refused, and
 // what is written.
@@ -17,20 +16,17 @@ const targetOf = (overrides: Partial<SeasonSlotWindowTarget> = {}): SeasonSlotWi
 
 function serviceOver(target: SeasonSlotWindowTarget | null) {
   const writes: Array<[string, SlotWindow]> = [];
-  const jobs: BackgroundJobRequest[][] = [];
   const derivations = recordingDerivations();
   const service = new SeasonSlotWindowService({
     derivations,
     seasons: {
       findSlotWindowTarget: async () => target,
-      setSlotWindow: async (seasonSlotId, window, written) => {
+      setSlotWindow: async (seasonSlotId, window) => {
         writes.push([seasonSlotId, window]);
-        jobs.push([...written]);
       },
     },
-    domainEvents: testDomainEvents(),
   });
-  return { service, writes, jobs, derivations };
+  return { service, writes, derivations };
 }
 
 describe('SeasonSlotWindowService', () => {
@@ -45,7 +41,6 @@ describe('SeasonSlotWindowService', () => {
     const played = serviceOver(targetOf({ sportEventId: 'cfp-2027' }));
     await played.service.setWindow('first-round', WINDOW, 'admin');
     expect(played.derivations.calls).toEqual([{ sportEventId: 'cfp-2027', wrote: [EventWrite.SLOT_WINDOW_SET] }]);
-    expect(played.jobs).toEqual([[]]);
 
     const unplayed = serviceOver(targetOf());
     await unplayed.service.setWindow('first-round', WINDOW, 'admin');

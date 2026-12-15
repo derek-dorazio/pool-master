@@ -765,18 +765,11 @@ export class SportEventService {
       editionsWritten.forEach(({ event }, index) => {
         if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
       });
-      const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
-        : await this.deps.domainEvents.collect({
-          type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
-          events: [...rescheduledEvents].map((sportEventId) => ({ sportEventId })),
-        });
       await this.deps.seasons.recordSyncedSlots({
-        jobs: rescheduled.jobs,
         eventSlots,
         slotDates,
         confirmedWindows: [...confirmedWindows],
       });
-      rescheduled.queued();
       return {
         written: editionsWritten,
         changed: [
@@ -1076,11 +1069,6 @@ export class SportEventService {
     const written = combineJobsForWrite(
       told,
       await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
-      // Switched back on, the event and its slots catch up with the Matches that went on without them
-      // (#2013), derived after the write (#3111); the event stays raised for its actions.
-      updates.autoLifecycleEnabled === true && !autoLifecycleEnabled
-        ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId })
-        : NO_JOBS_FOR_WRITE,
     );
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
@@ -1088,6 +1076,7 @@ export class SportEventService {
     // practice they don't fail here.
     await this.deps.sportEvents.update(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
+    // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
       await this.deps.rounds.shiftSchedule(sportEventId, shiftMs);
@@ -1390,14 +1379,12 @@ export class SportEventService {
     let events: SportEvent[];
     // Each new event's slots and Games lock once its creator derives it (`EventWrite.EVENT_CREATED`, #3078, #3111).
     const ids = editions.map(() => randomUUID());
-    const created = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ids });
     try {
-      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids, jobs: created.jobs });
+      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids });
     } catch (error) {
       if (isSlotConflict(error)) throw new SportEventError('That slot already has an event.', 'SEASON_SLOT_TAKEN', 409);
       throw error;
     }
-    created.queued();
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({

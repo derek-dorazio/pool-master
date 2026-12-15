@@ -377,7 +377,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.
   const seasonCompetitionStatuses = buildSeasonCompetitionStatusService(adapters, {
-    domainEvents,
     findings: syncFindings,
     logger: app.log,
   });
@@ -951,11 +950,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
     SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
-    // A job queued before #3117 runs its event's statuses, as its writer now does; #3119 drops it.
-    REFRESH_SLOT_STATUS: (payload) => eventDerivations.afterWrite([payload.sportEventId], []),
-    REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
-    REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetition(payload.seasonCompetitionId),
-    REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
@@ -1088,7 +1082,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
-      domainEvents,
       derivations: eventDerivations,
       logger: app.log.child({ module: 'events.slot-window' }),
     }),

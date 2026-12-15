@@ -6,7 +6,6 @@ import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../su
 import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
 import { entrySlotIdsOf, GamePickBasis, type SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
 import {
-  awaitEventStatusJobs,
   createAuthenticatedClient,
   createFunctionalEmail,
   getFunctionalPrisma,
@@ -497,9 +496,6 @@ export async function setEventSlotsStatus(client: Client, eventId: string, toSta
     // The move answers what it did; the event as it stands after is read through its own route.
     response = await getEvent({ client, path: { eventId } });
   }
-  if (response.data.event.status !== toStatus) {
-    await awaitEventStatusJobs(eventId);
-    response = await getEvent({ client, path: { eventId } });
-  }
+  // The event follows its slots in the move's own unit of work (#3111), so the read above is final.
   return response;
 }

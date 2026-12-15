@@ -349,18 +349,15 @@ export class StrokePlayResultService {
     if (games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished) {
       // The event's boards are rebuilt from the write, so the rebuild job commits with it or not at all (#1466).
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-      // A round's Game that moved, the feed's final, or its call to cancel moves the slot's status (#2013).
-      const statusChanged = statusMoved ? await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId }) : null;
       await this.deps.fieldGames.applyResults(sportEventId, {
         games,
         standings: changedStandings,
-        jobs: [...rebuild.jobs, ...(statusChanged?.jobs ?? [])],
+        jobs: rebuild.jobs,
         writtenAt: asOf,
         ...(feedFinal && { feedFinalAt: asOf }),
         ...(cancelUnfinished && { cancelUnfinished }),
       });
       rebuild.queued();
-      statusChanged?.queued();
     }
 
     const changedStandingIds = new Set(changedStandings.map((write) => write.sportEventParticipantId));
