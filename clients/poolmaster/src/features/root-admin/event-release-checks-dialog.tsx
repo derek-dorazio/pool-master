@@ -1,7 +1,7 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { AutoReleaseCheckOutcome, ReleaseCheckHold } from '@poolmaster/shared/domain';
 import { Check, X } from 'lucide-react';
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { releaseEvent, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
 import {
@@ -48,7 +48,11 @@ export function EventReleaseChecksDialog({
   const queryClient = useQueryClient();
   const eventKey = sportEventQueryOptions(event.id).queryKey;
   // The event read carries the release's consequence: it is read again each time the confirm opens.
-  const isReading = useIsFetching({ queryKey: eventKey }) > 0;
+  // This observer only watches that read (it never fetches), so a failed re-read disables the
+  // confirm rather than leaving the last answer's consequence to enable it.
+  const eventRead = useQuery({ ...sportEventQueryOptions(event.id), enabled: false });
+  const isReading = eventRead.isFetching;
+  const readFailed = eventRead.isError;
   const consequence = event.releaseConsequence;
   const checks = event.releaseChecks ?? [];
   const lastTry = event.lastAutoReleaseCheck;
@@ -127,13 +131,17 @@ export function EventReleaseChecksDialog({
         confirmTestId="root-admin-sport-event-release-confirm"
         description={(
           <span data-testid="root-admin-sport-event-release-consequence">
-            {isReading ? <LoadingState size="plain" /> : consequence === null ? EVENT_RELEASE_WORDS.cannot : eventReleaseText(consequence)}
+            {isReading
+              ? <LoadingState size="plain" />
+              : readFailed
+                ? extractErrorMessage(eventRead.error, { fallback: EVENT_RELEASE_WORDS.readFailed })
+                : consequence === null ? EVENT_RELEASE_WORDS.cannot : eventReleaseText(consequence)}
           </span>
         )}
         error={releaseMutation.isError
           ? extractErrorMessage(releaseMutation.error, { fallback: 'The release was rejected.' })
           : undefined}
-        isConfirmDisabled={isReading || consequence === null}
+        isConfirmDisabled={isReading || readFailed || consequence === null}
         isPending={releaseMutation.isPending}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => releaseMutation.mutate()}

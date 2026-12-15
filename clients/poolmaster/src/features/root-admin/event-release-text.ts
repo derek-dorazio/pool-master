@@ -21,6 +21,8 @@ export const EVENT_RELEASE_WORDS = {
   dismiss: 'Keep as a draft',
   /** Why the confirm cannot be taken: the read no longer offers the release. */
   cannot: 'The event can no longer be released as it stands. Close and read its checks again.',
+  /** Why the confirm cannot be taken: the event could not be read again, so what the release does is unknown. */
+  readFailed: 'We could not read what releasing will do, so it cannot be confirmed.',
 } as const;
 
 /** One paragraph saying what the release will do, from the API's answer alone. */
