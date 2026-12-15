@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { CapturedMailSchema, type CapturedMail } from '../support/smtp-sink';
+import type { Prisma } from '@prisma/client';
+import { getFunctionalPrisma } from './setup';
 import { readFunctionalServerState } from './state';
 
 /**
@@ -39,30 +41,65 @@ export function linksIn(mail: CapturedMail): string[] {
   return mail.text.match(/https?:\/\/[^\s<>"]+/g) ?? [];
 }
 
-const MAIL_WAIT_MS = 10_000;
+/** Long enough for a busy CI runner's sender, and short of the 30 s test timeout so a failed wait names what it saw. */
+const MAIL_WAIT_MS = 20_000;
 const MAIL_POLL_MS = 100;
+/** The statuses of an email the sender handed to the sink; the sink keeps it before it answers (smtp-sink). */
+const HANDED_TO_SINK: ReadonlySet<string> = new Set(['SENT', 'DELIVERED', 'BOUNCED', 'COMPLAINED']);
+const IN_FLIGHT: ReadonlySet<string> = new Set(['QUEUED', 'SENDING']);
 
 /**
- * Waits for `count` emails to `address` (with `subject`, when given) to reach the sink, since
- * the outbox's sender sends a moment after the request that queued them (#844). Returns what
- * arrived, which is short of `count` only when the wait ran out, so the caller's length
- * assertion fails with what was seen.
+ * Waits on the emails' own rows (EmailMessage, the outbox the sender works through) until none
+ * matching `where` is queued or sending and at least `handedToSink` of them reached the sink, so a
+ * caller then reads the sink or the API once. Throws when one failed, waits on a retry after a
+ * failed try, or is still short when the cap runs out, naming what it saw (#3365).
  */
-export async function awaitSentMailTo(address: string, count: number, subject?: string): Promise<CapturedMail[]> {
+export async function awaitEmailMessagesFinal(what: string, where: Prisma.EmailMessageWhereInput, handedToSink = 0): Promise<void> {
+  const database = getFunctionalPrisma();
   const deadline = Date.now() + MAIL_WAIT_MS;
   for (;;) {
-    const mail = subject === undefined ? await sentMailTo(address) : await sentMailWithSubject(address, subject);
-    if (mail.length >= count || Date.now() >= deadline) return mail;
+    const rows = await database.emailMessage.findMany({ where, select: { status: true, attempts: true, lastError: true } });
+    const failed = rows.find((row) => row.status === 'FAILED' || (row.status === 'QUEUED' && row.attempts > 0));
+    if (failed) throw new Error(`${what}: an email ${failed.status === 'FAILED' ? 'failed' : 'is waiting on a retry'}: ${failed.lastError ?? 'no error recorded'}`);
+    const inFlight = rows.filter((row) => IN_FLIGHT.has(row.status)).length;
+    const handed = rows.filter((row) => HANDED_TO_SINK.has(row.status)).length;
+    if (inFlight === 0 && handed >= handedToSink) return;
+    if (Date.now() > deadline) {
+      throw new Error(`${what}: ${String(handed)} of ${String(handedToSink)} sent and ${String(inFlight)} still queued or sending after ${String(MAIL_WAIT_MS)} ms`);
+    }
     await new Promise((resolve) => { setTimeout(resolve, MAIL_POLL_MS); });
   }
 }
 
-/** Waits for the first email to `address` that `matches`, as `awaitSentMailTo` waits; undefined when the wait runs out. */
-export async function awaitSentMailMatching(address: string, matches: (mail: CapturedMail) => boolean): Promise<CapturedMail | undefined> {
-  const deadline = Date.now() + MAIL_WAIT_MS;
-  for (;;) {
-    const found = (await sentMailTo(address)).find(matches);
-    if (found !== undefined || Date.now() >= deadline) return found;
-    await new Promise((resolve) => { setTimeout(resolve, MAIL_POLL_MS); });
+/**
+ * Reads the sink for mail to `address` once every email queued to it is final, until `enough`
+ * finds what the caller waits for; when it does not, waits for one more email to `address` to be
+ * sent before reading again, since what a test waits for may be queued by a job that has not run
+ * yet. Rows are matched by address only: an email that carries a secret has its subject cleared
+ * once sent.
+ */
+async function awaitSinkMail<T>(address: string, what: string, enough: (mail: CapturedMail[]) => T | undefined): Promise<T> {
+  for (let handed = 0; ;) {
+    await awaitEmailMessagesFinal(what, { recipientEmail: { equals: address, mode: 'insensitive' } }, handed);
+    const mail = await sentMailTo(address);
+    const found = enough(mail);
+    if (found !== undefined) return found;
+    handed = mail.length + 1;
   }
+}
+
+/**
+ * Waits for `count` emails to `address` (with `subject`, when given) to be sent, on their outbox
+ * rows, since the sender sends a moment after the request or job that queued them (#844).
+ */
+export async function awaitSentMailTo(address: string, count: number, subject?: string): Promise<CapturedMail[]> {
+  return awaitSinkMail(address, `${String(count)} email(s) to ${address}${subject === undefined ? '' : ` "${subject}"`}`, (mail) => {
+    const wanted = subject === undefined ? mail : mail.filter((one) => one.subject === subject);
+    return wanted.length >= count ? wanted : undefined;
+  });
+}
+
+/** The first email to `address` that `matches`, waited for as `awaitSentMailTo` waits. */
+export async function awaitSentMailMatching(address: string, matches: (mail: CapturedMail) => boolean): Promise<CapturedMail> {
+  return awaitSinkMail(address, `An email to ${address} that matches`, (mail) => mail.find(matches));
 }
