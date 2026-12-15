@@ -553,6 +553,11 @@ export const enUS = {
     SportLeagueSyncMode: {
       SCHEDULE: 'Schedule',
       WEBHOOK: 'Webhook',
+      ON_LOAD: 'On load',
+    },
+    SportLeagueSyncAction: {
+      SYNC_NOW: 'Sync now',
+      LOAD_DOCUMENT: 'Load a document',
     },
     SportLeagueSyncOffReason: {
       LEAGUE_OFF: 'Off: the sport league is off',

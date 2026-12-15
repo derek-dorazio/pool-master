@@ -58,6 +58,7 @@ import type {
   PlatformTierProfile,
   ValuationSource,
   SportLeaguePhaseDefinition,
+  SportLeagueSyncProvider,
   SeasonSpan,
   SportLeagueSeason,
   SportLeagueSeasonDetail,
@@ -956,6 +957,8 @@ export interface SportLeaguePageLeague {
   sport: Sport;
   isActive: boolean;
   syncProviderId: string | null;
+  /** The provider league that syncs it, read with it (#3282); null when none does. */
+  syncProvider: SportLeagueSyncProvider | null;
   autoReleaseDaysBeforeStart: number | null;
   /** The values its tier profile orders a field by, first deciding (#2160). */
   tierSources: FieldOrderBasis[];

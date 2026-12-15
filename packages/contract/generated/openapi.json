@@ -20716,9 +20716,10 @@
             "type": "string",
             "enum": [
               "SCHEDULE",
-              "WEBHOOK"
+              "WEBHOOK",
+              "ON_LOAD"
             ],
-            "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
+            "description": "ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
           },
           "offReason": {
             "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
@@ -20731,6 +20732,34 @@
               "NO_PROVIDER",
               null
             ]
+          },
+          "providerName": {
+            "description": "The name of the provider it reads; null when no provider syncs the league (or the event).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "description": "The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SYNC_NOW",
+              "LOAD_DOCUMENT",
+              null
+            ]
+          },
+          "expectedGapMinutes": {
+            "description": "How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
           },
           "lastRun": {
             "description": "Its latest run; null before any.",
@@ -20814,6 +20843,9 @@
           "health",
           "mode",
           "offReason",
+          "providerName",
+          "action",
+          "expectedGapMinutes",
           "lastRun"
         ],
         "additionalProperties": false,
@@ -20822,6 +20854,40 @@
       "SportLeagueSyncListResponse": {
         "type": "object",
         "properties": {
+          "provider": {
+            "description": "The provider league that syncs it; null when none does.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "providerId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Provider row, as the provider settings routes take it."
+              },
+              "providerLeagueId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The provider league, as `updateProviderLeague` takes it (its `loadExpectations` are the rows' expected gaps)."
+              },
+              "name": {
+                "type": "string",
+                "description": "The provider's name."
+              },
+              "offersIdentityMappings": {
+                "type": "boolean",
+                "description": "Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider's documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing."
+              }
+            },
+            "required": [
+              "providerId",
+              "providerLeagueId",
+              "name",
+              "offersIdentityMappings"
+            ],
+            "additionalProperties": false
+          },
           "syncs": {
             "type": "array",
             "items": {
@@ -20852,9 +20918,10 @@
                   "type": "string",
                   "enum": [
                     "SCHEDULE",
-                    "WEBHOOK"
+                    "WEBHOOK",
+                    "ON_LOAD"
                   ],
-                  "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
+                  "description": "ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
                 },
                 "offReason": {
                   "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
@@ -20867,6 +20934,34 @@
                     "NO_PROVIDER",
                     null
                   ]
+                },
+                "providerName": {
+                  "description": "The name of the provider it reads; null when no provider syncs the league (or the event).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "action": {
+                  "description": "The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "SYNC_NOW",
+                    "LOAD_DOCUMENT",
+                    null
+                  ]
+                },
+                "expectedGapMinutes": {
+                  "description": "How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 9007199254740991
                 },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
@@ -20950,6 +21045,9 @@
                 "health",
                 "mode",
                 "offReason",
+                "providerName",
+                "action",
+                "expectedGapMinutes",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -20959,6 +21057,7 @@
           }
         },
         "required": [
+          "provider",
           "syncs"
         ],
         "additionalProperties": false,
@@ -22021,9 +22120,10 @@
                   "type": "string",
                   "enum": [
                     "SCHEDULE",
-                    "WEBHOOK"
+                    "WEBHOOK",
+                    "ON_LOAD"
                   ],
-                  "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
+                  "description": "ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
                 },
                 "offReason": {
                   "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
@@ -22036,6 +22136,34 @@
                     "NO_PROVIDER",
                     null
                   ]
+                },
+                "providerName": {
+                  "description": "The name of the provider it reads; null when no provider syncs the league (or the event).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "action": {
+                  "description": "The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "SYNC_NOW",
+                    "LOAD_DOCUMENT",
+                    null
+                  ]
+                },
+                "expectedGapMinutes": {
+                  "description": "How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 9007199254740991
                 },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
@@ -22119,6 +22247,9 @@
                 "health",
                 "mode",
                 "offReason",
+                "providerName",
+                "action",
+                "expectedGapMinutes",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -22561,9 +22692,10 @@
                       "type": "string",
                       "enum": [
                         "SCHEDULE",
-                        "WEBHOOK"
+                        "WEBHOOK",
+                        "ON_LOAD"
                       ],
-                      "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
+                      "description": "ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
                     },
                     "offReason": {
                       "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
@@ -22576,6 +22708,34 @@
                         "NO_PROVIDER",
                         null
                       ]
+                    },
+                    "providerName": {
+                      "description": "The name of the provider it reads; null when no provider syncs the league (or the event).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "action": {
+                      "description": "The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "SYNC_NOW",
+                        "LOAD_DOCUMENT",
+                        null
+                      ]
+                    },
+                    "expectedGapMinutes": {
+                      "description": "How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "lastRun": {
                       "description": "Its latest run; null before any.",
@@ -22659,6 +22819,9 @@
                     "health",
                     "mode",
                     "offReason",
+                    "providerName",
+                    "action",
+                    "expectedGapMinutes",
                     "lastRun"
                   ],
                   "additionalProperties": false,

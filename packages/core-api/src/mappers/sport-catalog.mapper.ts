@@ -25,6 +25,7 @@ import {
   type SportLeaguePositionProviderCode,
   type SportLeagueStructure,
   type SportLeagueSync,
+  type SportLeagueSyncs,
   slotNeedsDates,
   testEventSlotRefusal,
 } from '@poolmaster/shared/domain';
@@ -34,6 +35,7 @@ import type {
   SportLeagueDto,
   SportLeagueProviderMappingDto,
   SportLeagueListResponse,
+  SportLeagueSyncListResponse,
   SportLeagueIssueDto,
   SportLeagueEventOverviewDto,
   SportEventOverviewDto,
@@ -149,12 +151,24 @@ export function mapSyncableProviderLeagueToDto(league: SyncableProviderLeague): 
   return { providerLeagueId: league.providerLeagueId, providerLeagueName: league.providerLeagueName, providerName: league.providerName, remapTarget: league.remapTarget };
 }
 
+export function mapSportLeagueSyncsToResponse({ provider, syncs }: SportLeagueSyncs): SportLeagueSyncListResponse {
+  return {
+    provider: provider === null
+      ? null
+      : { providerId: provider.providerId, providerLeagueId: provider.providerLeagueId, name: provider.name, offersIdentityMappings: provider.namesOurKeys },
+    syncs: syncs.map(mapSportLeagueSyncToDto),
+  };
+}
+
 export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {
   return {
     kind: sync.kind,
     health: sync.health,
     mode: sync.mode,
     offReason: sync.offReason,
+    providerName: sync.providerName,
+    action: sync.action,
+    expectedGapMinutes: sync.expectedGapMinutes,
     lastRun: sync.lastRun === null
       ? null
       : {

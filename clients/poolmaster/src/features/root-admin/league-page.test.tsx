@@ -150,7 +150,7 @@ const SEASONS = [
 ];
 
 function sync(kind: SportLeagueSyncDto['kind']): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, lastRun: null };
 }
 
 function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEventOverviewDto {
@@ -300,7 +300,7 @@ function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASON
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [NBA, SUMMER] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: OVERVIEWS } });
   listProvidersMock.mockResolvedValue({ data: { providers: [{ providerId: 'balldontlie', providerName: 'BALLDONTLIE' }] } });
-  listSportLeagueSyncsMock.mockResolvedValue({ data: { syncs: [sync('EVENTS'), sync('FIELD'), sync('SCORES')] } });
+  listSportLeagueSyncsMock.mockResolvedValue({ data: { provider: { providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', offersIdentityMappings: false }, syncs: [sync('EVENTS'), sync('FIELD'), sync('SCORES')] } });
   listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons } });
   const queryClient = sportsQueryClient();
   return render(

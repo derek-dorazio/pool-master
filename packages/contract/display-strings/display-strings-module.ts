@@ -101,6 +101,7 @@ export type SharedEnums = {
   SportEventReleaseAtKind: Enums.SportEventReleaseAtKind;
   ParticipantAddedBy: Enums.ParticipantAddedBy;
   SportLeagueSyncMode: Enums.SportLeagueSyncMode;
+  SportLeagueSyncAction: Enums.SportLeagueSyncAction;
   SportLeagueSyncOffReason: Enums.SportLeagueSyncOffReason;
   ActivityView: Enums.ActivityView;
   SportLeagueIssueTargetType: Enums.SportLeagueIssueTargetType;

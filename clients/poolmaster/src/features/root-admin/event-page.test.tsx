@@ -357,8 +357,8 @@ describe('Event page syncs', () => {
   const syncedOverview = eventOverview({
     syncHealth: 'OK',
     syncs: [
-      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
-      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', offReason: null, lastRun: null },
+      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
+      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, lastRun: null },
     ],
   });
 

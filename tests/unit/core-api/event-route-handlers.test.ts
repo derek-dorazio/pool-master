@@ -106,7 +106,7 @@ const PLAYER_ROW: SportEventPlayerFieldRow = {
 
 const EVENT_OVERVIEW: SportEventOverview = {
   syncHealth: 'OK',
-  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
+  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, lastRun: null }],
   issues: [],
   releaseMode: 'AUTO',
   releaseAt: AT,
@@ -387,7 +387,7 @@ describe('the event overview', () => {
     expect(read.body).toEqual({
       overview: {
         syncHealth: 'OK',
-        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
+        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, lastRun: null }],
         issues: [],
         releaseMode: 'AUTO',
         releaseAt: ISO,

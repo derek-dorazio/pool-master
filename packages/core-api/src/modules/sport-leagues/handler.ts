@@ -19,7 +19,6 @@ import type {
   SportLeagueSeasonListResponse,
   SportLeagueSeasonSlotResponse,
   SportLeagueStructureResponse,
-  SportLeagueSyncListResponse,
   SyncableProviderLeagueListResponse,
   UpdateSportLeagueRequest,
   ProviderIdentityMappingsResponse,
@@ -39,7 +38,7 @@ import {
   mapSportLeagueConferenceToDto,
   mapSportLeaguePositionToDto,
   mapSportLeagueStructureToDto,
-  mapSportLeagueSyncToDto,
+  mapSportLeagueSyncsToResponse,
   mapSportContestTypesToDto,
   mapSportLeagueToDto,
 } from '../../mappers';
@@ -73,7 +72,7 @@ export function buildSportLeagueHandlers(
     listSyncs: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const syncs = await page.listSyncs(request.params.sportLeagueId);
       if (syncs === null) return notFound(reply, request.params.sportLeagueId);
-      return { syncs: syncs.map(mapSportLeagueSyncToDto) } satisfies SportLeagueSyncListResponse;
+      return mapSportLeagueSyncsToResponse(syncs);
     },
 
     listSyncableProviderLeagues: async (request: FastifyRequest<SportLeagueParams>): Promise<SyncableProviderLeagueListResponse> => {

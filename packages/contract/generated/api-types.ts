@@ -11593,15 +11593,24 @@ export interface components {
              */
             health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
             /**
-             * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+             * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
              * @enum {string}
              */
-            mode: "SCHEDULE" | "WEBHOOK";
+            mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
             /**
              * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
              * @enum {string|null}
              */
             offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+            /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+            providerName: string | null;
+            /**
+             * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+             * @enum {string|null}
+             */
+            action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+            /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+            expectedGapMinutes: number | null;
             /** @description Its latest run; null before any. */
             lastRun: {
                 /**
@@ -11634,6 +11643,23 @@ export interface components {
         };
         /** @description A sport league's syncs. */
         SportLeagueSyncListResponse: {
+            /** @description The provider league that syncs it; null when none does. */
+            provider: {
+                /**
+                 * Format: uuid
+                 * @description The Provider row, as the provider settings routes take it.
+                 */
+                providerId: string;
+                /**
+                 * Format: uuid
+                 * @description The provider league, as `updateProviderLeague` takes it (its `loadExpectations` are the rows' expected gaps).
+                 */
+                providerLeagueId: string;
+                /** @description The provider's name. */
+                name: string;
+                /** @description Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider's documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing. */
+                offersIdentityMappings: boolean;
+            } | null;
             /** @description One per sync kind, always all three: EVENTS, FIELD, SCORES. */
             syncs: {
                 /**
@@ -11647,15 +11673,24 @@ export interface components {
                  */
                 health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
                 /**
-                 * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+                 * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
                  * @enum {string}
                  */
-                mode: "SCHEDULE" | "WEBHOOK";
+                mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
                 /**
                  * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
                  * @enum {string|null}
                  */
                 offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+                /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+                providerName: string | null;
+                /**
+                 * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+                 * @enum {string|null}
+                 */
+                action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+                /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+                expectedGapMinutes: number | null;
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -12060,15 +12095,24 @@ export interface components {
                  */
                 health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
                 /**
-                 * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+                 * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
                  * @enum {string}
                  */
-                mode: "SCHEDULE" | "WEBHOOK";
+                mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
                 /**
                  * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
                  * @enum {string|null}
                  */
                 offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+                /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+                providerName: string | null;
+                /**
+                 * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+                 * @enum {string|null}
+                 */
+                action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+                /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+                expectedGapMinutes: number | null;
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -12250,15 +12294,24 @@ export interface components {
                      */
                     health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
                     /**
-                     * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+                     * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
                      * @enum {string}
                      */
-                    mode: "SCHEDULE" | "WEBHOOK";
+                    mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
                     /**
                      * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
                      * @enum {string|null}
                      */
                     offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+                    /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+                    providerName: string | null;
+                    /**
+                     * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+                     * @enum {string|null}
+                     */
+                    action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+                    /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+                    expectedGapMinutes: number | null;
                     /** @description Its latest run; null before any. */
                     lastRun: {
                         /**

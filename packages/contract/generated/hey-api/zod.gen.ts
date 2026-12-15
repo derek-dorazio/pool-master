@@ -7164,8 +7164,15 @@ export const zSportLeagueSyncDto = z.object({
         'NOT_RUN_YET',
         'OFF'
     ]),
-    mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+    mode: z.enum([
+        'SCHEDULE',
+        'WEBHOOK',
+        'ON_LOAD'
+    ]),
     offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+    providerName: z.string().nullable(),
+    action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+    expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
     lastRun: z.object({
         id: z.uuid(),
         status: z.enum([
@@ -7191,6 +7198,12 @@ export const zSportLeagueSyncDto = z.object({
  * A sport league's syncs.
  */
 export const zSportLeagueSyncListResponse = z.object({
+    provider: z.object({
+        providerId: z.uuid(),
+        providerLeagueId: z.uuid(),
+        name: z.string(),
+        offersIdentityMappings: z.boolean()
+    }).nullable(),
     syncs: z.array(z.object({
         kind: z.enum([
             'EVENTS',
@@ -7205,8 +7218,15 @@ export const zSportLeagueSyncListResponse = z.object({
             'NOT_RUN_YET',
             'OFF'
         ]),
-        mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+        mode: z.enum([
+            'SCHEDULE',
+            'WEBHOOK',
+            'ON_LOAD'
+        ]),
         offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+        providerName: z.string().nullable(),
+        action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+        expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
         lastRun: z.object({
             id: z.uuid(),
             status: z.enum([
@@ -7494,8 +7514,15 @@ export const zSportEventOverviewDto = z.object({
             'NOT_RUN_YET',
             'OFF'
         ]),
-        mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+        mode: z.enum([
+            'SCHEDULE',
+            'WEBHOOK',
+            'ON_LOAD'
+        ]),
         offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+        providerName: z.string().nullable(),
+        action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+        expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
         lastRun: z.object({
             id: z.uuid(),
             status: z.enum([
@@ -7626,8 +7653,15 @@ export const zSportEventOverviewResponse = z.object({
                 'NOT_RUN_YET',
                 'OFF'
             ]),
-            mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+            mode: z.enum([
+                'SCHEDULE',
+                'WEBHOOK',
+                'ON_LOAD'
+            ]),
             offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+            providerName: z.string().nullable(),
+            action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+            expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
             lastRun: z.object({
                 id: z.uuid(),
                 status: z.enum([
