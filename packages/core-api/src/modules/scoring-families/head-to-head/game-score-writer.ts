@@ -245,7 +245,8 @@ export async function writeGameScores(
 
   const rows: SyncWriteDetailRow[] = [];
   let resultsRecorded = false;
-  // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final or live status on a cancelled game.
+  // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
+  // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
   let cancelMoved = false;
   for (const final of finals) {
     const { externalId } = final;
@@ -301,7 +302,6 @@ export async function writeGameScores(
     if (status === null && !gameScored) continue;
     const statusChanges = status !== null && status !== match.status;
     if (statusChanges) live.push({ id: match.id, status });
-    if (statusChanges && match.status === MatchStatus.CANCELLED) cancelMoved = true;
     // The live score is the Game's, written with the sync's Games above.
     rows.push({
       id: match.id, entityType: 'SportEventRoundMatch', providerId: deps.providerId, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
