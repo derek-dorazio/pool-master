@@ -17,6 +17,7 @@ import {
   SportLeagueIssueTargetType,
   SportLeagueIssueType,
   SportLeagueSyncHealth,
+  SportLeagueSyncOffReason,
   type ProviderSyncKind,
   type SportLeagueFindingsIssueItem,
   type SportLeagueIssue,
@@ -76,10 +77,17 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts): Spor
  * way counts as not failed: it is the sync trying again.
  */
 export function syncHealthOf(input: { isActive: boolean; providerId: string | null; runCount: number; failedRunCount: number }): SportLeagueSyncHealth {
-  if (!input.isActive || input.providerId === null) return SportLeagueSyncHealth.OFF;
+  if (syncOffReasonOf(input) !== null) return SportLeagueSyncHealth.OFF;
   if (input.failedRunCount > 0) return SportLeagueSyncHealth.ERROR;
   if (input.runCount === 0) return SportLeagueSyncHealth.NOT_RUN_YET;
   return SportLeagueSyncHealth.OK;
+}
+
+/** Why the league's syncs are off: the league is off, else no provider syncs it; null while they run. */
+export function syncOffReasonOf(input: { isActive: boolean; providerId: string | null }): SportLeagueSyncOffReason | null {
+  if (!input.isActive) return SportLeagueSyncOffReason.LEAGUE_OFF;
+  if (input.providerId === null) return SportLeagueSyncOffReason.NO_PROVIDER;
+  return null;
 }
 
 /**

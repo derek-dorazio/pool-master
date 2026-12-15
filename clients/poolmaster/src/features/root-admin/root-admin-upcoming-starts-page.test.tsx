@@ -129,6 +129,17 @@ afterEach(() => {
 });
 
 describe('RootAdminUpcomingStartsPage', () => {
+  it('titles the page Upcoming starts under the Sports tabs, and leads its grid with the line pinned, then its watch and findings', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-late');
+    expect(screen.getByRole('heading', { level: 1, name: 'Upcoming starts' })).toBeInTheDocument();
+    const headers = within(screen.getByTestId('root-admin-upcoming-starts-table')).getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(headers.slice(0, 3).map((text) => text.split(/\s/)[0])).toEqual(['Event', 'Watch', 'Findings']);
+    expect(screen.getAllByRole('columnheader')[0]).toHaveClass('sticky', 'left-0');
+  });
+
   it('pins the slots holding a red line to the top with their Games under them, then the rest in the API order', async () => {
     renderPage();
 

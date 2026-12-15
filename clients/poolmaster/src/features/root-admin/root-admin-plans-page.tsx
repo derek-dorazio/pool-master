@@ -3,8 +3,6 @@ import { explicitOrderValues, LeaguePlanOrder, type PlanCap, type PlanFeature } 
 import {
   DataGrid,
   DateDisplay,
-  HelpTip,
-  PageHeader,
   QueryState,
   SectionCard,
   useDisplayPreferences,
@@ -19,6 +17,7 @@ import { PlanFeatureDialog } from './plan-feature-dialog';
 import type { PlanSettingsGroup } from './plan-row-dialog';
 import { planCapRows, planFeatureRows } from './plan-rows';
 import { useSettingsGroupQuery } from './use-settings-groups';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/plans (#1884): what each league plan allows, as two grids edited a row at a time. Plans
@@ -32,18 +31,19 @@ export function RootAdminPlansPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-plans-page">
-      <PageHeader
+      <ManagePageHeader
         meta={group ? <LastChangeLine group={group} /> : undefined}
         testId="root-admin-plans-header"
         title="Plans"
-        titleAside={(
-          <HelpTip label="About plans" testId="root-admin-plans-help">
+        help={(
+          <>
             What each league plan allows, from Free up to Platinum. A higher plan always allows at
             least as much as the one below it, and Platinum has every feature. Commissioners
             can&apos;t pick Platinum yet: they see it as coming soon. A saved change reaches every
             server within 30 seconds.
-          </HelpTip>
+          </>
         )}
+        helpLabel="About plans"
       />
       <QueryState
         error={extractErrorMessage(settingsQuery.error, { fallback: 'We could not load the plans right now.' })}

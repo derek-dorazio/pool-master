@@ -18916,6 +18916,18 @@
             ],
             "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
           },
+          "offReason": {
+            "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "LEAGUE_OFF",
+              "NO_PROVIDER",
+              null
+            ]
+          },
           "lastRun": {
             "description": "Its latest run; null before any.",
             "type": [
@@ -18997,6 +19009,7 @@
           "kind",
           "health",
           "mode",
+          "offReason",
           "lastRun"
         ],
         "additionalProperties": false,
@@ -19038,6 +19051,18 @@
                     "WEBHOOK"
                   ],
                   "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
+                },
+                "offReason": {
+                  "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "LEAGUE_OFF",
+                    "NO_PROVIDER",
+                    null
+                  ]
                 },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
@@ -19120,6 +19145,7 @@
                 "kind",
                 "health",
                 "mode",
+                "offReason",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -20195,6 +20221,18 @@
                   ],
                   "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
                 },
+                "offReason": {
+                  "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "LEAGUE_OFF",
+                    "NO_PROVIDER",
+                    null
+                  ]
+                },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
                   "type": [
@@ -20276,6 +20314,7 @@
                 "kind",
                 "health",
                 "mode",
+                "offReason",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -20722,6 +20761,18 @@
                       ],
                       "description": "SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set)."
                     },
+                    "offReason": {
+                      "description": "Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "LEAGUE_OFF",
+                        "NO_PROVIDER",
+                        null
+                      ]
+                    },
                     "lastRun": {
                       "description": "Its latest run; null before any.",
                       "type": [
@@ -20803,6 +20854,7 @@
                     "kind",
                     "health",
                     "mode",
+                    "offReason",
                     "lastRun"
                   ],
                   "additionalProperties": false,

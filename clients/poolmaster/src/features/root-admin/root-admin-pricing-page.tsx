@@ -1,9 +1,10 @@
 import { Settings } from 'lucide-react';
 import { useState } from 'react';
-import { Button, PageHeader } from '@/features/shared/ui';
+import { Button } from '@/features/shared/ui';
 import { useSettingsGroupQuery } from './use-settings-groups';
 import { PaymentsDialog } from '@/features/billing/payments-dialog';
 import { PlanPricesSection } from '@/features/billing/plan-prices-section';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/pricing (#1886): what each plan costs a year and a month and what expanding a contest
@@ -17,7 +18,9 @@ export function RootAdminPricingPage() {
 
   return (
     <section className="space-y-6" data-testid="root-admin-pricing-page">
-      <PageHeader
+      <ManagePageHeader
+        help="What each league plan costs. Payments holds the settings for taking payments."
+        helpLabel="About pricing"
         actions={(
           <Button
             data-testid="root-admin-pricing-payments"

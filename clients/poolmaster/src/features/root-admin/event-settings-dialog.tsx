@@ -187,6 +187,7 @@ export function EventSettingsDialog({
   return (
     <>
       <DetailEditModal
+        editLabel="Change name, venue and location"
         {...dialog.modalProps(updateMutation)}
         actions={actions}
         canSave={form.formState.isValid && form.formState.isDirty}
