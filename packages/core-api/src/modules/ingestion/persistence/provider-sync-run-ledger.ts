@@ -11,6 +11,11 @@ import {
   type BackgroundJobRequest,
   type ProviderSyncRun,
   requireProviderCodeOfSourceId,
+  SYNC_RUN_COMPLETE,
+  SYNC_RUN_DEFER,
+  SYNC_RUN_FAIL,
+  SYNC_RUN_PROGRESS,
+  SYNC_RUN_START,
 } from '@poolmaster/shared/domain';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
@@ -27,6 +32,18 @@ export class SyncRunOutcomeUnrecordedError extends Error {
   constructor(readonly syncRunId: string, cause: unknown) {
     super(`The outcome of sync run ${syncRunId} could not be recorded`, { cause });
     this.name = 'SyncRunOutcomeUnrecordedError';
+  }
+}
+
+/**
+ * A run a try was about to start that another writer already moved (#3160): the interrupted-run
+ * sweep failed it, or another try started it. The try ends here rather than sync against a run
+ * that is not its own any more; the job's retry starts a run of its own.
+ */
+class SyncRunAlreadyMovedError extends Error {
+  constructor(readonly syncRunId: string) {
+    super(`Sync run ${syncRunId} was moved by another writer before this try could start it`);
+    this.name = 'SyncRunAlreadyMovedError';
   }
 }
 
@@ -83,7 +100,7 @@ export class ProviderSyncRunLedger {
     const startedAt = job.startedAt ?? this.now();
     const deferred = await this.submittedRunOfJob(job.jobId, start.kind);
     if (deferred !== undefined) {
-      await this.syncRuns.update(deferred.id, { status: ProviderSyncRunStatus.IN_PROGRESS, startedAt, completedAt: null, ...progress });
+      if (!await this.moveRun(deferred, { move: SYNC_RUN_START, startedAt, completedAt: null, ...progress })) throw new SyncRunAlreadyMovedError(deferred.id);
       return { run: { ...deferred, status: ProviderSyncRunStatus.IN_PROGRESS, startedAt }, startedAt };
     }
     const run = await this.syncRuns.create({
@@ -105,13 +122,33 @@ export class ProviderSyncRunLedger {
 
   /** A run's counts while it is still in progress. */
   async recordProgress(run: ProviderSyncRun, progress: ProviderSyncRunOutcome): Promise<void> {
-    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.IN_PROGRESS, ...progress });
+    await this.moveRun(run, { move: SYNC_RUN_PROGRESS, ...progress });
   }
 
-  /** A run that finished: COMPLETED with its outcome, which resolves its SYNC_FAILED finding. */
+  /**
+   * A run that finished: COMPLETED with its outcome, which resolves its SYNC_FAILED finding. A run
+   * another writer already ended (the interrupted-run sweep failed it) keeps that outcome, and its
+   * finding is left as that outcome set it.
+   */
   async completeRun(run: ProviderSyncRun, startedAt: Date, outcome: ProviderSyncRunOutcome & { details?: Record<string, unknown> }): Promise<void> {
-    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.COMPLETED, startedAt, completedAt: this.now(), ...outcome });
+    if (!await this.moveRun(run, { move: SYNC_RUN_COMPLETE, startedAt, completedAt: this.now(), ...outcome })) return;
     await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
+  }
+
+  /**
+   * Moves a run by its declared move, guarded by the statuses the move starts from (#3160).
+   * Answers false, and logs it, when another writer moved the run first: the caller then skips
+   * what follows the move, as the job runner does for a lost claim.
+   */
+  private async moveRun(run: Pick<ProviderSyncRun, 'id' | 'kind' | 'providerId'>, update: ProviderSyncRunUpdate): Promise<boolean> {
+    const moved = await this.syncRuns.update(run.id, update);
+    if (!moved) {
+      this.logger?.warn(
+        { action: 'ingestion.syncRun.alreadyMoved', data: { syncRunId: run.id, kind: run.kind, providerId: run.providerId, from: update.move.from, to: update.move.to } },
+        'A sync run was already moved by another writer; this move is skipped',
+      );
+    }
+    return moved;
   }
 
   /**
@@ -119,6 +156,7 @@ export class ProviderSyncRunLedger {
    * SUBMITTED for the job's next try, with no finding; any other is FAILED, keeping what it
    * counted, and opens its SYNC_FAILED finding. A run whose outcome cannot be written is left as it
    * was, and `SyncRunOutcomeUnrecordedError` says so (#1445), so the job fails and its retry marks it.
+   * A run another writer already ended keeps that outcome, and its finding is left as it was.
    */
   async failRun(run: ProviderSyncRun, startedAt: Date | null, error: unknown, failure: RunFailure = {}): Promise<void> {
     if (jobDeferredUntilOf(error) !== null) {
@@ -129,9 +167,10 @@ export class ProviderSyncRunLedger {
       }
       return;
     }
+    let moved: boolean;
     try {
-      await this.syncRuns.update(run.id, {
-        status: ProviderSyncRunStatus.FAILED,
+      moved = await this.moveRun(run, {
+        move: SYNC_RUN_FAIL,
         startedAt,
         completedAt: this.now(),
         outcomeCode: null,
@@ -147,6 +186,7 @@ export class ProviderSyncRunLedger {
     } catch (recordError) {
       throw new SyncRunOutcomeUnrecordedError(run.id, recordError);
     }
+    if (!moved) return;
     this.logger?.error(
       { syncRunId: run.id, providerId: run.providerId, sport: run.sport, kind: run.kind, error: toJsonSafeErrorPayload(error) },
       'Provider sync feed run failed unexpectedly.',
@@ -156,7 +196,7 @@ export class ProviderSyncRunLedger {
 
   /** Puts a run the provider turned away back to SUBMITTED, as it was before the try began. */
   private async deferRun(run: ProviderSyncRun, error: unknown): Promise<void> {
-    await this.syncRuns.update(run.id, { status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, completedAt: null, ...NO_OUTCOME });
+    if (!await this.moveRun(run, { move: SYNC_RUN_DEFER, startedAt: null, completedAt: null, ...NO_OUTCOME })) return;
     this.logger?.info(
       { action: 'ingestion.syncRun.deferred', data: { syncRunId: run.id, providerId: run.providerId, kind: run.kind, deferUntil: jobDeferredUntilOf(error)?.toISOString() ?? null } },
       'The provider turned a sync run away for now; it waits for its job\'s next try',
@@ -184,6 +224,8 @@ export class ProviderSyncRunLedger {
   /**
    * Runs one submitted run's feed and records its outcome. `backgroundJobId` names the job that
    * picked up a run submitted before it (an admin's sync, #1819), so Activity opens its runs.
+   * A run another writer moved first is not run (`SyncRunAlreadyMovedError`), and one another
+   * writer ended while the feed ran keeps that outcome, with no finding checked.
    */
   async executeFeedRun(
     syncRun: ProviderSyncRun,
@@ -193,8 +235,8 @@ export class ProviderSyncRunLedger {
     const startedAt = this.now();
     const startedDetails = { providerPayload: uncapturedProviderPayload(syncRun.kind) };
 
-    await this.syncRuns.update(syncRun.id, {
-      status: ProviderSyncRunStatus.IN_PROGRESS,
+    const started = await this.moveRun(syncRun, {
+      move: SYNC_RUN_START,
       startedAt,
       completedAt: null,
       outcomeCode: null,
@@ -205,6 +247,7 @@ export class ProviderSyncRunLedger {
       details: startedDetails,
       ...(options.backgroundJobId !== undefined && { backgroundJobId: options.backgroundJobId }),
     });
+    if (!started) throw new SyncRunAlreadyMovedError(syncRun.id);
     this.logger?.debug({
       syncRunId: syncRun.id,
       providerId: syncRun.providerId,
@@ -214,6 +257,7 @@ export class ProviderSyncRunLedger {
     }, 'Provider sync feed run started');
 
     let job: IngestionJobRecord;
+    let recorded: boolean;
     try {
       const result = await run();
       const first = Array.isArray(result) ? result.at(0) : result;
@@ -221,7 +265,7 @@ export class ProviderSyncRunLedger {
         throw new Error('Sync execution completed without an ingestion job result.');
       }
       job = first;
-      await this.syncRuns.update(syncRun.id, {
+      recorded = await this.moveRun(syncRun, {
         ...completedOutcome(job),
         startedAt,
         completedAt: this.now(),
@@ -239,6 +283,7 @@ export class ProviderSyncRunLedger {
       throw error;
     }
 
+    if (!recorded) return job;
     const logEntry = { syncRunId: syncRun.id, providerId: syncRun.providerId, sport: syncRun.sport, kind: syncRun.kind, job: toSerializableJob(job) };
     if (job.status === IngestionJobStatus.FAILED) {
       this.logger?.error(logEntry, 'Provider sync feed run failed.');
@@ -333,7 +378,7 @@ export class ProviderSyncRunLedger {
 function completedOutcome(job: IngestionJobRecord): ProviderSyncRunUpdate {
   const failed = job.status === IngestionJobStatus.FAILED;
   return {
-    status: failed ? ProviderSyncRunStatus.FAILED : ProviderSyncRunStatus.COMPLETED,
+    move: failed ? SYNC_RUN_FAIL : SYNC_RUN_COMPLETE,
     outcomeCode: null,
     errorMessage: failed ? job.errorLog[0]?.error ?? 'Unknown ingestion failure' : null,
     stats: job.stats ?? {},
