@@ -79,7 +79,6 @@ export function toNflTeamParticipant(sport: Sport, team: NflTeam, path: string):
     name: team.full_name,
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference, team.division),
-    metadata: {},
   };
 }
 

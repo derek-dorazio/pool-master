@@ -8434,7 +8434,7 @@ export type SportLeagueProviderMappingDto = {
     /**
      * The provider.
      */
-    providerCode: 'BALLDONTLIE';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
     /**
      * The provider's name, e.g. "BALLDONTLIE".
      */
@@ -8520,7 +8520,7 @@ export type SportLeagueDto = {
         /**
          * The provider.
          */
-        providerCode: 'BALLDONTLIE';
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER';
         /**
          * The provider's name, e.g. "BALLDONTLIE".
          */
@@ -8690,7 +8690,7 @@ export type SportLeagueListResponse = {
             /**
              * The provider.
              */
-            providerCode: 'BALLDONTLIE';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * The provider's name, e.g. "BALLDONTLIE".
              */
@@ -8868,7 +8868,7 @@ export type SportLeagueResponse = {
             /**
              * The provider.
              */
-            providerCode: 'BALLDONTLIE';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * The provider's name, e.g. "BALLDONTLIE".
              */
@@ -10558,7 +10558,7 @@ export type SportLeaguePositionProviderCodeDto = {
     /**
      * The provider whose code it is.
      */
-    provider: 'BALLDONTLIE';
+    provider: 'BALLDONTLIE' | 'POOLMASTER';
     /**
      * The provider's own code for the league the code is from.
      */
@@ -10597,7 +10597,7 @@ export type SportLeaguePositionDto = {
         /**
          * The provider whose code it is.
          */
-        provider: 'BALLDONTLIE';
+        provider: 'BALLDONTLIE' | 'POOLMASTER';
         /**
          * The provider's own code for the league the code is from.
          */
@@ -10641,7 +10641,7 @@ export type SportLeaguePositionListResponse = {
             /**
              * The provider whose code it is.
              */
-            provider: 'BALLDONTLIE';
+            provider: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * The provider's own code for the league the code is from.
              */
@@ -10665,7 +10665,7 @@ export type SportLeagueConferenceProviderCodeDto = {
     /**
      * The provider whose code it is.
      */
-    provider: 'BALLDONTLIE';
+    provider: 'BALLDONTLIE' | 'POOLMASTER';
     /**
      * The provider's own code for the league the code is from.
      */
@@ -10708,7 +10708,7 @@ export type SportLeagueConferenceDivisionDto = {
         /**
          * The provider whose code it is.
          */
-        provider: 'BALLDONTLIE';
+        provider: 'BALLDONTLIE' | 'POOLMASTER';
         /**
          * The provider's own code for the league the code is from.
          */
@@ -10752,7 +10752,7 @@ export type SportLeagueConferenceDto = {
         /**
          * The provider whose code it is.
          */
-        provider: 'BALLDONTLIE';
+        provider: 'BALLDONTLIE' | 'POOLMASTER';
         /**
          * The provider's own code for the league the code is from.
          */
@@ -10794,7 +10794,7 @@ export type SportLeagueConferenceDto = {
             /**
              * The provider whose code it is.
              */
-            provider: 'BALLDONTLIE';
+            provider: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * The provider's own code for the league the code is from.
              */
@@ -10843,7 +10843,7 @@ export type SportLeagueConferenceListResponse = {
             /**
              * The provider whose code it is.
              */
-            provider: 'BALLDONTLIE';
+            provider: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * The provider's own code for the league the code is from.
              */
@@ -10885,7 +10885,7 @@ export type SportLeagueConferenceListResponse = {
                 /**
                  * The provider whose code it is.
                  */
-                provider: 'BALLDONTLIE';
+                provider: 'BALLDONTLIE' | 'POOLMASTER';
                 /**
                  * The provider's own code for the league the code is from.
                  */
@@ -12719,7 +12719,7 @@ export type SportEventProviderMappingDto = {
     /**
      * The provider that has this id for the event.
      */
-    providerCode: 'BALLDONTLIE';
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
     /**
      * That provider's name.
      */
@@ -12870,7 +12870,7 @@ export type SportEventDto = {
         /**
          * The provider that has this id for the event.
          */
-        providerCode: 'BALLDONTLIE';
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER';
         /**
          * That provider's name.
          */
@@ -13586,7 +13586,7 @@ export type SportEventListResponse = {
             /**
              * The provider that has this id for the event.
              */
-            providerCode: 'BALLDONTLIE';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * That provider's name.
              */
@@ -14271,7 +14271,7 @@ export type SportEventResponse = {
             /**
              * The provider that has this id for the event.
              */
-            providerCode: 'BALLDONTLIE';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * That provider's name.
              */
@@ -42232,19 +42232,36 @@ export type ProviderSettingsDto = {
     /**
      * Which provider the row is; it picks the adapter.
      */
-    code: 'BALLDONTLIE';
+    code: 'BALLDONTLIE' | 'POOLMASTER';
     /**
      * The provider's display name.
      */
     name: string;
     /**
-     * Where the adapter calls the provider. Taken by each task within a minute.
+     * What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
      */
-    baseUrl: string;
+    syncStart: 'SCHEDULED' | 'ON_LOAD';
     /**
-     * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+     * What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one.
      */
-    requestsPerMinute: number;
+    connection: {
+        /**
+         * Where the adapter calls the provider. Taken by each task within a minute.
+         */
+        baseUrl: string;
+        /**
+         * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+         */
+        requestsPerMinute: number;
+        /**
+         * How often a notified event's scores are polled anyway while it is in play, in minutes.
+         */
+        webhookPollMinutes: number;
+        /**
+         * How often a notified event played in rounds is polled while a round is under way, in minutes.
+         */
+        webhookRoundPollMinutes: number;
+    } | null;
     /**
      * Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet).
      */
@@ -42253,14 +42270,6 @@ export type ProviderSettingsDto = {
      * Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only.
      */
     webhookSecretSet: boolean;
-    /**
-     * How often a notified event's scores are polled anyway while it is in play, in minutes.
-     */
-    webhookPollMinutes: number;
-    /**
-     * How often a notified event played in rounds is polled while a round is under way, in minutes.
-     */
-    webhookRoundPollMinutes: number;
     /**
      * Whether the provider plan includes player box scores.
      */
@@ -42367,19 +42376,36 @@ export type ProviderSummaryDto = {
         /**
          * Which provider the row is; it picks the adapter.
          */
-        code: 'BALLDONTLIE';
+        code: 'BALLDONTLIE' | 'POOLMASTER';
         /**
          * The provider's display name.
          */
         name: string;
         /**
-         * Where the adapter calls the provider. Taken by each task within a minute.
+         * What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
          */
-        baseUrl: string;
+        syncStart: 'SCHEDULED' | 'ON_LOAD';
         /**
-         * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+         * What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one.
          */
-        requestsPerMinute: number;
+        connection: {
+            /**
+             * Where the adapter calls the provider. Taken by each task within a minute.
+             */
+            baseUrl: string;
+            /**
+             * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+             */
+            requestsPerMinute: number;
+            /**
+             * How often a notified event's scores are polled anyway while it is in play, in minutes.
+             */
+            webhookPollMinutes: number;
+            /**
+             * How often a notified event played in rounds is polled while a round is under way, in minutes.
+             */
+            webhookRoundPollMinutes: number;
+        } | null;
         /**
          * Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet).
          */
@@ -42388,14 +42414,6 @@ export type ProviderSummaryDto = {
          * Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only.
          */
         webhookSecretSet: boolean;
-        /**
-         * How often a notified event's scores are polled anyway while it is in play, in minutes.
-         */
-        webhookPollMinutes: number;
-        /**
-         * How often a notified event played in rounds is polled while a round is under way, in minutes.
-         */
-        webhookRoundPollMinutes: number;
         /**
          * Whether the provider plan includes player box scores.
          */
@@ -42453,16 +42471,21 @@ export type ProviderSummaryDto = {
  */
 export type UpdateProviderRequest = {
     /**
-     * An https URL.
+     * Changes to the provider's connection. Refused with 422 PROVIDER_NOT_CALLED for a provider that has none (its connection is null).
      */
-    baseUrl?: string;
-    requestsPerMinute?: number;
+    connection?: {
+        /**
+         * An https URL.
+         */
+        baseUrl?: string;
+        requestsPerMinute?: number;
+        webhookPollMinutes?: number;
+        webhookRoundPollMinutes?: number;
+    };
     /**
-     * true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment.
+     * true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection.
      */
     webhooksEnabled?: boolean;
-    webhookPollMinutes?: number;
-    webhookRoundPollMinutes?: number;
     hasPlayerStats?: boolean;
     isEnabled?: boolean;
 };
@@ -42482,19 +42505,36 @@ export type ProviderSettingsResponse = {
         /**
          * Which provider the row is; it picks the adapter.
          */
-        code: 'BALLDONTLIE';
+        code: 'BALLDONTLIE' | 'POOLMASTER';
         /**
          * The provider's display name.
          */
         name: string;
         /**
-         * Where the adapter calls the provider. Taken by each task within a minute.
+         * What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
          */
-        baseUrl: string;
+        syncStart: 'SCHEDULED' | 'ON_LOAD';
         /**
-         * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+         * What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one.
          */
-        requestsPerMinute: number;
+        connection: {
+            /**
+             * Where the adapter calls the provider. Taken by each task within a minute.
+             */
+            baseUrl: string;
+            /**
+             * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+             */
+            requestsPerMinute: number;
+            /**
+             * How often a notified event's scores are polled anyway while it is in play, in minutes.
+             */
+            webhookPollMinutes: number;
+            /**
+             * How often a notified event played in rounds is polled while a round is under way, in minutes.
+             */
+            webhookRoundPollMinutes: number;
+        } | null;
         /**
          * Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet).
          */
@@ -42503,14 +42543,6 @@ export type ProviderSettingsResponse = {
          * Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only.
          */
         webhookSecretSet: boolean;
-        /**
-         * How often a notified event's scores are polled anyway while it is in play, in minutes.
-         */
-        webhookPollMinutes: number;
-        /**
-         * How often a notified event played in rounds is polled while a round is under way, in minutes.
-         */
-        webhookRoundPollMinutes: number;
         /**
          * Whether the provider plan includes player box scores.
          */
@@ -42571,6 +42603,27 @@ export type UpdateProviderLeagueRequest = {
     typicalGameMinutes?: number;
     statCorrectionHours?: number;
     isEnabled?: boolean;
+};
+
+/**
+ * A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events.
+ */
+export type CreateProviderLeagueRequest = {
+    /**
+     * The provider's own code for the league, unique among the provider's leagues. A loaded document names the league by it.
+     */
+    code: string;
+    /**
+     * The provider's own name for the league.
+     */
+    name: string;
+    /**
+     * The sport the league plays.
+     */
+    sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+    quietAfterMinutes: number;
+    typicalGameMinutes: number;
+    statCorrectionHours: number;
 };
 
 /**
@@ -42734,19 +42787,36 @@ export type ProviderListResponse = {
             /**
              * Which provider the row is; it picks the adapter.
              */
-            code: 'BALLDONTLIE';
+            code: 'BALLDONTLIE' | 'POOLMASTER';
             /**
              * The provider's display name.
              */
             name: string;
             /**
-             * Where the adapter calls the provider. Taken by each task within a minute.
+             * What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
              */
-            baseUrl: string;
+            syncStart: 'SCHEDULED' | 'ON_LOAD';
             /**
-             * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+             * What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one.
              */
-            requestsPerMinute: number;
+            connection: {
+                /**
+                 * Where the adapter calls the provider. Taken by each task within a minute.
+                 */
+                baseUrl: string;
+                /**
+                 * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+                 */
+                requestsPerMinute: number;
+                /**
+                 * How often a notified event's scores are polled anyway while it is in play, in minutes.
+                 */
+                webhookPollMinutes: number;
+                /**
+                 * How often a notified event played in rounds is polled while a round is under way, in minutes.
+                 */
+                webhookRoundPollMinutes: number;
+            } | null;
             /**
              * Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet).
              */
@@ -42755,14 +42825,6 @@ export type ProviderListResponse = {
              * Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only.
              */
             webhookSecretSet: boolean;
-            /**
-             * How often a notified event's scores are polled anyway while it is in play, in minutes.
-             */
-            webhookPollMinutes: number;
-            /**
-             * How often a notified event played in rounds is polled while a round is under way, in minutes.
-             */
-            webhookRoundPollMinutes: number;
             /**
              * Whether the provider plan includes player box scores.
              */
@@ -45171,6 +45233,974 @@ export type CustomerUserListResponse = {
     }>;
 };
 
+/**
+ * A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.
+ */
+export type ProviderDocument = {
+    kind: 'EVENTS';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The provider's own id for the Season the document covers (a Season's provider id).
+     */
+    providerSeasonId: string;
+    /**
+     * One event as the provider states it.
+     */
+    events: Array<{
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+            /**
+             * For a game with no place: the provider's ids of the teams playing it.
+             */
+            readonly teams?: Array<string>;
+            /**
+             * The provider's ids for the play's games, where it names them.
+             */
+            readonly gameIds?: Array<string>;
+        }>;
+        /**
+         * The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race).
+         */
+        readonly teams?: Array<string>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names one of our events.
+         */
+        idKind: 'EVENT';
+        /**
+         * The provider's own name for the event.
+         */
+        name: string;
+    } | {
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+            /**
+             * For a game with no place: the provider's ids of the teams playing it.
+             */
+            readonly teams?: Array<string>;
+            /**
+             * The provider's ids for the play's games, where it names them.
+             */
+            readonly gameIds?: Array<string>;
+        }>;
+        /**
+         * The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race).
+         */
+        readonly teams?: Array<string>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names a Season's slate of games; its events are named by their competitions.
+         */
+        idKind: 'SEASON_SLATE';
+        name?: unknown;
+    }>;
+    /**
+     * The league's teams, each with its conference and division codes, for a league whose participants are teams. Left out, the sync adds no Season team from a list.
+     */
+    leagueParticipants?: Array<{
+        /**
+         * The provider's own id for the participant.
+         */
+        externalId: string;
+        name: string;
+        firstName?: string;
+        lastName?: string;
+        nationality?: string;
+        /**
+         * A team's abbreviation as the provider states it; none for a player.
+         */
+        abbreviation?: string;
+        /**
+         * The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+         */
+        status?: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        /**
+         * The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept.
+         */
+        ranking?: number;
+        /**
+         * The participant's seed in the event, where the provider seeds the field.
+         */
+        seed?: number;
+        /**
+         * A participant's odds to win, valid only for the event they were quoted for.
+         */
+        odds?: {
+            toWin: number;
+            /**
+             * The provider's id of the event the odds were quoted for.
+             */
+            eventExternalId: string;
+        };
+        /**
+         * A team's conference and division; left out where the provider names none.
+         */
+        conference?: {
+            /**
+             * The provider's own code for the conference, read through the league's conference provider mappings.
+             */
+            providerCode: string;
+            /**
+             * The provider's own code for the division, read within the conference.
+             */
+            divisionProviderCode?: string;
+        };
+    }>;
+    /**
+     * The Season's regular-season games, for a league whose slots are placed by calendar week. Left out, none is read.
+     */
+    regularSeasonGames?: Array<{
+        providerGameId: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startsAt: string;
+        completed: boolean;
+        /**
+         * The two teams by the provider's ids, home first.
+         */
+        readonly teams: [
+            string,
+            string
+        ];
+    }>;
+} | {
+    kind: 'FIELD';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place.
+     */
+    eventReadId: string;
+    /**
+     * One event with its field and, where the provider lists them, its games.
+     */
+    event: {
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+            /**
+             * For a game with no place: the provider's ids of the teams playing it.
+             */
+            readonly teams?: Array<string>;
+            /**
+             * The provider's ids for the play's games, where it names them.
+             */
+            readonly gameIds?: Array<string>;
+        }>;
+        /**
+         * The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race).
+         */
+        readonly teams?: Array<string>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names one of our events.
+         */
+        idKind: 'EVENT';
+        /**
+         * The provider's own name for the event.
+         */
+        name: string;
+        /**
+         * The event's field.
+         */
+        participants: Array<{
+            /**
+             * The provider's own id for the participant.
+             */
+            externalId: string;
+            name: string;
+            firstName?: string;
+            lastName?: string;
+            nationality?: string;
+            /**
+             * A team's abbreviation as the provider states it; none for a player.
+             */
+            abbreviation?: string;
+            /**
+             * The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+             */
+            status?: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            /**
+             * The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept.
+             */
+            ranking?: number;
+            /**
+             * The participant's seed in the event, where the provider seeds the field.
+             */
+            seed?: number;
+            /**
+             * A participant's odds to win, valid only for the event they were quoted for.
+             */
+            odds?: {
+                toWin: number;
+                /**
+                 * The provider's id of the event the odds were quoted for.
+                 */
+                eventExternalId: string;
+            };
+            /**
+             * A team's conference and division; left out where the provider names none.
+             */
+            conference?: {
+                /**
+                 * The provider's own code for the conference, read through the league's conference provider mappings.
+                 */
+                providerCode: string;
+                /**
+                 * The provider's own code for the division, read within the conference.
+                 */
+                divisionProviderCode?: string;
+            };
+        }>;
+        /**
+         * The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not.
+         */
+        games?: Array<{
+            /**
+             * The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first.
+             */
+            games: Array<{
+                providerGameId: string;
+                /**
+                 * 1 for a single game and a series' first; a series' games in the order they are played.
+                 */
+                gameNumber: number;
+                /**
+                 * A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start.
+                 */
+                startsAt?: {
+                    /**
+                     * ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     */
+                    precision: 'DATE' | 'DATE_TIME';
+                };
+            }>;
+            /**
+             * The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none.
+             */
+            slotPlace?: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            };
+            /**
+             * Both teams, or null while the game is listed with its teams still to come. Never one without the other.
+             */
+            teams: {
+                homeExternalId: string;
+                awayExternalId: string;
+            } | null;
+            /**
+             * Game 1's kickoff and how precisely it is stated; null when none is.
+             */
+            scheduledAt: {
+                /**
+                 * ISO 8601 datetime string.
+                 */
+                at: string;
+                /**
+                 * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | null;
+        }>;
+    } | {
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+            /**
+             * For a game with no place: the provider's ids of the teams playing it.
+             */
+            readonly teams?: Array<string>;
+            /**
+             * The provider's ids for the play's games, where it names them.
+             */
+            readonly gameIds?: Array<string>;
+        }>;
+        /**
+         * The provider's ids of the teams the event's games name, each once. Left out where the event has no games with teams (a golf tournament, a race).
+         */
+        readonly teams?: Array<string>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names a Season's slate of games; its events are named by their competitions.
+         */
+        idKind: 'SEASON_SLATE';
+        name?: unknown;
+        /**
+         * The event's field.
+         */
+        participants: Array<{
+            /**
+             * The provider's own id for the participant.
+             */
+            externalId: string;
+            name: string;
+            firstName?: string;
+            lastName?: string;
+            nationality?: string;
+            /**
+             * A team's abbreviation as the provider states it; none for a player.
+             */
+            abbreviation?: string;
+            /**
+             * The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+             */
+            status?: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            /**
+             * The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept.
+             */
+            ranking?: number;
+            /**
+             * The participant's seed in the event, where the provider seeds the field.
+             */
+            seed?: number;
+            /**
+             * A participant's odds to win, valid only for the event they were quoted for.
+             */
+            odds?: {
+                toWin: number;
+                /**
+                 * The provider's id of the event the odds were quoted for.
+                 */
+                eventExternalId: string;
+            };
+            /**
+             * A team's conference and division; left out where the provider names none.
+             */
+            conference?: {
+                /**
+                 * The provider's own code for the conference, read through the league's conference provider mappings.
+                 */
+                providerCode: string;
+                /**
+                 * The provider's own code for the division, read within the conference.
+                 */
+                divisionProviderCode?: string;
+            };
+        }>;
+        /**
+         * The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not.
+         */
+        games?: Array<{
+            /**
+             * The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first.
+             */
+            games: Array<{
+                providerGameId: string;
+                /**
+                 * 1 for a single game and a series' first; a series' games in the order they are played.
+                 */
+                gameNumber: number;
+                /**
+                 * A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start.
+                 */
+                startsAt?: {
+                    /**
+                     * ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     */
+                    precision: 'DATE' | 'DATE_TIME';
+                };
+            }>;
+            /**
+             * The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none.
+             */
+            slotPlace?: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            };
+            /**
+             * Both teams, or null while the game is listed with its teams still to come. Never one without the other.
+             */
+            teams: {
+                homeExternalId: string;
+                awayExternalId: string;
+            } | null;
+            /**
+             * Game 1's kickoff and how precisely it is stated; null when none is.
+             */
+            scheduledAt: {
+                /**
+                 * ISO 8601 datetime string.
+                 */
+                at: string;
+                /**
+                 * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | null;
+        }>;
+    };
+} | {
+    kind: 'SCORES';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place.
+     */
+    eventReadId: string;
+    scores: {
+        category: 'GOLF';
+        /**
+         * Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event.
+         */
+        externalEventId: string;
+        rounds: Array<{
+            /**
+             * Provider-side participant identifier; resolved to SportEventParticipant.id before persistence.
+             */
+            participantExternalId: string;
+            round: number;
+            /**
+             * Per-round strokes. Null when the provider only exposes cumulative scoreToPar without per-round detail. Persistence skips rounds with null strokes.
+             */
+            strokes: number | null;
+            scoreToPar: number;
+            /**
+             * Number of completed holes in this round when the provider reports an in-progress round. Playoff holes are not part of any round (#118).
+             */
+            thru?: number;
+            /**
+             * How the golfer's round ended, as its FIELD Game side records it; null while they are still playing it. A withdrawal is DID_NOT_FINISH, a disqualification DISQUALIFIED.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+            /**
+             * True on the last round of a golfer the cut eliminated: that round is FINISHED, and the cut is their standing's (ELIMINATED). Left out otherwise.
+             */
+            missedCut?: boolean;
+            completedAt?: string;
+            /**
+             * The golfer's place on the leaderboard where the feed states one (#2352); the same on each of the golfer's rounds. Left out when the feed states none (a golfer out at the cut, or no place yet): the place is then worked out from to-par.
+             */
+            place?: {
+                /**
+                 * The golfer's place on the event's leaderboard, as the feed states it.
+                 */
+                position: number;
+                /**
+                 * True when the feed shows the place as shared ("T4").
+                 */
+                tied: boolean;
+            };
+        }>;
+        /**
+         * The feed calls the tournament final (#2013): its slot completes on it. Absent or false while it is played.
+         */
+        final?: boolean;
+        /**
+         * The feed called the tournament off, cancelled or abandoned (18.A): its FIELD Games not yet completed are cancelled, so a slot none of whose rounds was completed is CANCELLED. Absent or false otherwise.
+         */
+        cancelled?: boolean;
+    } | {
+        category: 'GAME';
+        games: Array<{
+            /**
+             * Provider-side game identifier; the Game mapped to it takes its score (#2007).
+             */
+            providerGameId: string;
+            /**
+             * The game's number in its best-of series, in the order the provider plays them (#2007); left out for a single game, which is its match's Game 1.
+             */
+            gameNumber?: number;
+            /**
+             * Provider-side identifier of the team the provider lists at home.
+             */
+            homeTeamExternalId: string;
+            /**
+             * Provider-side identifier of the team the provider lists away.
+             */
+            awayTeamExternalId: string;
+            /**
+             * When the game kicks off, where the feed says (10h.2d). A competition whose field comes from its seats links a game to its match only if it kicks off after both sides were set, so a game without it is not linked there.
+             */
+            scheduledAt?: string;
+            state: 'SCHEDULED' | 'IN_PROGRESS' | 'FINAL' | 'POSTPONED' | 'CANCELLED';
+            /**
+             * The home team's score; null before the game starts.
+             */
+            homeScore: number | null;
+            /**
+             * The away team's score; null before the game starts.
+             */
+            awayScore: number | null;
+            /**
+             * The home team's shoot-out score, for a game level after extra time and settled by a shoot-out (#1532); left out or null otherwise.
+             */
+            homeShootoutScore?: number | null;
+            /**
+             * The away team's shoot-out score, beside `homeShootoutScore`.
+             */
+            awayShootoutScore?: number | null;
+            /**
+             * Each period the feed says is over, with both teams' points in it (#2476), and the one in play only once the game is FINAL; left out where the feed sends no period scores. A FINAL game's periods are checked against its slot's period count and its total before they are written.
+             */
+            periodScores?: Array<{
+                kind: 'REGULAR' | 'OVERTIME';
+                /**
+                 * The period's number within its kind: the first quarter is REGULAR 1, the first overtime OVERTIME 1.
+                 */
+                periodNumber: number;
+                /**
+                 * The points the team the provider lists at home scored in the period.
+                 */
+                home: number;
+                /**
+                 * The points the team the provider lists away scored in the period.
+                 */
+                away: number;
+            }>;
+        }>;
+    } | {
+        category: 'RACE';
+        /**
+         * Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event.
+         */
+        externalEventId: string;
+        sessions: Array<{
+            providerSessionId: string;
+            /**
+             * The session's type, exactly as the provider sends it ("Race").
+             */
+            sessionType: string;
+            startsAt: string | null;
+            /**
+             * Whether the provider marks the session final: its results are official.
+             */
+            isOfficial: boolean;
+            runners: Array<{
+                /**
+                 * Provider-side runner identifier; resolved to the event's field before persistence.
+                 */
+                participantExternalId: string;
+                /**
+                 * How the runner's session ended: FINISHED with a place, or how they went out.
+                 */
+                status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START';
+                /**
+                 * The runner's finishing place; null unless FINISHED.
+                 */
+                position: number | null;
+            }>;
+        }>;
+    };
+} | {
+    kind: 'ROSTER';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The provider's own id for the Season the document covers (a Season's provider id).
+     */
+    providerSeasonId: string;
+    /**
+     * Every player of the league's roster for the Season.
+     */
+    players: Array<{
+        /**
+         * The provider's own id for the player.
+         */
+        externalId: string;
+        name: string;
+        /**
+         * The provider's id for the player's team; null when they are on no team, or on several with none stated (teamsUnstated).
+         */
+        teamExternalId: string | null;
+        /**
+         * True when the provider lists the player on several teams and does not say which is theirs now. Left out otherwise.
+         */
+        teamsUnstated?: true;
+        /**
+         * The team's name as the provider states it with the player; null when it states none.
+         */
+        teamName: string | null;
+        /**
+         * The provider's code for the player's position, mapped by the league's position provider mappings; null when it states none.
+         */
+        positionCode: string | null;
+        /**
+         * The player's ids at other providers, where this provider states them. Left out where it states none.
+         */
+        readonly crossReferenceIds?: Array<{
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+            externalId: string;
+        }>;
+    }>;
+} | {
+    kind: 'BOX_SCORES';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place.
+     */
+    eventReadId: string;
+    /**
+     * Every player's line in each of the event's games the provider has a box score for.
+     */
+    lines: Array<{
+        /**
+         * The provider's own id for the game.
+         */
+        providerGameId: string;
+        /**
+         * The provider's own id for the player.
+         */
+        playerExternalId: string;
+        /**
+         * The player's name as the provider states it with the line; null where it states none.
+         */
+        playerName: string | null;
+        /**
+         * The provider's id for the team the player played for in this game; null where it names none.
+         */
+        teamExternalId: string | null;
+        /**
+         * Each stat the provider states a value for; a stat it leaves out is not here.
+         */
+        readonly stats: Array<{
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            value: number;
+        }>;
+    }>;
+};
+
+/**
+ * What loading a provider document did.
+ */
+export type ProviderDocumentLoadResponse = {
+    /**
+     * The stored document.
+     */
+    providerDocumentId: string;
+    /**
+     * How many syncs of the document's kind the load queued: one for each Season or event it is for. Follow them on Activity.
+     */
+    syncsQueued: number;
+};
+
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 
 export type ClientLogEntry = {
@@ -45226,6 +46256,891 @@ export type ErrorEnvelope = {
          */
         details?: unknown;
     };
+};
+
+/**
+ * A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.
+ */
+export type ProviderDocumentWritable = {
+    kind: 'EVENTS';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The provider's own id for the Season the document covers (a Season's provider id).
+     */
+    providerSeasonId: string;
+    /**
+     * One event as the provider states it.
+     */
+    events: Array<{
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+        }>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names one of our events.
+         */
+        idKind: 'EVENT';
+        /**
+         * The provider's own name for the event.
+         */
+        name: string;
+    } | {
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+        }>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names a Season's slate of games; its events are named by their competitions.
+         */
+        idKind: 'SEASON_SLATE';
+        name?: unknown;
+    }>;
+    /**
+     * The league's teams, each with its conference and division codes, for a league whose participants are teams. Left out, the sync adds no Season team from a list.
+     */
+    leagueParticipants?: Array<{
+        /**
+         * The provider's own id for the participant.
+         */
+        externalId: string;
+        name: string;
+        firstName?: string;
+        lastName?: string;
+        nationality?: string;
+        /**
+         * A team's abbreviation as the provider states it; none for a player.
+         */
+        abbreviation?: string;
+        /**
+         * The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+         */
+        status?: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        /**
+         * The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept.
+         */
+        ranking?: number;
+        /**
+         * The participant's seed in the event, where the provider seeds the field.
+         */
+        seed?: number;
+        /**
+         * A participant's odds to win, valid only for the event they were quoted for.
+         */
+        odds?: {
+            toWin: number;
+            /**
+             * The provider's id of the event the odds were quoted for.
+             */
+            eventExternalId: string;
+        };
+        /**
+         * A team's conference and division; left out where the provider names none.
+         */
+        conference?: {
+            /**
+             * The provider's own code for the conference, read through the league's conference provider mappings.
+             */
+            providerCode: string;
+            /**
+             * The provider's own code for the division, read within the conference.
+             */
+            divisionProviderCode?: string;
+        };
+    }>;
+    /**
+     * The Season's regular-season games, for a league whose slots are placed by calendar week. Left out, none is read.
+     */
+    regularSeasonGames?: Array<{
+        providerGameId: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startsAt: string;
+        completed: boolean;
+    }>;
+} | {
+    kind: 'FIELD';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place.
+     */
+    eventReadId: string;
+    /**
+     * One event with its field and, where the provider lists them, its games.
+     */
+    event: {
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+        }>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names one of our events.
+         */
+        idKind: 'EVENT';
+        /**
+         * The provider's own name for the event.
+         */
+        name: string;
+        /**
+         * The event's field.
+         */
+        participants: Array<{
+            /**
+             * The provider's own id for the participant.
+             */
+            externalId: string;
+            name: string;
+            firstName?: string;
+            lastName?: string;
+            nationality?: string;
+            /**
+             * A team's abbreviation as the provider states it; none for a player.
+             */
+            abbreviation?: string;
+            /**
+             * The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+             */
+            status?: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            /**
+             * The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept.
+             */
+            ranking?: number;
+            /**
+             * The participant's seed in the event, where the provider seeds the field.
+             */
+            seed?: number;
+            /**
+             * A participant's odds to win, valid only for the event they were quoted for.
+             */
+            odds?: {
+                toWin: number;
+                /**
+                 * The provider's id of the event the odds were quoted for.
+                 */
+                eventExternalId: string;
+            };
+            /**
+             * A team's conference and division; left out where the provider names none.
+             */
+            conference?: {
+                /**
+                 * The provider's own code for the conference, read through the league's conference provider mappings.
+                 */
+                providerCode: string;
+                /**
+                 * The provider's own code for the division, read within the conference.
+                 */
+                divisionProviderCode?: string;
+            };
+        }>;
+        /**
+         * The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not.
+         */
+        games?: Array<{
+            /**
+             * The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first.
+             */
+            games: Array<{
+                providerGameId: string;
+                /**
+                 * 1 for a single game and a series' first; a series' games in the order they are played.
+                 */
+                gameNumber: number;
+                /**
+                 * A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start.
+                 */
+                startsAt?: {
+                    /**
+                     * ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     */
+                    precision: 'DATE' | 'DATE_TIME';
+                };
+            }>;
+            /**
+             * The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none.
+             */
+            slotPlace?: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            };
+            /**
+             * Both teams, or null while the game is listed with its teams still to come. Never one without the other.
+             */
+            teams: {
+                homeExternalId: string;
+                awayExternalId: string;
+            } | null;
+            /**
+             * Game 1's kickoff and how precisely it is stated; null when none is.
+             */
+            scheduledAt: {
+                /**
+                 * ISO 8601 datetime string.
+                 */
+                at: string;
+                /**
+                 * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | null;
+        }>;
+    } | {
+        /**
+         * The provider's own id for the event.
+         */
+        externalId: string;
+        venue?: string;
+        location?: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        startDate: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        endDate?: string;
+        rounds?: number;
+        /**
+         * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
+         */
+        providerSlots: Array<{
+            /**
+             * Null for a game the provider names no place for.
+             */
+            place: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | null | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            } | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            startsAt: string;
+            /**
+             * ISO 8601 datetime string.
+             */
+            endsAt: string;
+        }>;
+        /**
+         * The event's sessions, where the provider lists them. Left out where it lists none.
+         */
+        sessions?: Array<{
+            /**
+             * The provider's own id for the session.
+             */
+            providerSessionId: string;
+            /**
+             * The session's type exactly as the provider names it; the league's session type mappings name it.
+             */
+            sessionType: string;
+            /**
+             * When the session starts; null while it is not scheduled.
+             */
+            startsAt: string | null;
+        }>;
+        /**
+         * How the event is decided, where the provider names it.
+         */
+        format?: 'INDIVIDUAL_SCORE' | 'INDIVIDUAL_MATCH' | 'TEAM_SCORE' | 'TEAM_MATCH' | 'OTHER';
+        /**
+         * The id names a Season's slate of games; its events are named by their competitions.
+         */
+        idKind: 'SEASON_SLATE';
+        name?: unknown;
+        /**
+         * The event's field.
+         */
+        participants: Array<{
+            /**
+             * The provider's own id for the participant.
+             */
+            externalId: string;
+            name: string;
+            firstName?: string;
+            lastName?: string;
+            nationality?: string;
+            /**
+             * A team's abbreviation as the provider states it; none for a player.
+             */
+            abbreviation?: string;
+            /**
+             * The participant's status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.
+             */
+            status?: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            /**
+             * The participant's ranking as the provider's field reports it. Left out, the stored ranking is kept.
+             */
+            ranking?: number;
+            /**
+             * The participant's seed in the event, where the provider seeds the field.
+             */
+            seed?: number;
+            /**
+             * A participant's odds to win, valid only for the event they were quoted for.
+             */
+            odds?: {
+                toWin: number;
+                /**
+                 * The provider's id of the event the odds were quoted for.
+                 */
+                eventExternalId: string;
+            };
+            /**
+             * A team's conference and division; left out where the provider names none.
+             */
+            conference?: {
+                /**
+                 * The provider's own code for the conference, read through the league's conference provider mappings.
+                 */
+                providerCode: string;
+                /**
+                 * The provider's own code for the division, read within the conference.
+                 */
+                divisionProviderCode?: string;
+            };
+        }>;
+        /**
+         * The event's games as the provider schedules them, for an event whose games it lists up front. Left out where it does not.
+         */
+        games?: Array<{
+            /**
+             * The provider's games of the match: one for a single game, a series' games scheduled so far, Game 1 first.
+             */
+            games: Array<{
+                providerGameId: string;
+                /**
+                 * 1 for a single game and a series' first; a series' games in the order they are played.
+                 */
+                gameNumber: number;
+                /**
+                 * A series' later game's own scheduled start. Left out for Game 1, whose start is its match's scheduledAt, and for a later game with no start.
+                 */
+                startsAt?: {
+                    /**
+                     * ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     */
+                    precision: 'DATE' | 'DATE_TIME';
+                };
+            }>;
+            /**
+             * The place the provider puts the game in, where it names one: the match is in the event's round whose Season slot that place maps to. Left out where it names none.
+             */
+            slotPlace?: {
+                matchType: 'SEASON_PLACE';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
+                /**
+                 * The provider's own week or round within the season type; null where it names none.
+                 */
+                place: number | null;
+            } | {
+                matchType: 'PROVIDER_CODE';
+                /**
+                 * The provider's own code for the place, such as a tournament id.
+                 */
+                code: string;
+            };
+            /**
+             * Both teams, or null while the game is listed with its teams still to come. Never one without the other.
+             */
+            teams: {
+                homeExternalId: string;
+                awayExternalId: string;
+            } | null;
+            /**
+             * Game 1's kickoff and how precisely it is stated; null when none is.
+             */
+            scheduledAt: {
+                /**
+                 * ISO 8601 datetime string.
+                 */
+                at: string;
+                /**
+                 * DATE when the source states a day only; DATE_TIME when it states a time of day.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | null;
+        }>;
+    };
+} | {
+    kind: 'SCORES';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place.
+     */
+    eventReadId: string;
+    scores: {
+        category: 'GOLF';
+        /**
+         * Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event.
+         */
+        externalEventId: string;
+        rounds: Array<{
+            /**
+             * Provider-side participant identifier; resolved to SportEventParticipant.id before persistence.
+             */
+            participantExternalId: string;
+            round: number;
+            /**
+             * Per-round strokes. Null when the provider only exposes cumulative scoreToPar without per-round detail. Persistence skips rounds with null strokes.
+             */
+            strokes: number | null;
+            scoreToPar: number;
+            /**
+             * Number of completed holes in this round when the provider reports an in-progress round. Playoff holes are not part of any round (#118).
+             */
+            thru?: number;
+            /**
+             * How the golfer's round ended, as its FIELD Game side records it; null while they are still playing it. A withdrawal is DID_NOT_FINISH, a disqualification DISQUALIFIED.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+            /**
+             * True on the last round of a golfer the cut eliminated: that round is FINISHED, and the cut is their standing's (ELIMINATED). Left out otherwise.
+             */
+            missedCut?: boolean;
+            completedAt?: string;
+            /**
+             * The golfer's place on the leaderboard where the feed states one (#2352); the same on each of the golfer's rounds. Left out when the feed states none (a golfer out at the cut, or no place yet): the place is then worked out from to-par.
+             */
+            place?: {
+                /**
+                 * The golfer's place on the event's leaderboard, as the feed states it.
+                 */
+                position: number;
+                /**
+                 * True when the feed shows the place as shared ("T4").
+                 */
+                tied: boolean;
+            };
+        }>;
+        /**
+         * The feed calls the tournament final (#2013): its slot completes on it. Absent or false while it is played.
+         */
+        final?: boolean;
+        /**
+         * The feed called the tournament off, cancelled or abandoned (18.A): its FIELD Games not yet completed are cancelled, so a slot none of whose rounds was completed is CANCELLED. Absent or false otherwise.
+         */
+        cancelled?: boolean;
+    } | {
+        category: 'GAME';
+        games: Array<{
+            /**
+             * Provider-side game identifier; the Game mapped to it takes its score (#2007).
+             */
+            providerGameId: string;
+            /**
+             * The game's number in its best-of series, in the order the provider plays them (#2007); left out for a single game, which is its match's Game 1.
+             */
+            gameNumber?: number;
+            /**
+             * Provider-side identifier of the team the provider lists at home.
+             */
+            homeTeamExternalId: string;
+            /**
+             * Provider-side identifier of the team the provider lists away.
+             */
+            awayTeamExternalId: string;
+            /**
+             * When the game kicks off, where the feed says (10h.2d). A competition whose field comes from its seats links a game to its match only if it kicks off after both sides were set, so a game without it is not linked there.
+             */
+            scheduledAt?: string;
+            state: 'SCHEDULED' | 'IN_PROGRESS' | 'FINAL' | 'POSTPONED' | 'CANCELLED';
+            /**
+             * The home team's score; null before the game starts.
+             */
+            homeScore: number | null;
+            /**
+             * The away team's score; null before the game starts.
+             */
+            awayScore: number | null;
+            /**
+             * The home team's shoot-out score, for a game level after extra time and settled by a shoot-out (#1532); left out or null otherwise.
+             */
+            homeShootoutScore?: number | null;
+            /**
+             * The away team's shoot-out score, beside `homeShootoutScore`.
+             */
+            awayShootoutScore?: number | null;
+            /**
+             * Each period the feed says is over, with both teams' points in it (#2476), and the one in play only once the game is FINAL; left out where the feed sends no period scores. A FINAL game's periods are checked against its slot's period count and its total before they are written.
+             */
+            periodScores?: Array<{
+                kind: 'REGULAR' | 'OVERTIME';
+                /**
+                 * The period's number within its kind: the first quarter is REGULAR 1, the first overtime OVERTIME 1.
+                 */
+                periodNumber: number;
+                /**
+                 * The points the team the provider lists at home scored in the period.
+                 */
+                home: number;
+                /**
+                 * The points the team the provider lists away scored in the period.
+                 */
+                away: number;
+            }>;
+        }>;
+    } | {
+        category: 'RACE';
+        /**
+         * Provider-side SportEvent identifier; resolved to internal SportEvent.id before persistence, so persistence is filtered by event.
+         */
+        externalEventId: string;
+        sessions: Array<{
+            providerSessionId: string;
+            /**
+             * The session's type, exactly as the provider sends it ("Race").
+             */
+            sessionType: string;
+            startsAt: string | null;
+            /**
+             * Whether the provider marks the session final: its results are official.
+             */
+            isOfficial: boolean;
+            runners: Array<{
+                /**
+                 * Provider-side runner identifier; resolved to the event's field before persistence.
+                 */
+                participantExternalId: string;
+                /**
+                 * How the runner's session ended: FINISHED with a place, or how they went out.
+                 */
+                status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START';
+                /**
+                 * The runner's finishing place; null unless FINISHED.
+                 */
+                position: number | null;
+            }>;
+        }>;
+    };
+} | {
+    kind: 'ROSTER';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The provider's own id for the Season the document covers (a Season's provider id).
+     */
+    providerSeasonId: string;
+    /**
+     * Every player of the league's roster for the Season.
+     */
+    players: Array<{
+        /**
+         * The provider's own id for the player.
+         */
+        externalId: string;
+        name: string;
+        /**
+         * The provider's id for the player's team; null when they are on no team, or on several with none stated (teamsUnstated).
+         */
+        teamExternalId: string | null;
+        /**
+         * True when the provider lists the player on several teams and does not say which is theirs now. Left out otherwise.
+         */
+        teamsUnstated?: true;
+        /**
+         * The team's name as the provider states it with the player; null when it states none.
+         */
+        teamName: string | null;
+        /**
+         * The provider's code for the player's position, mapped by the league's position provider mappings; null when it states none.
+         */
+        positionCode: string | null;
+    }>;
+} | {
+    kind: 'BOX_SCORES';
+    /**
+     * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
+     */
+    shapeVersion: 1;
+    /**
+     * The provider the document is loaded for.
+     */
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER';
+    /**
+     * That provider's own code for the league (a ProviderLeague's code).
+     */
+    providerLeagueCode: string;
+    /**
+     * The id the event's syncs read it by: the provider's own id for the event, or, for a league whose events are found by their Season's slots, the provider's id for the Season. A document keyed by a Season's id holds the Season's games, and each event takes the games its slots place.
+     */
+    eventReadId: string;
+    /**
+     * Every player's line in each of the event's games the provider has a box score for.
+     */
+    lines: Array<{
+        /**
+         * The provider's own id for the game.
+         */
+        providerGameId: string;
+        /**
+         * The provider's own id for the player.
+         */
+        playerExternalId: string;
+        /**
+         * The player's name as the provider states it with the line; null where it states none.
+         */
+        playerName: string | null;
+        /**
+         * The provider's id for the team the player played for in this game; null where it names none.
+         */
+        teamExternalId: string | null;
+    }>;
 };
 
 export type GetHealthData = {
@@ -54890,6 +56805,109 @@ export type UpdateProviderLeagueResponses = {
 };
 
 export type UpdateProviderLeagueResponse = UpdateProviderLeagueResponses[keyof UpdateProviderLeagueResponses];
+
+export type CreateProviderLeagueData = {
+    body: CreateProviderLeagueRequest;
+    path: {
+        /**
+         * The Provider row (ProviderSettingsDto.id).
+         */
+        providerId: string;
+    };
+    query?: never;
+    url: '/api/v1/ingestion/provider-settings/{providerId}/leagues';
+};
+
+export type CreateProviderLeagueErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type CreateProviderLeagueError = CreateProviderLeagueErrors[keyof CreateProviderLeagueErrors];
+
+export type CreateProviderLeagueResponses = {
+    /**
+     * A provider league as saved.
+     */
+    201: ProviderLeagueResponse;
+};
+
+export type CreateProviderLeagueResponse = CreateProviderLeagueResponses[keyof CreateProviderLeagueResponses];
+
+export type LoadProviderDocumentData = {
+    body: ProviderDocumentWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestion/provider-documents';
+};
+
+export type LoadProviderDocumentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type LoadProviderDocumentError = LoadProviderDocumentErrors[keyof LoadProviderDocumentErrors];
+
+export type LoadProviderDocumentResponses = {
+    /**
+     * What loading a provider document did.
+     */
+    202: ProviderDocumentLoadResponse;
+};
+
+export type LoadProviderDocumentResponse = LoadProviderDocumentResponses[keyof LoadProviderDocumentResponses];
 
 export type GetProviderSyncRunData = {
     body?: never;

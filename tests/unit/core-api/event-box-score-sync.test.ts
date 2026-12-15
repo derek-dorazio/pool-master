@@ -59,7 +59,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
   const sync = new EventBoxScoreSync({
     sportLeagues: { findById: () => Promise.resolve(league) },
     boxScores: {
-      syncGames: (_sportLeagueId, gameIds) => {
+      syncGames: (_sportLeagueId, _sportEventId, gameIds) => {
         asked.push(gameIds);
         return options.result?.() ?? Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
       },

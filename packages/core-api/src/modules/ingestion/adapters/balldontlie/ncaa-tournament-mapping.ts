@@ -142,7 +142,6 @@ export function toNcaaTeamParticipant(league: NcaaTournamentLeague, sport: Sport
     name: required(team.full_name, path, `team ${String(id)}`, 'full_name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference_id),
-    metadata: {},
   };
 }
 
@@ -170,7 +169,6 @@ export function toNcaaFieldParticipants(league: NcaaTournamentLeague, sport: Spo
         sport,
         name: team.full_name ?? required(team.name, league.paths.bracket, `a team of ${gameName(game)}`, 'name'),
         ...(Number.isInteger(seed) && { seed }),
-        metadata: {},
       });
     }
   }

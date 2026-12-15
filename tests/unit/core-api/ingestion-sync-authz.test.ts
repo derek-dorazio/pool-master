@@ -60,6 +60,7 @@ async function buildIngestionSyncApp() {
     prefix: '/api/v1/ingestion',
     ingestionService: stubInstance(IngestionService, providerService),
     providerRegistry: stubInstance(ProviderRegistry, {}),
+    providerDocuments: { load: jest.fn() },
     leagueEventsSync: { syncNow: jest.fn() },
     providerRemap: { queue: jest.fn() },
     activity: { present: jest.fn() },
@@ -155,7 +156,7 @@ describe('pool-master-rop.68.4.1 ingestion sync route authorization', () => {
   it('refuses with 400 a provider rate outside the range a provider may be set to, before it is saved', async () => {
     const { app, providerSettings } = await buildIngestionSyncApp();
 
-    const res = await app.inject({ method: 'PATCH', url: '/api/v1/ingestion/provider-settings/00000000-0000-4000-8000-000000000001', headers: authHeaders('root-admin-user', true), payload: { requestsPerMinute: 0 } });
+    const res = await app.inject({ method: 'PATCH', url: '/api/v1/ingestion/provider-settings/00000000-0000-4000-8000-000000000001', headers: authHeaders('root-admin-user', true), payload: { connection: { requestsPerMinute: 0 } } });
 
     expect(res.statusCode).toBe(400);
     expect(providerSettings.updateProvider).not.toHaveBeenCalled();

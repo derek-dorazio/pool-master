@@ -56,12 +56,14 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
     provider: { id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true },
     league: { id: league.id, name: league.code.toUpperCase(), code: league.code, sport: league.sport, isEnabled: league.isEnabled ?? true },
   });
+  const findLeague = (providerLeagueId: string) => {
+    const league = leagues.find((candidate) => candidate.id === providerLeagueId);
+    return league && withProvider(league);
+  };
   return {
     allLeagues: () => leagues.map(withProvider),
-    findLeague: (providerLeagueId) => {
-      const league = leagues.find((candidate) => candidate.id === providerLeagueId);
-      return league && withProvider(league);
-    },
+    findLeague,
+    findLeagueLookingAgain: (providerLeagueId) => Promise.resolve(findLeague(providerLeagueId)),
     readsLeague: (providerCode, providerLeagueCode) => readLeagues[providerCode]?.includes(providerLeagueCode) ?? false,
   };
 }

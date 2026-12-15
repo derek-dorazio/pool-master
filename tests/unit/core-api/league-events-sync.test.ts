@@ -423,7 +423,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
-      const teams: ProviderParticipant[] = [{ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE, metadata: {} }];
+      const teams: ProviderParticipant[] = [{ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE }];
       const order: string[] = [];
       const { sync, seasonSchedule, seasonTeams } = build({
         leagues: [nba],
@@ -435,7 +435,7 @@ describe('LeagueEventsSync', () => {
 
       await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      expect(seasonSchedule.listLeagueTeams.mock.calls).toEqual([[nba.id]]);
+      expect(seasonSchedule.listLeagueTeams.mock.calls).toEqual([[nba.id, own.current.providerSeasonId]]);
       expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written, scope]) => [written, scope])).toEqual([
         [teams, { sportLeagueSeasonId: own.current.id, providerId: nba.selectedProviderMapping?.providerId, playing: new Set(['14']) }],
         [[], { sportLeagueSeasonId: own.next.id, providerId: nba.selectedProviderMapping?.providerId, playing: new Set(['14']) }],
@@ -444,8 +444,8 @@ describe('LeagueEventsSync', () => {
     });
 
     describe('a Season\'s teams read from its regular season when its slate names none of them', () => {
-      const lakers: ProviderParticipant = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE, metadata: {} };
-      const sonics: ProviderParticipant = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '41', sport: Sport.BASKETBALL, name: 'SuperSonics', status: SportEventParticipantStatus.ACTIVE, metadata: {} };
+      const lakers: ProviderParticipant = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE };
+      const sonics: ProviderParticipant = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '41', sport: Sport.BASKETBALL, name: 'SuperSonics', status: SportEventParticipantStatus.ACTIVE };
       const lakersGame: ProviderRegularSeasonGame = { providerGameId: 'g1', startsAt: new Date('2026-03-01T00:00:00Z'), completed: true, teams: ['14', '2'] };
       const unsourced = (findings: ReturnType<typeof build>['findings']) => findings.raiseOfSource.mock.calls
         .flatMap(([, found]) => found)

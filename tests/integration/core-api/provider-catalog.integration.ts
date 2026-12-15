@@ -49,7 +49,7 @@ describe('the provider rows a sport league read names its sync provider from', (
 
   it('refuses to read a synced league whose provider league the loaded rows do not hold, rather than reading it as unsynced', async () => {
     const leagueId = await syncedGolfLeagueId();
-    setProviderCatalog({ findLeague: () => undefined });
+    setProviderCatalog({ findLeague: () => undefined, rereadAfterMiss: () => undefined });
     try {
       await expect(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(leagueId)).rejects.toThrow('is not among the provider rows this task holds');
     } finally {

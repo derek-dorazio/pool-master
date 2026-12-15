@@ -159,9 +159,9 @@ async function main(): Promise<void> {
   const mockProviderBaseUrl = await startMockContestFeedProviderForDaemon();
   const app = buildApp({
     // The fake answers as BALLDONTLIE (#2040), so it stands in for the adapter that row would build.
-    buildSportDataProviders: (rows, env, logger) => {
+    buildSportDataProviders: (rows, documents, env, logger) => {
       const fake = new MockContestFeedAdapter(mockProviderBaseUrl, pinnedMockFeedStates);
-      return [fake, ...buildProvidersFromRows(rows, env, logger).filter((provider) => provider.providerId !== fake.providerId)];
+      return [fake, ...buildProvidersFromRows(rows, documents, env, logger).filter((provider) => provider.providerId !== fake.providerId)];
     },
   });
   observeQueryBudget(app, queryBudgetRecorder);

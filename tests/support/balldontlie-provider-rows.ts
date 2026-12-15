@@ -7,16 +7,21 @@ import {
   ProviderWebhookEventSet,
   Sport,
   type ProviderLeagueSettings,
+  ProviderSyncStart,
+  type ProviderConnection,
   type ProviderSettings,
 } from '../../packages/shared/domain';
 
 /** BALLDONTLIE's Provider row id as the migration seeds it. */
 export const BALLDONTLIE_TEST_PROVIDER_ID = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 const PROVIDER_ID = BALLDONTLIE_TEST_PROVIDER_ID;
+/** POOLMASTER's Provider row id as the migration seeds it. */
+export const POOLMASTER_TEST_PROVIDER_ID = '8c2d4b60-5e1f-4a37-b9c8-2f6a1d3e7b90';
 
 /** Each Provider row's id and name by its code, for fakes that key mappings and runs to a Provider row (#2040). */
 export const TEST_PROVIDER_ROWS: Readonly<Record<ProviderCode, { id: string; name: string }>> = {
   [ProviderCode.BALLDONTLIE]: { id: BALLDONTLIE_TEST_PROVIDER_ID, name: 'BALLDONTLIE' },
+  [ProviderCode.POOLMASTER]: { id: POOLMASTER_TEST_PROVIDER_ID, name: 'PoolMaster' },
 };
 
 function league(code: string, name: string, sport: Sport, webhookEventSet: ProviderWebhookEventSet, quietAfterMinutes: number, typicalGameMinutes: number): ProviderLeagueSettings {
@@ -40,17 +45,15 @@ export const BALLDONTLIE_TEST_LEAGUES: readonly ProviderLeagueSettings[] = [
   league('f1', 'Formula 1', Sport.AUTO_RACING, ProviderWebhookEventSet.NONE, 180, 120),
 ];
 
-/** BALLDONTLIE's row: on, webhooks switched on, every league enabled. */
-export function balldontlieTestProvider(overrides: Partial<ProviderSettings> = {}): ProviderSettings {
+/** BALLDONTLIE's row: on, webhooks switched on, every league enabled; `connection` changes parts of its connection. */
+export function balldontlieTestProvider(overrides: Partial<ProviderSettings> = {}, connection: Partial<ProviderConnection> = {}): ProviderSettings {
   return {
     id: PROVIDER_ID,
     code: ProviderCode.BALLDONTLIE,
     name: 'BALLDONTLIE',
-    baseUrl: 'https://api.balldontlie.io',
-    requestsPerMinute: 600,
+    syncStart: ProviderSyncStart.SCHEDULED,
+    connection: { baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600, webhookPollMinutes: 15, webhookRoundPollMinutes: 2, ...connection },
     webhooksEnabled: true,
-    webhookPollMinutes: 15,
-    webhookRoundPollMinutes: 2,
     hasPlayerStats: false,
     isEnabled: true,
     leagues: [...BALLDONTLIE_TEST_LEAGUES],
@@ -58,5 +61,26 @@ export function balldontlieTestProvider(overrides: Partial<ProviderSettings> = {
   };
 }
 
+/** POOLMASTER's Provider row as the migration seeds it (#3282): never called, syncing on a load, with no league until one is made. */
+export function poolmasterTestProvider(overrides: Partial<ProviderSettings> = {}): ProviderSettings {
+  return {
+    id: POOLMASTER_TEST_PROVIDER_ID,
+    code: ProviderCode.POOLMASTER,
+    name: 'PoolMaster',
+    syncStart: ProviderSyncStart.ON_LOAD,
+    connection: null,
+    webhooksEnabled: false,
+    hasPlayerStats: false,
+    isEnabled: true,
+    leagues: [],
+    ...overrides,
+  };
+}
+
 /** The connection a test adapter calls through: the real host, at a rate that never waits. */
 export const testBalldontlieConnection = (requestsPerMinute = 600) => () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute });
+
+/** A look among provider rows that is made once: for a test whose rows never change, so reading them again finds nothing new. */
+export function lookingOnce<Found>(look: () => Found | undefined): Promise<Found | undefined> {
+  return Promise.resolve(look());
+}

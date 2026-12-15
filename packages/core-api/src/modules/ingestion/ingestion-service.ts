@@ -246,7 +246,7 @@ export class IngestionService {
         errorRate: health.errorRate,
         lastEventAt: events?.lastChangedAt ?? null,
         activeEventCount: events?.activeEventCount ?? 0,
-        requestsPerMinute: row?.requestsPerMinute ?? provider?.requestsPerMinute ?? null,
+        requestsPerMinute: row?.connection?.requestsPerMinute ?? provider?.requestsPerMinute ?? null,
         webhooksEnabled: row !== undefined && this.webhooks.isOn(row),
         syncedSportLeagueCount: syncedLeagueCounts.get(providerId) ?? 0,
         rateLimitedJobsLast24h: rateLimitedCounts.get(providerId) ?? 0,

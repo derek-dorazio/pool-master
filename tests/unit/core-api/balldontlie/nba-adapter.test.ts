@@ -209,10 +209,10 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.BASKETBALL);
+    const teams = await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerSeasonId: '2025' });
 
     expect(teams).toHaveLength(8);
-    expect(teams[0]).toMatchObject({ externalId: '21', name: 'Oklahoma City Thunder', sport: Sport.BASKETBALL, metadata: {} });
+    expect(teams[0]).toMatchObject({ externalId: '21', name: 'Oklahoma City Thunder', sport: Sport.BASKETBALL });
     expect(requestLine(harness.api)).toEqual(['/nba/v1/teams?']);
   });
 

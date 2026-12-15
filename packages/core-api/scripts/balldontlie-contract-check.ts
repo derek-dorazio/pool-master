@@ -147,18 +147,17 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
     now: systemClock,
   });
   const season = values.season;
-  // One events read per league, by its code (#2005) and the season named, and one participants read per sport.
-  const sports = [...new Set(BALLDONTLIE_CONTRACT_CHECK_LEAGUES.map((league) => league.sport))];
-  const checks: Array<[string, () => Promise<string>]> = [
-    ...(season === undefined ? [] : BALLDONTLIE_CONTRACT_CHECK_LEAGUES.map((league): [string, () => Promise<string>] => [
+  // One events read and one participants read per league, by its code (#2005) and the season named.
+  const checks: Array<[string, () => Promise<string>]> = season === undefined ? [] : BALLDONTLIE_CONTRACT_CHECK_LEAGUES.flatMap((league): Array<[string, () => Promise<string>]> => [
+    [
       `${league.name} events of season ${season}`,
       async () => `${String((await adapter.getUpcomingEvents(league.sport, undefined, { providerLeagueCode: league.code, providerSeasonId: season, seasonTypes: ALL_SEASON_TYPES })).length)} events`,
-    ])),
-    ...sports.map((sport): [string, () => Promise<string>] => [
-      `${sport} participants`,
-      async () => `${String((await adapter.getParticipants(sport)).length)} participants`,
-    ]),
-  ];
+    ],
+    [
+      `${league.name} participants of season ${season}`,
+      async () => `${String((await adapter.getLeagueParticipants(league.sport, { providerLeagueCode: league.code, providerSeasonId: season })).length)} participants`,
+    ],
+  ]);
   const tournamentId = values.tournament;
   if (tournamentId) {
     // A tournament is read by the vendor's own id, under its league (10h.3b).

@@ -187,7 +187,11 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.BASKETBALL);
+    const season = { providerSeasonId: '2026' };
+    const teams = [
+      ...await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeagueCode: 'ncaab', ...season }),
+      ...await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeagueCode: 'ncaaw', ...season }),
+    ];
 
     expect(teams.map((team) => [team.externalId, team.name])).toEqual([
       ['150', 'Duke Blue Devils'],

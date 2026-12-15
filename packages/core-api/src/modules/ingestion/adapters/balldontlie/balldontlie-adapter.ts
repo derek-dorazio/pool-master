@@ -33,7 +33,7 @@ import type { Clock } from '../../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
-import { errorMessage } from '../../../../core/error-message';
+import { eventReadSelectionOf } from '../../core/event-read-selection';
 import {
   ProviderLeagueRefusedError,
   ProviderLeagueUnknownError,
@@ -73,7 +73,6 @@ import { readSlotGames, type GamesEndpoint } from './provider-slot-places';
 import { NflReader } from './nfl-reader';
 import { NcaafReader } from './ncaaf-reader';
 import { BalldontlieClient, BalldontlieRequestError, type BalldontlieConnection } from './balldontlie-client';
-import { jobDeferredUntilOf } from '../../../background-jobs/job-error-type';
 import type { ProviderRateLimitObserver } from '../../core/provider-call-policy';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { PgaReader } from './pga-reader';
@@ -265,14 +264,12 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   private readonly client: BalldontlieClient;
   /** The Provider's enabled leagues the adapter has a reader for, in the rows' order. */
   private readonly leagues: readonly EnabledLeague[];
-  private readonly logger: FastifyBaseLogger | undefined;
   private readonly connection: () => BalldontlieConnection;
 
   constructor(options: BalldontlieAdapterOptions) {
     this.payloads = new ProviderPayloadRecorder('balldontlie.request', options.now);
     this.client = new BalldontlieClient({ ...options, providerId: this.providerId, payloads: this.payloads });
     this.connection = options.connection;
-    this.logger = options.logger;
     const now = () => options.now().getTime();
     // Each of the vendor's league codes with the reader for its endpoints: the vendor's own words,
     // as its endpoint paths are. Which leagues are read, their sport and their name are the
@@ -442,17 +439,13 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     return event === null ? null : event.details();
   }
 
-  /** Every active PGA TOUR golfer, or every team of each of the sport's enabled leagues; none for a sport the adapter does not cover. */
-  async getParticipants(sport: Sport): Promise<ProviderParticipant[]> {
-    return this.eachLeague(sport, this.leagues.filter((league) => league.sport === sport), (league) => league.reader.participants());
-  }
-
   /**
    * One league's participants (#2053): the league the code names, of the sport. A code that names
    * no enabled league of the sport throws `ProviderLeagueUnknownError` and reads nothing; a refusal
-   * by the plan throws `ProviderLeagueRefusedError`.
+   * by the plan throws `ProviderLeagueRefusedError`. The vendor lists a league's teams once, not
+   * by Season, so the Season asked for is not read.
    */
-  async getLeagueParticipants(sport: Sport, options: Pick<ProviderEventListOptions, 'providerLeagueCode'>): Promise<ProviderParticipant[]> {
+  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
     const code = options.providerLeagueCode;
     const league = this.leagues.find((each) => each.code === code && each.sport === sport);
     if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
@@ -562,50 +555,18 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
     const league = scope === null ? undefined : this.leagues.find((each) => each.code === scope.providerLeagueCode);
     if (scope === null || league === undefined) return null;
-    const { providerSeasonId } = scope;
-    // A rating window's week event (26.4d) plays calendar-week slots alone, which no place names.
-    if (providerSeasonId !== null && scope.weeks.length > 0 && scope.slotPlaces.length === 0 && league.reader.weekReads !== undefined) {
-      return league.reader.weekReads(eventId, seasonOfId(providerSeasonId), scope.weeks.map(({ week }) => week));
+    const { reader } = league;
+    const selection = eventReadSelectionOf(scope, { weeks: reader.weekReads !== undefined, slotPlaces: reader.slotReads !== undefined, season: reader.seasonReads !== undefined });
+    switch (selection.by) {
+      case 'WEEKS':
+        return reader.weekReads?.(eventId, seasonOfId(selection.providerSeasonId), selection.weeks) ?? null;
+      case 'SLOT_PLACES':
+        return reader.slotReads?.(eventId, seasonOfId(selection.providerSeasonId), selection.places, selection.seasonTypes, selection.span) ?? null;
+      case 'SEASON':
+        return reader.seasonReads?.(eventId, seasonOfId(selection.providerSeasonId), selection.seasonTypes, selection.dateWindow) ?? null;
+      case 'OWN_ID':
+        return reader.event?.(eventId) ?? null;
     }
-    if (providerSeasonId !== null && scope.slotPlaces.length > 0 && league.reader.slotReads !== undefined) {
-      return league.reader.slotReads(eventId, seasonOfId(providerSeasonId), scope.slotPlaces.map((slot) => slot.place), scope.seasonTypes, scope.dateWindow?.span ?? null);
-    }
-    if (providerSeasonId !== null && league.reader.seasonReads !== undefined) return league.reader.seasonReads(eventId, seasonOfId(providerSeasonId), scope.seasonTypes, scope.dateWindow);
-    return league.reader.event?.(eventId) ?? null;
-  }
-
-  /**
-   * Each of a sport's leagues' teams read on its own (#1797), together. A league whose read is
-   * refused or fails is left out and logged (`balldontlie.league.unavailable`), so one league's
-   * plan or outage never empties its neighbours' lists; when every league fails, the first
-   * failure is thrown, as a one-league sport's always is. A league the provider rate limits is
-   * never left out: its refusal is thrown, so the job is deferred rather than syncing a partial list.
-   */
-  private async eachLeague<Item>(sport: Sport, leagues: readonly EnabledLeague[], read: (league: EnabledLeague) => Promise<Item[]>): Promise<Item[]> {
-    const results = await Promise.allSettled(leagues.map(read));
-    const failures = results.flatMap((result, index) => (result.status === 'rejected' ? [{ league: leagues[index], reason: result.reason as unknown }] : []));
-    if (failures.length > 0 && failures.length === results.length) throw failures[0].reason;
-    // A rate-limited league is not missing from the feed: leaving it out would sync a partial list
-    // as if it were whole. Its refusal ends the read, and the job runs again when the provider answers.
-    const rateLimited = failures.find(({ reason }) => jobDeferredUntilOf(reason) !== null);
-    if (rateLimited) throw rateLimited.reason;
-    for (const { league, reason } of failures) {
-      this.logger?.warn(
-        {
-          action: 'balldontlie.league.unavailable',
-          sport,
-          league: league.name,
-          providerLeagueCode: league.code,
-          read: 'participants',
-          refused: isPlanRefusal(reason),
-          status: reason instanceof BalldontlieRequestError ? reason.status : null,
-          path: reason instanceof BalldontlieRequestError ? reason.path : null,
-          error: errorMessage(reason),
-        },
-        'Left a league out of the sport\'s participants: its read was refused or failed',
-      );
-    }
-    return results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
   }
 }
 

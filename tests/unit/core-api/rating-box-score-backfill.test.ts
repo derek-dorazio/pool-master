@@ -54,7 +54,7 @@ function backfill(input: {
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: INTERVAL_MINUTES }, OFFSEASON: { intervalMinutes: INTERVAL_MINUTES * 4 } } }, seasonLeadDays: input.seasonLeadDays ?? 0 }) },
     jobHistory: { hasDueJob: async (due) => { dueAsked.push(due); return input.syncDue === true; } },
     providerIdOf: () => PROVIDER_ROW,
-    boxScores: { syncGames: async (sportLeagueId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(5); } },
+    boxScores: { syncGames: async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(5); } },
     jobs: queue,
     now: () => NOW,
   });

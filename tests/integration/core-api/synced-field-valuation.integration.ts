@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -128,7 +129,7 @@ describe('Synced field valuation (#1822)', () => {
         jobs: testJobQueue(),
         domainEvents: testDomainEvents(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-        providers: { all: () => [{ ...provider, leagues: [] }] },
+        providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
         participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
         slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
         now: () => new Date(),
@@ -155,7 +156,7 @@ describe('Synced field valuation (#1822)', () => {
       providerGames: { afterFieldLoad: async () => slate },
       valuation: valuationService(),
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-      findings: integrationSyncFindings(getAppPrisma(), { all: () => [{ ...provider, leagues: [] }] }),
+      findings: integrationSyncFindings(getAppPrisma(), { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] }),
     });
     const listed = { ...ref, games: [] };
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED } });

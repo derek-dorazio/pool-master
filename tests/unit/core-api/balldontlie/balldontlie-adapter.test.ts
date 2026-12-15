@@ -197,21 +197,15 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
     });
   });
 
-  describe('getParticipants', () => {
+  describe('getLeagueParticipants', () => {
     it('lists every active PGA TOUR golfer', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const golfers = await harness.adapter.getParticipants(Sport.GOLF);
+      const golfers = await harness.adapter.getLeagueParticipants(Sport.GOLF, { providerLeagueCode: 'pga', providerSeasonId: '2025' });
 
       expect(golfers.map((golfer) => golfer.externalId).sort()).toEqual(['10', '185', '3', '75']);
       expect(requestLine(harness.api)).toEqual(['/pga/v1/players?active=true&per_page=100']);
-    });
-
-    it('answers no participants for a sport it does not cover', async () => {
-      const harness = setup();
-      restore = harness.restore;
-      expect(await harness.adapter.getParticipants(Sport.TENNIS)).toEqual([]);
     });
   });
 

@@ -151,7 +151,9 @@ Rules:
   a sport or a kind of data. **Production holds no test data of any kind** (Derek,
   2026-12-14): test data lives only on QA and test environments. The test data provider's row
   is not seeded in production, and the API is to refuse there both a load for it and the
-  creation of a test slot (decided, not yet built). This is what the mock provider was not: it
+  creation of a test slot (decided, not yet built). The provider for data we curate is built
+  (#3282): its rows, documents and load route are described in `docs/LIVE-SPORTS-DATA-SYNC.md`
+  §1 *A provider of loaded documents*. This is what the mock provider was not: it
   takes real data from a person, generates nothing, and the core knows nothing about it.
 - **Replays of a feed live in test code.** Recorded provider payloads, fake provider servers
   and fixture catalogs are test infrastructure under `tests/` (`rules/testing-rules.md` §1B
