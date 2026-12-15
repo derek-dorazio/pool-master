@@ -19,15 +19,17 @@ import { scoringSettingsUiFor } from './contest-scoring-settings';
 export function membersWillSeeRules(
   configuration: ContestRulesDraft,
   { scoring, draft }: { scoring: ContestScoringRequest | null; draft: ContestScoring },
-  { participant, salaryCap, tiers }: {
+  { participant, salaryCap, tiers, byeCountsAsWin }: {
     participant: SportNoun;
     salaryCap: number | null;
     tiers: ContestTierCounts;
+    /** Whether a bye counts as a win, as the API says of the contest or its setup (#2170). */
+    byeCountsAsWin: boolean;
   },
 ) {
   return [
     formatContestRules(configuration, draft, tiers, participant, salaryCap),
-    scoring ? scoringSettingsUiFor(scoring).describe(scoring, configuration.contestType) : null,
+    scoring ? scoringSettingsUiFor(scoring).describe(scoring, byeCountsAsWin) : null,
     `${formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad)}.`,
   ].filter((sentence) => sentence !== null).join(' ');
 }

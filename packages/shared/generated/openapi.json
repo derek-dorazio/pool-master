@@ -40276,6 +40276,10 @@
             "additionalProperties": false,
             "description": "The bounds of each scoring setting the commissioner may set on the contest (#2018)."
           },
+          "byeCountsAsWin": {
+            "type": "boolean",
+            "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+          },
           "salaryCap": {
             "description": "A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet.",
             "type": [
@@ -40380,6 +40384,7 @@
           "fixedEntryLimit",
           "scoring",
           "scoringBounds",
+          "byeCountsAsWin",
           "salaryCap",
           "openBlockedBy",
           "canEditRules",
@@ -41350,6 +41355,10 @@
             "additionalProperties": false,
             "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
           },
+          "byeCountsAsWin": {
+            "type": "boolean",
+            "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+          },
           "tiebreaker": {
             "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
             "type": [
@@ -41404,6 +41413,7 @@
           "fixedEntryLimit",
           "scoring",
           "scoringBounds",
+          "byeCountsAsWin",
           "tiebreaker"
         ],
         "additionalProperties": false,
@@ -42380,6 +42390,10 @@
                 "additionalProperties": false,
                 "description": "The bounds of each scoring setting the commissioner may set on the contest (#2018)."
               },
+              "byeCountsAsWin": {
+                "type": "boolean",
+                "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+              },
               "salaryCap": {
                 "description": "A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet.",
                 "type": [
@@ -42484,6 +42498,7 @@
               "fixedEntryLimit",
               "scoring",
               "scoringBounds",
+              "byeCountsAsWin",
               "salaryCap",
               "openBlockedBy",
               "canEditRules",
@@ -43410,6 +43425,10 @@
                   "additionalProperties": false,
                   "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                 },
+                "byeCountsAsWin": {
+                  "type": "boolean",
+                  "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                },
                 "tiebreaker": {
                   "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                   "type": [
@@ -43464,6 +43483,7 @@
                 "fixedEntryLimit",
                 "scoring",
                 "scoringBounds",
+                "byeCountsAsWin",
                 "tiebreaker"
               ],
               "additionalProperties": false,
@@ -46386,6 +46406,10 @@
                 "additionalProperties": false,
                 "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
               },
+              "byeCountsAsWin": {
+                "type": "boolean",
+                "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+              },
               "tiebreaker": {
                 "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                 "type": [
@@ -46440,6 +46464,7 @@
               "fixedEntryLimit",
               "scoring",
               "scoringBounds",
+              "byeCountsAsWin",
               "tiebreaker"
             ],
             "additionalProperties": false,
@@ -82137,6 +82162,10 @@
                 "additionalProperties": false,
                 "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
               },
+              "byeCountsAsWin": {
+                "type": "boolean",
+                "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+              },
               "tiebreaker": {
                 "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                 "type": [
@@ -82191,6 +82220,7 @@
               "fixedEntryLimit",
               "scoring",
               "scoringBounds",
+              "byeCountsAsWin",
               "tiebreaker"
             ],
             "additionalProperties": false,
@@ -83398,6 +83428,10 @@
                       "additionalProperties": false,
                       "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                     },
+                    "byeCountsAsWin": {
+                      "type": "boolean",
+                      "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                    },
                     "tiebreaker": {
                       "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                       "type": [
@@ -83452,6 +83486,7 @@
                     "fixedEntryLimit",
                     "scoring",
                     "scoringBounds",
+                    "byeCountsAsWin",
                     "tiebreaker"
                   ],
                   "additionalProperties": false,
@@ -84683,6 +84718,10 @@
                           "additionalProperties": false,
                           "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                         },
+                        "byeCountsAsWin": {
+                          "type": "boolean",
+                          "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                        },
                         "tiebreaker": {
                           "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                           "type": [
@@ -84737,6 +84776,7 @@
                         "fixedEntryLimit",
                         "scoring",
                         "scoringBounds",
+                        "byeCountsAsWin",
                         "tiebreaker"
                       ],
                       "additionalProperties": false,
@@ -85969,6 +86009,10 @@
                           "additionalProperties": false,
                           "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                         },
+                        "byeCountsAsWin": {
+                          "type": "boolean",
+                          "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                        },
                         "tiebreaker": {
                           "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                           "type": [
@@ -86023,6 +86067,7 @@
                         "fixedEntryLimit",
                         "scoring",
                         "scoringBounds",
+                        "byeCountsAsWin",
                         "tiebreaker"
                       ],
                       "additionalProperties": false,
@@ -87301,6 +87346,10 @@
                             "additionalProperties": false,
                             "description": "The bounds of each scoring setting a contest from the template may set (#2018)."
                           },
+                          "byeCountsAsWin": {
+                            "type": "boolean",
+                            "description": "Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick."
+                          },
                           "tiebreaker": {
                             "description": "The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.",
                             "type": [
@@ -87355,6 +87404,7 @@
                           "fixedEntryLimit",
                           "scoring",
                           "scoringBounds",
+                          "byeCountsAsWin",
                           "tiebreaker"
                         ],
                         "additionalProperties": false,
