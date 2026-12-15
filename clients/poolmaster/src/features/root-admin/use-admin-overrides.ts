@@ -4,12 +4,14 @@ import {
   acknowledgeAdminOverrideReplaced,
   getAdminOverrideOptions,
   getAdminOverrideQueryKey,
+  getEventBracketQueryKey,
   keepAdminOverride,
   putBackAdminOverrideValue,
   removeAdminOverride,
   type AdminOverrideActionResponse,
   type AdminOverrideConsequenceDto,
 } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -47,7 +49,8 @@ export function useAdminOverrideAction(overrideId: string, action: AdminOverride
       QueryKeys.rootAdmin.syncFindings,
       QueryKeys.rootAdmin.manageSport.overviews,
       QueryKeys.rootAdmin.upcomingStarts,
-      QueryKeys.sportEvents.games(answer.sportEventId),
+      // The event's games show the value the action changed.
+      readsOf(getEventBracketQueryKey, { path: { eventId: answer.sportEventId } }),
     ],
     onSuccess: options.onSuccess,
   });
