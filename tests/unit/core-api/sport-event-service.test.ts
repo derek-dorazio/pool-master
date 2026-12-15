@@ -1810,7 +1810,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const event = store.addEvent({ status: SportEventStatus.SCHEDULED });
     store.contestsByEvent.set(event.id, 3);
 
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, authUser: MEMBER, log }));
+    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, authUser: MEMBER, log, contextLogger: log }));
 
     expect(response.events).toEqual([expect.objectContaining({ id: event.id, adminCounts: null })]);
     expect(countContests).not.toHaveBeenCalled();
@@ -1821,7 +1821,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const event = store.addEvent({ status: SportEventStatus.DRAFT });
     store.contestsByEvent.set(event.id, 3);
 
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, authUser: ROOT_ADMIN, log }));
+    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, authUser: ROOT_ADMIN, log, contextLogger: log }));
 
     expect(response.events).toEqual([expect.objectContaining({ id: event.id, adminCounts: expect.objectContaining({ contestCount: 3 }) })]);
   });
@@ -1835,6 +1835,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       query: { sport: Sport.GOLF },
       authUser: MEMBER,
       log,
+      contextLogger: log,
     }));
 
     expect(response.events.map((event) => event.id)).toEqual([scheduled.id]);

@@ -8,6 +8,7 @@ import type { RosteredPlayer, RosterIds, RosterPositionCode, RosterWrite, SportL
 import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
 import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { lockSeasonRosterRowsOfPlayers } from './roster-row-lock';
 
 export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -81,6 +82,9 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
     // A row's team is one of its own Season's teams: the Season team key refuses any other (#2337).
     const { sportLeagueId, sportLeagueSeasonId, providerId, seenAt } = write;
     await this.prisma.$transaction([
+      // The rows this write moves or marks seen, locked first in id order (#3302): the rating job
+      // writes the same rows, and a writer taking them in its own order would deadlock with it.
+      lockSeasonRosterRowsOfPlayers(this.prisma, sportLeagueSeasonId, [...new Set([...write.movedRows.map((row) => row.participantId), ...write.seenPlayerIds])]),
       createParticipants(this.prisma, write.newPlayers.map((player) => ({
         id: player.participantId,
         sportLeagueId,

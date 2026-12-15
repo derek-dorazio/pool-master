@@ -568,6 +568,8 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findBySportEvent: many(),
     findSquaresOnGames: many(),
     findIdsCoveringSeasonSlot: many(),
+    countCoveringSeasonSlot: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
+    countFinishingWithSeasonSlot: jest.fn().mockResolvedValue({ settles: { contests: 0, leagues: 0 }, finishes: { contests: 0, leagues: 0 } }),
     findBySportEvents: many(),
     findDraftsLockingBy: many(),
     findLeagueDraftsLockingBy: many(),

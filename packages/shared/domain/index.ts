@@ -51,6 +51,7 @@ export * from './latest-participant-round';
 export * from './bracket-final';
 export * from './slot-tiebreaker';
 export * from './slot-status';
+export * from './admin-consequence';
 export * from './season-competition-status';
 export * from './sport-rows';
 export * from './event-match-format';

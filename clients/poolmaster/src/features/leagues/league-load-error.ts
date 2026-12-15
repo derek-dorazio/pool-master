@@ -7,23 +7,23 @@ const LEAGUE_ACCESS_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCod
   'LEAGUE_MEMBERSHIP_INACTIVE',
 ]);
 
-function isLeagueAccessError(error: Error | null | undefined) {
+function isLeagueAccessError(error: unknown) {
   return error instanceof ApiError
     && error.code !== undefined
     && isApiErrorCode(error.code)
     && LEAGUE_ACCESS_ERROR_CODES.has(error.code);
 }
 
-function isLeagueNotFoundError(error: Error | null | undefined) {
+function isLeagueNotFoundError(error: unknown) {
   return hasErrorCode(error, 'LEAGUE_NOT_FOUND');
 }
 
 /** Whether reading the league again cannot help: it does not exist, or the viewer may not open it. */
-export function retryCannotHelpLeagueLoad(error: Error | null | undefined) {
+export function retryCannotHelpLeagueLoad(error: unknown) {
   return isLeagueAccessError(error) || isLeagueNotFoundError(error);
 }
 
-export function getLeagueLoadErrorCopy(error: Error | null | undefined) {
+export function getLeagueLoadErrorCopy(error: unknown) {
   if (isLeagueNotFoundError(error)) {
     return {
       title: displayString('page.leagues.loadErrorNotFoundTitle'),

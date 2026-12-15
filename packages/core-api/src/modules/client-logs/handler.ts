@@ -9,7 +9,7 @@ export function createClientLogHandlers(service: ClientLogService) {
       request: FastifyRequest<{ Body: ClientLogBatch }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
 
       logger.debug({
         action: 'clientLogs.route.ingest.request',

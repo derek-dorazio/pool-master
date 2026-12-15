@@ -714,10 +714,12 @@ logger.warn({
   Pino's serializer captures `type`/`message`/`stack`, rather than manually
   picking fields off the error into `data`.
 
-Request-scoped logs (`request.log` / `request.contextLogger`) already carry
-`reqId`, `sessionId`, `userId`, `isRootAdmin`, `ip`, `method`, and `route`
-via `buildRequestLogBindings` (`packages/core-api/src/core/logger.ts`) — do
-not re-pass these manually in `data`.
+A handler logs on `request.contextLogger`, which the request logging context
+plugin sets on every request (`composeApp` registers it; a unit test's app gets
+it from `buildTestFastify`), never on `request.log` as a fallback. It already
+carries `reqId`, `sessionId`, `userId`, `isRootAdmin`, `ip`, `method`, and
+`route` via `buildRequestLogBindings` (`packages/core-api/src/core/logger.ts`)
+— do not re-pass these manually in `data`.
 
 Cross-tier correlation (`clientTraceId`, `clientRequestId`) is a separate,
 already-documented mechanism — see ADR-0005

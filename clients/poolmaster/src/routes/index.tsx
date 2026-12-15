@@ -3,19 +3,21 @@ import { AuthHomePage } from '@/features/auth/auth-home-page';
 import { AppShell } from '@/features/app-shell/app-shell';
 import { NotFoundPage } from '@/features/app-shell/not-found-page';
 import { CanonicalLeagueCode } from '@/features/leagues/canonical-league-code';
-import { CUSTOMER_LEAGUES_PATH, CUSTOMER_USERS_PATH, PRICING_PATH, PROVIDERS_PATH, SPORTS_PATH, SYNC_FINDINGS_PATH } from '@/features/root-admin/manage-navigation';
+import { CUSTOMER_LEAGUES_PATH, CUSTOMER_USERS_PATH, FINDINGS_PATH, PRICING_PATH, PROVIDERS_PATH, SPORTS_PATH } from '@/features/root-admin/manage-navigation';
 import {
   LegacyContestCreateRedirect,
   LegacyContestHistoryRedirect,
   LegacyContestManageRedirect,
   LegacyContestTypesRedirect,
   LegacyEditLeagueRedirect,
+  LegacyFindingsRedirect,
   LegacyJoinInviteRedirect,
   LegacyLeagueContestsRedirect,
   LegacyLeagueEntriesRedirect,
   LegacyManageContestsRedirect,
   LegacyManageSyncRedirect,
   LegacyManageUserRedirect,
+  LegacyUpcomingStartsRedirect,
 } from './legacy-redirects';
 import { LoadingState } from '@/features/shared/ui';
 import { CommissionerRouteGuard, MemberRouteGuard, RootAdminRouteGuard } from './route-guards';
@@ -337,13 +339,14 @@ export const router = createBrowserRouter([
                     element: <Navigate replace to={SPORTS_PATH} />,
                   },
                   {
-                    // Every sport league in one grid, Manage's landing page (#1848).
+                    // Every sport league in one grid (#1848); Manage lands on Findings (#3308).
                     path: 'sports',
                     lazy: () => import('@/features/root-admin/root-admin-sports-page').then((module) => ({ Component: module.RootAdminSportsPage })),
                   },
                   { path: 'sports/profiles', lazy: () => import('@/features/root-admin/root-admin-profiles-page').then((module) => ({ Component: module.RootAdminProfilesPage })) },
                   { path: 'sports/championship-years', lazy: () => import('@/features/root-admin/root-admin-championship-years-page').then((module) => ({ Component: module.RootAdminChampionshipYearsPage })) },
-                  { path: 'sports/upcoming-starts', lazy: () => import('@/features/root-admin/root-admin-upcoming-starts-page').then((module) => ({ Component: module.RootAdminUpcomingStartsPage })) },
+                  // Upcoming starts became Findings' Starting soon tab (#3308).
+                  { path: 'sports/upcoming-starts', element: <LegacyUpcomingStartsRedirect /> },
                   {
                     path: 'sports/:sport',
                     lazy: () => import('@/features/root-admin/manage-sport-route').then((module) => ({ Component: module.ManageSportRoute })),
@@ -435,6 +438,19 @@ export const router = createBrowserRouter([
                     element: <Navigate replace to={PROVIDERS_PATH} />,
                   },
                   {
+                    // Findings (#3308): the root admin's start page, its Open tab and its Starting soon tab.
+                    path: 'findings',
+                    lazy: () => import('@/features/root-admin/root-admin-sync-findings-page').then((module) => ({ Component: module.RootAdminSyncFindingsPage })),
+                  },
+                  {
+                    path: 'findings/starting-soon',
+                    lazy: () => import('@/features/root-admin/root-admin-starting-soon-page').then((module) => ({ Component: module.RootAdminStartingSoonPage })),
+                  },
+                  {
+                    path: 'findings/:findingId/map-participant',
+                    lazy: () => import('@/features/root-admin/root-admin-map-finding-participant-page').then((module) => ({ Component: module.RootAdminMapFindingParticipantPage })),
+                  },
+                  {
                     path: 'providers',
                     lazy: () => import('@/features/root-admin/root-admin-providers-page').then((module) => ({ Component: module.RootAdminProvidersPage })),
                   },
@@ -443,17 +459,14 @@ export const router = createBrowserRouter([
                     lazy: () => import('@/features/root-admin/root-admin-run-event-sync-page').then((module) => ({ Component: module.RootAdminRunEventSyncPage })),
                   },
                   {
-                    path: 'providers/findings',
-                    lazy: () => import('@/features/root-admin/root-admin-sync-findings-page').then((module) => ({ Component: module.RootAdminSyncFindingsPage })),
-                  },
-                  {
-                    path: 'providers/findings/:findingId/map-participant',
-                    lazy: () => import('@/features/root-admin/root-admin-map-finding-participant-page').then((module) => ({ Component: module.RootAdminMapFindingParticipantPage })),
+                    // Findings moved from under Providers to its own menu item (#3308).
+                    path: 'providers/findings/*',
+                    element: <LegacyFindingsRedirect />,
                   },
                   {
                     // The old Unmapped participants list and its map links became findings (#1999).
                     path: 'providers/unmapped-participants/*',
-                    element: <Navigate replace to={SYNC_FINDINGS_PATH} />,
+                    element: <Navigate replace to={FINDINGS_PATH} />,
                   },
                   {
                     path: 'pricing',

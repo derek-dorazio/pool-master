@@ -11,7 +11,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY, type PeriodUnit } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { seasonSlotOfDefinition } from './event-edition';
-import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { adaptersOver } from './adapters-over';
 
 type Db = Pick<PrismaClient, 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition'>;
 
@@ -152,7 +152,7 @@ export async function testSlotIdIn(
     // A root admin's test slot is made outside any transaction of the test's.
     if (!('$transaction' in prisma)) throw new Error('A test slot is made on the client, not in a transaction.');
     const { definitionId } = await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
-    const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
+    const created = await adaptersOver(prisma).sportLeagueSeasons.createTestSlot({
       sportLeagueId, sportLeagueSeasonId, slotDefinitionId: definitionId, label: uniqueTestSlotLabel(), startsAt, endsAt,
     });
     if (created.outcome !== 'CREATED') throw new Error(`The test slot was not made: ${created.outcome}.`);
@@ -183,7 +183,7 @@ export async function dateSyncedSlot(
     });
   } else {
     if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-    await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({
+    await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({
       eventSlots: [], slotDates: [{ seasonSlotId, startsAt: dates.startsAt, endsAt: dates.endsAt }], confirmedWindows: [],
     });
   }

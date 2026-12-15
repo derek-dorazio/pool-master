@@ -19,6 +19,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { type LeagueListCache, removeLeague, syncLeagueCaches } from './league-cache';
+import { listLeaguesQueryKey } from '@/lib/api';
 
 type ActiveDialog = 'delete' | 'inactivate' | null;
 
@@ -67,7 +68,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
     },
     onSuccess: () => {
       setActiveDialog(null);
-      queryClient.setQueryData<LeagueListCache>(QueryKeys.leagues.list, (current) =>
+      queryClient.setQueryData<LeagueListCache>(listLeaguesQueryKey(), (current) =>
         removeLeague(current, league.id),
       );
       void navigate(auth.isRootAdmin ? CUSTOMER_LEAGUES_PATH : '/welcome');

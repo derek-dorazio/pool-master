@@ -1,6 +1,8 @@
-import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
+import type { SeasonSlotOfSeason, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
+  CONTEST_GOES_LIVE_FROM,
+  CONTEST_SETTLES_FROM,
   MatchStatus,
   ScoringFamily,
   ProviderSyncFindingKind,
@@ -8,6 +10,7 @@ import {
   SeasonSlotStatus,
   SportEventStatus,
   type BackgroundJobRequest,
+  type ContestStatus,
   type ProviderSyncFindingRaise,
   type SportEvent,
 } from '@poolmaster/shared/domain';
@@ -15,6 +18,9 @@ import { SlotStatusService } from '../../../packages/core-api/src/modules/events
 import { testDomainEvents } from '../../support/domain-events';
 
 const EVENT_ID = 'event-1';
+/** What the contest counts answer: a start takes 2 contests of 1 league live; a finish settles 5 in 3 leagues and finishes 4 in 2. */
+const GOES_LIVE = { contests: 2, leagues: 1 };
+const FINISH = { settles: { contests: 5, leagues: 3 }, finishes: { contests: 4, leagues: 2 } };
 
 /** Slots in memory, with a guarded write that can be told another writer moved a slot first. */
 function slotStore(slots: SlotStatusState[]) {
@@ -45,7 +51,7 @@ function slotStore(slots: SlotStatusState[]) {
   return { repo, written, movedElsewhere, unplayed, cancelled };
 }
 
-const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
+const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
 
 function eventOf(overrides: Partial<SportEvent> = {}) {
   return { id: EVENT_ID, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...overrides } as SportEvent;
@@ -64,16 +70,21 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
   };
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
   const locks = { refreshEventLocks: jest.fn(async (_sportEventId: string) => ({ changedCount: 1 })) };
+  const contests = {
+    countCoveringSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => GOES_LIVE),
+    countFinishingWithSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => FINISH),
+  };
   const slotStatuses = new SlotStatusService({
     now,
     slots: store.repo,
+    contests,
     sportEvents: { findById: async () => current },
     eventLifecycle,
     domainEvents: testDomainEvents(),
     findings,
     locks,
   });
-  return { slotStatuses, store, transitions, eventLifecycle, findings, locks };
+  return { slotStatuses, store, transitions, eventLifecycle, findings, locks, contests };
 }
 
 describe('SlotStatusService.refreshSlots', () => {
@@ -221,7 +232,7 @@ describe('SlotStatusService.setSlotStatus', () => {
   it('completes a slot by hand, keeping who set it, with its follow-ups in the same write, then completes the event its slots now finish', async () => {
     const { slotStatuses, store, transitions } = service([slot('slot-1', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.POSTPONED])], eventOf({ status: SportEventStatus.IN_PROGRESS }), () => SET_AT);
 
-    await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.COMPLETED)).resolves.toEqual({ changedCount: 1 });
+    await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.COMPLETED)).resolves.toMatchObject({ changedCount: 1 });
 
     expect(store.written.map(({ jobs: _jobs, ...write }) => write)).toEqual([{
       seasonSlotId: 'slot-1', from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED,
@@ -281,7 +292,7 @@ describe('SlotStatusService.setSlotStatus', () => {
   it('changes nothing when the slot already has the status', async () => {
     const { slotStatuses, store, eventLifecycle } = service([slot('slot-1', SeasonSlotStatus.IN_PROGRESS, [])], undefined, () => SET_AT);
 
-    await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).resolves.toEqual({ changedCount: 0 });
+    await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).resolves.toEqual({ changedCount: 0, consequence: null });
     expect(store.written).toEqual([]);
     expect(eventLifecycle.applySportEventStatusTransition).not.toHaveBeenCalled();
   });
@@ -302,6 +313,77 @@ describe('SlotStatusService.setSlotStatus', () => {
     await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
     expect(store.written).toEqual([]);
     expect(eventLifecycle.applySportEventStatusTransition).not.toHaveBeenCalled();
+  });
+});
+
+describe('SlotStatusService.statusMoves: what each move of a slot by hand will do', () => {
+  const live = (...matchStatuses: MatchStatus[]) => slot('slot-1', SeasonSlotStatus.IN_PROGRESS, matchStatuses);
+
+  it('offers a scheduled real slot its start, which takes no contest live and is counted for none, then its completion and its cancellation with the contests a finish reaches, counted once for both', async () => {
+    const { slotStatuses, contests } = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED, MatchStatus.COMPLETED]), slot('slot-2', SeasonSlotStatus.SCHEDULED, [])]);
+
+    await expect(slotStatuses.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual([
+      { toStatus: SeasonSlotStatus.IN_PROGRESS, startsNow: false, goesLive: { contests: 0, leagues: 0 }, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false },
+      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 2, matchesNotDecided: 1, ...FINISH, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false },
+      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventBecomes: null, undoable: false },
+    ]);
+    expect(contests.countCoveringSeasonSlot).not.toHaveBeenCalled();
+    expect(contests.countFinishingWithSeasonSlot.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1' }), CONTEST_SETTLES_FROM]]);
+  });
+
+  it('tells a scheduled test slot\'s start it starts now and takes its open contests live', async () => {
+    const { slotStatuses, contests } = service([{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, []), isTestData: true }]);
+
+    const [start] = await slotStatuses.statusMoves(EVENT_ID, 'slot-1');
+
+    expect(start).toEqual({ toStatus: SeasonSlotStatus.IN_PROGRESS, startsNow: true, goesLive: GOES_LIVE, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false });
+    expect(contests.countCoveringSeasonSlot.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1' }), CONTEST_GOES_LIVE_FROM]]);
+  });
+
+  it('says a completion\'s results are final when every Match is decided, and for a stroke-play slot only once the feed called it final', async () => {
+    const decided = service([live(MatchStatus.COMPLETED, MatchStatus.COMPLETED)], eventOf({ status: SportEventStatus.IN_PROGRESS }));
+    await expect(decided.slotStatuses.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual([
+      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, ...FINISH, eventBecomes: SportEventStatus.COMPLETED, undoable: false },
+      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventBecomes: SportEventStatus.CANCELLED, undoable: false },
+    ]);
+
+    const strokePlay = eventOf({ status: SportEventStatus.IN_PROGRESS, scoringFamily: ScoringFamily.STROKE_PLAY });
+    const notCalled = service([live(MatchStatus.COMPLETED)], strokePlay);
+    await expect(notCalled.slotStatuses.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matchesNotDecided: 0 })]));
+    const called = service([{ ...live(MatchStatus.COMPLETED), feedFinal: true }], strokePlay);
+    await expect(called.slotStatuses.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true })]));
+  });
+
+  it('says an event its slots finish before it started becomes completed, and a draft stays where it is', async () => {
+    const scheduled = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])]);
+    await expect(scheduled.slotStatuses.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ toStatus: SeasonSlotStatus.COMPLETED, eventBecomes: SportEventStatus.COMPLETED })]));
+
+    const draft = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], eventOf({ status: SportEventStatus.DRAFT }));
+    expect((await draft.slotStatuses.statusMoves(EVENT_ID, 'slot-1')).map((move) => move.eventBecomes)).toEqual([null, null, null]);
+  });
+
+  it('offers a slot that is over no move and counts nothing, and refuses an unknown event and a slot the event does not cover with 404', async () => {
+    const over = service([slot('slot-1', SeasonSlotStatus.COMPLETED, [])]);
+    await expect(over.slotStatuses.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual([]);
+    expect(over.contests.countFinishingWithSeasonSlot).not.toHaveBeenCalled();
+
+    await expect(over.slotStatuses.statusMoves(EVENT_ID, 'slot-elsewhere')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(service([], null).slotStatuses.statusMoves(EVENT_ID, 'slot-1')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+
+  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED])('the move to %s answers the consequence the read offered for it, counted after the status write', async (toStatus) => {
+    const slots = () => [{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED]), isTestData: true }, slot('slot-2', SeasonSlotStatus.SCHEDULED, [])];
+    const offered = (await service(slots()).slotStatuses.statusMoves(EVENT_ID, 'slot-1')).find((move) => move.toStatus === toStatus);
+    const moved = service(slots());
+    const counted: number[] = [];
+    moved.contests.countCoveringSeasonSlot.mockImplementation(async () => { counted.push(moved.store.written.length); return GOES_LIVE; });
+    moved.contests.countFinishingWithSeasonSlot.mockImplementation(async () => { counted.push(moved.store.written.length); return FINISH; });
+
+    const answered = await moved.slotStatuses.setSlotStatus({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', toStatus, actorUserId: 'admin-1' });
+
+    expect(offered).toBeDefined();
+    expect(answered).toEqual({ changedCount: 1, consequence: offered });
+    expect(counted).toEqual([1]);
   });
 });
 

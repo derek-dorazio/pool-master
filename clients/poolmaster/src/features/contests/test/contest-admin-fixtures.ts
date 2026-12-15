@@ -247,6 +247,7 @@ export function buildManagedContest(
     fixedEntryLimit: null,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: SCORING_BOUNDS,
+    byeCountsAsWin: true,
     salaryCap: null,
     openBlockedBy: null,
     // The API's answer for the fixture's status: a contest's rules change only in Set up.

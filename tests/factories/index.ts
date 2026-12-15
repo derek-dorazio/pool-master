@@ -491,6 +491,7 @@ export function buildContestManagementDetailDto(overrides: Partial<ContestManage
     fixedEntryLimit: null,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: contestScoringBounds(),
+    byeCountsAsWin: true,
     salaryCap: null,
     openBlockedBy: null,
     canEditRules: true,
@@ -527,6 +528,7 @@ export function buildContestConfigTemplateDto(overrides: Partial<ContestConfigTe
     fixedEntryLimit: null,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: contestScoringBounds(),
+    byeCountsAsWin: true,
     tiebreaker: null,
     ...overrides,
   };

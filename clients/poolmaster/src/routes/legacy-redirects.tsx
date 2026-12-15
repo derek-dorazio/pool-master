@@ -20,7 +20,7 @@ import {
   buildLeagueTeamPastContestsPath,
 } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { ACTIVITY_PATH, buildManageUserPath, LEGACY_SYNC_PATH, PROVIDERS_PATH } from '@/features/root-admin/manage-navigation';
+import { ACTIVITY_PATH, buildManageUserPath, FINDINGS_PATH, LEGACY_SYNC_PATH, PROVIDERS_PATH, STARTING_SOON_PATH } from '@/features/root-admin/manage-navigation';
 
 export function LegacyJoinInviteRedirect() {
   const { inviteCode = '' } = useParams<{ inviteCode: string }>();
@@ -116,4 +116,20 @@ export function LegacyManageSyncRedirect() {
 export function LegacyManageUserRedirect() {
   const { userId = '' } = useParams<{ userId: string }>();
   return <Navigate replace to={buildManageUserPath(userId)} />;
+}
+
+/**
+ * Findings moved from under Providers to its own menu item (#3308): an old link, its filters and a
+ * finding's map page included, opens the same place under Findings.
+ */
+export function LegacyFindingsRedirect() {
+  const { '*': rest = '' } = useParams();
+  const { search } = useLocation();
+  return <Navigate replace to={`${rest === '' ? FINDINGS_PATH : `${FINDINGS_PATH}/${rest}`}${search}`} />;
+}
+
+/** Upcoming starts became Findings' Starting soon tab (#3308): an old link, with its filters, opens the tab. */
+export function LegacyUpcomingStartsRedirect() {
+  const { search } = useLocation();
+  return <Navigate replace to={`${STARTING_SOON_PATH}${search}`} />;
 }

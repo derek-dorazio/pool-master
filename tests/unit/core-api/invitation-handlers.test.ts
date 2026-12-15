@@ -69,7 +69,7 @@ describe('league invitation handlers: success', () => {
   it('lists the outstanding invitations and resends one', async () => {
     const handlers = handlersOver(service());
 
-    const listed = await callHandler(handlers.listInvitations, stubRequest({ params: { id: 'league-1' }, contextLogger: false }));
+    const listed = await callHandler(handlers.listInvitations, stubRequest({ params: { id: 'league-1' } }));
     const resent = await callHandler(handlers.resendInvitation, requests.resendInvitation());
 
     expect(listed.body).toMatchObject({ invitations: [{ id: 'inv-1' }] });
@@ -81,7 +81,7 @@ describe('league invitation handlers: success', () => {
     const handlers = handlersOver(fake);
 
     const reply = await callHandler(handlers.generateInviteLink, requests.generateInviteLink());
-    await callHandler(handlers.generateInviteLink, stubRequest({ params: { id: 'league-1' }, body: {}, authUser: commish, contextLogger: false }));
+    await callHandler(handlers.generateInviteLink, stubRequest({ params: { id: 'league-1' }, body: {}, authUser: commish }));
 
     expect(reply).toMatchObject({ statusCode: 201, body: { invitation: { id: 'inv-1', emailStatus: null } } });
     expect(fake.generateInviteLink).toHaveBeenLastCalledWith({ leagueId: 'league-1', invitedBy: 'commish', expiresInDays: undefined, maxUses: undefined });
@@ -90,15 +90,15 @@ describe('league invitation handlers: success', () => {
   it('revokes an invite link and previews an invitation', async () => {
     const handlers = handlersOver(service());
 
-    const revoked = await callHandler(handlers.revokeInviteLink, stubRequest({ params: { id: 'league-1', code: 'JOIN123' }, contextLogger: false }));
-    const preview = await callHandler(handlers.getInvitationPreview, stubRequest({ params: { inviteCode: 'JOIN123' }, contextLogger: false }));
+    const revoked = await callHandler(handlers.revokeInviteLink, stubRequest({ params: { id: 'league-1', code: 'JOIN123' } }));
+    const preview = await callHandler(handlers.getInvitationPreview, stubRequest({ params: { inviteCode: 'JOIN123' } }));
 
     expect(revoked.body).toEqual({ success: true });
     expect(preview.body).toEqual({ invitation: { inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: 'PENDING' } });
   });
 
   it('accepts an invitation with 201 and the new membership with its member', async () => {
-    const reply = await callHandler(handlersOver(service()).acceptInvitation, stubRequest({ body: { inviteCode: 'JOIN123' }, authUser: authUser('user-2'), contextLogger: false }));
+    const reply = await callHandler(handlersOver(service()).acceptInvitation, stubRequest({ body: { inviteCode: 'JOIN123' }, authUser: authUser('user-2') }));
 
     expect(reply).toMatchObject({ statusCode: 201, body: { membership: { leagueId: 'league-1', user: { id: 'user-2' } } } });
   });
@@ -109,7 +109,6 @@ describe('league invitation handlers: success', () => {
     await callHandler(handlersOver(fake).acceptInvitation, stubRequest({
       body: { inviteCode: 'JOIN123', teamName: 'Beer Bellies', teamIconKey: 'TURBO_TURTLE_MIDNIGHT' },
       authUser: authUser('user-2'),
-      contextLogger: false,
     }));
 
     expect(fake.acceptInvitation).toHaveBeenCalledWith('JOIN123', 'user-2', { name: 'Beer Bellies', iconKey: 'TURBO_TURTLE_MIDNIGHT' });

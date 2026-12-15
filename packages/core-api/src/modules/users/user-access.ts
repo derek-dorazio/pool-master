@@ -80,7 +80,7 @@ export const accountInPath: AccessScope<ScopeKind.ACCOUNT> = {
   kind: ScopeKind.ACCOUNT,
   async authorize(roles, request, reply) {
     const access = accessOfRoles(roles, request.method);
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     const actor = userActorOf(request);
     if (!actor) {
       logger.warn({ action: 'userPermission.unauthenticated', data: { access } }, 'Rejected user route without a session');

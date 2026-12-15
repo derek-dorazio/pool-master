@@ -31,17 +31,18 @@ describe('Manage sport paths (racing plan Q9.6 on epic 599)', () => {
     expect(getManageBreadcrumbLabel(['sports', 'golf', 'events'], 1, [])).toBe('golf');
   });
 
-  it('lands /manage on the Sports page, every sport league in one grid', () => {
-    expect(MANAGE_LANDING_PATH).toBe('/manage/sports');
+  it('lands /manage on Findings, what needs the root admin now', () => {
+    expect(MANAGE_LANDING_PATH).toBe('/manage/findings');
   });
 });
 
 describe('Manage menu and breadcrumbs per sport', () => {
-  it('shows the top menu Sports to Pricing, keeping Sports lit on any page under a sport', () => {
+  it('shows the top menu Sports to Pricing with Findings second, keeping Sports lit on any page under a sport', () => {
     const tabs = buildManageTabs('/manage/sports/horse-racing/events/evt-1');
 
     expect(tabs.map((tab) => [tab.label, tab.isActive])).toEqual([
       ['Sports', true],
+      ['Findings', false],
       ['Activity', false],
       ['Notifications', false],
       ['Providers', false],
@@ -56,11 +57,25 @@ describe('Manage menu and breadcrumbs per sport', () => {
     expect(getManageBreadcrumbLabel(['pricing'], 0)).toBe('Pricing');
   });
 
-  it('lights Providers on Run event sync, Findings and a finding\'s map page, and Activity on the Activity page', () => {
+  it('gives Findings, and only Findings, the API\'s count of findings that need an action once read, and no count before', () => {
+    const counts = (findingsCount: number | null) => buildManageTabs('/manage/findings', findingsCount).filter((tab) => tab.count !== undefined).map((tab) => [tab.label, tab.count, tab.countHint]);
+
+    expect(counts(7)).toEqual([['Findings', 7, 'Findings that need an action']]);
+    expect(counts(0)).toEqual([['Findings', 0, 'Findings that need an action']]);
+    expect(counts(null)).toEqual([]);
+  });
+
+  it('names Findings\' Starting soon tab in the trail', () => {
+    expect(getManageBreadcrumbLabel(['findings', 'starting-soon'], 1)).toBe('Starting soon');
+  });
+
+  it('lights Findings on its tabs and a finding\'s map page, Providers on Run event sync, and Activity on the Activity page', () => {
     const lit = (pathname: string) => buildManageTabs(pathname).filter((tab) => tab.isActive).map((tab) => tab.label);
 
+    expect(lit('/manage/findings')).toEqual(['Findings']);
+    expect(lit('/manage/findings/starting-soon')).toEqual(['Findings']);
+    expect(lit('/manage/findings/f-1/map-participant')).toEqual(['Findings']);
     expect(lit('/manage/providers/run-event-sync')).toEqual(['Providers']);
-    expect(lit('/manage/providers/findings/f-1/map-participant')).toEqual(['Providers']);
     expect(lit('/manage/activity')).toEqual(['Activity']);
     expect(lit('/manage/notifications')).toEqual(['Notifications']);
     expect(lit('/manage/customers/users')).toEqual(['Customers']);

@@ -53,6 +53,18 @@ describe('toProviderSyncFindingDto', () => {
     });
   });
 
+  it('marks an OPEN error or warning as needing an action, and an OPEN information-only, a resolved or a waived one as not', () => {
+    const needsAction = (overrides: Partial<ProviderSyncFinding>) => toProviderSyncFindingDto(finding(overrides)).needsAction;
+
+    expect([
+      needsAction({ severity: ProviderSyncFindingSeverity.ERROR }),
+      needsAction({ severity: ProviderSyncFindingSeverity.WARNING }),
+      needsAction({ severity: ProviderSyncFindingSeverity.INFO }),
+      needsAction({ severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.RESOLVED }),
+      needsAction({ severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores' }),
+    ]).toEqual([true, true, false, false, false]);
+  });
+
   it('sends a waived finding\'s event, Provider and note, names the admin who waived it, and offers only reopen', () => {
     const dto = toProviderSyncFindingDto(finding({
       status: ProviderSyncFindingStatus.WAIVED,

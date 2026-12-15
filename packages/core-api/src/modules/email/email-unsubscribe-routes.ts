@@ -47,7 +47,7 @@ export function emailUnsubscribeModule(fastify: FastifyInstance, opts: EmailUnsu
       },
     },
   }, async (request: FastifyRequest<{ Querystring: EmailUnsubscribeQuery }>, reply: FastifyReply) => {
-    const logger = request.contextLogger ?? request.log;
+    const logger = request.contextLogger;
     try {
       const category = await opts.preferences.unsubscribe(request.query.token, logger);
       return reply.status(200).send({ category });

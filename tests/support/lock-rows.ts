@@ -11,10 +11,10 @@
  * Test code only.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { testDomainEvents } from './domain-events';
+import { buildLockTimeService } from '../../packages/core-api/src/composition/services';
+import { adaptersOver } from './adapters-over';
 
 /** A time before every start test data posts, so no lock has passed when the job runs. */
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
@@ -29,7 +29,7 @@ const SEEDING_QUEUES_NO_FOLLOW_UPS = { collect: async () => NO_JOBS_FOR_WRITE };
 export async function refreshEventLockRows(prisma: PrismaClient | Prisma.TransactionClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK, followUps: 'none' | 'queued' = 'none'): Promise<void> {
   if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
   const domainEvents = followUps === 'queued' ? testDomainEvents() : SEEDING_QUEUES_NO_FOLLOW_UPS;
-  const service = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents, now: () => now });
+  const service = buildLockTimeService(adaptersOver(prisma), { domainEvents, now: () => now });
   for (const sportEventId of sportEventIds) await service.refreshEventLocks(sportEventId);
 }
 

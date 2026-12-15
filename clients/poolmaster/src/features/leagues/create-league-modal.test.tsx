@@ -10,7 +10,7 @@ import {
   buildLeague,
   createLeagueData,
 } from './test/fixtures';
-import { QueryKeys } from '@/lib/query-keys';
+import { getLeagueByCodeQueryKey, getLeagueQueryKey, listLeaguesQueryKey } from '@/lib/api';
 
 const { createLeagueMock, mockLogger } = vi.hoisted(() => {
   const logger = {
@@ -44,7 +44,7 @@ vi.mock('@/lib/logger', () => ({
 // set-shaped exception), so this stand-in for the app shell's list query holds that shape.
 function LeaguesQueryProbe({ queryFn }: { queryFn: () => Promise<LeagueListCache> }) {
   const leaguesQuery = useQuery({
-    queryKey: QueryKeys.leagues.list,
+    queryKey: listLeaguesQueryKey(),
     queryFn,
     retry: false,
   });
@@ -139,7 +139,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('BIGDAWGS'));
     await waitFor(() => expect(screen.getByTestId('league-list-state')).toHaveTextContent('BIGDAWGS'));
     expect(leaguesQueryFn).toHaveBeenCalledTimes(1);
-    expect(queryClient.getQueryData<LeagueListCache>(QueryKeys.leagues.list)?.leagues).toEqual([
+    expect(queryClient.getQueryData<LeagueListCache>(listLeaguesQueryKey())?.leagues).toEqual([
       buildLeague({
         id: 'league-1',
         leagueCode: 'BIGDAWGS',
@@ -157,8 +157,8 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     // so the context is read off the response rather than invented here, and the new league's
     // page no longer issues its own `getLeagueByCode` on arrival.
     const expectedContext = createLeagueData(createdLeague);
-    expect(queryClient.getQueryData(QueryKeys.leagues.detail('BIGDAWGS'))).toEqual(expectedContext);
-    expect(queryClient.getQueryData(QueryKeys.leagues.contextById('league-1'))).toEqual(
+    expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toEqual(expectedContext);
+    expect(queryClient.getQueryData(getLeagueQueryKey({ path: { id: 'league-1' } }))).toEqual(
       expectedContext,
     );
     expect(mockLogger.info).toHaveBeenCalledWith(

@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import type { QueryKey } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { generateInviteLink, sendLeagueInvitations, type LeagueInvitationDto } from '@/lib/api';
 import {
@@ -16,11 +15,11 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList } from './invites-page-helpers';
+import { leagueInvitationReads } from './use-league-invitations-query';
+import { setupGuideReads } from '@/features/leagues/use-league-setup-guide';
 
 type InvitesPageInvitePeopleSectionProps = {
-  invitationsKey: QueryKey;
   isInactiveLeague: boolean;
   joinLink: LeagueInvitationDto | undefined;
   leagueId: string;
@@ -30,7 +29,7 @@ type InvitesPageInvitePeopleSectionProps = {
  * Invite by email, a pasted list sent in one request (#2705), and the league's join link with Copy
  * and its invite code, which a commissioner can read out for the Join box on Welcome.
  */
-export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeague, joinLink, leagueId }: InvitesPageInvitePeopleSectionProps) {
+export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, leagueId }: InvitesPageInvitePeopleSectionProps) {
   const [inviteEmails, setInviteEmails] = useState('');
   const joinUrl = joinLink ? buildInviteUrl(joinLink.inviteCode) : '';
 
@@ -48,7 +47,7 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
         showToast({ title: toast, tone: 'success' });
       }
     },
-    invalidates: [invitationsKey, QueryKeys.leagueSetupGuide.byLeague(leagueId)],
+    invalidates: [...leagueInvitationReads(leagueId), ...setupGuideReads(leagueId)],
   });
 
   const inviteLinkMutation = useInvalidatingMutation({
@@ -56,7 +55,7 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
       const response = await generateInviteLink({ path: { id: leagueId }, body: {} });
       return response.data.invitation;
     },
-    invalidates: [invitationsKey, QueryKeys.leagueSetupGuide.byLeague(leagueId)],
+    invalidates: [...leagueInvitationReads(leagueId), ...setupGuideReads(leagueId)],
   });
 
   async function handleSendInvite(event: SubmitEvent<HTMLFormElement>) {
