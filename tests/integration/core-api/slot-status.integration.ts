@@ -125,8 +125,8 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
 
     await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
     await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
-    // A cancelled Game takes no lock, so any status change refreshes the event's locks too (#3078).
-    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.REFRESH_EVENT_LOCKS]);
+    // A status move queues no lock refresh either: the derivation works the locks out (#3117).
+    expect(await queuedTypes(event.id)).toEqual([]);
 
     await expect(integrationEventDerivations().afterWrite(event.id, [])).resolves.toMatchObject({ slotStatuses: 1, eventStatus: 1 });
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
@@ -647,7 +647,7 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
 });
 
 describe('a root admin releasing a draft whose slot is already under way (#2049)', () => {
-  it('releases it late, and the release\'s refresh moves the event to where its slot stands', async () => {
+  it('releases it late, and the release derives the event\'s status in the same write, so it answers the event where its slot stands', async () => {
     const admin = await createTestUser({ displayName: 'Late Release Admin', isRootAdmin: true });
     const { event, matchIds, seasonSlotId } = await week(1, 'DRAFT');
     await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
@@ -661,18 +661,17 @@ describe('a root admin releasing a draft whose slot is already under way (#2049)
     const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/release`, headers: admin.headers, payload: {} });
 
     expect(res.statusCode).toBe(200);
-    expect(SportEventResponseSchema.parse(res.json()).event.status).toBe(SportEventStatus.SCHEDULED);
-    // The release writes the refresh with it; a worker may already have run it, so its status is not asserted.
-    const refreshes = await getPrisma().backgroundJob.count({ where: { sportEventId: event.id, type: BackgroundJobType.REFRESH_EVENT_STATUS } });
-    expect(refreshes).toBe(1);
-    await service().refreshEvent(event.id);
+    // Released, then caught up with its slot in the same unit of work, with no refresh job (#3117).
+    expect(SportEventResponseSchema.parse(res.json()).event.status).toBe(SportEventStatus.IN_PROGRESS);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+    const refreshes = await getPrisma().backgroundJob.count({ where: { sportEventId: event.id, type: BackgroundJobType.REFRESH_EVENT_STATUS } });
+    expect(refreshes).toBe(0);
   });
 });
 
 describe('the status refresh jobs run twice (#2810)', () => {
-  // Both jobs run the event's whole derivation (#3111), for the writers that do not derive yet: an
-  // event's automatic lifecycle switched back on, and its release.
+  // Both jobs run the event's statuses (#3111) for a job queued before every writer derived in its
+  // own write (#3117); #3119 drops them.
   describe('REFRESH_SLOT_STATUS job', () => {
     it('[run-twice] a second derivation after a Match going live started the slot and the event moves nothing and queues nothing', async () => {
       const { event, matchIds, seasonSlotId } = await week(2);

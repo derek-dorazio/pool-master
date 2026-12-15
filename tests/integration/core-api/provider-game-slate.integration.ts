@@ -200,9 +200,12 @@ async function codedRound(games: number, { seasonSlate = false }: { seasonSlate?
   const participants = await prisma.participant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
   await prisma.participantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
   await prisma.sportEventParticipant.createMany({ data: participants.map((participant) => ({ sportEventId: event.id, participantId: participant.id })) });
+  // The games kick off in two windows, as a slate's games share a few kickoff times: the load's
+  // derivation writes one lock update per distinct kickoff (`writeLocks`, batching per-row values
+  // is #2834), so a scaling case holds the windows fixed and measures what grows with the games.
   const coded = (index: number, slotPlace: ProviderPlace): ProviderScheduledGame => ({
     games: [{ providerGameId: `${externalId}-game-${String(index)}`, gameNumber: 1 }], slotPlace,
-    teams: { homeExternalId: teams[2 * index], awayExternalId: teams[2 * index + 1] }, scheduledAt: timed(new Date(KICKOFF.getTime() + index * HOUR)),
+    teams: { homeExternalId: teams[2 * index], awayExternalId: teams[2 * index + 1] }, scheduledAt: timed(new Date(KICKOFF.getTime() + (index % 2) * HOUR)),
   });
   // Every game is the slot's by its code, and the last is under a code no slot of the event maps.
   const slate = [...Array.from({ length: games }, (_, index) => coded(index, post(1))), coded(games, post(9))];
