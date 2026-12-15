@@ -5,6 +5,7 @@ import { PrismaProviderDefinitionMappingRepository } from '../../../packages/cor
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
+import { reg } from '../../support/provider-places';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
@@ -142,6 +143,21 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       expect(added.positions).toBe(0);
       expect(await prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId }, select: { sportLeaguePositionId: true, providerCode: true } }))
         .toEqual([{ sportLeaguePositionId: other.id, providerCode: 'QB' }]);
+    });
+
+    it('adds a slot\'s row by the season type and place the provider puts its games in, and adds none for the same place again', async () => {
+      const prisma = getPrisma();
+      const made = await leagueWithDefinitions();
+      const rows = { slots: [{ slotDefinitionId: made.slot.id, place: reg(3) }], positions: [], conferences: [], divisions: [], seedGroups: [] };
+
+      const first = await repository().addMissing(targetOf(made), rows);
+      const second = await repository().addMissing(targetOf(made), rows);
+
+      expect([first.slots, second.slots]).toEqual([1, 0]);
+      expect(await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
+        where: { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, matchType: 'SEASON_PLACE' },
+        select: { sportLeagueCompetitionSlotId: true, providerValue: true, providerSeasonType: true, providerPlace: true },
+      })).toEqual([{ sportLeagueCompetitionSlotId: made.slot.id, providerValue: null, providerSeasonType: 'REGULAR_SEASON', providerPlace: 3 }]);
     });
 
     it('adds no row at another league\'s provider mapping', async () => {
