@@ -496,12 +496,11 @@ export class MatchResultService {
   /**
    * Whether writing a side's period scores of the Game now leaves a settled contest behind (#3281):
    * what `saveSidePeriodScores` raises by, answered before the write so a root admin is told.
-   * False for no such Game.
+   * The match is the caller's, already read with the Game's value, so the bracket is read once.
    */
-  async sidePeriodScoresResettle(sportEventId: string, gameId: string): Promise<boolean> {
-    const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
-    if (match?.status !== MatchStatus.COMPLETED) return false;
-    return (await this.deps.settledSlots.settledOf(sportEventId, [], periodsChangedOn(match, gameId))).length > 0;
+  async sidePeriodScoresResettle(match: SportEventRoundMatch, gameId: string): Promise<boolean> {
+    if (match.status !== MatchStatus.COMPLETED) return false;
+    return (await this.deps.settledSlots.settledOf(match.sportEventId, [], periodsChangedOn(match, gameId))).length > 0;
   }
 
   /** A released event's game, of a sport with periods, and a period of it before the last. */

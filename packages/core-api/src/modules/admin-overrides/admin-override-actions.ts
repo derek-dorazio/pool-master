@@ -38,14 +38,20 @@ export class AdminOverrideError extends Error {
 
 type AdminSource = Extract<FactSource, { kind: 'ADMIN' }>;
 
+/** One read of a fact on the row an override is keyed by: its value, and what a change to it would leave behind, answered from that same read. */
+export interface AdminOverrideFactState<Value> {
+  /** What the fact holds now; null for none. */
+  value: Value | null;
+  /** Whether a change to the value now leaves settled contests behind, so its slot is settled again. Asked only for an action that changes the value. */
+  resettles: () => Promise<boolean>;
+}
+
 /** One fact's value on the row an override is keyed by, read and written through the fact's own owner. */
 export interface AdminOverrideFactAccess<Value> {
-  /** What the fact holds now; null for none. */
-  read(override: AdminOverrideRecord): Promise<Value | null>;
+  /** The fact as it is now, in one read of its owner's rows. */
+  read(override: AdminOverrideRecord): Promise<AdminOverrideFactState<Value>>;
   /** Writes the value in the admin's name through the fact's owner writer, null clearing it. */
   write(override: AdminOverrideRecord, value: Value | null, source: AdminSource, at: Date): Promise<void>;
-  /** Whether a change to the value now leaves settled contests behind, so its slot is settled again. */
-  resettles(override: AdminOverrideRecord): Promise<boolean>;
   /** The event syncs that write this fact from the feed: what a removed correction queues. None for a fact no event sync writes: its feed's next run writes it. */
   syncKinds: readonly EventSyncKind[];
 }
@@ -57,9 +63,8 @@ export type AdminOverrideFactAccesses = { readonly [Fact in AdminOverrideFact]: 
 export interface StoredFactAccess {
   policy: AdminOverridePolicy;
   equal(a: AdminOverrideStoredValue, b: AdminOverrideStoredValue): boolean;
-  read(override: AdminOverrideRecord): Promise<AdminOverrideStoredValue | null>;
+  read(override: AdminOverrideRecord): Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
   write(override: AdminOverrideRecord, value: AdminOverrideStoredValue | null, source: AdminSource, at: Date): Promise<void>;
-  resettles(override: AdminOverrideRecord): Promise<boolean>;
   syncKinds: readonly EventSyncKind[];
 }
 
@@ -69,11 +74,10 @@ function storedFactAccess<Value>(policy: AdminOverrideFactPolicy<Value>, access:
     policy: policy.policy,
     equal: (a, b) => policy.equal(policy.fromStored(a), policy.fromStored(b)),
     read: async (override) => {
-      const value = await access.read(override);
-      return value === null ? null : policy.toStored(value);
+      const { value, resettles } = await access.read(override);
+      return { value: value === null ? null : policy.toStored(value), resettles };
     },
     write: (override, value, source, at) => access.write(override, value === null ? null : policy.fromStored(value), source, at),
-    resettles: (override) => access.resettles(override),
     syncKinds: access.syncKinds,
   };
 }
@@ -134,8 +138,8 @@ export class AdminOverrideActions {
   /** The override, its fact's value now and each action it offers now with its consequence. 404 ADMIN_OVERRIDE_NOT_FOUND. */
   async get(overrideId: string): Promise<AdminOverrideView> {
     const override = await this.require(overrideId);
-    const value = await this.deps.facts[override.fact].read(override);
-    return { override, value, consequences: await this.consequencesOf(override, value) };
+    const state = await this.deps.facts[override.fact].read(override);
+    return { override, value: state.value, consequences: await this.consequencesOf(override, state) };
   }
 
   /**
@@ -215,14 +219,14 @@ export class AdminOverrideActions {
   /** The override with the consequence of the action, refused when the override does not offer it now. */
   private async offered<Action extends AdminOverrideAction>(overrideId: string, action: Action): Promise<{ override: AdminOverrideRecord; value: AdminOverrideStoredValue | null; consequence: Extract<AdminOverrideConsequence, { action: Action }> }> {
     const override = await this.require(overrideId);
-    const value = await this.deps.facts[override.fact].read(override);
-    const consequence = (await this.consequencesOf(override, value)).find((each): each is Extract<AdminOverrideConsequence, { action: Action }> => each.action === action);
+    const state = await this.deps.facts[override.fact].read(override);
+    const consequence = (await this.consequencesOf(override, state)).find((each): each is Extract<AdminOverrideConsequence, { action: Action }> => each.action === action);
     if (consequence === undefined) throw notOffered(override, action);
-    return { override, value, consequence };
+    return { override, value: state.value, consequence };
   }
 
   /** Every action the override offers now, each with what it would do: the one list the read sends and each action is checked against. */
-  private async consequencesOf(override: AdminOverrideRecord, value: AdminOverrideStoredValue | null): Promise<AdminOverrideConsequence[]> {
+  private async consequencesOf(override: AdminOverrideRecord, { value, resettles }: AdminOverrideFactState<AdminOverrideStoredValue>): Promise<AdminOverrideConsequence[]> {
     const fact = this.deps.facts[override.fact];
     if (override.status !== AdminOverrideStatus.CLOSED) {
       const isFill = override.kind === AdminOverrideKind.FILL;
@@ -230,7 +234,7 @@ export class AdminOverrideActions {
         action: ProviderSyncFindingAction.REMOVE_OVERRIDE,
         clearsValue: isFill,
         feedValue: isFill ? null : override.heldFeedValue,
-        resettles: await fact.resettles(override),
+        resettles: await resettles(),
       }];
       if (!isFill && override.status === AdminOverrideStatus.OPEN && override.heldFeedValue !== null) {
         consequences.push({ action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: override.heldFeedValue });
@@ -243,7 +247,7 @@ export class AdminOverrideActions {
     const consequences: AdminOverrideConsequence[] = [];
     const differs = value === null || !fact.equal(override.closedValue, value);
     if (fact.policy === AdminOverridePolicy.CORRECT && differs && await this.deps.overrides.standingOverride(adminOverrideSubjectOf(override)) === null) {
-      consequences.push({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: override.closedValue, replaces: value, resettles: await fact.resettles(override) });
+      consequences.push({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: override.closedValue, replaces: value, resettles: await resettles() });
     }
     consequences.push({ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL });
     return consequences;

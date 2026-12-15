@@ -1277,7 +1277,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     });
     const [match] = await matches.findBySportEvent(event.id);
     const game = expectDefined(match.games.at(0));
-    return { event, homeAway, service, match, game, saveGamePeriodScores, raised, asked, settlement };
+    return { event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, asked, settlement };
   }
 
   it('writes only the side named while the game is played, raising nothing about a settled slot and saying the event\'s results changed', async () => {
@@ -1311,18 +1311,19 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     expect(saveGamePeriodScores).not.toHaveBeenCalled();
   });
 
-  it('says a side\'s write settles again only for a decided Game the settled-slot rule names: not while it is played, not for a Game the event does not hold, and not when nothing settled on it', async () => {
+  it('says a side\'s write settles again only for a decided Game the settled-slot rule names: not while it is played, and not when nothing settled on it', async () => {
     const played = await weekWithSettledSlots(true);
     const decided = await weekWithSettledSlots(true);
     await decided.homeAway.recordResult(decided.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
     const unsettled = await weekWithSettledSlots(false);
     await unsettled.homeAway.recordResult(unsettled.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
 
-    expect(await played.service.sidePeriodScoresResettle(played.event.id, played.game.id)).toBe(false);
+    const decidedMatch = async (week: typeof decided) => expectDefined((await week.matches.findBySportEvent(week.event.id)).find((each) => each.id === week.match.id));
+
+    expect(await played.service.sidePeriodScoresResettle(played.match, played.game.id)).toBe(false);
     expect(played.asked).toEqual([]);
-    expect(await decided.service.sidePeriodScoresResettle(decided.event.id, 'no-such-game')).toBe(false);
-    expect(await decided.service.sidePeriodScoresResettle(decided.event.id, decided.game.id)).toBe(true);
+    expect(await decided.service.sidePeriodScoresResettle(await decidedMatch(decided), decided.game.id)).toBe(true);
     expect(decided.asked).toEqual([[decided.event.id, [], [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }]]]);
-    expect(await unsettled.service.sidePeriodScoresResettle(unsettled.event.id, unsettled.game.id)).toBe(false);
+    expect(await unsettled.service.sidePeriodScoresResettle(await decidedMatch(unsettled), unsettled.game.id)).toBe(false);
   });
 });

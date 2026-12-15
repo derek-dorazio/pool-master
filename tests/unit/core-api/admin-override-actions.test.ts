@@ -60,9 +60,8 @@ const STANDING: StandingAdminOverride = {
 function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; openFinding?: boolean; standingNow?: boolean; resettles?: boolean } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
   const access = <Value>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value>['syncKinds']): AdminOverrideFactAccess<Value> => ({
-    read: () => Promise.resolve(value),
+    read: () => Promise.resolve({ value, resettles: () => Promise.resolve(state.resettles ?? false) }),
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
-    resettles: () => Promise.resolve(state.resettles ?? false),
     syncKinds,
   });
   const actions = new AdminOverrideActions({

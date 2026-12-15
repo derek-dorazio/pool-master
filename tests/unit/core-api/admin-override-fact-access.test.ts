@@ -74,7 +74,7 @@ function setup() {
     closedValue: null,
     ...overrides,
   });
-  return { accesses, override, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresResettle };
+  return { accesses, override, match, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresResettle };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -82,8 +82,8 @@ describe('a Game\'s kickoff, for the override actions', () => {
     const { accesses, override } = setup();
     const kickoff = accesses[AdminOverrideFact.GAME_KICKOFF];
 
-    await expect(kickoff.read(override())).resolves.toEqual({ at: KICKOFF, precision: StartPrecision.DATE_TIME });
-    await expect(kickoff.read(override({ gameId: 'game-2', subjectId: 'game-2' }))).resolves.toBeNull();
+    expect((await kickoff.read(override())).value).toEqual({ at: KICKOFF, precision: StartPrecision.DATE_TIME });
+    expect((await kickoff.read(override({ gameId: 'game-2', subjectId: 'game-2' }))).value).toBeNull();
     await expect(kickoff.read(override({ gameId: 'no-such-game' }))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
   });
 
@@ -109,7 +109,7 @@ describe('a Game\'s kickoff, for the override actions', () => {
   it('settles nothing again and waits on no event sync, since a kickoff is fill-only and comes with the league\'s slate', async () => {
     const { accesses, override } = setup();
 
-    await expect(accesses[AdminOverrideFact.GAME_KICKOFF].resettles(override())).resolves.toBe(false);
+    await expect((await accesses[AdminOverrideFact.GAME_KICKOFF].read(override())).resettles()).resolves.toBe(false);
     expect(accesses[AdminOverrideFact.GAME_KICKOFF].syncKinds).toEqual([]);
   });
 });
@@ -121,9 +121,9 @@ describe('a side\'s period scores, for the override actions', () => {
     const { accesses, override } = setup();
     const periods = accesses[AdminOverrideFact.GAME_PERIOD_SCORES];
 
-    await expect(periods.read(override(ofSide(1)))).resolves.toEqual(QUARTERS);
-    await expect(periods.read(override(ofSide(2)))).resolves.toBeNull();
-    await expect(periods.read(override(ofSide(9)))).resolves.toBeNull();
+    expect((await periods.read(override(ofSide(1)))).value).toEqual(QUARTERS);
+    expect((await periods.read(override(ofSide(2)))).value).toBeNull();
+    expect((await periods.read(override(ofSide(9)))).value).toBeNull();
   });
 
   it('writes the side\'s whole set through the match results\' one-side write, an empty set for none, and refuses an override naming no side with 409', async () => {
@@ -138,12 +138,14 @@ describe('a side\'s period scores, for the override actions', () => {
     await expect(periods.write(override(ofSide(null)), QUARTERS, ADMIN, AT)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NO_SUBJECT', statusCode: 409 });
   });
 
-  it('asks the match results whether the side\'s write settles again, and waits on the scores sync', async () => {
-    const { accesses, override, sidePeriodScoresResettle } = setup();
+  it('asks the match results whether the side\'s write settles again with the match its read already holds, only when asked, and waits on the scores sync', async () => {
+    const { accesses, override, sidePeriodScoresResettle, match } = setup();
     const one = override(ofSide(1));
+    const state = await accesses[AdminOverrideFact.GAME_PERIOD_SCORES].read(one);
+    expect(sidePeriodScoresResettle).not.toHaveBeenCalled();
 
-    await expect(accesses[AdminOverrideFact.GAME_PERIOD_SCORES].resettles(one)).resolves.toBe(true);
-    expect(sidePeriodScoresResettle).toHaveBeenCalledWith(EVENT_ID, one.gameId);
+    await expect(state.resettles()).resolves.toBe(true);
+    expect(sidePeriodScoresResettle).toHaveBeenCalledWith(match, one.gameId);
     expect(accesses[AdminOverrideFact.GAME_PERIOD_SCORES].syncKinds).toEqual([ProviderSyncKind.SCORES]);
   });
 });

@@ -22,6 +22,7 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache } from '../helpers';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -1333,6 +1334,21 @@ describe('period scores from the feed (#2476)', () => {
         await expect(squaresOutcome(contestId)).resolves.toMatchObject({ status: ContestStatus.COMPLETED });
         expect(live).toMatchObject({ resettles: false });
         expect(consequenceOf(await read(admin, overrideId), ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ resettles: true });
+      });
+
+      it('reads a held correction, its two actions each with its consequence, in a fixed set of statements: the override with who entered it, and its event\'s bracket once for both the value and whether a change settles again', async () => {
+        const { event, admin, live, enter } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
+        expect((await enter(1, 7, 0)).statusCode).toBe(200);
+        await live(quartersOf(FEED_ONE));
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+
+        await expectFixedQueries({
+          route: 'GET /api/v1/admin-overrides/{overrideId}',
+          fixedBy: 'the actions an override offers, each a member of the finding action enum',
+          call: () => getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers }),
+          rowsShown: (response) => AdminOverrideResponseSchema.parse(response.json()).adminOverride.actions.length,
+          statements: 15,
+        });
       });
 
       it('answers 404 ADMIN_OVERRIDE_NOT_FOUND for no such override, and refuses a member', async () => {

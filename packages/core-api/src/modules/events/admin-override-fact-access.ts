@@ -35,28 +35,27 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.GAME_KICKOFF]: {
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
-        return gameKickoffWithPrecisionOf(game, match);
+        // A kickoff settles nothing: contests settle on results.
+        return { value: gameKickoffWithPrecisionOf(game, match), resettles: () => Promise.resolve(false) };
       },
       write: async (override, kickoff, source, at) => {
         const { match, game } = await gameOf(deps, override);
         await writeAdminGameKickoff(deps, { sportEventId: override.sportEventId, match, game }, kickoff, source, at);
       },
-      // A kickoff settles nothing: contests settle on results.
-      resettles: () => Promise.resolve(false),
       // A kickoff comes with its league's game slate, which no event's Sync now runs; it is fill-only, so no removal waits on the feed.
       syncKinds: [],
     },
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       read: async (override) => {
-        const played = sidePeriodsOf((await gameOf(deps, override)).game, override);
-        return played.length === 0 ? null : played;
+        const { match, game } = await gameOf(deps, override);
+        const played = sidePeriodsOf(game, override);
+        return { value: played.length === 0 ? null : played, resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
       },
       write: async (override, periods) => {
         if (override.sideNumber === null) throw new SportEventError(`Admin override ${override.id} names no side of its Game.`, 'ADMIN_OVERRIDE_NO_SUBJECT', 409);
         // The side's periods of play as a whole; its shoot-out is the result's own, and the write keeps it.
         await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, override.sideNumber, periods ?? []);
       },
-      resettles: (override) => deps.results.sidePeriodScoresResettle(override.sportEventId, override.gameId),
       syncKinds: [ProviderSyncKind.SCORES],
     },
   };
