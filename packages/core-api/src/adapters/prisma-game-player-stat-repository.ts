@@ -6,9 +6,8 @@
 
 import type { Prisma } from '@prisma/client';
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
-import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type ProviderCode } from '@poolmaster/shared/domain';
 import { NOT_TEST_EVENT } from './prisma-synced-event';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 
@@ -156,12 +155,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     });
   }
 
-  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void> {
-    if (input.sportEventRoundMatchGameIds.length === 0) {
-      // No Game changed, but a final read's scoring may still follow (#2670).
-      if (input.jobs.length > 0) await backgroundJobsInsert(this.prisma, input.jobs);
-      return;
-    }
+  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void> {
+    if (input.sportEventRoundMatchGameIds.length === 0) return;
     const gameIds = [...input.sportEventRoundMatchGameIds];
     const named = new Set(gameIds);
     const stray = input.rows.find((row) => !named.has(row.sportEventRoundMatchGameId));
@@ -180,7 +175,6 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       await this.locks.gamePlayerStatsOf(gameIds);
       await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } });
       await tx.sportEventRoundMatchGamePlayerStat.createMany({ data });
-      if (input.jobs.length > 0) await backgroundJobsInsert(tx, input.jobs);
     });
   }
 }

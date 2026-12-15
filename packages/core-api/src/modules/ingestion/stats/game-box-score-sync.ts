@@ -30,7 +30,9 @@ export interface GameBoxScoreSyncOptions {
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
-  domainEvents: GamePlayerStatWriterOptions['domainEvents'];
+  /** The one scorer of players' Game points, run in the write's unit of work (#3118). */
+  scores: GamePlayerStatWriterOptions['scores'];
+  unitOfWork: GamePlayerStatWriterOptions['unitOfWork'];
   now: Clock;
 }
 
@@ -54,7 +56,7 @@ export class GameBoxScoreSync {
   private readonly writer: GamePlayerStatWriter;
 
   constructor(private readonly options: GameBoxScoreSyncOptions) {
-    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, domainEvents: options.domainEvents });
+    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, scores: options.scores, unitOfWork: options.unitOfWork });
   }
 
   /** Reads and writes the box scores of these Games of the league's event; a Game its provider has no id for is not read. */
