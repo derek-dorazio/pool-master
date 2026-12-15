@@ -1,5 +1,5 @@
 import type { ContestConfigTemplateDto, ContestOfferingDto, EffectiveTierDto } from '@poolmaster/shared/dto';
-import { contestRulesLimits, fixedEntryLimitOf, contestFormatForContestType, contestScoringBounds, type ContestConfigTemplate } from '@poolmaster/shared/domain';
+import { byeCountsAsWin, contestRulesLimits, fixedEntryLimitOf, contestFormatForContestType, contestScoringBounds, type ContestConfigTemplate } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { ContestOffering } from '../modules/contest-management/offerings';
 
@@ -26,6 +26,7 @@ export function mapContestConfigTemplateDto(
     fixedEntryLimit: fixedEntryLimitOf(template.contestType),
     scoring: template.scoring,
     scoringBounds: contestScoringBounds(),
+    byeCountsAsWin: byeCountsAsWin(template.contestType),
     tiebreaker: template.tiebreaker,
   };
 }

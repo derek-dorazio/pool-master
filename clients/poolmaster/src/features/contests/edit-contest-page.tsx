@@ -184,6 +184,7 @@ function EditContestForm({
       salaryCap,
       // The roster the typed picks per tier make, as the API's choices for the event say.
       tiers: { tierCount, rosterSize: tieredRosterSizeFor(values.picksPerTier, bounds.tieredRosterChoices) },
+      byeCountsAsWin: managedContest.byeCountsAsWin,
     })
     : null;
 

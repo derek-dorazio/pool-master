@@ -31,6 +31,7 @@ function template(templateKey: string, overrides: Partial<ContestConfigTemplateD
     fixedEntryLimit: null,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: SCORING_BOUNDS,
+    byeCountsAsWin: true,
     ...overrides,
   };
 }
