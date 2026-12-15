@@ -18,6 +18,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents } from '../../support/contest-rows';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -48,7 +49,7 @@ describe('notification batch reads (#1255)', () => {
     const season = await contestOn(league.id, [first.event.id, second.event.id]);
     const draft = await contestOn(league.id, [second.event.id], ContestStatus.DRAFT);
     await contestOn(league.id, [other.event.id]);
-    const contests = new PrismaContestRepository(getPrisma());
+    const contests = new PrismaContestRepository(getPrisma(), rowLocksOver(getPrisma()));
 
     const all = await contests.findBySportEvents([first.event.id, second.event.id]);
 
@@ -60,7 +61,7 @@ describe('notification batch reads (#1255)', () => {
 
   it('reads several leagues by id, leaving out an id with no league', async () => {
     const [first, second] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
-    const leagues = new PrismaLeagueRepository(getPrisma());
+    const leagues = new PrismaLeagueRepository(getPrisma(), rowLocksOver(getPrisma()));
 
     const found = await leagues.findByIds([first.league.id, second.league.id, randomUUID()]);
 
@@ -80,8 +81,8 @@ describe('notification batch reads (#1255)', () => {
         { leagueId: second.league.id, userId: removed.user.id, role: 'MEMBER', status: 'INACTIVE' },
       ],
     });
-    const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
-    const users = new PrismaUserRepository(prisma);
+    const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma));
+    const users = new PrismaUserRepository(prisma, rowLocksOver(prisma));
     const leagueIds = [first.league.id, second.league.id];
 
     const rows = await memberships.findByLeagues(leagueIds);
@@ -109,8 +110,8 @@ describe('notification batch reads (#1336)', () => {
     const leagueIds = [first.league.id, second.league.id];
     const commissionerIds = [first.commissioner.user.id, second.commissioner.user.id, coCommissioner.user.id].sort();
 
-    const memberships = await new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache).findByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
-    const users = await new PrismaUserRepository(prisma).findActiveByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
+    const memberships = await new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)).findByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
+    const users = await new PrismaUserRepository(prisma, rowLocksOver(prisma)).findActiveByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
 
     expect(memberships.map((row) => row.userId).sort()).toEqual(commissionerIds);
     expect(memberships.every((row) => row.role === LeagueRole.COMMISSIONER)).toBe(true);

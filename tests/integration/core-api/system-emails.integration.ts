@@ -30,6 +30,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { dueRowClaimsOver } from '../../support/lock-code';
 
 type TestUser = Awaited<ReturnType<typeof createTestUser>>;
 
@@ -98,7 +99,7 @@ async function seedSent(
   };
   // Recorded with its rendered content as the email service queues it (none once cleared), due long
   // after the test so no sender claims it; then left as the sender leaves it.
-  const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record(cleared
+  const { message } = await new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record(cleared
     ? { ...email, status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.EMAIL_DISABLED }
     : {
       ...email,

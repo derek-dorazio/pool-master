@@ -45,6 +45,7 @@ import { expectSameStatementCount } from '../query-scaling';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -156,7 +157,7 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
 }
 
 function service() {
-  return new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma()), domainEvents: testDomainEvents(), findings: integrationSyncFindings() });
+  return new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents(), findings: integrationSyncFindings() });
 }
 
 const ratingsOf = async (sportLeagueId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({
@@ -255,7 +256,7 @@ describe('rating a league\'s players', () => {
   it('scoring a completed slot\'s Games under the composite writes a rating of the league with the scores, so the queued scoring closes the loop', async () => {
     const { league, weeks, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
     await boxScore(1, () => 9, false);
-    const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma()), domainEvents: testDomainEvents() });
+    const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() });
 
     await expect(scores.scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: (weeks[0]?.games ?? []).map((game) => game.id) })).resolves.toMatchObject({ gamesScored: 1 });
 
@@ -278,7 +279,7 @@ describe('rating a league\'s players', () => {
   });
 
   it('rates a league in the same statements for 2 weeks of Games as for 20, with a traded player\'s rows on both teams\' sides', async () => {
-    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     await expectSameStatementCount({
       seed: async (weeks) => {
         const fixture = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks });
@@ -317,7 +318,7 @@ describe('rating a league\'s players', () => {
 
 describe('a field\'s stored ratings', () => {
   it('reads the rated players of an event\'s Season in one statement for 2 players as for 20, leaving out a team and an unrated player', async () => {
-    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     await expectSameStatementCount({
       seed: async (playersPerTeam) => {
         const fixture = await ratedLeague({ teams: 2, playersPerTeam, weeks: 1 });
@@ -333,7 +334,7 @@ describe('a field\'s stored ratings', () => {
 
 describe('the rating store\'s empty answers', () => {
   it('answers no league, no as-of slot and no window Games for a league or Season it does not know, and writes nothing when given nothing', async () => {
-    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const fixture = await ratedLeague({ teams: 1, playersPerTeam: 1, weeks: 1 });
     const before = await ratingsOf(fixture.league.id);
 
@@ -347,7 +348,7 @@ describe('the rating store\'s empty answers', () => {
   });
 
   it('writes ratings with no job alongside, keeping each row\'s rating, as-of slot and rating time', async () => {
-    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const fixture = await ratedLeague({ teams: 1, playersPerTeam: 2, weeks: 1 });
     const rows = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: fixture.league.id }, select: { id: true }, orderBy: { id: 'asc' } });
     const ratedAt = new Date('2026-12-01T12:00:00.000Z');
@@ -373,17 +374,17 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const asked: string[][] = [];
   const leaseRenewals: number[] = [];
-  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart });
+  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart });
   const deps: RatingBoxScoreBackfillDeps = {
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     ratings: service(),
     dueWork: {
       findPlayerPickLeagueIds: async () => new Set([fixture.league.id]),
       findSeasonSpans: async () => [],
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } }, seasonLeadDays: 0 }) },
-    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
+    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
     providerIdOf: () => provider.id,
     boxScores: {
       syncGames: async (_sportLeagueId, gameIds) => {
@@ -478,16 +479,16 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   });
   const boxScores = new GameBoxScoreSync({
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
     boxScoreSource: { listBoxScores: async (_sportLeagueId, providerGameIds) => lines(providerGameIds) },
-    stats: new PrismaGamePlayerStatRepository(getAppPrisma()),
+    stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     findings: integrationSyncFindings(),
     domainEvents: testDomainEvents(),
   });
   const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
   const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(answering.run(...args)) };
-  const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma()), domainEvents: testDomainEvents() });
+  const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() });
   const runner = integrationBackgroundJobs().runWith({
     SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),
     RATE_LEAGUE_PLAYERS: async (payload) => ({ changedCount: (await service().rateLeague(payload.sportLeagueId)).ratingsChanged }),
@@ -546,7 +547,7 @@ describe('RATE_LEAGUE_PLAYERS job', () => {
     for (const week of [1, 2]) {
       await boxScore(week, (player) => (player.name === 'Player 0-0' ? 4 + week : 3));
     }
-    const rating = new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma()), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), findings: integrationSyncFindings() });
+    const rating = new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), findings: integrationSyncFindings() });
 
     await expect(rating.rateLeague(league.id)).resolves.toMatchObject({ playersRated: 4, ratingsChanged: 4 });
 

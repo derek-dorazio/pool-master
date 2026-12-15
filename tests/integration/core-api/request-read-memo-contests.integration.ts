@@ -29,6 +29,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 // The request read memo over the contest, configuration, team membership, sport event and sport
 // league reads against Postgres (#1200): within one request each row is read once and shared, a
@@ -46,11 +47,11 @@ beforeEach(async () => {
 
 function repos() {
   return {
-    contests: new PrismaContestRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
     squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
   };
 }
 
@@ -181,7 +182,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     });
 
     const after = await runWithReadMemo(async () => {
-      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache).run(async (txRepos) => {
+      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (txRepos) => {
         await txRepos.squadMemberships.inactivate(membership.id);
         // Outside the transaction, so it sees the row as it was before the write.
         await squadMemberships.findByLeagueAndUser(league.id, user.id);

@@ -12,6 +12,7 @@ import { KICKOFF, playInPlayoff, toSeat } from '../play-in-playoff';
 import { moveEventStart } from '../../support/clock-passes';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { rescheduleEventRounds } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 // A bracket pick of a play-in-fed side names the seat, never a play-in team (10h.2f.2), against
 // real Postgres: the table holds a team or a seat, exactly one; a seat pick is saved and read back
@@ -35,10 +36,10 @@ async function seatPickBracket() {
   const owner = await createTestUser({ displayName: `Seat Picker ${suffix}` });
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SEAT${suffix.toUpperCase()}`, name: `Seat Pick League ${suffix}` } });
   const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Seat Pickers ${suffix}` } });
-  const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma()), {
+  const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId: league.id, sportEventIds: [fixture.event.id], name: `Bracket ${suffix}`, status: ContestStatus.OPEN, contestType: ContestType.BRACKET,
   });
-  const created = await new PrismaContestEntryRepository(getAppPrisma()).create(
+  const created = await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create(
     { contestId: contest.id, squadId: squad.id, nameOf: () => 'Seat Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) },
     { entriesPerContest: () => null, entriesPerSquad: null },
   );

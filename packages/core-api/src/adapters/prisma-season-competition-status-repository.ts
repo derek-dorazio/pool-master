@@ -4,7 +4,6 @@
  * never read here: every read of slots is of real ones (`isTestData = false`).
  */
 
-import type { PrismaClient } from '@prisma/client';
 import type {
   SeasonCompetitionMove,
   SeasonCompetitionStatusRepository,
@@ -14,11 +13,12 @@ import type {
 import { SlotKind, type BackgroundJobRequest, type SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from './season-competition-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import type { RepositoryClient } from '../core/repository-client';
 
 const REAL_SLOT = { isTestData: false } as const;
 
 export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitionStatusRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null> {
     const row = await this.prisma.sportLeagueSeasonCompetition.findUnique({

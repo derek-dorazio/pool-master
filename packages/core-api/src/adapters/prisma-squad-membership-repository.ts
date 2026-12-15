@@ -1,9 +1,10 @@
-import type { Prisma, PrismaClient, SquadMembership as PrismaSquadMembership } from '@prisma/client';
+import type { Prisma, SquadMembership as PrismaSquadMembership } from '@prisma/client';
 import type { LeagueUser, SquadMembershipRepository, SquadMembershipWithSquadName } from '@poolmaster/shared/db';
 import type { SquadMembership, SquadMembershipStatusMove } from '@poolmaster/shared/domain';
 import { SQUAD_MEMBERSHIP_INITIAL_STATUS, SquadMembershipStatus as SharedSquadMembershipStatus } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /**
  * A seat that lost to the same person's seat made at the same moment names their one team per
@@ -15,7 +16,7 @@ const SQUAD_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
 ];
 
 export class PrismaSquadMembershipRepository implements SquadMembershipRepository {
-  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
+  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient) {}
 
   async findBySquad(squadId: string): Promise<SquadMembership[]> {
     const rows = await this.prisma.squadMembership.findMany({

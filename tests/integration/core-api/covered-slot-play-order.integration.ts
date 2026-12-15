@@ -14,6 +14,7 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -64,7 +65,7 @@ describe('ContestRepository covered slots in play order', () => {
     await dateSyncedSlot(prisma, expectDefined(inPlay.at(-1)), { startsAt: new Date(event.startDate.getTime() + 21 * DAY), endsAt: null });
     const contest = await survivorCovering(event, [...inPlay].reverse());
 
-    const read = await new PrismaContestRepository(getAppPrisma()).findById(contest.id);
+    const read = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contest.id);
 
     expect(read?.coveredSeasonSlotIds).toEqual(inPlay);
     expect(read?.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(inPlay);

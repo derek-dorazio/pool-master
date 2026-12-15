@@ -5,7 +5,7 @@
  * unique lookups cannot name, so rows are found by filter.
  */
 
-import type { PrismaClient, ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
+import type { ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
 import type {
   ContestLeaderboardSnapshot,
   ContestLeaderboardSnapshotKey,
@@ -13,9 +13,10 @@ import type {
   ContestLeaderboardSnapshotWrite,
 } from '@poolmaster/shared/db';
 import { toJsonValue } from './prisma-json-value';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaContestLeaderboardSnapshotRepository<Board> implements ContestLeaderboardSnapshotRepository<Board> {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async find({ contestId, contestSeasonSlotId }: ContestLeaderboardSnapshotKey): Promise<ContestLeaderboardSnapshot<Board> | null> {
     const row = await this.prisma.contestLeaderboardSnapshot.findFirst({ where: { contestId, contestSeasonSlotId } });

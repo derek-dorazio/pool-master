@@ -60,6 +60,7 @@ import { newRulesConfigurationId, templateRulesConfigurationId } from '../../sup
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createMatchRow } from '../../support/match-rows';
 import { enqueueOne } from '../../support/enqueue-one';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -76,8 +77,8 @@ beforeEach(async () => {
 
 function repos() {
   return {
-    contests: new PrismaContestRepository(getAppPrisma()),
-    entries: new PrismaContestEntryRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    entries: new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     picks: new PrismaContestEntryPickRepository(getAppPrisma()),
     standings: new PrismaContestEntryStandingRepository(getAppPrisma()),
     slotStandings: new PrismaContestEntrySlotStandingRepository(getAppPrisma()),
@@ -1755,7 +1756,7 @@ describe('EmailMessageRepository.findTold (#877, #2418)', () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Outbox');
     const other = await createContest(league.id, event.id, 'Other Outbox');
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     const afterEvent = (contestId: string): EmailSubject => ({ kind: EmailSubjectKind.CONTEST_EVENT, contestId, sportEventId: event.id });
     await outbox.record(skippedEmail('CONTEST_STANDINGS', afterEvent(contest.id), 'casey', suffix, { leagueId: league.id, contestId: contest.id }));
 
@@ -1770,7 +1771,7 @@ describe('EmailMessageRepository.findLeaguesTold (#893, #1169, #2418)', () => {
     const first = await createLeagueAndEvent();
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     const [slotA, slotB, slotC] = [randomUUID(), randomUUID(), randomUUID()];
     const aboutSet = (leagueId: string, ids: string[]): EmailSubject => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet(ids) });
     const record = (templateKey: 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS', leagueId: string, ids: string[], user: string) =>
@@ -1821,7 +1822,7 @@ describe('EmailMessageRepository.findEventsToldOfMoveSince (#1735)', () => {
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
     const contest = await createContest(first.league.id, first.event.id, 'Moved');
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     const at = { leagueId: first.league.id, contestId: contest.id, suffix: first.suffix };
     const movedTo = new Date('2027-06-11T12:00:00.000Z');
     await toldMove(outbox, at, first.event.id, movedTo, 'casey', 0);
@@ -1843,7 +1844,7 @@ describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
     const contest = await createContest(first.league.id, first.event.id, 'Moved twice');
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     const at = { leagueId: first.league.id, contestId: contest.id, suffix: first.suffix };
     const earlier = new Date('2027-06-11T12:00:00.000Z');
     const later = new Date('2027-06-12T12:00:00.000Z');

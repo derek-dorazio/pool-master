@@ -1,8 +1,4 @@
-import type {
-  Prisma,
-  PrismaClient,
-  SquadOwnerInvitation as PrismaSquadOwnerInvitation,
-} from '@prisma/client';
+import type { Prisma, SquadOwnerInvitation as PrismaSquadOwnerInvitation } from '@prisma/client';
 import type { SquadOwnerInvitationRepository } from '@poolmaster/shared/db';
 import type {
   SquadOwnerInvitation,
@@ -11,6 +7,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import { SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
 const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
@@ -22,7 +19,7 @@ const ACCEPT: SquadOwnerInvitationStatusMove<typeof SharedSquadOwnerInvitationSt
 export class PrismaSquadOwnerInvitationRepository
   implements SquadOwnerInvitationRepository
 {
-  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
+  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient) {}
 
   async findById(id: string): Promise<SquadOwnerInvitation | null> {
     const row = await this.prisma.squadOwnerInvitation.findUnique({ where: { id } });

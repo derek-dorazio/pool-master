@@ -4,9 +4,9 @@
  * for the events among a read that have none. Every such read calls `eventNamesOf`; the rule
  * itself is `eventNameOf`.
  */
-import type { Prisma, PrismaClient } from '@prisma/client';
 import { eventNameOf, SlotKind, type EventName } from '@poolmaster/shared/domain';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** What an event's shown name is read from on its own row. */
 export interface EventNameRow {
@@ -27,7 +27,7 @@ interface WeekNameParts {
  * so a read of named events costs no statement.
  */
 export async function eventNamesOf(
-  prisma: PrismaClient | Prisma.TransactionClient,
+  prisma: RepositoryClient | RepositoryTransactionClient,
   events: readonly EventNameRow[],
 ): Promise<ReadonlyMap<string, EventName>> {
   const unnamed = [...new Set(events.filter((event) => event.name === null).map((event) => event.id))];

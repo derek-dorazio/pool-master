@@ -38,6 +38,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -227,12 +228,12 @@ describe('SquadService.deleteInactiveSquad', () => {
   function squadService() {
     const prisma = getAppPrisma();
     return new SquadService({ now: () => new Date(),
-      squads: new PrismaSquadRepository(prisma),
+      squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
       squadMemberships: new PrismaSquadMembershipRepository(prisma),
-      leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
-      users: new PrismaUserRepository(prisma),
+      leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+      users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
       standings: integrationAdapters(prisma).contestEntryStandings,
-      membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
+      membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     });
   }
 
@@ -241,7 +242,7 @@ describe('SquadService.deleteInactiveSquad', () => {
     const seeded = await seedLeagueWithContestHistory();
     await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });
 
-    await squadService().deleteInactiveSquad(seeded.league.id, seeded.ownerSquad.id, seeded.commissioner.user.id);
+    await asWriteRoute(() => squadService().deleteInactiveSquad(seeded.league.id, seeded.ownerSquad.id, seeded.commissioner.user.id));
 
     await expect(prisma.squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
     await expect(prisma.contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);

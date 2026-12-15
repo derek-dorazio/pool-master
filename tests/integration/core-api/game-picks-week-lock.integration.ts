@@ -39,6 +39,7 @@ import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -78,14 +79,14 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     seats: new PrismaBracketSeatRepository(prisma),
     polls: new PrismaPollRankReader(prisma),
     domainEvents: testDomainEvents(),
-    contests: new PrismaContestRepository(prisma),
+    contests: new PrismaContestRepository(prisma, rowLocksOver(prisma)),
     configurations: new PrismaContestConfigurationRepository(prisma),
-    entries: new PrismaContestEntryRepository(prisma),
+    entries: new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
-    participants: new PrismaParticipantRepository(prisma),
+    participants: new PrismaParticipantRepository(prisma, rowLocksOver(prisma)),
     predictions,
   });
 }
@@ -132,7 +133,7 @@ async function seedPickedWeek() {
     },
   });
   // The week's entry slot (#2016): its status and tiebreaker sit on the entry's row for it.
-  const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(expectDefined(await new PrismaContestRepository(prisma).findById(contest.id)), event.id));
+  const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(expectDefined(await new PrismaContestRepository(prisma, rowLocksOver(prisma)).findById(contest.id)), event.id));
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: [{ contestSeasonSlotId, tiebreakerValue: 41 }] } },
   });
@@ -149,7 +150,7 @@ async function seedPickedWeek() {
   const week = { contestId: contest.id, entryId: entry.id, contestSeasonSlotId, actorUserId: owner.userId };
   /** The week as it was left: its status, and how many of its games have a pick. */
   const stored = async () => {
-    const after = expectDefined(await new PrismaContestEntryRepository(prisma).findByIdWithSquad(entry.id));
+    const after = expectDefined(await new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)).findByIdWithSquad(entry.id));
     return {
       status: contestEntrySlotStatus(after, contestSeasonSlotId),
       pickedCount: await prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } }),
@@ -218,7 +219,7 @@ async function seedSameTeamTwice() {
       rulesConfigurationId: await newRulesConfigurationId(prisma, storedContestRules({ contestType: ContestType.SURVIVOR })),
     },
   });
-  const stored = expectDefined(await new PrismaContestRepository(prisma).findById(contest.id));
+  const stored = expectDefined(await new PrismaContestRepository(prisma, rowLocksOver(prisma)).findById(contest.id));
   const slotIds = weeks.map((week) => expectDefined(entrySlotOfEventInFixture(stored, week.event.id)));
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: slotIds.map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
@@ -236,7 +237,7 @@ async function seedSameTeamTwice() {
   const weekOf = (index: number) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slotIds[index]), actorUserId: owner.userId });
   /** Each week's status, in week order. */
   const statuses = async () => {
-    const after = expectDefined(await new PrismaContestEntryRepository(prisma).findByIdWithSquad(entry.id));
+    const after = expectDefined(await new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)).findByIdWithSquad(entry.id));
     return slotIds.map((slotId) => contestEntrySlotStatus(after, slotId));
   };
   return { weekOf, statuses };

@@ -4,7 +4,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { Prisma, type PrismaClient, type ProviderSyncRun as ProviderSyncRunRow } from '@prisma/client';
+import { Prisma, type ProviderSyncRun as ProviderSyncRunRow } from '@prisma/client';
 import type {
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
@@ -14,9 +14,10 @@ import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type 
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { toJsonValue } from './prisma-json-value';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async create(input: ProviderSyncRunCreate): Promise<ProviderSyncRun> {
     // One write: the Provider row and the event are reached by their keys.

@@ -4,13 +4,13 @@
  * contest, however many there are. The count filters by contest id, so it reads only those
  * contests' entries; a nested `_count` would group every entry in the table.
  */
-import type { PrismaClient } from '@prisma/client';
 import type { SportEventContestReader } from '@poolmaster/shared/db';
 import type { SportEventContest } from '@poolmaster/shared/domain';
 import { coversEventWhere } from './prisma-contest-repository';
+import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaSportEventContestReader implements SportEventContestReader {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient) {}
 
   async findContests(sportEventId: string): Promise<SportEventContest[]> {
     const rows = await this.prisma.contest.findMany({

@@ -44,6 +44,7 @@ import { expectSameStatementCount } from '../query-scaling';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { rowLocksOver } from '../../support/lock-code';
 
 /** Two weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
@@ -110,7 +111,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
         : { contestType, lives: 1, reuseTeamsOnceAllUsed: true }),
     },
   });
-  const stored = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));
+  const stored = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contest.id));
   const slotOf = (week: Week) => expectDefined(entrySlotOfEventInFixture(stored, week.event.id));
   const entry = await prisma.contestEntry.create({
     data: {
@@ -131,7 +132,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
   });
   const owner = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
   const weekStatus = async (week: Week) => contestEntrySlotStatus(
-    expectDefined(await new PrismaContestEntryRepository(getAppPrisma()).findByIdWithSquad(entry.id)),
+    expectDefined(await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByIdWithSquad(entry.id)),
     slotOf(week),
   );
   const picksOf = (game: Game) => prisma.contestEntryRoundMatchPrediction.findMany({

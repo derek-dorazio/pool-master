@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import type { RepositoryTransactionClient } from '../core/repository-client';
 
 /**
  * Deletes contests' configurations with their scoring and rules configurations (#2018, #2120),
@@ -7,7 +8,7 @@ import type { Prisma } from '@prisma/client';
  * settings rows (and a scoring's tiebreaker) cascade with it. One path for every contest delete.
  */
 export async function deleteContestConfigurations(
-  tx: Prisma.TransactionClient,
+  tx: RepositoryTransactionClient,
   where: Prisma.ContestConfigurationWhereInput,
 ): Promise<void> {
   const configurations = await tx.contestConfiguration.findMany({ where, select: { scoringConfigurationId: true, rulesConfigurationId: true } });

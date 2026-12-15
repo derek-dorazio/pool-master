@@ -2,20 +2,21 @@
  * Prisma adapter for LeagueRepository port.
  */
 
-import type { League as PrismaLeague, Prisma, PrismaClient } from '@prisma/client';
+import type { League as PrismaLeague, Prisma } from '@prisma/client';
 import type { LeagueCupSettings, LeagueDetails, LeagueRepository } from '@poolmaster/shared/db';
 import type { League, LeaguePlan } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import { lockContestRows } from './contest-row-lock';
 import { deleteContestConfigurations } from './contest-configuration-delete';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 /** A league created at the same moment as another with its code names the code it lost (#2869). */
 const LEAGUE_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_code'], key: UniqueKey.LEAGUE_CODE }];
 
 export class PrismaLeagueRepository implements LeagueRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   /** Remembered for the request (#1176): the gates, the handler and the services all ask for it. */
   async findById(id: string): Promise<League | null> {
@@ -36,7 +37,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
   async deleteLeagueCascade(id: string): Promise<void> {
     // The contests' row locks come first, the order a random draw takes them in (#646).
     const contests = await this.prisma.contest.findMany({ where: { leagueId: id }, select: { id: true } });
-    await lockContestRows(this.prisma, contests.map((contest) => contest.id));
+    await this.locks.contests(contests.map((contest) => contest.id));
     await this.prisma.contestEntryPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });
     await this.prisma.contestEntry.deleteMany({ where: { contest: { leagueId: id } } });
     await deleteContestConfigurations(this.prisma, { contest: { leagueId: id } });
@@ -109,8 +110,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
     // The league row is locked first, so a concurrent move waits rather than being logged with a
     // stale from-date. (The stored date has microseconds a JS Date lacks, so it can't be matched by value.)
     return forgettingReads(ReadMemoKey.league, () => this.prisma.$transaction(async (tx) => {
-      // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
-      await tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+      await this.locks.league(leagueId);
       const league = await tx.league.findUnique({ where: { id: leagueId } });
       if (!league) {
         return null;
@@ -144,18 +144,12 @@ export class PrismaLeagueRepository implements LeagueRepository {
     // The running leagues' rows are locked first, in id order, so a concurrent move waits rather
     // than being logged with a stale from-date; the lock re-checks each row's date once it is free.
     return forgettingReads(ReadMemoKey.league, () => this.prisma.$transaction(async (tx) => {
-      // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "leagues"
-        WHERE "plan_renews_at" > ${change.now} AND "plan_renews_at" < ${change.renewsAt}
-          AND "plan" = ${change.giftPlan}::"PrismaLeaguePlan"
-        ORDER BY id
-        FOR UPDATE`;
+      const locked = await this.locks.leaguesRenewingBetween(change.giftPlan, change.now, change.renewsAt);
       if (locked.length === 0) {
         return 0;
       }
       const leagues = await tx.league.findMany({
-        where: { id: { in: locked.map((league) => league.id) } },
+        where: { id: { in: locked } },
         select: { id: true, planRenewsAt: true },
       });
       await tx.league.updateMany({
@@ -186,12 +180,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
     // The ended leagues' rows are locked first, in id order, so a concurrent plan change or
     // extension waits; the lock re-checks each row, so one extended meanwhile is left alone.
     return forgettingReads(ReadMemoKey.league, () => this.prisma.$transaction(async (tx) => {
-      // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
-      const ended = await tx.$queryRaw<Array<{ id: string; plan: LeaguePlan }>>`
-        SELECT id, plan FROM "leagues"
-        WHERE "plan_renews_at" <= ${now} AND plan <> 'FREE'
-        ORDER BY id
-        FOR UPDATE`;
+      const ended = await this.locks.leaguesWithEndedPlans(now);
       if (ended.length === 0) {
         return [];
       }
@@ -248,7 +237,7 @@ type NewLeague = Parameters<LeagueRepository['create']>[0];
 
 /** Writes a new league, on the client or inside a transaction (#2405: league creation's own). */
 /** A league's cup settings replaced, on the client given: the repository's, or a transaction's (#2035). */
-export async function replaceLeagueCupSettingsRow(client: PrismaClient | Prisma.TransactionClient, id: string, settings: LeagueCupSettings): Promise<League> {
+export async function replaceLeagueCupSettingsRow(client: RepositoryClient | RepositoryTransactionClient, id: string, settings: LeagueCupSettings): Promise<League> {
   const row = await client.league.update({
     where: { id },
     data: {
@@ -261,7 +250,7 @@ export async function replaceLeagueCupSettingsRow(client: PrismaClient | Prisma.
   return mapToLeague(row);
 }
 
-export async function createLeagueRow(client: PrismaClient | Prisma.TransactionClient, league: NewLeague): Promise<League> {
+export async function createLeagueRow(client: RepositoryClient | RepositoryTransactionClient, league: NewLeague): Promise<League> {
   const row = await refusingTakenKeys(LEAGUE_UNIQUE_KEYS, () => client.league.create({
     data: {
       leagueCode: league.leagueCode,
