@@ -5,11 +5,20 @@
  * A caller narrows to synced slots itself: a test slot goes by its event's timing instead.
  */
 import type { Prisma } from '@prisma/client';
-import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 
 /** A slot started by `now`: not cancelled, its posted start at or before `now`. */
 function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return { status: { not: SeasonSlotStatus.CANCELLED }, startsAt: { lte: now } };
+}
+
+/**
+ * A slot in progress at `now` (#3385): started by the one rule (its posted start passed), its play
+ * not over (not completed or cancelled), and its posted end not passed. A slot with no posted end
+ * stays in progress until its status says its play is over.
+ */
+export function seasonSlotInProgressWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return { AND: [seasonSlotStartedWhere(now), { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] }, OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] };
 }
 
 /** A slot not started by `now`, with a posted start ahead: not cancelled, its posted start after `now`. */
