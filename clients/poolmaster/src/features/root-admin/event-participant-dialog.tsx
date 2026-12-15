@@ -18,6 +18,7 @@ import {
   FactList,
   formatDateTimeDisplay,
   FormField,
+  InlineError,
   Input,
   LoadingState,
   Select,
@@ -152,15 +153,17 @@ export function EventParticipantDialog({
         saveLabel="Save corrections"
         testId={testId}
         title={dialog.mode === 'view' ? row.name : `${row.name} · Edit`}
-        viewActions={statusMoves.data === undefined ? undefined : (
-          <>
-            {statusMoves.data.map((move) => (
-              <Button data-testid={`${testId}-status-${move.toStatus}`} key={move.toStatus} onClick={() => openStatus(move.toStatus)} type="button" variant="secondary">
-                {FIELD_ROW_STATUS_WORDS[move.toStatus].open}
-              </Button>
-            ))}
-          </>
-        )}
+        viewActions={statusMoves.data === undefined
+          ? statusMovesUnread(statusMoves, `${testId}-status-moves-error`)
+          : (
+            <>
+              {statusMoves.data.map((move) => (
+                <Button data-testid={`${testId}-status-${move.toStatus}`} key={move.toStatus} onClick={() => openStatus(move.toStatus)} type="button" variant="secondary">
+                  {FIELD_ROW_STATUS_WORDS[move.toStatus].open}
+                </Button>
+              ))}
+            </>
+          )}
         viewContent={(
           <DialogSection testId={`${testId}-tier-and-price`} title="Tier and price">
             <FactList facts={tierFacts} />
@@ -222,4 +225,17 @@ function consequenceText(
   if (moves.isFetching) return <LoadingState size="plain" />;
   if (consequence !== undefined) return fieldRowStatusText(consequence);
   return 'The participant can no longer take this status. Close and reload to see where it stands.';
+}
+
+/**
+ * In place of the status buttons until the moves are read: nothing while the read is in flight,
+ * and on a failed read why there are none, so the buttons never vanish without a word.
+ */
+function statusMovesUnread(moves: { isError: boolean; error: unknown }, testId: string): ReactNode {
+  if (!moves.isError) return undefined;
+  return (
+    <InlineError testId={testId}>
+      {extractErrorMessage(moves.error, { fallback: 'We could not read which statuses this participant may move to.' })}
+    </InlineError>
+  );
 }
