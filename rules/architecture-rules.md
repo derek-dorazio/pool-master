@@ -290,25 +290,31 @@ publishers and no subscriber; this map exists because its handlers do.
 A fact derived from a write, bounded by the write's subject and needing no call outside the
 process, is written in that write's own unit of work, never by a follow-up job (#3111). A reader
 then sees a result and everything it moves together or not at all, and no chain of refresh jobs
-can leave a slot finished under an event still in progress. For a sport event the one owner of
-these facts is `EventDerivations.afterWrite(sportEventId)` (`modules/events/event-derivations.ts`),
-which runs in order: slot statuses, the event's status (from the event and slots the first step
-read), and the Season competitions (each with its phase) that its moved slots are in or, for an
-event that plays a FINAL, whose FINAL it plays. Each step reads once and writes only what moved,
-by its owner's guarded write.
+can leave a slot finished under an event still in progress. For sport events the one owner of
+these facts is `EventDerivations.afterWrite(sportEventIds, wrote)`
+(`modules/events/event-derivations.ts`), which takes a set of events and what the write changed
+in them (`EventWrite`), and runs in order: the slot dates, lock times and tiebreaker games that
+change can move (its one exhaustive `STEPS_FOR` table, each step once, in that order), then the
+slot statuses, the events' statuses (from the events and slots the slot step read), and the Season
+competitions (each with its phase) that its moved slots are in or, for an event that plays a
+FINAL, whose FINAL it plays. The statuses always run, and run last. Each step reads once for the
+whole set and writes only what moved, by its owner's guarded write.
 
-- **The writer derives.** An admin result, a correction or a cancel derives in its own service
-  method, after its write. A feed batch derives once per event, in the score publisher, when its
-  writer reports `statusMoved` (any Game or Match status it wrote, a call-off or a final call
-  included); a batch that moved nothing derives nothing.
+- **The writer derives, and says what it wrote.** A writer names its change from its write's
+  result (a Game moved into or out of CANCELLED is `GAMES_CANCELLED`, any other status move
+  `MATCH_STATUS_MOVED`), never the steps it wants: `STEPS_FOR` alone says what each change moves.
+  An admin result, a correction, a cancel, a kickoff, an event's creation, a slot window or a
+  release derives in its own service method, after its write. A feed batch derives once per batch,
+  in the score publisher or the schedule sync, for the events whose writes reported a change; a
+  batch that changed nothing derives nothing.
 - **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
   `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
   rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
-- **In transition.** A result moves no date, lock or tiebreaker game, so those facts still follow
-  schedule writes by their jobs until #3117, which has the schedule writers call the owner and
-  adds those steps in front of the statuses. The `REFRESH_SLOT_STATUS` job (a release) runs
-  `afterWrite` and `REFRESH_EVENT_STATUS` (a release, a catch-up) the event step; a sync that still
-  commits each write (#3005) derives in a unit of its own. #3119 drops the retired job types.
+- **In transition.** A root admin's bracket write (`SportEventBracketService`) still dates its
+  slots and works out its locks and tiebreaker games by job (`SPORT_EVENT_BRACKET_WRITTEN`), until
+  #3376 writes them with the bracket's rows. The `REFRESH_SLOT_STATUS` job (a release) runs
+  `afterWrite`; a sync that still commits each write (#3005) derives in a unit of its own. #3119
+  drops the retired job types.
 
 ### Status bubbles up in the writer's unit of work
 

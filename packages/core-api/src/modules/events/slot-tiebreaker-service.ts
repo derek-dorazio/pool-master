@@ -9,8 +9,9 @@
  *   games (`slotTiebreakerCandidates`), so no choice is made and then switched. A poll still
  *   missing within POLL_MISSING_LEAD_HOURS of the week's first game stops the wait: every game is
  *   offered, so a contest picking every game keeps its tiebreaker.
- * - **It runs again** after each write to the event's games (the `REFRESH_SLOT_TIEBREAKERS` job),
- *   so a schedule change moves it, until the chosen Game starts; from then on it is fixed.
+ * - **It runs again** after each write to the event's games (`EventDerivations`, or a bracket
+ *   write's job), so a schedule change moves it, until the chosen Game starts; from then on it is
+ *   fixed.
  * - **A root admin can choose another** of the slot's Games until the chosen one starts. Who chose
  *   it and when are kept on the slot and logged; the rule leaves an admin's choice alone.
  * - **A cancelled or moved game** is replaced by the rule's choice whoever chose it, started or

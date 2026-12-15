@@ -96,7 +96,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, derivations: recordingDerivations(), domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

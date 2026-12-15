@@ -40,10 +40,9 @@ beforeEach(() => cleanupTestData());
 
 /**
  * The release check's statements: the event's games and field, and one Prisma read of its rounds'
- * seats (no seed groups, and no rounds read while no gap needs naming). The field load derives its
- * slots' tiebreaker games with its write (#3117), so the slots' read reads their chosen Games too.
+ * seats (no seed groups, and no rounds read while no gap needs naming).
  */
-const PINNED_RELEASE_CHECK_STATEMENTS = 24;
+const PINNED_RELEASE_CHECK_STATEMENTS = 23;
 const KICKOFF = new Date('2027-01-09T18:00:00.000Z');
 const CONFERENCES = ['AFC', 'NFC'] as const;
 type Conference = (typeof CONFERENCES)[number];

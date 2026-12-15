@@ -71,8 +71,9 @@ const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
  * settles its squares contests and the one that rebuilds the event's leaderboards (#1463, #1466);
  * then the event's one derivation (#3111), in the same unit of work: its slots' tiebreaker games
  * (#3117), reading the event's bracket once, then its slot status, its own status and its
- * competitions. A result cancels no Game, so no lock is read (only a Game cancelled moves one). No contest is settled and no board is rebuilt, so the count is the
- * same however many contests the game holds.
+ * competitions. A result cancels no Game, so no lock is read (only a Game cancelled moves one).
+ * No contest is settled and no board is rebuilt, so the count is the same however many contests
+ * the game holds.
  */
 const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // A result clears the Game's shoot-out scores before it writes its own (#2046).

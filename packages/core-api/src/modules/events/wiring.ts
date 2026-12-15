@@ -206,7 +206,6 @@ export function createRaceResultService(
 export function createSportEventBracketService(
   ports: Pick<EventPorts, 'bracketSeats' | 'contestEntryRoundMatchPredictions' | 'contests' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
-  derivations: Pick<EventDerivations, 'afterWrite'>,
   logger?: FastifyBaseLogger,
 ): SportEventBracketService {
   return new SportEventBracketService({
@@ -219,7 +218,6 @@ export function createSportEventBracketService(
     predictions: ports.contestEntryRoundMatchPredictions,
     contests: ports.contests,
     domainEvents,
-    derivations,
     logger,
   });
 }
@@ -377,7 +375,7 @@ export function createSportEventServices(
   const events = ports.sportEvents;
 
   const rounds = new SportEventRoundService({ rounds: ports.sportEventRounds, logger });
-  const bracket = createSportEventBracketService(ports, domainEvents, derivations, logger);
+  const bracket = createSportEventBracketService(ports, domainEvents, logger);
   const seats = new BracketSeatService({
     now: systemClock,
     seats: ports.bracketSeats,

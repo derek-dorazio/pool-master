@@ -39,6 +39,9 @@ import {
   timeOpenedContestGoLiveHandler,
 } from '../events/event-contests-job-requests';
 import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
+import { refreshBracketWrittenLocksHandler } from '../events/lock-time-job';
+import { refreshBracketWrittenSlotDatesHandler } from '../events/season-slot-dates-job';
+import { refreshBracketWrittenSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
@@ -66,6 +69,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   // A games write's slot dates, lock times and tiebreaker games are derived in its own unit of work
   // (`EventDerivations`, #3111); its contests' reminders are rechecked.
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [recheckRemindersOnGamesChangedHandler],
+  // A root admin's bracket write dates its slots and works out its locks and tiebreaker games by job.
+  [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN]: [refreshBracketWrittenSlotDatesHandler, refreshBracketWrittenLocksHandler, refreshBracketWrittenSlotTiebreakersHandler],
   [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
