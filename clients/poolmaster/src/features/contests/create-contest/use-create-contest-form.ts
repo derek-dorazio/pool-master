@@ -11,8 +11,7 @@ import {
   type Sport,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { listContestConfigTemplates, type ContestConfigTemplateDto, type LeagueDto, type SportEventDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { listContestConfigTemplatesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type LeagueDto, type SportEventDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
@@ -217,18 +216,20 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const presetsKey = JSON.stringify([sport, sportLeagueId ?? null, slotDefinitionIds ?? null]);
 
   const templatesQuery = useQuery({
-    // Create contest's choices are always active ones (#2984): a key apart from the League page's grid.
-    queryKey: QueryKeys.contestConfigTemplates.forSlots(sportLeagueId, slotDefinitionIds ?? []),
-    queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
-      if (!slotDefinitionIds?.length) return [];
-      const response = await listContestConfigTemplates({
-        query: { sportLeagueId, slotDefinitionIds },
-      });
-      return response.data.templates;
-    },
-    enabled: Boolean(league?.id) && selectedEvent !== null,
+    // Create contest's choices are always active ones (#2984). An event with no slot is offered
+    // none, so it reads nothing.
+    ...listContestConfigTemplatesOptions({ query: { sportLeagueId, slotDefinitionIds } }),
+    select: (answer: ContestConfigTemplateListResponse) => answer.templates,
+    enabled: Boolean(league?.id) && selectedEvent !== null && (slotDefinitionIds?.length ?? 0) > 0,
     retry: false,
   });
+  // The event's templates once known: none for an event with no slot, else the API's answer.
+  const hasLeague = Boolean(league?.id);
+  const hasSlots = (slotDefinitionIds?.length ?? 0) > 0;
+  const offeredTemplates = useMemo((): ContestConfigTemplateDto[] | undefined => {
+    if (!hasLeague || selectedEvent === null) return undefined;
+    return hasSlots ? templatesQuery.data : [];
+  }, [hasLeague, hasSlots, selectedEvent, templatesQuery.data]);
   // The tiers the contest picks from: a Clutch Card's are its starting slot's player set (#2054).
   const pickSet = selectedEvent === null ? null : pickSetOf(selectedEvent, contestType, selectedOffering?.startingSlotId ?? null);
   const tierCount = pickSet?.tierCount ?? 0;
@@ -238,20 +239,19 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // Each format's presets: the templates whose rules are that format's, with an offering on the
   // event that can open now.
   const presetsFor = useCallback(
-    (format: CreatableContestType) => (templatesQuery.data ?? []).flatMap((template) => {
+    (format: CreatableContestType) => (offeredTemplates ?? []).flatMap((template) => {
       const { configuration } = template;
       return template.contestType === format && configuration.contestType === format && offeredTemplateIds.has(template.id)
         ? [{ ...template, configuration }]
         : [];
     }),
-    [offeredTemplateIds, templatesQuery.data],
+    [offeredTemplateIds, offeredTemplates],
   );
   const presets = useMemo(() => presetsFor(contestType), [presetsFor, contestType]);
   // Whether the contest type scores an entry's picks: the API's format on its templates (#2192).
   // A type with no presets for the event reads as not scoring picks; every offered type has templates today.
   const scoresPicks = presets.some((preset) => preset.contestFormat === ContestFormat.PREDICTION);
-  // poolmaster-allow-list-lookup: the chosen one of the active contest templates the picker lists anyway
-  const selectedTemplate = templatesQuery.data?.find((template) => template.id === selectedTemplateId) ?? null;
+  const selectedTemplate = offeredTemplates?.find((template) => template.id === selectedTemplateId) ?? null;
   // The API's bounds on the rules (#2107): the chosen setup's limits and the event's tiers' choices.
   const tieredRosterChoices = pickSet?.tieredRosterChoices;
   const rulesBounds: ContestRulesBounds = useMemo(
@@ -387,11 +387,11 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // second-chance bracket or squares). The league's templates are its offer (#2020), so a default
   // among them is a format it offers.
   useEffect(() => {
-    if (defaultPresetAppliedFor.current === presetsKey || templatesQuery.data === undefined) {
+    if (defaultPresetAppliedFor.current === presetsKey || offeredTemplates === undefined) {
       return;
     }
     const startingFormat = leagueStartingFormatOf(
-      templatesQuery.data,
+      offeredTemplates,
       (format) => !(format === ContestType.BUDGET_PICK && isBudgetUnavailable) && offeredContestTypes.includes(format),
     );
     if (startingFormat && startingFormat !== form.getValues('contestType') && formatChosenFor.current !== presetsKey) {
@@ -407,13 +407,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (defaultPreset) {
       selectPreset(defaultPreset.id);
     }
-  }, [form, isBudgetUnavailable, offeredContestTypes, presets, presetsKey, selectFormat, selectPreset, templatesQuery.data]);
+  }, [form, isBudgetUnavailable, offeredContestTypes, presets, presetsKey, selectFormat, selectPreset, offeredTemplates]);
 
   // A requested template is settled once, when the templates of the event it starts on arrive: it
   // is applied over the league's default the effect above may have started on. With no event that
   // can start it, such as a second chance before its tournament, the page keeps that default.
   useEffect(() => {
-    if (!requestedTemplate || requestedTemplateProgress.current !== 'event' || templatesQuery.data === undefined
+    if (!requestedTemplate || requestedTemplateProgress.current !== 'event' || offeredTemplates === undefined
       || sport !== requestedTemplateSport || eventsQuery.data === undefined || selectedEvent === null
       || (requestedEvents.length > 0 && !requestedEvents.includes(selectedEvent))
       || !isCreatableContestType(requestedTemplate.contestType)) {
@@ -430,14 +430,14 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       selectedTemplateId: preset.id,
       ...presetValues(preset),
     });
-  }, [eventsQuery.data, presetValues, presetsFor, presetsKey, requestedEvents, requestedTemplate, requestedTemplateSport, selectedEvent, setFormValues, sport, templatesQuery.data]);
+  }, [eventsQuery.data, presetValues, presetsFor, presetsKey, requestedEvents, requestedTemplate, requestedTemplateSport, selectedEvent, setFormValues, sport, offeredTemplates]);
 
   // A preset the chosen event does not offer, or none at all, gives way to the format's default
   // among the presets it does (#802): every contest starts from one (#2014).
   useEffect(() => {
     const templateId = form.getValues('selectedTemplateId');
     const offered = presetsFor(form.getValues('contestType'));
-    if (templatesQuery.data === undefined || offered.some((template) => template.id === templateId)) {
+    if (offeredTemplates === undefined || offered.some((template) => template.id === templateId)) {
       return;
     }
     const preset = defaultPresetOf(offered);
@@ -445,7 +445,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       return;
     }
     setFormValues({ selectedTemplateId: preset?.id ?? '', ...(preset ? presetValues(preset) : {}) });
-  }, [form, presetValues, presetsFor, selectedTemplateId, setFormValues, templatesQuery.data]);
+  }, [form, presetValues, presetsFor, selectedTemplateId, setFormValues, offeredTemplates]);
 
   // A tiered contest's "Scores that count" starts at the default for the chosen event's tiers. A
   // preset whose picks per tier the form still holds keeps its own count over the formula.

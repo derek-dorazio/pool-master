@@ -56,7 +56,7 @@ export function useSportLeagueParticipantOverviewsQuery(sportLeagueId: string) {
 /** The League page's Contest templates grid (#1866): the league's own templates, on or off. */
 export function useSportLeagueContestTemplatesQuery(sportLeagueId: string) {
   return useQuery({
-    queryKey: QueryKeys.contestConfigTemplates.ofSportLeague(sportLeagueId),
+    queryKey: QueryKeys.rootAdmin.manageSport.leagueContestTemplates(sportLeagueId),
     queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
       const response = await listContestConfigTemplates({ query: { sportLeagueId } });
       return [...response.data.templates].sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
