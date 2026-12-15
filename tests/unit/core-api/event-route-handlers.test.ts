@@ -237,7 +237,7 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
   it('passes a root admin\'s list on as asked, with the admin counts', async () => {
     const { services, handlers } = fakes();
 
-    const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueId: 'pga' }, authUser: admin, contextLogger: false }));
+    const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueId: 'pga' }, authUser: admin }));
 
     expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga' });
     expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();

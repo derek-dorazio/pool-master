@@ -48,7 +48,7 @@ export function plansModule(fastify: FastifyInstance, opts: PlansModuleOptions):
       },
     },
     handler: async (request: FastifyRequest, _reply: FastifyReply): Promise<LeaguePlanListResponse> => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({ action: 'plansRoute.list.enter' }, 'Listing league plans');
       const billing = opts.readBillingConfig();
       return {

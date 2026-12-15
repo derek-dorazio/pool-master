@@ -13,7 +13,7 @@ export function createSquadHandlers(service: SquadService) {
       request: FastifyRequest<{ Params: { id: string } }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.list.enter',
         data: { leagueId: request.params.id, userId: request.authUser?.userId ?? null },
@@ -39,7 +39,7 @@ export function createSquadHandlers(service: SquadService) {
       request: FastifyRequest<{ Params: { id: string; squadId: string } }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.get.enter',
         data: { leagueId: request.params.id, squadId: request.params.squadId, userId: request.authUser?.userId ?? null },
@@ -71,7 +71,7 @@ export function createSquadHandlers(service: SquadService) {
       }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.create.enter',
         data: {
@@ -105,7 +105,7 @@ export function createSquadHandlers(service: SquadService) {
       }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.update.enter',
         data: {
@@ -149,7 +149,7 @@ export function createSquadHandlers(service: SquadService) {
       }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.inactivate.enter',
         data: { leagueId: request.params.id, squadId: request.params.squadId, userId: request.authUser?.userId ?? null },
@@ -180,7 +180,7 @@ export function createSquadHandlers(service: SquadService) {
       }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.delete.enter',
         data: { leagueId: request.params.id, squadId: request.params.squadId, userId: request.authUser?.userId ?? null },
@@ -213,7 +213,7 @@ export function createSquadHandlers(service: SquadService) {
       }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.addOwner.enter',
         data: {
@@ -252,7 +252,7 @@ export function createSquadHandlers(service: SquadService) {
       }>,
       reply: FastifyReply,
     ) => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       logger.debug({
         action: 'squadRoute.removeOwner.enter',
         data: {

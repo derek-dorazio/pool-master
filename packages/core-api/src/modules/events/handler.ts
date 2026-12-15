@@ -164,7 +164,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
   return {
     listEvents: async (request: FastifyRequest<{ Querystring: SportEventListQuery }>): Promise<SportEventListResponse> => {
-      const logger = request.contextLogger ?? request.log;
+      const logger = request.contextLogger;
       // A DRAFT event is the admin's work in progress: only a root admin sees it (#431), and only
       // a root admin's list counts its readiness (#1198).
       const rootAdmin = isRootAdmin(request);

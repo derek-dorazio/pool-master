@@ -2,11 +2,13 @@ import { Writable } from 'node:stream';
 import { type FastifyInstance } from 'fastify';
 import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
 import { requestQueryUsage } from '../../../packages/core-api/src/plugins/request-query-usage';
-import { buildTestFastify } from '../../support/test-fastify';
+import { bareTestFastify, buildTestFastify } from '../../support/test-fastify';
+import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { z } from 'zod';
 
-// The per-request query budget plugin (#1244) on its own, without the request logging context
-// the app registers before it: an over-budget request still warns, on the request's own logger.
+// The per-request query budget plugin (#1244) after the request logging context, which it depends
+// on: an over-budget request warns on the request's context logger, and an app without that
+// plugin refuses to start (#3313).
 
 const LogLineSchema = z.object({
   level: z.number(),
@@ -49,7 +51,7 @@ afterEach(async () => {
 const budgetWarnings = () => lines.filter((line) => line.action === 'request.queryBudget.exceeded');
 
 describe('the request query budget plugin', () => {
-  it('warns on the request logger, with the count and budget, when a request runs more queries than its budget and no context logger is set', async () => {
+  it('warns on the request\'s context logger, with the count and budget, when a request runs more queries than its budget', async () => {
     await app.inject({ method: 'GET', url: `/queries/${REQUEST_QUERY_BUDGET + 1}` });
 
     expect(budgetWarnings()).toEqual([
@@ -68,5 +70,14 @@ describe('the request query budget plugin', () => {
 
     expect(response.statusCode).toBe(200);
     expect(budgetWarnings()).toEqual([]);
+  });
+
+  it('refuses to start, as does the auth guard, in an app that has not registered the request logging context first', async () => {
+    for (const plugin of [requestQueryUsage, authGuard]) {
+      const bare = bareTestFastify();
+      void bare.register(plugin);
+
+      await expect(bare.ready()).rejects.toThrow(/request-logging-context/);
+    }
   });
 });
