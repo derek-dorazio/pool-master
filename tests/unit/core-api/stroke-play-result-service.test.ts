@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { sportPlay } from '../../support/sport-play';
 import { testDomainEvents } from '../../support/domain-events';
 import { MatchStatus, PeriodUnit, Sport } from '@poolmaster/shared/domain';
@@ -8,7 +9,6 @@ import { fakeLogger } from '../../support/fake-logger';
 import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { eventLocksRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -172,6 +172,8 @@ describe('StrokePlayResultService — the event\'s derivation (#3111)', () => {
     await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 73, scoreToPar: 1 });
     expect(derivations.derived).toEqual([event.id, event.id]);
     expect(storedAtDerive).toEqual([70, 73]);
+    // Each writes the round's Game status, so each derives the event's locks and statuses (#3117).
+    expect(derivations.calls.map((call) => call.wrote)).toEqual([[EventWrite.MATCH_STATUS_MOVED], [EventWrite.MATCH_STATUS_MOVED]]);
   });
 });
 
@@ -420,7 +422,7 @@ describe('StrokePlayResultService — provider sync', () => {
     );
   });
 
-  it('records the feed\'s final call on the event\'s slots with the refresh of their locks, and reports a status moved so the publisher derives the slot, even when no score moved, and records none before it', async () => {
+  it('records the feed\'s final call on the event\'s slots, and reports a status moved so the publisher derives the slot, even when no score moved, and records none before it', async () => {
     const { store, service, event } = await syncSetup();
     await store.addRounds(event.id, fourRounds);
     const rounds = [1, 2, 3, 4].map((round) => update('ext-ana', round, -1));
@@ -431,12 +433,12 @@ describe('StrokePlayResultService — provider sync', () => {
 
     const called = await service.persistRoundUpdatesForSportEvent(event.id, rounds, 'balldontlie', { final: true });
 
-    expect(called.statusMoved).toBe(true);
+    // The final call moves the rounds' Games: the event's locks are derived with its statuses (#3111).
+    expect(called.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
     expect(store.feedFinalAtByEvent.get(event.id)).toBeInstanceOf(Date);
-    expect(store.backgroundJobs).toEqual(expect.arrayContaining([eventLocksRefreshJob(event.id)]));
   });
 
-  it('writes nothing, queues no job and reports no status moved on a later tick that repeats the feed\'s final call with no score moved', async () => {
+  it('writes nothing, queues no job and reports no change on a later tick that repeats the feed\'s final call with no score moved', async () => {
     const { store, service, event } = await syncSetup();
     await store.addRounds(event.id, fourRounds);
     const rounds = [1, 2, 3, 4].map((round) => update('ext-ana', round, -1));
@@ -446,7 +448,7 @@ describe('StrokePlayResultService — provider sync', () => {
 
     const repeated = await service.persistRoundUpdatesForSportEvent(event.id, rounds, 'balldontlie', { final: true });
 
-    expect(repeated.statusMoved).toBe(false);
+    expect(repeated.changed).toEqual([{ sportEventId: event.id, wrote: [] }]);
     expect(store.backgroundJobs).toEqual([]);
     expect(store.feedFinalAtByEvent.get(event.id)).toBe(firstCall);
   });
@@ -456,16 +458,16 @@ describe('StrokePlayResultService — provider sync', () => {
     .filter((round) => round.sportEventId === sportEventId)
     .map((round) => [round.roundNumber, store.fieldMatchStatusByRound.get(round.id) ?? null]);
 
-  it('cancels every round not yet decided when the feed calls the tournament off, a round never played included, keeps a round played, and refreshes the event\'s locks (18.A)', async () => {
+  it('cancels every round not yet decided when the feed calls the tournament off, a round never played included, keeps a round played, and reports its match statuses moved and its rounds cancelled, so the event\'s statuses and its locks are worked out again (18.A)', async () => {
     const { store, service, event } = await syncSetup();
     await store.addRounds(event.id, fourRounds);
     await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2), { ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie');
     store.backgroundJobs.length = 0;
 
-    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+    const cancelled = await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
-    expect(store.backgroundJobs).toEqual(expect.arrayContaining([eventLocksRefreshJob(event.id)]));
+    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
   });
 
   it('records the feed\'s call-off as its final word on the tournament, once, so a slot with a round played completes on it (#2384)', async () => {
@@ -488,10 +490,10 @@ describe('StrokePlayResultService — provider sync', () => {
     const { store, service, event } = await syncSetup();
     await store.addRounds(event.id, fourRounds);
 
-    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+    const cancelled = await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([1, 2, 3, 4].map((roundNumber) => [roundNumber, MatchStatus.CANCELLED]));
-    expect(store.backgroundJobs).toEqual(expect.arrayContaining([eventLocksRefreshJob(event.id)]));
+    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
   });
 
   it('cancels a round still being played when the feed\'s call to cancel comes on the same tick as its scores', async () => {
@@ -502,6 +504,18 @@ describe('StrokePlayResultService — provider sync', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, [{ ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie', { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
+  });
+
+  it('reports a called-off round the feed scores again as a cancelled Game, which its slot\'s lock reads, and a round scored in play as a status move alone', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    const played = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2)], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [{ ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie', { cancelled: true });
+
+    const rescored = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, -3)], 'balldontlie');
+
+    expect(played.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    expect(rescored.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
   });
 
   it('writes nothing and queues no job on a later tick that repeats the feed\'s call to cancel', async () => {
@@ -727,7 +741,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
     await service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }]);
 
     // The round's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), eventLocksRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 

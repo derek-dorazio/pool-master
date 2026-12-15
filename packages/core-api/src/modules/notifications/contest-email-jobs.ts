@@ -34,7 +34,7 @@ export interface ContestEmailJobDeps {
   /** The event's games, for a squares grid's cutoff: a reopened contest is checked against its computed start (#2015). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
-  slots: Pick<SlotTiebreakerRepository, 'findBySportEvent'>;
+  slots: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger?: FastifyBaseLogger;
   /** The clock a reopened contest's close is judged at (`contestClosesAt`); the real one by default. */
@@ -156,7 +156,7 @@ export class ContestEmailJobs {
       case ContestEventChangeKind.CANCELLED:
         return sportEvent.status === SportEventStatus.CANCELLED;
       case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
-        return (await this.deps.slots.findBySportEvent(sportEvent.id))
+        return (await this.deps.slots.findBySportEvents([sportEvent.id]))
           .some((slot) => slot.seasonSlotId === change.seasonSlotId && slot.tiebreakerGameId === change.tiebreakerGameId);
     }
   }

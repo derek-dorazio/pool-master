@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
 import { GameSideStatus, MatchStatus, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import {
@@ -9,7 +10,6 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
-import { eventLocksRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -238,6 +238,8 @@ describe('RaceResultService — apply', () => {
 
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
     expect(derivations.derived).toEqual([event.id]);
+    // The race's Game moves its Match's status: the event's locks and statuses are derived (#3117).
+    expect(derivations.calls).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
     expect(storedAtDerive).toEqual([3]);
   });
 
@@ -318,7 +320,7 @@ describe('RaceResultService — leaderboard rebuild (#1466)', () => {
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
 
     // The race's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), eventLocksRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -364,12 +366,13 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     expect(outcome).toMatchObject({ updatesReturned: 5, updatesPersisted: 3, updatesSkipped: 2, unmappedExternalIds: [] });
   });
 
-  it('writes the race with its board rebuild and its locks refresh in the same write, and leaves its slot\'s status to the publisher\'s one derivation of the batch', async () => {
+  it('writes the race with its board rebuild in the same write, and reports its match status moved so the publisher derives its locks and statuses once for the batch', async () => {
     const { store, service, event } = await setup(Sport.AUTO_RACING);
 
-    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), eventLocksRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
+    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
   });
 
   it('writes a race under way as in progress, with no completion time', async () => {

@@ -228,7 +228,7 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
   // The feed moves the kickoff an hour back, and the lock-time job its write queues moves the
   // Game's lock with it and queues the contest's go-live for that lock (CONTEST_LOCKS_MOVED).
   await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-  await integrationLockTimes().refreshEventLocks(sportEventId);
+  await integrationLockTimes().refreshEventLocks([sportEventId]);
   return contest.id;
 }
 
@@ -557,8 +557,10 @@ describe('game scores from a provider', () => {
     const game = (id: string, home: string, away: string, homeScore: number, awayScore: number): GameScoreUpdate =>
       ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore, awayScore });
     await publish(externalId, [game('s1', 'Duke', 'Houston', 70, 67), game('s2', 'Auburn', 'Florida', 80, 75)]);
-    const failing = integrationEventDerivations();
-    failing.afterWrite = () => Promise.reject(new Error('the derivation lost a deadlock'));
+    // The derivation's last step, the event's own move, loses a deadlock after its slot moved.
+    const eventLifecycle = integrationEventLifecycle();
+    eventLifecycle.applySportEventStatusTransition = () => Promise.reject(new Error('the derivation lost a deadlock'));
+    const failing = integrationEventDerivations(getAppPrisma(), { eventLifecycle });
     const final = [game('c1', 'Duke', 'Auburn', 72, 70)];
 
     await expect(publish(externalId, final, undefined, failing)).rejects.toThrow('the derivation lost a deadlock');
@@ -651,14 +653,13 @@ describe('game scores from a provider', () => {
 
     // Pinned: the event's own reads, then one read of the matches, one of the sides, one of the
     // team mappings, and one update per live game and per side's score, with no result path and no
-    // rebuild; then, since matches went live, the event's one derivation (#3111), which reads the
-    // event once more and stops there: this event's automatic lifecycle is off, so its slot and
-    // its status hold. A tick that moves no status derives nothing.
+    // rebuild; then, since matches went live, the event's one derivation (#3111): its statuses,
+    // which read the event once more and stop there: this event's automatic lifecycle is off, so its
+    // slot and its status hold. A match going live moves no lock (only a Game cancelled does, #3117),
+    // so no lock is read, and no job is written.
     expect(statementCounts(statements)).toEqual([
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-      // The matches going live carry their locks' refresh, which stays a job until #3117.
-      ['INSERT background_jobs', 1],
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
       // the derivation's reads of the event names its provider ids' providers (#2004).
@@ -671,6 +672,7 @@ describe('game scores from a provider', () => {
       // and the batch's write reading its side results once.
       ['SELECT sport_event_round_match_game_side_result_period_scores', 2],
       ['SELECT sport_event_round_match_game_side_results', 3],
+      // The batch's and the matches' read of the event's Games.
       ['SELECT sport_event_round_match_games', 2],
       ['SELECT sport_event_round_match_sides', 4],
       ['SELECT sport_event_round_matches', 1],
@@ -808,13 +810,15 @@ describe('game scores from a provider', () => {
 
     // Pinned: a new statement here is a new cost on every sync of a live bracket. Each final writes
     // its follow-up jobs (the game's settling, the boards' rebuild) in one insert with its result;
-    // the batch then derives the event once (#3111), not once per final.
+    // the batch then derives the event once (#3111), not once per final: its slots' tiebreaker
+    // games worked out again in the same unit (#3117), reading the event's bracket once, then its
+    // statuses. A final moves no lock (only a Game cancelled does), so no lock is read.
     expect(statementCounts(statements)).toEqual([
       ['DELETE sport_event_participant_standings', 1],
       // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
-      // Each final's jobs with its result.
-      ['INSERT background_jobs', 2],
+      // Each final's jobs with its result, and the jobs the tiebreaker games' write carries.
+      ['INSERT background_jobs', 3],
       ['INSERT sport_event_participant_standings', 2],
       // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
@@ -822,32 +826,35 @@ describe('game scores from a provider', () => {
       // read of the event names its provider ids' providers (#2004), one more each.
       ['SELECT providers', 4],
       ['SELECT sport_event_participant_standings', 2],
-      ['SELECT sport_event_participants', 1],
+      ['SELECT sport_event_participants', 2],
       ['SELECT sport_event_provider_mappings', 3],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each read of the matches reads their sides and their Games' side results (#2046), and each
-      // result's write reads its Game 1's side results once.
+      // result's write reads its Game 1's side results once; the tiebreaker step's read of the
+      // bracket adds one of each.
       ['SELECT sport_event_round_match_game_side_result_period_scores', 4],
       ['SELECT sport_event_round_match_game_side_results', 6],
-      ['SELECT sport_event_round_match_games', 4],
-      ['SELECT sport_event_round_match_sides', 9],
-      ['SELECT sport_event_round_matches', 3],
+      ['SELECT sport_event_round_match_games', 5],
+      ['SELECT sport_event_round_match_sides', 10],
+      ['SELECT sport_event_round_matches', 4],
       // The batch's round reads, and each full read of the event counting its Round rows by event
       // id (#2008): a fixed cost per read, not per round.
-      ['SELECT sport_event_rounds', 6],
+      ['SELECT sport_event_rounds', 7],
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
-      ['SELECT sport_event_slots', 7],
+      ['SELECT sport_event_slots', 8],
       ['SELECT sport_events', 4],
-      ['SELECT sport_league_competition_slots', 7],
+      ['SELECT sport_league_competition_slots', 8],
       ['SELECT sport_league_competitions', 4],
       ['SELECT sport_league_phases', 3],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 7],
-      ['SELECT sport_league_seasons', 4],
-      ['SELECT sport_leagues', 4],
+      // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
+      ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
+      ['SELECT sport_league_season_competition_slots', 8],
+      ['SELECT sport_league_seasons', 5],
+      ['SELECT sport_leagues', 5],
       ['SELECT sports', 4],
       // Each final's two side scores on its Game 1 (#2046), and the Game's status, one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
@@ -855,6 +862,8 @@ describe('game scores from a provider', () => {
       // Each final's two side outcomes, and the side of the final its winner fills.
       ['UPDATE sport_event_round_match_sides', 6],
       ['UPDATE sport_event_round_matches', 2],
+      // The slots' tiebreaker games, in one write.
+      ['UPDATE sport_event_slots', 1],
     ]);
   });
 });

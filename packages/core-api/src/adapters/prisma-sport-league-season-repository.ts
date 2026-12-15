@@ -684,11 +684,13 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     ]);
   }
 
-  async findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]> {
+  async findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]> {
+    if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventSlot.findMany({
       // A test slot's dates are a root admin's (#2689).
-      where: { sportEventId, seasonSlot: { isTestData: false } },
+      where: { sportEventId: { in: [...sportEventIds] }, seasonSlot: { isTestData: false } },
       select: {
+        sportEventId: true,
         seasonSlot: { select: { id: true, startsAt: true, endsAt: true, status: true } },
         games: {
           // The Games `DATED_GAME_WHERE` counts, read through `gameKickoffOf`: the two must agree.
@@ -698,7 +700,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       },
       orderBy: { id: 'asc' },
     });
-    return rows.map(({ seasonSlot, games }) => ({
+    return rows.map(({ sportEventId, seasonSlot, games }) => ({
+      sportEventId,
       seasonSlotId: seasonSlot.id,
       startsAt: seasonSlot.startsAt,
       endsAt: seasonSlot.endsAt,
@@ -707,10 +710,12 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     }));
   }
 
-  async findEventLocks(sportEventId: string): Promise<EventLocks | null> {
-    const event = await this.prisma.sportEvent.findUnique({
-      where: { id: sportEventId },
+  async findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]> {
+    if (sportEventIds.length === 0) return [];
+    const events = await this.prisma.sportEvent.findMany({
+      where: { id: { in: [...sportEventIds] } },
       select: {
+        id: true,
         sportLeague: { select: { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } },
         slots: {
           select: {
@@ -724,8 +729,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         },
       },
     });
-    if (event === null) return null;
-    return {
+    return events.map((event) => ({
+      sportEventId: event.id,
       timeZone: event.sportLeague.timeZone,
       profile: event.sportLeague.platformLockProfile,
       slots: event.slots.map(({ seasonSlot, games }) => ({
@@ -742,7 +747,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           lock: lockOf(game),
         })),
       })),
-    };
+    }));
   }
 
   async writeLocks(input: LockWrites): Promise<void> {

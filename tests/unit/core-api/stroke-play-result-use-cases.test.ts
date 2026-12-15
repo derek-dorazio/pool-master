@@ -77,7 +77,7 @@ describe('golf provider sync — what is skipped', () => {
       updatesPersisted: 0,
       updatesSkipped: 0,
       writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] },
-      statusMoved: false,
+      changed: [],
     });
     expect(store.fieldSideRows).toEqual([]);
   });
