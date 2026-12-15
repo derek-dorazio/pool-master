@@ -4,10 +4,10 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { bracketContestFixture } from './test/bracket-fixtures';
 import { useLiveContestQuery } from './use-contest-query';
+import { getContestQueryKey } from '@/lib/api';
 
 const getContestMock = vi.fn();
 
@@ -21,13 +21,13 @@ function renderLiveContest(contestId: string) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const dependentKey = vi.fn(() => DEPENDENT_KEY);
+  const dependentKey = vi.fn(() => [DEPENDENT_KEY]);
   const view = renderHook(() => useLiveContestQuery(contestId, dependentKey), { wrapper });
   const refetchInterval = () => {
-    const options = queryClient.getQueryCache().find({ queryKey: QueryKeys.contests.detail(contestId) })?.observers[0]?.options as
+    const options = queryClient.getQueryCache().find({ queryKey: getContestQueryKey({ path: { contestId: contestId } }) })?.observers[0]?.options as
       { refetchInterval?: unknown } | undefined;
     const interval = options?.refetchInterval;
-    return typeof interval === 'function' ? (interval as (query: unknown) => unknown)(queryClient.getQueryCache().find({ queryKey: QueryKeys.contests.detail(contestId) })) : interval;
+    return typeof interval === 'function' ? (interval as (query: unknown) => unknown)(queryClient.getQueryCache().find({ queryKey: getContestQueryKey({ path: { contestId: contestId } }) })) : interval;
   };
   return { ...view, dependentKey, invalidateSpy, refetchInterval };
 }
