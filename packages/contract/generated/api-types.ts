@@ -22827,8 +22827,11 @@ export interface components {
             sportEventId: string;
             /** @description Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started. */
             acceptsPicks: boolean;
-            /** @enum {string} */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+            /**
+             * @description The contest's type, always a roster type: the room serves roster contests only (#716, #3370).
+             * @enum {string}
+             */
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "CLUTCH_CARD";
             /**
              * Format: date-time
              * @description When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
@@ -22901,7 +22904,11 @@ export interface components {
                     sportEventParticipantId: string;
                     participantId: string;
                     participantName: string;
-                    status?: string | null;
+                    /**
+                     * @description The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */
@@ -23759,7 +23766,11 @@ export interface components {
                     sportEventParticipantId: string;
                     participantId: string;
                     participantName: string;
-                    status?: string | null;
+                    /**
+                     * @description The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */

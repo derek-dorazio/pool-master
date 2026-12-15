@@ -9,7 +9,7 @@
  * contract change wearing a refactor's clothes.
  */
 
-import type { ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import type { ContestStatus, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { LineupShortfall } from './types';
 import { LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -142,12 +142,10 @@ export const selectionErrors = {
       400,
     ),
 
-  /** Names the field row's status in the message when it has one. */
-  participantUnavailable: (participantId: string, status: string | null) =>
+  /** Names the field row's status in the message: every field row has one. */
+  participantUnavailable: (participantId: string, status: SportEventParticipantStatus) =>
     new SelectionError(
-      status
-        ? `SportEventParticipant ${participantId} is unavailable with status ${status}`
-        : `SportEventParticipant ${participantId} is unavailable`,
+      `SportEventParticipant ${participantId} is unavailable with status ${status}`,
       'PARTICIPANT_UNAVAILABLE',
       400,
     ),

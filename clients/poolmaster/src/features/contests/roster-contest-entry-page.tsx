@@ -276,8 +276,8 @@ export function RosterContestEntryPage() {
       await queryClient.cancelQueries({ queryKey: selectionStateQueryKey });
       const previousSelectionState = queryClient.getQueryData<SelectionState>(selectionStateQueryKey);
 
-      const lineupRules = previousSelectionState ? lineupRulesFor(previousSelectionState.contestType) : null;
-      if (previousSelectionState && lineupRules) {
+      if (previousSelectionState) {
+        const lineupRules = lineupRulesFor(previousSelectionState.contestType);
         queryClient.setQueryData<SelectionState>(
           selectionStateQueryKey,
           lineupRules.applySelection(previousSelectionState, participantId, entryId),
@@ -435,7 +435,7 @@ export function RosterContestEntryPage() {
   const lineupSummary = picksHidden ? null : selectionState.lineupSummary ?? null;
   const submitBlockedReason = picksHidden
     ? null
-    : lineupRulesFor(contest.contestType)?.submitBlockedReason(selectionState) ?? null;
+    : lineupRulesFor(selectionState.contestType).submitBlockedReason(selectionState);
   const finalSubmitDisabled =
     !isMyEntry
     || !isEditable

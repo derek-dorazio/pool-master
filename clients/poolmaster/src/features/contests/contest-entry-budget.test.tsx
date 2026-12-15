@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Sport, sportVocabulary } from '@poolmaster/contract';
+import { Sport, sportVocabulary, SportEventParticipantStatus } from '@poolmaster/contract';
 import { LockedBudgetLineup } from './contest-entry-budget';
 import type { SelectionGroup } from './contest-entry-selection';
 
@@ -12,7 +12,7 @@ function buildGroup(selected: { id: string; name: string; price: number }[]): Se
     participantId: `participant-${id}`,
     participantName: name,
     team: undefined,
-    status: 'ACTIVE',
+    status: SportEventParticipantStatus.ACTIVE,
     price,
     ranking: index + 1,
     seedNumber: null,

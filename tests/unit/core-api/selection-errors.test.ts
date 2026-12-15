@@ -1,3 +1,4 @@
+import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
 /**
  * The selection room's refusals: each one's code and HTTP status, and the message naming what was
  * refused, so an API client can tell them apart.
@@ -25,10 +26,9 @@ describe('selection room refusals', () => {
     });
   });
 
-  it('names the field row status in the unavailable message when it has one, and leaves it out when it has none', () => {
-    expect(selectionErrors.participantUnavailable('sep-1', 'WITHDRAWN').message).toBe('SportEventParticipant sep-1 is unavailable with status WITHDRAWN');
-    expect(selectionErrors.participantUnavailable('sep-1', null)).toMatchObject({
-      message: 'SportEventParticipant sep-1 is unavailable',
+  it('names the field row\'s status in the unavailable message, since every field row has one', () => {
+    expect(selectionErrors.participantUnavailable('sep-1', SportEventParticipantStatus.WITHDRAWN)).toMatchObject({
+      message: 'SportEventParticipant sep-1 is unavailable with status WITHDRAWN',
       code: 'PARTICIPANT_UNAVAILABLE',
       statusCode: 400,
     });

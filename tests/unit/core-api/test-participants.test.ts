@@ -1,5 +1,5 @@
 import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestType, ParticipantType, ScoringFamily, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestType, ParticipantType, ScoringFamily, Sport, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { formatLoadReport, LoadAction, LoadMode, LoadSubject } from '../../../packages/core-api/scripts/seed-golf/load-report';
 import { SportDataContent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { chooseContestTemplate, choosePicks, openWaitsForField, refuseUnlessTestTarget, testLeagueCode, testLeagueName } from '../../../packages/core-api/scripts/seed-golf/test-participants-data';
@@ -8,7 +8,7 @@ type Template = ContestConfigTemplateListResponse['templates'][number];
 type Group = NonNullable<SelectionStateResponse['selectionGroups']>[number];
 
 function row(id: string, price: number, extra: Partial<Group['participants'][number]> = {}): Group['participants'][number] {
-  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: id, seedNumber: null, isAvailable: true, price, ...extra };
+  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, isAvailable: true, price, ...extra };
 }
 
 function state(contestType: SelectionStateResponse['contestType'], groups: Group[], lineupSummary: SelectionStateResponse['lineupSummary'] = null): SelectionStateResponse {

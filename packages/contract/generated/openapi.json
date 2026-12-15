@@ -56048,12 +56048,9 @@
               "TIERED",
               "BUDGET_PICK",
               "RANDOM_DRAW",
-              "PICK_EM",
-              "BRACKET",
-              "SURVIVOR",
-              "SQUARES",
               "CLUTCH_CARD"
-            ]
+            ],
+            "description": "The contest's type, always a roster type: the room serves roster contests only (#716, #3370)."
           },
           "drawnAt": {
             "description": "When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.",
@@ -56285,10 +56282,14 @@
                         "type": "string"
                       },
                       "status": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "WITHDRAWN",
+                          "ELIMINATED",
+                          "DISQUALIFIED"
+                        ],
+                        "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
                         "type": [
@@ -56329,6 +56330,7 @@
                       "sportEventParticipantId",
                       "participantId",
                       "participantName",
+                      "status",
                       "seedNumber",
                       "isAvailable"
                     ],
@@ -58888,10 +58890,14 @@
                         "type": "string"
                       },
                       "status": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "WITHDRAWN",
+                          "ELIMINATED",
+                          "DISQUALIFIED"
+                        ],
+                        "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
                         "type": [
@@ -58932,6 +58938,7 @@
                       "sportEventParticipantId",
                       "participantId",
                       "participantName",
+                      "status",
                       "seedNumber",
                       "isAvailable"
                     ],

@@ -14975,10 +14975,6 @@ export const zSelectionStateResponse = z.object({
         'TIERED',
         'BUDGET_PICK',
         'RANDOM_DRAW',
-        'PICK_EM',
-        'BRACKET',
-        'SURVIVOR',
-        'SQUARES',
         'CLUTCH_CARD'
     ]),
     drawnAt: z.iso.datetime().nullable(),
@@ -15031,7 +15027,12 @@ export const zSelectionStateResponse = z.object({
             sportEventParticipantId: z.string(),
             participantId: z.string(),
             participantName: z.string(),
-            status: z.string().nullish(),
+            status: z.enum([
+                'ACTIVE',
+                'WITHDRAWN',
+                'ELIMINATED',
+                'DISQUALIFIED'
+            ]),
             price: z.number().nullish(),
             ranking: z.number().nullish(),
             seedNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
@@ -15576,7 +15577,12 @@ export const zRosterPickPreviewResponse = z.object({
             sportEventParticipantId: z.string(),
             participantId: z.string(),
             participantName: z.string(),
-            status: z.string().nullish(),
+            status: z.enum([
+                'ACTIVE',
+                'WITHDRAWN',
+                'ELIMINATED',
+                'DISQUALIFIED'
+            ]),
             price: z.number().nullish(),
             ranking: z.number().nullish(),
             seedNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
