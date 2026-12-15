@@ -17,10 +17,10 @@ import type {
   SportLeagueSeasonSlotDto,
   ProviderLeagueDto,
   ProviderSettingsDto,
-  ProviderSummaryDto,
+  ProviderSummaryDto, ListSportsResponse
 } from '@/lib/api';
+import { listSportsQueryKey } from '@/lib/api';
 import { QueryClient } from '@tanstack/react-query';
-import { QueryKeys } from '@/lib/query-keys';
 import { SlotKind, TierSetKind } from '@poolmaster/shared/domain';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
@@ -352,7 +352,8 @@ export const SPORTS_FIXTURE: SportDto[] = ([
  * read them before any page under it renders.
  */
 export function sportsQueryClient(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })): QueryClient {
-  client.setQueryData(QueryKeys.sports.list, SPORTS_FIXTURE);
+  const answer: ListSportsResponse = { sports: SPORTS_FIXTURE };
+  client.setQueryData(listSportsQueryKey(), answer);
   return client;
 }
 

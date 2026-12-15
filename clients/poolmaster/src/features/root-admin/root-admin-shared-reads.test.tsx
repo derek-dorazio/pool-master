@@ -3,8 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { QueryKeys } from '@/lib/query-keys';
-import { getEventBracketQueryKey, getEventQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey } from '@/lib/api';
+import { getEventBracketQueryKey, getEventQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
 import { useProvidersQuery } from './use-providers-query';
 import { useUpdateSportLeague } from './use-update-sport-league';
 import {
@@ -109,7 +108,7 @@ describe('useUpdateSportLeague', () => {
 
     expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'pga' }, body: { name: 'PGA TOUR' } }));
     expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: QueryKeys.rootAdmin.manageSport.leagues });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: listSportLeagueOverviewsQueryKey() });
   });
 });
 

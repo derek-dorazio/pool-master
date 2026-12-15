@@ -24,12 +24,11 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { describeBudgetPricing } from './budget-pricing-format';
 import { EventTiersDialog } from './event-tiers-dialog';
 import { formatSportEventStatus } from './sport-admin-utils';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { eventWriteKeys, useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
+import { eventWriteKeys, fieldWriteKeys, useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
 import { settingsRequestBody, settingsSchema, valuesOf, type SettingsValues } from './event-settings-form';
 import { usePlatformPricingProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 
@@ -64,7 +63,7 @@ export function EventSettingsDialog({
 
   const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
-  const eventKeys = [...eventWriteKeys(event.id), QueryKeys.rootAdmin.manageSport.events];
+  const eventKeys = fieldWriteKeys(event.id);
 
   const updateMutation = useInvalidatingMutation({
     mutationFn: async (values: SettingsValues) => {

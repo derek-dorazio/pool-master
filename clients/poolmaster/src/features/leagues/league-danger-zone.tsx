@@ -17,9 +17,9 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { type LeagueListCache, removeLeague, syncLeagueCaches } from './league-cache';
 import { listLeaguesQueryKey } from '@/lib/api';
+import { customerLeagueReads } from '@/features/root-admin/use-customers-query';
 
 type ActiveDialog = 'delete' | 'inactivate' | null;
 
@@ -73,7 +73,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
       );
       void navigate(auth.isRootAdmin ? CUSTOMER_LEAGUES_PATH : '/welcome');
     },
-    invalidates: [QueryKeys.rootAdmin.manageLeagues],
+    invalidates: customerLeagueReads(),
   });
 
   const isDeleteConfirmed = deleteConfirmation.trim().toUpperCase() === league.leagueCode;

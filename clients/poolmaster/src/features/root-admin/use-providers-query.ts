@@ -1,19 +1,24 @@
-import { useQuery } from '@tanstack/react-query';
-import { listProviders, type ProviderListResponse, type ProviderSettingRangesDto, type ProviderSummaryDto } from '@/lib/api';
-import { QueryKeys } from '@/lib/query-keys';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
+import {
+  listProvidersOptions,
+  listProvidersQueryKey,
+  listSyncableProviderLeaguesQueryKey,
+  type ListProvidersResponse,
+  type ProviderSettingRangesDto,
+} from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 
-async function readProviders(): Promise<ProviderListResponse> {
-  const response = await listProviders();
-  return response.data;
+/** The provider list and each sport league's syncable provider leagues: what a provider save makes stale. */
+export function providerReads(): QueryKey[] {
+  return [listProvidersQueryKey(), readsOf(listSyncableProviderLeaguesQueryKey)];
 }
 
 /** The data providers, the handful the sync pages and an event's score source choose from. */
 export function useProvidersQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    ...listProvidersOptions(),
     enabled,
-    queryKey: QueryKeys.rootAdmin.providers,
-    queryFn: readProviders,
-    select: (list): ProviderSummaryDto[] => list.providers,
+    select: (answer: ListProvidersResponse) => answer.providers,
     retry: false,
   });
 }
@@ -24,9 +29,8 @@ export function useProvidersQuery({ enabled = true }: { enabled?: boolean } = {}
  */
 export function useProviderSettingRanges(): ProviderSettingRangesDto | undefined {
   const rangesQuery = useQuery({
-    queryKey: QueryKeys.rootAdmin.providers,
-    queryFn: readProviders,
-    select: (list): ProviderSettingRangesDto | undefined => list.settingRanges,
+    ...listProvidersOptions(),
+    select: (answer: ListProvidersResponse) => answer.settingRanges,
     retry: false,
   });
   return rangesQuery.data;

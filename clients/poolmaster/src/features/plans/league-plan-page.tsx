@@ -6,7 +6,6 @@ import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
@@ -18,6 +17,7 @@ import { PlanComparisonTable } from './plan-comparison-table';
 import { buildFeatureLines } from './plan-highlights';
 import { useLeaguePlanUsageQuery } from './use-league-plan-usage-query';
 import { useLeaguePlansQuery } from './use-league-plans-query';
+import { customerLeagueReads } from '@/features/root-admin/use-customers-query';
 
 /** How many open contests a warning names before "and N more" (#972): layout only. */
 const NAMED_CONTEST_LIMIT = 3;
@@ -66,7 +66,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
       setChoice(null);
     },
     // Root admin's league list shows each league's plan.
-    invalidates: [QueryKeys.rootAdmin.manageLeagues],
+    invalidates: customerLeagueReads(),
   });
 
   const plans = plansQuery.data?.plans;
