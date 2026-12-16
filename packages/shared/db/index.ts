@@ -361,4 +361,6 @@ export type {
   ProviderDefinitionMappingCounts,
   ProviderDefinitionMappingRepository,
   ProviderDefinitionMappingRows,
+  ProviderDefinitionMappingTarget,
+  LeagueSyncMapping,
 } from './provider-definition-mapping-ports';

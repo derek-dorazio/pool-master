@@ -349,11 +349,11 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'Write a league\'s identity mapping rows',
-      description: 'For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league\'s slot definitions, positions, conferences, divisions and seed groups '
-        + 'that has none at the provider league it syncs from. Each row\'s provider value is the definition\'s own key or code, which is how that provider\'s documents name it. '
+      description: 'For a league some sync of which reads a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282; its events sync or another, #3288): writes, at each such provider league its syncs read, the provider mapping row of each of the league\'s slot definitions, positions, conferences, divisions and seed groups '
+        + 'that has none there, and each of its events\' id there. Each row\'s provider value is the definition\'s own key or code, or the event\'s own id, which is how that provider\'s documents name it; an event made later gets its id there as it is made. '
         + 'Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. '
         + 'The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. '
-        + '404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only.',
+        + '404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider naming our keys. A refusal writes nothing. Root admin only.',
       operationId: 'writeSportLeagueProviderIdentityMappings',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('ProviderIdentityMappingsResponse'), ...errors(401, 403, 404, 422) },

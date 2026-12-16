@@ -11001,7 +11001,7 @@ export type SportLeagueSyncListResponse = {
             expectedGapMinutes: number;
         }>;
         /**
-         * Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider's documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing.
+         * Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: a provider some sync of it reads (this one or another, #3288) names slots, positions, conferences, divisions, seed groups and events by our own keys. Run again at any time, it adds only what is missing.
          */
         offersIdentityMappings: boolean;
     } | null;
@@ -13388,7 +13388,7 @@ export type CreatedSportLeagueSeasonResponse = {
  */
 export type ProviderIdentityMappingsResponse = {
     /**
-     * How many provider mapping rows of each kind the call added. A definition that already had its row adds none, so a second call answers zeros.
+     * How many provider mapping rows of each kind the call added, over every provider naming our keys that a sync of the league reads. A definition that already had its row adds none, so a second call answers zeros.
      */
     added: {
         /**
@@ -13411,6 +13411,10 @@ export type ProviderIdentityMappingsResponse = {
          * Seed group mapping rows added.
          */
         seedGroups: number;
+        /**
+         * Event ids added: each of the league's events, read by its own id at the provider (#3288).
+         */
+        events: number;
     };
 };
 

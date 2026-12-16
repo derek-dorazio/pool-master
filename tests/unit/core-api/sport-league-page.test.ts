@@ -192,7 +192,7 @@ describe('buildSportLeagueSyncs', () => {
     const provider = { ...LOADED_PROVIDER, providerId: '5d0c2a8e-0f7b-4f43-8f0c-6a8d3c1f2b10', providerLeagueId: '0a4b7c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d' };
     const syncs = buildSportLeagueSyncs(league({ syncProviders: pageSyncProviders(provider) }), [run(ProviderSyncKind.FIELD, { id: '9b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32' })], context);
 
-    const response = SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider, syncs }));
+    const response = SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider, offersIdentityMappings: true, syncs }));
 
     expect(response.provider).toEqual({
       providerId: provider.providerId,
@@ -202,7 +202,7 @@ describe('buildSportLeagueSyncs', () => {
       offersIdentityMappings: true,
     });
     expect(response.syncs).toHaveLength(syncs.length);
-    expect(SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider: null, syncs })).provider).toBeNull();
+    expect(SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider: null, offersIdentityMappings: false, syncs })).provider).toBeNull();
   });
 });
 
@@ -412,6 +412,22 @@ describe('SportLeaguePageService', () => {
     expect(off?.syncs.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.SCHEDULE);
     const scoresSwitch = syncProviderOf(league(), ProviderSyncKind.SCORES)?.syncProviderSwitch;
     expect(asked).toEqual([scoresSwitch, scoresSwitch]);
+  });
+
+  it('offers the identity mappings while any sync reads a provider naming our keys, even when the events provider is a licensed feed, and not when none does (#3288)', async () => {
+    const events = pageSyncProviders(CALLED_PROVIDER);
+    const scoresFromDocuments = pageSyncProviders(LOADED_PROVIDER, 'poolmaster').find((row) => row.syncKind === ProviderSyncKind.SCORES);
+    const split = [...events.filter((row) => row.syncKind !== ProviderSyncKind.SCORES), ...(scoresFromDocuments === undefined ? [] : [scoresFromDocuments])];
+    const syncsOf = (syncProviders: SportLeaguePageLeague['syncProviders']) => new SportLeaguePageService({
+      now: () => new Date(),
+      reader: { ...makeReader([]), readSyncFacts: () => Promise.resolve({ league: league({ syncProviders }), latestRuns: [], syncsRoster: false, readsBoxScores: false }) },
+      webhooks: { isOn: () => false },
+    }).listSyncs('mlb');
+
+    const splitSyncs = await syncsOf(split);
+    expect(splitSyncs?.offersIdentityMappings).toBe(true);
+    expect(splitSyncs?.provider?.name).toBe(CALLED_PROVIDER.name);
+    expect((await syncsOf(events))?.offersIdentityMappings).toBe(false);
   });
 
   it('asks the switch nothing for a league no provider syncs, whose live scores are on the schedule', async () => {

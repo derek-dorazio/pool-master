@@ -152,7 +152,7 @@ export function mapSyncableProviderLeagueToDto(league: SyncableProviderLeague): 
   return { providerLeagueId: league.providerLeagueId, providerLeagueName: league.providerLeagueName, providerName: league.providerName, remapTarget: league.remapTarget };
 }
 
-export function mapSportLeagueSyncsToResponse({ provider, syncs }: SportLeagueSyncs): SportLeagueSyncListResponse {
+export function mapSportLeagueSyncsToResponse({ provider, offersIdentityMappings, syncs }: SportLeagueSyncs): SportLeagueSyncListResponse {
   return {
     provider: provider === null
       ? null
@@ -161,7 +161,7 @@ export function mapSportLeagueSyncsToResponse({ provider, syncs }: SportLeagueSy
         providerLeagueId: provider.providerLeagueId,
         name: provider.name,
         loadExpectations: provider.loadExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
-        offersIdentityMappings: provider.namesOurKeys,
+        offersIdentityMappings,
       },
     syncs: syncs.map(mapSportLeagueSyncToDto),
   };

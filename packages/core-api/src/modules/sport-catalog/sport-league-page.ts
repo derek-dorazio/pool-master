@@ -25,6 +25,7 @@ import {
   ParticipantAddedBy,
   ProviderSyncKind,
   ProviderSyncKindOrder,
+  syncMappingsOf,
   syncProviderOf,
   ProviderSyncRunStatus,
   SportEventReleaseAtKind,
@@ -73,6 +74,7 @@ export class SportLeaguePageService {
     return {
       // The Syncs dialog saves through the provider league the events sync reads (#3288 b moves it onto each row).
       provider: syncProviderOf(facts.league, ProviderSyncKind.EVENTS)?.syncProvider ?? null,
+      offersIdentityMappings: syncMappingsOf(facts.league).some((mapping) => mapping.syncProvider.namesOurKeys),
       syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { scoresByWebhook: this.scoresByWebhook(facts.league), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, rowsOf: SyncRowsOf.LEAGUE }),
     };
   }

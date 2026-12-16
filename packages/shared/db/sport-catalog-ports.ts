@@ -455,7 +455,11 @@ export interface SportEventRepository {
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
    * An event's Season must be its own sport league's: the composite key refuses another's (#2010).
    * `written` names each event's id in the order given; the creator derives the new events' locks
-   * in its unit of work (#3111).
+   * in its unit of work (#3111). In the same insert an event with a `providerRef` (one its events
+   * provider names by an id of its own) also gets its id at every other provider some sync of its
+   * league reads that names our own keys (`Provider.namesOurKeys`, #3288): the event's own id, so
+   * that provider's documents can name it the moment it exists. An event with no ref is one of a
+   * Season's slate, read by its Season's id at every provider (#2338), and gets none.
    */
   createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[] }): Promise<SportEvent[]>;
   /**

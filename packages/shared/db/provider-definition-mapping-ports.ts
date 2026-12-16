@@ -1,5 +1,12 @@
 import type { ProviderCode, ProviderPlace } from '../domain';
 
+/** A mapping some sync of a league reads, with its provider. */
+export interface LeagueSyncMapping {
+  id: string;
+  providerLeagueId: string;
+  provider: { id: string; code: ProviderCode; name: string; namesOurKeys: boolean };
+}
+
 /**
  * A sport league's definitions a provider's values are mapped to (#3282), each with its own key or
  * code, and the provider mapping the league syncs from.
@@ -8,11 +15,17 @@ export interface LeagueMappingDefinitions {
   sportLeagueId: string;
   sportLeagueName: string;
   /**
-   * The mapping the league syncs from, with its provider league's provider as its row reads now
-   * (joined with the league, never from rows a task holds); null for a league that syncs from none.
+   * Each mapping some sync of the league reads (#3288), once, in the sync kinds' order, with its
+   * provider league's provider as its row reads now (joined with the league, never from rows a task
+   * holds); empty for a league that syncs from none.
    */
-  /** The mapping the league's events sync reads (#3288); null when its events are not synced. */
-  eventsMapping: { id: string; providerLeagueId: string; provider: { id: string; code: ProviderCode; name: string; namesOurKeys: boolean } } | null;
+  syncMappings: readonly LeagueSyncMapping[];
+  /**
+   * The league's events that its events provider names by an id of their own, by id: at a provider
+   * naming our keys such an event is read by its own id. A Season slate's events have none, and are
+   * read by their Season's id there (#2338).
+   */
+  sportEventIds: readonly string[];
   /** Slot definitions, by key. */
   slots: readonly { id: string; key: string }[];
   /** Positions, by code. */
@@ -37,6 +50,14 @@ export interface ProviderDefinitionMappingRows {
   /** A division's code is read with its conference, so the row names both. */
   divisions: readonly { conferenceId: string; divisionId: string; providerCode: string }[];
   seedGroups: readonly { sportLeagueCompetitionId: string; seedGroupId: string; providerValue: string }[];
+  /** An event and the id the provider reads it by (#3288 slice c). */
+  events: readonly { sportEventId: string; externalId: string }[];
+}
+
+/** A provider mapping rows are written under, and its provider's row (an event's mapping names the provider too). */
+export interface ProviderDefinitionMappingTarget {
+  sportLeagueProviderMappingId: string;
+  providerRowId: string;
 }
 
 /** How many rows of each kind a write added. */
@@ -44,8 +65,10 @@ export type ProviderDefinitionMappingCounts = { readonly [Kind in keyof Provider
 
 /**
  * The provider mapping rows of a league's definitions (#3282): slot, position, conference,
- * division and seed group. The one writer of those tables outside migrations, except a slot's
- * name patterns (`SlotNamePatternRepository`).
+ * division and seed group, and its events' ids at a provider naming our keys (#3288). The one writer
+ * of the definition tables outside migrations, except a slot's name patterns (`SlotNamePatternRepository`).
+ * An event's provider ids have two other writers: the event's create (`SportEventRepository.createMany`)
+ * and a provider switch's re-map (`ProviderRemapRepository.writeGameMappings`).
  */
 export interface ProviderDefinitionMappingRepository {
   /**
@@ -53,18 +76,21 @@ export interface ProviderDefinitionMappingRepository {
    *
    * Cases:
    * - league-syncing: a league that syncs from a provider mapping, answered with its provider's name and whether it names our keys
+   * - league-split: a league whose syncs read mappings of two providers, answered with each once
    * - league-not-syncing: a league with no selected provider mapping
    * - league-unknown: no such league
    */
   findDefinitions(sportLeagueId: string): Promise<LeagueMappingDefinitions | null>;
   /**
-   * Adds the rows that are missing at the league's provider mapping and answers how many of each
-   * kind it added. The tables' unique keys decide what is missing: a row whose value the mapping
+   * Adds the rows that are missing at each of the league's provider mappings named (every one whose
+   * provider names our keys, #3288), one statement a kind for all of them, and answers how many of each
+   * kind it added in all. The tables' unique keys decide what is missing: a row whose value the mapping
    * already holds (for a seed group, within its competition, so two competitions sharing a group
    * code each gain their own row, #3386), or (for a seed group only) whose definition already has
    * its row there, is left as it is and not counted. A slot's rows are keyed by the value alone, so a slot definition that
    * already has another row (a name pattern, say) still gains this one: a slot is matched by any
-   * of its rows. Writing the same rows again adds none.
+   * of its rows. An event holds one id per provider, so an event the provider already has an id for
+   * (its own, from its own load) keeps it and is not counted. Writing the same rows again adds none.
    */
-  addMissing(target: { sportLeagueId: string; sportLeagueProviderMappingId: string }, rows: ProviderDefinitionMappingRows): Promise<ProviderDefinitionMappingCounts>;
+  addMissing(sportLeagueId: string, targets: readonly ProviderDefinitionMappingTarget[], rows: ProviderDefinitionMappingRows): Promise<ProviderDefinitionMappingCounts>;
 }
