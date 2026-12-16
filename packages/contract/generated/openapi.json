@@ -110754,6 +110754,1012 @@
         "additionalProperties": false,
         "description": "One root admin override."
       },
+      "StandingAdminOverrideDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The override: getAdminOverride reads it with each action it offers now."
+          },
+          "fact": {
+            "type": "string",
+            "enum": [
+              "GAME_KICKOFF",
+              "GAME_PERIOD_SCORES"
+            ],
+            "description": "Which fact it overrides."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FILL",
+              "CORRECTION"
+            ],
+            "description": "FILL where the feed had stated no full value when it was entered; CORRECTION where it had."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "KEPT_OVER_FEED"
+            ],
+            "description": "OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value."
+          },
+          "sportLeague": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "sport": {
+                "type": "string",
+                "enum": [
+                  "GOLF",
+                  "HORSE_RACING",
+                  "AUTO_RACING",
+                  "CYCLING",
+                  "RUNNING",
+                  "BASKETBALL",
+                  "FOOTBALL",
+                  "HOCKEY",
+                  "BASEBALL",
+                  "SOCCER",
+                  "TENNIS"
+                ]
+              },
+              "sportUrlSegment": {
+                "type": "string",
+                "description": "The URL segment of its sport: what a link to one of its events names the sport by."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "sport",
+              "sportUrlSegment"
+            ],
+            "additionalProperties": false,
+            "description": "The sport league of its event."
+          },
+          "sportEvent": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "weekName"
+            ],
+            "additionalProperties": false,
+            "description": "The event its Game is in: where its value is seen and changed."
+          },
+          "gameId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Game it is about, or whose side it is about."
+          },
+          "sideNumber": {
+            "description": "Which side of the Game a side's override is about; null for an override of the Game itself.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "type": "string",
+            "description": "Why the root admin entered it."
+          },
+          "enteredBy": {
+            "description": "The root admin who entered it; null when that account was deleted.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string",
+                "description": "Their name, for display."
+              }
+            },
+            "required": [
+              "id",
+              "displayName"
+            ],
+            "additionalProperties": false
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 datetime string."
+          },
+          "value": {
+            "description": "What the fact holds now: the admin's value, which stands over the feed's; null for none.",
+            "anyOf": [
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "GAME_KICKOFF"
+                    ]
+                  },
+                  "kickoff": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Game's kickoff."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the kickoff is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "kickoff",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Game's kickoff."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "GAME_PERIOD_SCORES"
+                    ]
+                  },
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "REGULAR",
+                            "OVERTIME",
+                            "SHOOTOUT"
+                          ],
+                          "description": "REGULAR for a period of regulation, OVERTIME for one of overtime."
+                        },
+                        "periodNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The period's number within its kind."
+                        },
+                        "score": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "The side's points in the period."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "periodNumber",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The side's points in each period, in the order played."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "periods"
+                ],
+                "additionalProperties": false,
+                "description": "One side's whole set of period scores in a Game."
+              }
+            ]
+          },
+          "heldFeedValue": {
+            "description": "What the feed last said while the correction held it out; null until a sync holds one out.",
+            "anyOf": [
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "GAME_KICKOFF"
+                    ]
+                  },
+                  "kickoff": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Game's kickoff."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the kickoff is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "kickoff",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Game's kickoff."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "GAME_PERIOD_SCORES"
+                    ]
+                  },
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "REGULAR",
+                            "OVERTIME",
+                            "SHOOTOUT"
+                          ],
+                          "description": "REGULAR for a period of regulation, OVERTIME for one of overtime."
+                        },
+                        "periodNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The period's number within its kind."
+                        },
+                        "score": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "The side's points in the period."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "periodNumber",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The side's points in each period, in the order played."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "periods"
+                ],
+                "additionalProperties": false,
+                "description": "One side's whole set of period scores in a Game."
+              }
+            ]
+          },
+          "heldFeedValueAt": {
+            "description": "When the feed first sent the value now held out; null with heldFeedValue.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "keptAgainstFeedValue": {
+            "description": "The feed's value a root admin kept this over; null unless it was ever kept.",
+            "anyOf": [
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "GAME_KICKOFF"
+                    ]
+                  },
+                  "kickoff": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Game's kickoff."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the kickoff is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "kickoff",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Game's kickoff."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "GAME_PERIOD_SCORES"
+                    ]
+                  },
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "REGULAR",
+                            "OVERTIME",
+                            "SHOOTOUT"
+                          ],
+                          "description": "REGULAR for a period of regulation, OVERTIME for one of overtime."
+                        },
+                        "periodNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The period's number within its kind."
+                        },
+                        "score": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "The side's points in the period."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "periodNumber",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The side's points in each period, in the order played."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "periods"
+                ],
+                "additionalProperties": false,
+                "description": "One side's whole set of period scores in a Game."
+              }
+            ]
+          },
+          "lastSyncRunId": {
+            "description": "The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "openFindingId": {
+            "description": "Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "fact",
+          "kind",
+          "status",
+          "sportLeague",
+          "sportEvent",
+          "gameId",
+          "sideNumber",
+          "note",
+          "enteredBy",
+          "enteredAt",
+          "value",
+          "heldFeedValue",
+          "heldFeedValueAt",
+          "keptAgainstFeedValue",
+          "lastSyncRunId",
+          "openFindingId"
+        ],
+        "additionalProperties": false,
+        "description": "One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent."
+      },
+      "StandingAdminOverridesResponse": {
+        "type": "object",
+        "properties": {
+          "standingOverrides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The override: getAdminOverride reads it with each action it offers now."
+                },
+                "fact": {
+                  "type": "string",
+                  "enum": [
+                    "GAME_KICKOFF",
+                    "GAME_PERIOD_SCORES"
+                  ],
+                  "description": "Which fact it overrides."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "FILL",
+                    "CORRECTION"
+                  ],
+                  "description": "FILL where the feed had stated no full value when it was entered; CORRECTION where it had."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "KEPT_OVER_FEED"
+                  ],
+                  "description": "OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value."
+                },
+                "sportLeague": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sport": {
+                      "type": "string",
+                      "enum": [
+                        "GOLF",
+                        "HORSE_RACING",
+                        "AUTO_RACING",
+                        "CYCLING",
+                        "RUNNING",
+                        "BASKETBALL",
+                        "FOOTBALL",
+                        "HOCKEY",
+                        "BASEBALL",
+                        "SOCCER",
+                        "TENNIS"
+                      ]
+                    },
+                    "sportUrlSegment": {
+                      "type": "string",
+                      "description": "The URL segment of its sport: what a link to one of its events names the sport by."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "sport",
+                    "sportUrlSegment"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The sport league of its event."
+                },
+                "sportEvent": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "weekName"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The event its Game is in: where its value is seen and changed."
+                },
+                "gameId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The Game it is about, or whose side it is about."
+                },
+                "sideNumber": {
+                  "description": "Which side of the Game a side's override is about; null for an override of the Game itself.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "note": {
+                  "type": "string",
+                  "description": "Why the root admin entered it."
+                },
+                "enteredBy": {
+                  "description": "The root admin who entered it; null when that account was deleted.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "description": "Their name, for display."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "displayName"
+                  ],
+                  "additionalProperties": false
+                },
+                "enteredAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "ISO 8601 datetime string."
+                },
+                "value": {
+                  "description": "What the fact holds now: the admin's value, which stands over the feed's; null for none.",
+                  "anyOf": [
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "GAME_KICKOFF"
+                          ]
+                        },
+                        "kickoff": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The Game's kickoff."
+                        },
+                        "precision": {
+                          "type": "string",
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME"
+                          ],
+                          "description": "Whether the kickoff is a time of day or a day only."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "kickoff",
+                        "precision"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Game's kickoff."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "GAME_PERIOD_SCORES"
+                          ]
+                        },
+                        "periods": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "REGULAR",
+                                  "OVERTIME",
+                                  "SHOOTOUT"
+                                ],
+                                "description": "REGULAR for a period of regulation, OVERTIME for one of overtime."
+                              },
+                              "periodNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The period's number within its kind."
+                              },
+                              "score": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "The side's points in the period."
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "periodNumber",
+                              "score"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The side's points in each period, in the order played."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "periods"
+                      ],
+                      "additionalProperties": false,
+                      "description": "One side's whole set of period scores in a Game."
+                    }
+                  ]
+                },
+                "heldFeedValue": {
+                  "description": "What the feed last said while the correction held it out; null until a sync holds one out.",
+                  "anyOf": [
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "GAME_KICKOFF"
+                          ]
+                        },
+                        "kickoff": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The Game's kickoff."
+                        },
+                        "precision": {
+                          "type": "string",
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME"
+                          ],
+                          "description": "Whether the kickoff is a time of day or a day only."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "kickoff",
+                        "precision"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Game's kickoff."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "GAME_PERIOD_SCORES"
+                          ]
+                        },
+                        "periods": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "REGULAR",
+                                  "OVERTIME",
+                                  "SHOOTOUT"
+                                ],
+                                "description": "REGULAR for a period of regulation, OVERTIME for one of overtime."
+                              },
+                              "periodNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The period's number within its kind."
+                              },
+                              "score": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "The side's points in the period."
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "periodNumber",
+                              "score"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The side's points in each period, in the order played."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "periods"
+                      ],
+                      "additionalProperties": false,
+                      "description": "One side's whole set of period scores in a Game."
+                    }
+                  ]
+                },
+                "heldFeedValueAt": {
+                  "description": "When the feed first sent the value now held out; null with heldFeedValue.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "keptAgainstFeedValue": {
+                  "description": "The feed's value a root admin kept this over; null unless it was ever kept.",
+                  "anyOf": [
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "GAME_KICKOFF"
+                          ]
+                        },
+                        "kickoff": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The Game's kickoff."
+                        },
+                        "precision": {
+                          "type": "string",
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME"
+                          ],
+                          "description": "Whether the kickoff is a time of day or a day only."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "kickoff",
+                        "precision"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Game's kickoff."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "GAME_PERIOD_SCORES"
+                          ]
+                        },
+                        "periods": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "REGULAR",
+                                  "OVERTIME",
+                                  "SHOOTOUT"
+                                ],
+                                "description": "REGULAR for a period of regulation, OVERTIME for one of overtime."
+                              },
+                              "periodNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The period's number within its kind."
+                              },
+                              "score": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "The side's points in the period."
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "periodNumber",
+                              "score"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The side's points in each period, in the order played."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "periods"
+                      ],
+                      "additionalProperties": false,
+                      "description": "One side's whole set of period scores in a Game."
+                    }
+                  ]
+                },
+                "lastSyncRunId": {
+                  "description": "The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "openFindingId": {
+                  "description": "Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "id",
+                "fact",
+                "kind",
+                "status",
+                "sportLeague",
+                "sportEvent",
+                "gameId",
+                "sideNumber",
+                "note",
+                "enteredBy",
+                "enteredAt",
+                "value",
+                "heldFeedValue",
+                "heldFeedValueAt",
+                "keptAgainstFeedValue",
+                "lastSyncRunId",
+                "openFindingId"
+              ],
+              "additionalProperties": false,
+              "description": "One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent."
+            },
+            "description": "Every standing override in every league, oldest entry first."
+          }
+        },
+        "required": [
+          "standingOverrides"
+        ],
+        "additionalProperties": false,
+        "description": "What a root admin holds by hand."
+      },
       "AdminOverrideNoteRequest": {
         "type": "object",
         "properties": {
@@ -137764,6 +138770,65 @@
             }
           },
           "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin-overrides/standing": {
+      "get": {
+        "operationId": "listStandingAdminOverrides",
+        "summary": "List standing root admin overrides",
+        "tags": [
+          "Admin overrides"
+        ],
+        "description": "Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry first: what a root admin holds by hand. Each names its league and event, what its fact holds now, what the feed last said against it, the latest sync run that raised a finding about it and its open finding. getAdminOverride reads one with the actions it offers. Read in a fixed number of queries, however many overrides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "What a root admin holds by hand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingAdminOverridesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

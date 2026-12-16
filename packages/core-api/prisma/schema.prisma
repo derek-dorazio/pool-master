@@ -7411,6 +7411,8 @@ model AdminOverride {
   @@index([enteredByUserId])
   @@index([keptByUserId])
   @@index([closedByUserId])
+  /// The list of every standing override, oldest entry first (#3283): closed ones stay as history.
+  @@index([status, enteredAt, id])
   @@map("admin_overrides")
 }
 

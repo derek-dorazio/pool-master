@@ -31185,6 +31185,216 @@ export const zAdminOverrideResponse = z.object({
 });
 
 /**
+ * One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent.
+ */
+export const zStandingAdminOverrideDto = z.object({
+    id: z.uuid(),
+    fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES']),
+    kind: z.enum(['FILL', 'CORRECTION']),
+    status: z.enum(['OPEN', 'KEPT_OVER_FEED']),
+    sportLeague: z.object({
+        id: z.uuid(),
+        name: z.string(),
+        sport: z.enum([
+            'GOLF',
+            'HORSE_RACING',
+            'AUTO_RACING',
+            'CYCLING',
+            'RUNNING',
+            'BASKETBALL',
+            'FOOTBALL',
+            'HOCKEY',
+            'BASEBALL',
+            'SOCCER',
+            'TENNIS'
+        ]),
+        sportUrlSegment: z.string()
+    }),
+    sportEvent: z.object({
+        id: z.uuid(),
+        name: z.string().nullable(),
+        weekName: z.object({
+            league: z.string(),
+            weekNumber: z.int().gte(1).lte(9007199254740991)
+        }).nullable()
+    }),
+    gameId: z.uuid(),
+    sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+    note: z.string(),
+    enteredBy: z.object({
+        id: z.uuid(),
+        displayName: z.string()
+    }).nullable(),
+    enteredAt: z.iso.datetime(),
+    value: z.union([
+        z.object({
+            fact: z.enum(['GAME_KICKOFF']),
+            kickoff: z.iso.datetime(),
+            precision: z.enum(['DATE', 'DATE_TIME'])
+        }),
+        z.object({
+            fact: z.enum(['GAME_PERIOD_SCORES']),
+            periods: z.array(z.object({
+                kind: z.enum([
+                    'REGULAR',
+                    'OVERTIME',
+                    'SHOOTOUT'
+                ]),
+                periodNumber: z.int().gte(1).lte(9007199254740991),
+                score: z.int().gte(0).lte(9007199254740991)
+            }))
+        })
+    ]).nullable(),
+    heldFeedValue: z.union([
+        z.object({
+            fact: z.enum(['GAME_KICKOFF']),
+            kickoff: z.iso.datetime(),
+            precision: z.enum(['DATE', 'DATE_TIME'])
+        }),
+        z.object({
+            fact: z.enum(['GAME_PERIOD_SCORES']),
+            periods: z.array(z.object({
+                kind: z.enum([
+                    'REGULAR',
+                    'OVERTIME',
+                    'SHOOTOUT'
+                ]),
+                periodNumber: z.int().gte(1).lte(9007199254740991),
+                score: z.int().gte(0).lte(9007199254740991)
+            }))
+        })
+    ]).nullable(),
+    heldFeedValueAt: z.iso.datetime().nullable(),
+    keptAgainstFeedValue: z.union([
+        z.object({
+            fact: z.enum(['GAME_KICKOFF']),
+            kickoff: z.iso.datetime(),
+            precision: z.enum(['DATE', 'DATE_TIME'])
+        }),
+        z.object({
+            fact: z.enum(['GAME_PERIOD_SCORES']),
+            periods: z.array(z.object({
+                kind: z.enum([
+                    'REGULAR',
+                    'OVERTIME',
+                    'SHOOTOUT'
+                ]),
+                periodNumber: z.int().gte(1).lte(9007199254740991),
+                score: z.int().gte(0).lte(9007199254740991)
+            }))
+        })
+    ]).nullable(),
+    lastSyncRunId: z.uuid().nullable(),
+    openFindingId: z.uuid().nullable()
+});
+
+/**
+ * What a root admin holds by hand.
+ */
+export const zStandingAdminOverridesResponse = z.object({
+    standingOverrides: z.array(z.object({
+        id: z.uuid(),
+        fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES']),
+        kind: z.enum(['FILL', 'CORRECTION']),
+        status: z.enum(['OPEN', 'KEPT_OVER_FEED']),
+        sportLeague: z.object({
+            id: z.uuid(),
+            name: z.string(),
+            sport: z.enum([
+                'GOLF',
+                'HORSE_RACING',
+                'AUTO_RACING',
+                'CYCLING',
+                'RUNNING',
+                'BASKETBALL',
+                'FOOTBALL',
+                'HOCKEY',
+                'BASEBALL',
+                'SOCCER',
+                'TENNIS'
+            ]),
+            sportUrlSegment: z.string()
+        }),
+        sportEvent: z.object({
+            id: z.uuid(),
+            name: z.string().nullable(),
+            weekName: z.object({
+                league: z.string(),
+                weekNumber: z.int().gte(1).lte(9007199254740991)
+            }).nullable()
+        }),
+        gameId: z.uuid(),
+        sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+        note: z.string(),
+        enteredBy: z.object({
+            id: z.uuid(),
+            displayName: z.string()
+        }).nullable(),
+        enteredAt: z.iso.datetime(),
+        value: z.union([
+            z.object({
+                fact: z.enum(['GAME_KICKOFF']),
+                kickoff: z.iso.datetime(),
+                precision: z.enum(['DATE', 'DATE_TIME'])
+            }),
+            z.object({
+                fact: z.enum(['GAME_PERIOD_SCORES']),
+                periods: z.array(z.object({
+                    kind: z.enum([
+                        'REGULAR',
+                        'OVERTIME',
+                        'SHOOTOUT'
+                    ]),
+                    periodNumber: z.int().gte(1).lte(9007199254740991),
+                    score: z.int().gte(0).lte(9007199254740991)
+                }))
+            })
+        ]).nullable(),
+        heldFeedValue: z.union([
+            z.object({
+                fact: z.enum(['GAME_KICKOFF']),
+                kickoff: z.iso.datetime(),
+                precision: z.enum(['DATE', 'DATE_TIME'])
+            }),
+            z.object({
+                fact: z.enum(['GAME_PERIOD_SCORES']),
+                periods: z.array(z.object({
+                    kind: z.enum([
+                        'REGULAR',
+                        'OVERTIME',
+                        'SHOOTOUT'
+                    ]),
+                    periodNumber: z.int().gte(1).lte(9007199254740991),
+                    score: z.int().gte(0).lte(9007199254740991)
+                }))
+            })
+        ]).nullable(),
+        heldFeedValueAt: z.iso.datetime().nullable(),
+        keptAgainstFeedValue: z.union([
+            z.object({
+                fact: z.enum(['GAME_KICKOFF']),
+                kickoff: z.iso.datetime(),
+                precision: z.enum(['DATE', 'DATE_TIME'])
+            }),
+            z.object({
+                fact: z.enum(['GAME_PERIOD_SCORES']),
+                periods: z.array(z.object({
+                    kind: z.enum([
+                        'REGULAR',
+                        'OVERTIME',
+                        'SHOOTOUT'
+                    ]),
+                    periodNumber: z.int().gte(1).lte(9007199254740991),
+                    score: z.int().gte(0).lte(9007199254740991)
+                }))
+            })
+        ]).nullable(),
+        lastSyncRunId: z.uuid().nullable(),
+        openFindingId: z.uuid().nullable()
+    }))
+});
+
+/**
  * A root admin's reason for keeping a correction over the feed, or for putting a replaced value back.
  */
 export const zAdminOverrideNoteRequest = z.object({
