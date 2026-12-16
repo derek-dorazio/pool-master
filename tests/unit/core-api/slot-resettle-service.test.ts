@@ -72,7 +72,13 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   // The slot's job as the runner ends it: the jobs it answers are written through the queue.
   const answerSlotJob = service.resettleSlotContests.bind(service);
   service.resettleSlotContests = async (payload) => endOfAnswer(await answerSlotJob(payload), (requests) => queue.enqueueAll(requests));
-  return { service, resettles, settlement, findings, enqueueAll, logger, jobRows, notices };
+  // What the root admin route does with the service's answer (#3152): queue its job, answer its consequence.
+  const resettle = async (input: { sportEventId: string; seasonSlotId: string; actorUserId: string }) => {
+    const { consequence, job } = await service.resettleJob(input);
+    await queue.enqueueAll([job]);
+    return consequence;
+  };
+  return { service, resettle, resettles, settlement, findings, enqueueAll, logger, jobRows, notices };
 }
 
 /** The jobs of the one `enqueueAll` call made. */
@@ -89,10 +95,10 @@ const closePayload = { ...slotPayload, giveUpAt: new Date(REQUESTED.getTime() + 
 
 describe('a root admin\'s Re-settle of a slot', () => {
   it('queues its one job with the slot and when it was asked for, and answers the contests it settles again apart from those whose closed year stands, as the preview does', async () => {
-    const { service, enqueueAll } = setup({ candidates: [candidate('contest-a'), candidate('contest-b', { yearClosed: true })] });
+    const { service, resettle, enqueueAll } = setup({ candidates: [candidate('contest-a'), candidate('contest-b', { yearClosed: true })] });
 
     const previewed = await service.preview(EVENT, SLOT);
-    const consequence = await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    const consequence = await resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
 
     expect(consequence).toEqual({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 1, leagues: 1 }, undoable: false });
     expect(consequence).toEqual(previewed.consequence);
@@ -100,22 +106,22 @@ describe('a root admin\'s Re-settle of a slot', () => {
   });
 
   it('queues one slot job when the same slot is asked for twice before the first runs, and answers both requests with the plan', async () => {
-    const { service, jobRows } = setup({ candidates: [candidate('contest-a'), candidate('contest-b')] });
+    const { resettle, jobRows } = setup({ candidates: [candidate('contest-a'), candidate('contest-b')] });
 
-    const first = await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
-    const second = await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    const first = await resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    const second = await resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
 
     expect(second).toEqual(first);
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS)).toHaveLength(1);
   });
 
   it('queues a second slot job for a Re-settle asked after the first job was claimed, so the key never blocks a later Re-settle', async () => {
-    const { service, jobRows } = setup();
+    const { resettle, jobRows } = setup();
 
-    await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    await resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
     const claimAt = new Date(Date.now() + 60_000);
     await expect(jobRows.claimDue({ now: claimAt, limit: 1, leaseUntil: new Date(claimAt.getTime() + 60_000) })).resolves.toHaveLength(1);
-    await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    await resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
 
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.status)).toEqual([BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED]);
   });
@@ -123,8 +129,8 @@ describe('a root admin\'s Re-settle of a slot', () => {
   it('refuses a slot the event does not cover with 404 SEASON_SLOT_NOT_FOUND, and one not COMPLETED with no settled squares contest with 409 SEASON_SLOT_NOT_COMPLETED, queueing nothing', async () => {
     const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [] });
 
-    await expect(live.service.resettle({ sportEventId: EVENT, seasonSlotId: 'other-slot', actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(live.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
+    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: 'other-slot', actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
     expect(live.enqueueAll).not.toHaveBeenCalled();
   });
 
@@ -132,7 +138,7 @@ describe('a root admin\'s Re-settle of a slot', () => {
     const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [] });
 
     await expect(live.service.preview(EVENT, SLOT)).resolves.toEqual({ canResettle: false, consequence: { resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false } });
-    await expect(live.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
+    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
     expect(live.enqueueAll).not.toHaveBeenCalled();
   });
 
@@ -140,7 +146,7 @@ describe('a root admin\'s Re-settle of a slot', () => {
     const squares = { ...candidate('squares-a'), contestType: ContestType.SQUARES };
     const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [squares] });
 
-    const consequence = await live.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    const consequence = await live.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
     await live.service.resettleSlotContests(slotPayload);
 
     expect(consequence.resettles.contests).toBe(1);
@@ -161,11 +167,11 @@ describe('a root admin\'s Re-settle of a slot', () => {
 
   it('refuses with 409 CHAMPIONSHIP_YEAR_CLOSED when every contest covering the slot is in a closed year, but re-settles a slot no contest covers', async () => {
     const closed = setup({ candidates: [candidate('contest-a', { yearClosed: true })] });
-    await expect(closed.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED', statusCode: 409 });
+    await expect(closed.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED', statusCode: 409 });
     expect(closed.enqueueAll).not.toHaveBeenCalled();
 
     const uncovered = setup({ candidates: [] });
-    await uncovered.service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    await uncovered.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
     expect(queuedJobs(uncovered.enqueueAll).map((job) => job.type)).toEqual([BackgroundJobType.RESETTLE_SLOT_CONTESTS]);
   });
 

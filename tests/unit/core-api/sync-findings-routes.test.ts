@@ -65,7 +65,7 @@ beforeEach(async () => {
   app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus, countNeedingAction }) });
+  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus, countNeedingAction }), jobs: { enqueueAll: jest.fn() } });
   await app.ready();
 });
 

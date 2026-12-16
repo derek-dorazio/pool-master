@@ -60,7 +60,7 @@ function build({ counting = [], covering = [], stored = [], due = [], lostRace =
       raise: async (findings) => { raised.push(...findings); },
       resolveOfCup: async ({ cupId }) => { resolved.push(cupId); return 1; },
     },
-    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: options.start ?? { trigger: JobTrigger.SCHEDULE } }) },
+    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }) },
     now: () => now,
   };
   const service = new CupCrowningService(deps);

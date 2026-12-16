@@ -21,7 +21,7 @@ import type { Clock } from '../../core/clock';
 import type { ContestSquaresRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { drawSquaresBoardJob } from './squares-draw-job';
 
 /** Every minute, so a board draws within a minute of its moment, five minutes before kickoff. */
@@ -32,7 +32,7 @@ const SWEEP_LOCK_KEY = 'squares-auto-draw';
 
 export interface SquaresAutoDrawSchedulerOptions {
   squares: Pick<ContestSquaresRepository, 'findDueForAutoDraw'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
@@ -74,7 +74,7 @@ export class SquaresAutoDrawScheduler {
     const now = this.now();
     const contestIds = await this.options.squares.findDueForAutoDraw(now);
     if (contestIds.length === 0) return;
-    // poolmaster-allow-direct-job: the automatic draw sweep's timer starts each board's draw
+    // The automatic draw sweep's timer starts each board's draw (a sweep holds the job starter, #3152).
     const queuedCount = await this.options.jobs.enqueueAll(contestIds.map((contestId) => drawSquaresBoardJob(this.options.jobs, contestId)));
     // A board whose job is still waiting is due again but queues nothing.
     this.options.logger?.info({ action: 'squares.autoDraw.swept', data: { dueCount: contestIds.length, queuedCount } }, 'Squares automatic draw sweep queued its draws');

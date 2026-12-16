@@ -19,7 +19,7 @@ import type { Clock } from '../../core/clock';
 import type { ContestRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { AUTO_DRAW_WINDOW_MS } from './auto-draw';
 import { drawSweepstakesJob } from './sweepstakes-draw-job';
 
@@ -31,7 +31,7 @@ const SWEEP_LOCK_KEY = 'sweepstakes-auto-draw';
 
 export interface SweepstakesAutoDrawSchedulerOptions {
   contests: Pick<ContestRepository, 'findSweepstakesDueForDraw'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
@@ -73,7 +73,7 @@ export class SweepstakesAutoDrawScheduler {
     const now = this.now();
     const contestIds = await this.options.contests.findSweepstakesDueForDraw({ lockedAfter: new Date(now.getTime() - AUTO_DRAW_WINDOW_MS), now });
     if (contestIds.length === 0) return;
-    // poolmaster-allow-direct-job: the Sweepstakes automatic draw sweep's timer starts each contest's draw
+    // The Sweepstakes automatic draw sweep's timer starts each contest's draw (a sweep holds the job starter, #3152).
     const queuedCount = await this.options.jobs.enqueueAll(contestIds.map((contestId) => drawSweepstakesJob(this.options.jobs, contestId)));
     // A contest whose job is still waiting is due again but queues nothing.
     this.options.logger?.info({ action: 'sweepstakes.autoDraw.swept', data: { dueCount: contestIds.length, queuedCount } }, 'Sweepstakes automatic draw sweep queued its draws');

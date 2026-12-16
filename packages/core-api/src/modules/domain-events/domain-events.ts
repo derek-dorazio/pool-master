@@ -6,7 +6,7 @@
  */
 
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue, JobsForWrite } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobWake, JobsForWrite } from '../background-jobs/background-job-queue';
 import type { DomainEvent, DomainEventOf, DomainEventType } from './domain-event';
 import type { DomainEventHandlerContext, DomainEventHandlerMap } from './domain-event-handler';
 import { DOMAIN_EVENT_HANDLERS } from './domain-event-handlers';
@@ -22,7 +22,7 @@ export interface JobsForBatchWrite {
 }
 
 export interface DomainEventsDeps extends DomainEventHandlerContext {
-  queue: Pick<BackgroundJobQueue, 'request' | 'queued'>;
+  queue: JobRequests & JobWake;
 }
 
 /** What a route module whose writes collect follow-ups takes (#1949): the app's one map, built in index.ts. */

@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardSnapshotRepository } from '@poolmaster/shared/db';
-import type { BackgroundJobQueue, JobRequests } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -135,7 +135,7 @@ export const rebuildScoredGamesLeaderboardsHandler: DomainEventHandler<typeof Do
 
 /** Queues a rebuild job per event or contest a write changed, each one waiting at most once. */
 export class JobLeaderboardRebuilds implements LeaderboardRebuilds {
-  constructor(private readonly jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>) {}
+  constructor(private readonly jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>) {}
 
   contestsChanged(contestIds: readonly string[]): Promise<void> {
     return this.queue(LeaderboardRebuildSubject.CONTEST, contestIds);
