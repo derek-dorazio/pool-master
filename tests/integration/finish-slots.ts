@@ -9,6 +9,7 @@ import type { ContestSettlementService, ContestSettlementSummary } from '../../p
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import { createTestUser, getAppPrisma, getPrisma, integrationAdminSlotStatuses } from './helpers';
 import { setSlotStatusByHand } from '../support/slot-status-by-hand';
+import { viaAdmin, viaJobHandler } from '../support/in-memory-background-jobs';
 
 export async function finishEventSlots(
   input: {
@@ -26,12 +27,12 @@ export async function finishEventSlots(
   });
   for (const slot of slots) {
     if (isSlotStatusSettled(slot.seasonSlot.status)) continue;
-    await service.setSlotStatus({
+    await viaAdmin(input.actorUserId)(() => service.setSlotStatus({
       sportEventId: input.sportEventId,
       seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
       toStatus: input.toStatus ?? SeasonSlotStatus.COMPLETED,
       actorUserId: input.actorUserId,
-    });
+    }));
   }
 }
 
@@ -47,7 +48,8 @@ export async function finishSlotsAndSettle(
   options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<ContestSettlementSummary[]> {
   const contestIds = await finishSlotsOf(service, sportEventId, options);
-  return Promise.all(contestIds.map((contestId) => service.settleContest(contestId, { settleAt: options.settleAt })));
+  // Each contest's own settle job settles it.
+  return Promise.all(contestIds.map((contestId) => viaJobHandler(() => service.settleContest(contestId, { settleAt: options.settleAt }))));
 }
 
 /** Marks the event's Season slots finished and answers the contests they settle, once each. */
@@ -83,7 +85,7 @@ export async function finishSlotsAndSettleEach(
   options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<ContestSettleOutcomes> {
   const contestIds = await finishSlotsOf(service, sportEventId, options);
-  const results = await Promise.allSettled(contestIds.map((contestId) => service.settleContest(contestId, { settleAt: options.settleAt })));
+  const results = await Promise.allSettled(contestIds.map((contestId) => viaJobHandler(() => service.settleContest(contestId, { settleAt: options.settleAt }))));
   return {
     settled: results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : [])),
     failed: results.flatMap((result, index) => (result.status === 'rejected' ? [{ contestId: contestIds[index] ?? '', error: result.reason as unknown }] : [])),

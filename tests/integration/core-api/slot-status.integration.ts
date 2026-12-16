@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { MatchStatusWrite, SlotStatusState } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
@@ -87,8 +88,9 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
   return { event, matchIds, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
 }
 
+/** The slot statuses, as the writer's derivation runs them in a sync job (#3414). */
 function service() {
-  return new SlotStatusService({
+  return calledVia(new SlotStatusService({
     now: () => new Date(),
     slots: new PrismaSlotStatusRepository(getAppPrisma()),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
@@ -97,7 +99,7 @@ function service() {
     findings: integrationSyncFindings(),
     competitions: integrationSeasonCompetitionStatuses(),
     unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
-  });
+  }), viaJobHandler);
 }
 
 /** Moves Matches as the feed's live statuses do; the tests derive the event's statuses by hand. */
@@ -118,11 +120,11 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     // A status move queues no lock refresh either: the derivation works the locks out (#3117).
     expect(await queuedTypes(event.id)).toEqual([]);
 
-    await expect(integrationEventDerivations().afterWrite([event.id], [])).resolves.toMatchObject({ slotStatuses: 1, eventStatus: 1 });
+    await expect(viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ slotStatuses: 1, eventStatus: 1 });
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
 
-    await expect(integrationEventDerivations().afterWrite([event.id], [])).resolves.toMatchObject({ slotStatuses: 0, eventStatus: 0, competitions: 0 });
+    await expect(viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ slotStatuses: 0, eventStatus: 0, competitions: 0 });
   });
 
   it('completes the slot once every game is decided, then completes the event, and a refresh with nothing moved writes nothing', async () => {
@@ -132,7 +134,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
 
     const refreshed = await service().refreshSlots([event.id]);
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.COMPLETED);
-    await refreshed.followEvents();
+    await viaJobHandler(() => refreshed.followEvents());
     expect(await eventStatus(event.id)).toBe(SportEventStatus.COMPLETED);
 
     const again = await service().refreshSlots([event.id]);
@@ -183,7 +185,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const moved = await new PrismaSlotStatusRepository(getAppPrisma()).moveStatus(
       seasonSlotId,
       { from: [SeasonSlotStatus.IN_PROGRESS], to: SeasonSlotStatus.COMPLETED, movedAt: new Date() },
-      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, seasonCompetitionId: randomUUID(), sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED, changedAt: new Date() })).jobs].flat(),
+      [(await viaJobHandler(() => testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, seasonCompetitionId: randomUUID(), sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED, changedAt: new Date() }))).jobs].flat(),
     );
 
     expect(moved).toBe(false);
@@ -327,7 +329,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const derive = async (games: number) => {
       const { event, matchIds } = await week(games);
       await getAppPrisma().$transaction((tx) => moveMatchStatus(tx, matchIds, { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }));
-      const { result, statements } = await recordStatements(() => integrationEventDerivations().afterWrite([event.id], []));
+      const { result, statements } = await recordStatements(() => viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], [])));
       return { result, counts: statementCounts(statements) };
     };
 
@@ -559,7 +561,7 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     const { event, matchIds, seasonSlotId } = await week(2);
     await decideMatches(getAppPrisma(), [expectDefined(matchIds[0], 'match')]);
     await setMatches([{ id: expectDefined(matchIds[1], 'match'), status: MatchStatus.POSTPONED }]);
-    await (await service().refreshSlots([event.id])).followEvents();
+    await viaJobHandler(async () => (await service().refreshSlots([event.id])).followEvents());
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
 
     const res = await setStatus(event.id, seasonSlotId, SeasonSlotStatus.COMPLETED, admin.headers);
@@ -594,7 +596,7 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     expect((await statusSet(seasonSlotId)).status).toBe(SeasonSlotStatus.IN_PROGRESS);
 
     // Any later write to the event derives it again: a kickoff, a result, a release.
-    await integrationEventDerivations().afterWrite([event.id], [EventWrite.MATCH_STATUS_MOVED]);
+    await viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], [EventWrite.MATCH_STATUS_MOVED]));
 
     expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, statusSetByUserId: null });
   });
@@ -606,7 +608,7 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
 
     expect((await setStatus(completed.event.id, completed.seasonSlotId, SeasonSlotStatus.COMPLETED, admin.headers)).statusCode).toBe(200);
     expect((await setStatus(cancelled.event.id, cancelled.seasonSlotId, SeasonSlotStatus.CANCELLED, admin.headers)).statusCode).toBe(200);
-    await integrationEventDerivations().afterWrite([completed.event.id, cancelled.event.id], [EventWrite.MATCH_STATUS_MOVED]);
+    await viaJobHandler(() => integrationEventDerivations().afterWrite([completed.event.id, cancelled.event.id], [EventWrite.MATCH_STATUS_MOVED]));
 
     expect(await statusSet(completed.seasonSlotId)).toMatchObject({ status: SeasonSlotStatus.COMPLETED, statusSetByUserId: admin.user.id });
     expect(await statusSet(cancelled.seasonSlotId)).toMatchObject({ status: SeasonSlotStatus.CANCELLED, statusSetByUserId: admin.user.id });
@@ -685,7 +687,7 @@ describe('a root admin releasing a draft whose slot is already under way (#2049)
     const refreshed = await service().refreshSlots([event.id]);
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
     // A draft does not follow its slots.
-    await refreshed.followEvents();
+    await viaJobHandler(() => refreshed.followEvents());
     expect(await eventStatus(event.id)).toBe(SportEventStatus.DRAFT);
     await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: event.id } });
 
@@ -705,10 +707,10 @@ describe('an event\'s status derivation run twice (#2810)', () => {
   it('[run-twice] a second derivation after a Match going live started the slot and the event moves nothing and queues nothing', async () => {
     const { event, matchIds, seasonSlotId } = await week(2);
     await setMatches([{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
-    await expect(integrationEventDerivations().afterWrite([event.id], [])).resolves.toMatchObject({ slotStatuses: 1, eventStatus: 1 });
+    await expect(viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ slotStatuses: 1, eventStatus: 1 });
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
 
-    await expect(expectSecondRunWritesNothing(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ changedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], [])))).resolves.toMatchObject({ changedCount: 0 });
   });
 });

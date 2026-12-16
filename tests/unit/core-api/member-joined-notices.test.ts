@@ -10,7 +10,7 @@ import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices, MemberJoinedNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { emailServiceInto } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
@@ -55,12 +55,12 @@ describe('MemberJoinedNotices', () => {
       logger,
     });
     // The sweep is built apart, from its due reads and the job starter only (#3415).
-    const sweepPart = new MemberJoinedNoticesSweep({
+    const sweepPart = calledVia(new MemberJoinedNoticesSweep({
       memberships: world.memberships,
       email: emailServiceInto(outbox),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
-    });
+    }), viaSweep);
     /**
      * One sweep at `now` as the app runs it (#2851): the sweep queues each busy league's next day
      * email as a LEAGUE_MEMBER_JOINED_EMAILS job, and the runner then runs every job queued.

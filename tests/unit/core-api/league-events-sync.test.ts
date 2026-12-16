@@ -28,7 +28,7 @@ import { type CoveredEventUnlisted, type ProviderEventsKeptCurrent, type Provide
 import type { ProviderParticipant, ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, withTestJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, withTestJobStart, viaSweep, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -173,7 +173,8 @@ function build(options: {
   };
   const slotStatuses = { cancelUnplayedWeek: jest.fn(async (_seasonSlotId: string) => true) };
   const logger = fakeLogger();
-  const sync = new LeagueEventsSync({
+  // The sync runs as its job; Sync now's job is built in the admin route's scope (`syncNow`).
+  const sync = calledVia(new LeagueEventsSync({
     now: () => new Date(),
     sportLeagues,
     seasons,
@@ -188,7 +189,7 @@ function build(options: {
     jobs: queue,
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
-  });
+  }), { run: viaJobHandler });
   const runner = new BackgroundJobRunner({ starts: testJobStarts, 
     unitOfWork: passThroughUnitOfWork,
     jobs,
@@ -198,9 +199,9 @@ function build(options: {
   });
   if (options.wakes !== false) queue.wakes(runner);
   // What the sync tick queues for the leagues' events syncs: one scheduled job each.
-  const queueScheduled = () => queue.enqueueAll(options.leagues
+  const queueScheduled = () => viaSweep(() => queue.enqueueAll(options.leagues
     .filter((league) => eventsMappingOf(league) !== null && league.isActive)
-    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, {})));
+    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, {}))));
   // What the admin route does with Sync now's job (#3152): queues it under the route's ADMIN start.
   const syncNow = (input: { sportLeagueId: string; sportLeagueSeasonId?: string; requestedByUserId: string }) => {
     const { requestedByUserId, ...asked } = input;

@@ -1,3 +1,4 @@
+import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -6,7 +7,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { selectSyncProvider, SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
@@ -613,12 +614,12 @@ describe('Provider game slate (#1728)', () => {
     });
     const final = (matchSide: MatchSide) => ({ roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(matchSide) });
     const { providerGames, bracket } = integrationSportEventServices();
-    await bracket.loadBracket(event.id, [
+    await asRootAdminRequest(() => bracket.loadBracket(event.id, [
       slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
       // Each round numbers its games from 1 (#2161).
       slot(1, 2, 1, null, final(MatchSide.HOME)), slot(2, 2, null, null, final(MatchSide.AWAY)),
       slot(1, 3, null, null),
-    ]);
+    ]));
     const game = (id: string, roundNumber: number, home: number, away: number, at: Date): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(roundNumber), teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(at),
     });
@@ -692,11 +693,11 @@ describe('Provider game slate (#1728)', () => {
       sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: rowId, homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
     });
     const { providerGames, bracket } = integrationSportEventServices();
-    await bracket.loadBracket(event.id, [
+    await asRootAdminRequest(() => bracket.loadBracket(event.id, [
       { matchNumber: 1, roundNumber: 1, sides: [side(rowOf('AFC', 1), MatchSide.HOME, false), side(rowOf('AFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('AFC') ?? null },
       { matchNumber: 2, roundNumber: 1, sides: [side(rowOf('NFC', 1), MatchSide.HOME, false), side(rowOf('NFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('NFC') ?? null },
       { matchNumber: 1, roundNumber: 2, sides: [side(null, MatchSide.HOME, true), side(null, MatchSide.AWAY, true)], isNeutralSite: true, scheduledDate: null, advancesTo: null, seedGroupId: null },
-    ]);
+    ]));
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winnerSide] of [[1, 'AWAY'], [2, 'HOME']] as const) {
       const winner = sideNumberOfMatchSide(winnerSide);
@@ -799,9 +800,9 @@ describe('Provider game slate (#1728)', () => {
 
     const slot = await seats.seasonSlotSeats(semifinal.id);
     const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
-    await seats.setSeasonSlotSeats(semifinal.id, [
+    await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [
       { seatId: seatOf(3), participantId: participantOf.get(3) ?? '', seedGroupId: null }, { seatId: seatOf(4), participantId: participantOf.get(4) ?? '', seedGroupId: null },
-    ], 'root-admin');
+    ], 'root-admin'));
     expect(await openWarnings()).toBe(0);
 
     await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
@@ -1022,7 +1023,7 @@ describe('Provider game slate (#1728)', () => {
       expect([final.scheduledDate, final.scheduledDatePrecision, final.sides.map((side) => side.sportEventParticipantId)]).toEqual([FINAL_KICKOFF, 'DATE_TIME', [null, null]]);
       // The teamless game's id is not mapped: the vendor may list the final under a new id once its teams are known.
       expect(final.games.flatMap((game) => game.providerMappings)).toEqual([]);
-      await integrationLockTimes().refreshEventLocks([event.id]);
+      await viaJobHandler(() => integrationLockTimes().refreshEventLocks([event.id]));
       const [finalGame] = (await finalOf(event.id)).games;
       expect(finalGame.locksAt).not.toBeNull();
       const choices = squaresGameChoices(await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id), new Date());
@@ -1092,7 +1093,7 @@ describe('Provider game slate (#1728)', () => {
       const slot = await seats.seasonSlotSeats(semifinal.id);
       const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: seatOf(4), participantId: participantOf.get(4) ?? '', seedGroupId: null }, { seatId: seatOf(3), participantId: null, seedGroupId: null }], 'root-admin');
+      await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [{ seatId: seatOf(4), participantId: participantOf.get(4) ?? '', seedGroupId: null }, { seatId: seatOf(3), participantId: null, seedGroupId: null }], 'root-admin'));
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
@@ -1114,7 +1115,7 @@ describe('Provider game slate (#1728)', () => {
       const slot = await seats.seasonSlotSeats(semifinal.id);
       const announced = new Date('2026-01-11T18:00:00.000Z');
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin', announced);
+      await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin', announced));
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
 
       const sides = await getPrisma().sportEventRoundMatchSide.findMany({
@@ -1132,7 +1133,7 @@ describe('Provider game slate (#1728)', () => {
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
       const slot = await seats.seasonSlotSeats(semifinal.id);
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: null, seedGroupId: null }], 'root-admin');
+      await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: null, seedGroupId: null }], 'root-admin'));
       // The old bracket's side still holds seed 4's row, so the seat write keeps it.
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
 
@@ -1147,7 +1148,7 @@ describe('Provider game slate (#1728)', () => {
       const { seats, providerGames } = integrationSportEventServices();
       const announced = new Date('2026-01-04T18:00:00.000Z');
       const slot = await seats.seasonSlotSeats(semifinal.id);
-      await seats.setSeasonSlotSeats(semifinal.id, slot.seats.map((seat) => ({ seatId: seat.id, participantId: participantOf.get(seat.seed ?? 0) ?? null, seedGroupId: null })), 'root-admin', announced);
+      await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, slot.seats.map((seat) => ({ seatId: seat.id, participantId: participantOf.get(seat.seed ?? 0) ?? null, seedGroupId: null })), 'root-admin', announced));
       const semifinalKickoff = new Date('2026-01-10T20:00:00.000Z');
       const game = (id: string, home: string, away: string, at: Date): ProviderScheduledGame => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(at) });
       // The feed lists the league's whole season: seeds 1 and 2 met in the regular season too, and
@@ -1196,7 +1197,7 @@ describe('Provider game slate (#1728)', () => {
       const { seats } = integrationSportEventServices();
       const slot = await seats.seasonSlotSeats(semifinal.id);
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin');
+      await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin'));
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });

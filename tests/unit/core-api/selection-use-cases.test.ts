@@ -1,3 +1,4 @@
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { buildCoveredSlot, buildSportEvent, buildSportEventTierGroup } from '../../factories';
 import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
 import { sportEventSlots } from '../../support/sport-play';
@@ -293,7 +294,7 @@ function buildWorld(options: WorldOptions = {}) {
     }),
     domainEvents: testDomainEvents(),
   };
-  const service = new SelectionService(deps);
+  const service = calledVia(new SelectionService(deps), viaMemberRequest);
 
   return {
     service,

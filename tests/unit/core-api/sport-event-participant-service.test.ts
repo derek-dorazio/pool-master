@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { legacyMatch } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
@@ -26,7 +27,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const event = store.addSlottedEvent({ sportLeagueId: sportLeague.id, sport: sportName, status });
   const domainEvents = new RecordingDomainEvents();
   const rosterFollows: string[] = [];
-  const service = new SportEventParticipantService({
+  const service = calledVia(new SportEventParticipantService({
     now: () => new Date(),
     fieldCache: new ReadCache<SportEventParticipantView[]>(),
     sportEvents: store.sportEventRepo(),
@@ -36,7 +37,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     playerFieldRows: async ({ sportEventId }) => { rosterFollows.push(sportEventId); },
     boards: BOARDS,
     domainEvents,
-  });
+  }), viaAdmin(), { followSeats: viaJobHandler });
   return { store, service, sport, sportLeague, event, domainEvents, rosterFollows };
 }
 
@@ -96,14 +97,14 @@ describe('SportEventParticipantService — the field viewers share', () => {
     const context = setup();
     const fieldCache = new ReadCache<SportEventParticipantView[]>();
     let now = T0;
-    const serviceSharing = () => new SportEventParticipantService({ domainEvents: testDomainEvents(),
+    const serviceSharing = () => calledVia(new SportEventParticipantService({ domainEvents: testDomainEvents(),
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
       matches: context.store.matchRepo(), tiers: context.store.tierRepo(), valuations: context.store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
       fieldCache,
       now: () => now,
-    });
+    }), viaAdmin(), { followSeats: viaJobHandler });
     return { ...context, fieldCache, serviceSharing, advance: (ms: number) => { now = new Date(T0.getTime() + ms); } };
   }
 
@@ -248,10 +249,10 @@ describe('SportEventParticipantService — changing the field', () => {
     const event = store.addSlottedEvent({ sportLeagueId: store.addSportLeague(sport.id).id, sport: Sport.GOLF, status: SportEventStatus.DRAFT });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(),
+    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
-    });
+    }), viaAdmin(), { followSeats: viaJobHandler });
     const same = store.addToField(event.id, store.addParticipant(sport.id, 'Same').id, { ranking: 4, oddsToWin: 20 });
     const moved = store.addToField(event.id, store.addParticipant(sport.id, 'Moved').id, { ranking: 5, oddsToWin: 30 });
 
@@ -263,7 +264,7 @@ describe('SportEventParticipantService — changing the field', () => {
     expect(updateMany).toHaveBeenCalledWith([
       { id: same.id, updates: {} },
       { id: moved.id, updates: { ranking: 2 } },
-    ], [eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
+    ], [eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
     expect([same.ranking, moved.ranking]).toEqual([4, 2]);
   });
 
@@ -387,7 +388,7 @@ describe('SportEventParticipantService.followSeats — a seats-fed draft\'s fiel
 
     expect(result).toEqual({ added: 1, removed: 1, kept: 0 });
     expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([oregon.id, ohioState.id].sort());
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, SYSTEM_START), eventLiveStandingsJob(event.id, SYSTEM_START)]);
   });
 
   it('removes only the teams it is told may leave, so one slot\'s seat write never takes off a team another slot is still to seat', async () => {
@@ -449,12 +450,12 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
       sportLeagueId: sportLeague.id, sport: Sport.BASKETBALL, status: SportEventStatus.DRAFT,
       providerRef: { providerId: 'balldontlie', externalId: 'nba-playoffs' }, syncProviderId: 'balldontlie',
     });
-    const service = new SportEventParticipantService({
+    const service = calledVia(new SportEventParticipantService({
       now: () => new Date(),
       fieldCache: new ReadCache<SportEventParticipantView[]>(),
       sportEvents: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS, domainEvents: new RecordingDomainEvents(),
-    });
+    }), viaAdmin(), { followSeats: viaJobHandler });
     const okc = store.addToField(event.id, store.addParticipant(sport.id, 'Thunder').id, { seedNumber: 1, ranking: 1 });
 
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 2 }]))
@@ -509,7 +510,7 @@ describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
     await service.updateParticipants(event.id, [{ sportEventParticipantId: added.id, ranking: 3 }]);
     await service.removeParticipant(event.id, added.id);
 
-    expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => [eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]).flat());
+    expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => [eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]).flat());
     expect(domainEvents.changedSportEventIds).toEqual([event.id, event.id, event.id]);
   });
 

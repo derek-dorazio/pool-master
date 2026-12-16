@@ -11,7 +11,7 @@ import {
   nextKickoffAfter,
   readLeaderboardSnapshotMaxAgeMs,
 } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
-import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { endOfAnswer } from '../../support/job-answers';
 
 function setup() {
@@ -19,7 +19,7 @@ function setup() {
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const runner = { wake: jest.fn() };
   queue.wakes(runner);
-  return { jobs, queue, runner, rebuilds: new JobLeaderboardRebuilds(queue) };
+  return { jobs, queue, runner, rebuilds: calledVia(new JobLeaderboardRebuilds(queue), viaJobHandler) };
 }
 
 const waiting = (jobs: InMemoryBackgroundJobs) => jobs.rows
@@ -71,8 +71,8 @@ describe('rebuildLeaderboardsJobHandler (#2691)', () => {
     ]);
     const rebuildLeaderboardSnapshots = jest.fn(async (_changes: { sportEventIds: readonly string[]; contestIds: readonly string[] }) => 3);
     const answer = rebuildLeaderboardsJobHandler({ snapshots: { findKeysByContestsOrEvents }, jobs: queue, rebuilder: { rebuildLeaderboardSnapshots } });
-    // The job as the runner ends it: the rebuilds it answers are written to the job table.
-    const run = async (payload: Parameters<typeof answer>[0]) => endOfAnswer(await answer(payload), (requests) => jobs.enqueueAll(requests));
+    // The job as the runner runs and ends it: the rebuilds it answers are written to the job table.
+    const run = (payload: Parameters<typeof answer>[0]) => viaJobHandler(async () => endOfAnswer(await answer(payload), (requests) => jobs.enqueueAll(requests)));
     return { jobs, run, findKeysByContestsOrEvents, rebuildLeaderboardSnapshots };
   }
 

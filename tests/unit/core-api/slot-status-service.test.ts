@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { SeasonSlotOfSeason, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
@@ -82,7 +83,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     countCoveringSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => GOES_LIVE),
     countFinishingWithSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => FINISH),
   };
-  const slotStatuses = new SlotStatusService({
+  const slotStatuses = calledVia(new SlotStatusService({
     now,
     slots: store.repo,
     sportEvents: { findByIds: async (ids) => [...(current === null ? [] : [current]), ...otherEvents].filter((each) => ids.includes(each.id)) },
@@ -91,7 +92,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     findings,
     competitions,
     unitOfWork: passThroughUnitOfWork,
-  });
+  }), viaJobHandler);
   // The one derivation, over this slot status service, as the app wires it (#3389).
   const derivations = new EventDerivations({
     dates: { refreshFromGames: async () => ({ changedCount: 0 }) },
@@ -101,14 +102,14 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     competitions,
     unitOfWork: passThroughUnitOfWork,
   });
-  const admin = new AdminSlotStatusService({
+  const admin = calledVia(new AdminSlotStatusService({
     now,
     slots: store.repo,
     contests,
     sportEvents: { findById: async () => current },
     domainEvents: testDomainEvents(),
     derivations,
-  });
+  }), viaAdmin());
   return { slotStatuses, admin, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions };
 }
 

@@ -42,7 +42,7 @@ import { LiveStandings } from '../../../packages/core-api/src/modules/notificati
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { contestLiveStandingsJobHandler, sportEventLiveStandingsJobHandler } from '../../../packages/core-api/src/modules/notifications/live-standings-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, viaJobHandler, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { lastFinishedMatchRound } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/finished-rounds';
 import { fakeLogger, loggedEntries } from '../../support/fake-logger';
@@ -1421,9 +1421,9 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const queuedChecks = () => jobRows.rows
       .filter((job) => job.type === BackgroundJobType.CONTEST_LIVE_STANDINGS)
       .map((job) => ({ contestId: ContestLiveStandingsJobPayloadSchema.parse(job.payload).contestId, runAt: job.runAt }));
-    /** The event's job as the runner ends it: the checks it answers are written to the job table. */
-    const queueEventContests = async (service: LiveStandings, sportEventId: string, now: Date) =>
-      endOfAnswer(await service.queueEventContests(sportEventId, now), (requests) => jobRows.enqueueAll(requests));
+    /** The event's job as the runner runs and ends it: the checks it answers are written to the job table. */
+    const queueEventContests = (service: LiveStandings, sportEventId: string, now: Date) => viaJobHandler(async () =>
+      endOfAnswer(await service.queueEventContests(sportEventId, now), (requests) => jobRows.enqueueAll(requests)));
 
     it('queues one check per live contest on the event, due a buffer after the write, and none for a contest not live, a squares board or another event', async () => {
       const { league, masters, contest } = liveMasters();
@@ -1479,7 +1479,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       now: () => now,
     }).drain();
     // The round's last score write queued its event's job (`tellLiveStandingsOnResultsChangedHandler`).
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: () => TEST_JOB_START });
     await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { dedupeKey: null, runAt: now })]);
 
     await run();
@@ -1509,7 +1509,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       logger: fakeLogger(),
       now: () => now,
     }).drain();
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: () => TEST_JOB_START });
     await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { dedupeKey: null, runAt: now })]);
     await run();
 

@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { sportPlay } from '../../support/sport-play';
 import { testDomainEvents } from '../../support/domain-events';
@@ -38,7 +39,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
   const domainEvents = new RecordingDomainEvents();
   const fieldGames = store.fieldGameRepo();
   const derivations = recordingDerivations(() => onDerive?.(store));
-  const service = new StrokePlayResultService({ derivations, ...NO_SETTLED_SLOTS,
+  const service = calledVia(new StrokePlayResultService({ derivations, ...NO_SETTLED_SLOTS,
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -48,7 +49,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
     storesGolfRoundScores: eventStoresGolfRoundScores,
     domainEvents,
     now: now ?? (() => new Date()),
-  });
+  }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
   return { store, service, event, anaEntry, benEntry, sport, domainEvents, fieldGames, derivations };
 }
 
@@ -385,7 +386,7 @@ describe('StrokePlayResultService — provider sync', () => {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-ben', participantId: ben.id, sportLeagueId: ben.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt });
     const logger = fakeLogger();
     const fieldGames = store.fieldGameRepo();
-    const service = new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -394,7 +395,7 @@ describe('StrokePlayResultService — provider sync', () => {
       fieldGames,
       storesGolfRoundScores: eventStoresGolfRoundScores,
       logger,
-    });
+    }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
     return { store, service, event, anaEntry, benEntry, logger, fieldGames };
   }
 
@@ -741,13 +742,13 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
     await service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }]);
 
     // The round's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
   it('wakes no runner when the write carrying the rebuild fails, and the failure reaches the caller', async () => {
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
-    const failing = new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS,
+    const failing = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS,
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -756,7 +757,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
       fieldGames: { ...fieldGames, applyResults: () => Promise.reject(new Error('results write failed')) },
       storesGolfRoundScores: eventStoresGolfRoundScores,
       domainEvents,
-    });
+    }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(failing.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }])).rejects.toThrow('results write failed');
     expect(domainEvents.handedOutSportEventIds).toEqual([event.id]);
@@ -768,12 +769,12 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
   it('hands each changed round\'s slot to the settled-slot step before the write, and nothing for a round sent again unchanged', async () => {
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
     const named: string[][] = [];
-    const service = new StrokePlayResultService({ derivations: recordingDerivations(),
+    const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
       settledSlots: { raiseIfSettled: (_sportEventId, seasonSlotIds) => { named.push([...seasonSlotIds]); return Promise.resolve(); } },
-    });
+    }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
     const round1Slot = expectDefined((await store.roundRepo().findBySportEvent(event.id)).find((round) => round.roundNumber === 1), 'round 1').slot.seasonSlotId;
 
     await service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }]);
@@ -785,12 +786,12 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
 
   it('writes no round when the settled-slot step fails, and the failure reaches the caller', async () => {
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
-    const service = new StrokePlayResultService({ derivations: recordingDerivations(),
+    const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
       settledSlots: { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) },
-    });
+    }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }])).rejects.toThrow('findings write failed');
 

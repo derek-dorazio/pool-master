@@ -10,6 +10,7 @@
  *
  * Test code only.
  */
+import { viaJobHandler } from './in-memory-background-jobs';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { testDomainEvents } from './domain-events';
@@ -30,7 +31,8 @@ export async function refreshEventLockRows(prisma: PrismaClient | Prisma.Transac
   if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
   const domainEvents = followUps === 'queued' ? testDomainEvents() : SEEDING_QUEUES_NO_FOLLOW_UPS;
   const service = buildLockTimeService(adaptersOver(prisma), { domainEvents, now: () => now });
-  await service.refreshEventLocks(sportEventIds);
+  // The lock-time job runs it.
+  await viaJobHandler(() => service.refreshEventLocks(sportEventIds));
 }
 
 /** The earliest lock of the event's Season slots, as the job wrote it: when entries on a contest of the event close. */

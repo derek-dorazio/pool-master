@@ -7,6 +7,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -81,13 +82,14 @@ function rootAdmin() {
   return getPrisma().user.create({ data: { email: `admin-${id}@integration.test`, username: `admin-${id}`, firstName: 'Root', lastName: 'Admin', isRootAdmin: true } });
 }
 
+/** The tiebreaker service as the app calls it: its refresh is the REFRESH_SLOT_TIEBREAKERS job's. */
 function service(now: Date) {
-  return new SlotTiebreakerService({
+  return calledVia(new SlotTiebreakerService({
     slots: new PrismaSlotTiebreakerRepository(getAppPrisma()),
     findings: integrationSyncFindings(),
     domainEvents: testDomainEvents(),
     now: () => now,
-  });
+  }), { refresh: viaJobHandler });
 }
 
 async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
@@ -200,7 +202,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const tiebreakers = service(SATURDAY);
     await tiebreakers.refresh([event.id]);
     const admin = await rootAdmin();
-    await tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id);
+    await viaAdmin(admin.id)(() => tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id));
 
     // The provider moves the chosen game to another week (#2007): its Game is kept, marked moved.
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameOf(1) }, data: { movedToGameId: gameOf(0) } });
@@ -223,7 +225,7 @@ describe('SlotTiebreakerService.refresh', () => {
       slots: {
         findBySportEvents: async (sportEventIds) => {
           const read = await slots.findBySportEvents(sportEventIds);
-          await service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id);
+          await viaAdmin(admin.id)(() => service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id));
           return read;
         },
         saveTiebreakerGames: (writes, followUps) => slots.saveTiebreakerGames(writes, followUps),
@@ -232,7 +234,7 @@ describe('SlotTiebreakerService.refresh', () => {
       domainEvents: testDomainEvents(),
       now: () => SATURDAY,
     });
-    const result = await racing.refresh([event.id]);
+    const result = await viaJobHandler(() => racing.refresh([event.id]));
 
     const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } });
     expect(stored).toEqual({ tiebreakerGameId: gameOf(1), tiebreakerGameChosenByUserId: admin.id });
@@ -243,7 +245,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     const tiebreakers = service(new Date('2027-01-10T12:00:00.000Z'));
     const admin = await rootAdmin();
-    await tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id);
+    await viaAdmin(admin.id)(() => tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id));
 
     await matches.update(expectDefined(matchIds[0]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
     expect(await tiebreakers.refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
@@ -259,7 +261,7 @@ describe('SlotTiebreakerRepository.saveTiebreakerGames', () => {
     const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
     const read = await slots.findBySportEvents([one.event.id, two.event.id]);
     const admin = await rootAdmin();
-    await service(SATURDAY).chooseTiebreakerGame(two.event.id, two.slot.sportLeagueSeasonCompetitionSlotId, two.gameOf(1), admin.id);
+    await viaAdmin(admin.id)(() => service(SATURDAY).chooseTiebreakerGame(two.event.id, two.slot.sportLeagueSeasonCompetitionSlotId, two.gameOf(1), admin.id));
     const followedUp: string[][] = [];
 
     const written = await slots.saveTiebreakerGames(

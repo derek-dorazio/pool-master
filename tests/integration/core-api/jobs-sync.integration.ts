@@ -26,6 +26,7 @@ import {
 } from '../helpers';
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
+import { viaJobHandler } from '../../support/in-memory-background-jobs';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -72,12 +73,12 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
       domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue }),
     });
 
-    const first = await sync.run({ sportLeagueId: league.id }, jobContext());
+    const first = await viaJobHandler(() => sync.run({ sportLeagueId: league.id }, jobContext()));
     expect(first.result).toMatchObject({ playersCreated: 2 });
     await expect(getPrisma().sportLeagueSeasonParticipantTeam.count({ where: { sportLeagueSeasonId: seasonId } })).resolves.toBe(2);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, sportLeagueId: league.id } })).resolves.toBe(1);
 
-    const second = await expectSecondRunWritesNothing(() => sync.run({ sportLeagueId: league.id }, jobContext()), {
+    const second = await expectSecondRunWritesNothing(() => viaJobHandler(() => sync.run({ sportLeagueId: league.id }, jobContext())), {
       addsOnly: SYNC_RUN_PER_TRY,
       ignoreColumns: {
         sport_league_season_participant_teams: LAST_LISTED,

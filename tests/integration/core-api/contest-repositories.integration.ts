@@ -1,3 +1,4 @@
+import { asTestLaidJob, viaJobHandler, calledVia } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
@@ -30,6 +31,7 @@ import { integrationSettlementWiring,
   integrationSyncFindings,
   endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers,
   integrationEventFieldCache,
+  asRootAdminRequest,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
@@ -683,7 +685,7 @@ describe('ContestRepository', () => {
       to: ContestStatus.ACTIVE,
       jobs: (contestIds: readonly string[]) => {
         asked.push([...contestIds]);
-        return contestIds.map((contestId) => contestStartedEmailsJob(queue, contestId, event.id));
+        return asTestLaidJob(() => contestIds.map((contestId) => contestStartedEmailsJob(queue, contestId, event.id)));
       },
     };
 
@@ -2203,7 +2205,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 7,
     };
-    const rebuild = rebuildLeaderboardsJob(integrationBackgroundJobs().queue, LeaderboardRebuildSubject.EVENT, event.id);
+    const rebuild = asTestLaidJob(() => rebuildLeaderboardsJob(integrationBackgroundJobs().queue, LeaderboardRebuildSubject.EVENT, event.id));
     const rebuilds = () => prisma.backgroundJob.findMany({ where: { dedupeKey: rebuild.dedupeKey } });
 
     await repos().slotStandings.upsertMany(contest.id, [write], [rebuild]);
@@ -2310,9 +2312,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
       REBUILD_LEADERBOARDS: async () => ({ changedCount: 0 }),
     });
 
-    await lifecycle.applySportEventStatusTransition({
+    await asRootAdminRequest(() => lifecycle.applySportEventStatusTransition({
       sportEventId: event.id, toStatus: 'IN_PROGRESS', actor: { type: 'ROOT_ADMIN' },
-    });
+    }));
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
     // The event's status takes no contest live (#3078): the start queues only its boards' rebuild.
@@ -2341,9 +2343,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     expect(textTo(onlooker.user.email)).toContain('You didn\'t enter this one');
 
     // The provider re-sending IN_PROGRESS finds nothing left to start, so nobody is told twice.
-    await lifecycle.applySportEventStatusTransition({
+    await viaJobHandler(() => lifecycle.applySportEventStatusTransition({
       sportEventId: event.id, toStatus: 'IN_PROGRESS', actor: { type: 'SYSTEM' },
-    });
+    }));
     await runner.drain();
     await deliverQueuedEmail();
     expect(send).toHaveBeenCalledTimes(3);
@@ -2393,7 +2395,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     const emailJobs = createContestEmailJobs(integrationAdapters(), { notices, logger: fakeLogger() });
     const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
-      contestSettlement: createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
+      contestSettlement: calledVia(createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }), viaJobHandler),
       jobs: jobs.queue,
       findings: integrationSyncFindings(),
       goLiveJobs: jobs.queue,
@@ -2403,9 +2405,9 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
       CONTEST_EVENT_CHANGED_EMAILS: (payload) => emailJobs.contestEventChanged(payload),
     });
 
-    await lifecycle.applySportEventStatusTransition({
+    await asRootAdminRequest(() => lifecycle.applySportEventStatusTransition({
       sportEventId: event.id, toStatus: 'CANCELLED', actor: { type: 'ROOT_ADMIN' },
-    });
+    }));
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
 
@@ -2450,9 +2452,9 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    const { statements: oneLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(one.event.id, now)));
-    const { statements: threeLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(three.event.id, now)));
-    await endJobAnswer(standings.queueEventContests(three.event.id, now));
+    const { statements: oneLive } = await recordStatements(() => endJobAnswer(() => standings.queueEventContests(one.event.id, now)));
+    const { statements: threeLive } = await recordStatements(() => endJobAnswer(() => standings.queueEventContests(three.event.id, now)));
+    await endJobAnswer(() => standings.queueEventContests(three.event.id, now));
 
     // One read of the event's contests and one insert of their checks, whether one is live or three.
     expect(statementCounts(threeLive)).toEqual(statementCounts(oneLive));
@@ -2467,8 +2469,8 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    await endJobAnswer(standings.queueEventContests(event.id, now));
-    await expectSecondRunWritesNothing(() => endJobAnswer(standings.queueEventContests(event.id, now)));
+    await endJobAnswer(() => standings.queueEventContests(event.id, now));
+    await expectSecondRunWritesNothing(() => endJobAnswer(() => standings.queueEventContests(event.id, now)));
   });
 
   it('CONTEST_LIVE_STANDINGS [run-twice]: a live contest\'s check with nothing due writes nothing, run once or twice', async () => {

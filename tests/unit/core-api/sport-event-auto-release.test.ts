@@ -27,7 +27,7 @@ import { SportEventBracketService } from '../../../packages/core-api/src/modules
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaSweep, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
@@ -54,7 +54,8 @@ function setup() {
     NO_SETTLE_JOBS,
     () => new Date(),
   );
-  const service = new SportEventService({ domainEvents: testDomainEvents(), derivations: recordingDerivations(),
+  // The release job releases a draft; a root admin reads it (#3414).
+  const service = calledVia(new SportEventService({ domainEvents: testDomainEvents(), derivations: recordingDerivations(),
     sportEvents,
     sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },
@@ -76,15 +77,15 @@ function setup() {
     contests: { recheckReminders: async () => undefined },
     rescheduleNotices: { toldRecently: async () => new Set<string>(), lastToldStarts: async () => new Map<string, Date>() },
     now: () => NOW,
-  });
+  }), viaAdmin(), { autoReleaseEvent: viaJobHandler });
   const jobRows = inMemoryBackgroundJobs(() => NOW);
-  const scheduler = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
-  }));
+  }), viaSweep));
   return { store, service, sportLeague, scheduler, jobRows };
 }
 
@@ -404,13 +405,13 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const { store, sportLeague, jobRows } = setup();
     await readySyncedDraft(store, sportLeague.id, 3);
     const logger = fakeLogger();
-    const logged = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
+    const logged = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       logger,
-    }));
+    }), viaSweep));
 
     logged.start();
     logged.stop();

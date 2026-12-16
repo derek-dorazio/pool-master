@@ -4,6 +4,7 @@
  * follow-ups a run leaves. The reads themselves, and their count, are proved against Postgres in
  * player-ratings.integration.ts.
  */
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingPlayerSide, RatingRosterRow, RatingWeekSlot, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
 import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncStart, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
@@ -89,7 +90,7 @@ function ratingStore(input: {
     raise: async (raises: readonly ProviderSyncFindingRaise[]) => { raised.push(...raises); },
     resolveOfLeague: async (input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptParticipantIds: readonly string[] }) => { resolved.push(input); return 0; },
   };
-  const service = new PlayerRatingService({ ratings, domainEvents: testDomainEvents(), findings, now: () => NOW });
+  const service = calledVia(new PlayerRatingService({ ratings, domainEvents: testDomainEvents(), findings, now: () => NOW }), viaJobHandler);
   return { service, written, raised, resolved, scoresAsked };
 }
 

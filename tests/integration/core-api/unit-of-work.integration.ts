@@ -31,7 +31,7 @@ import { releaseSportEventJob } from '../../../packages/core-api/src/modules/eve
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { dueRowClaimsOver } from '../../support/lock-code';
 
@@ -443,7 +443,7 @@ describe('unit of work for jobs', () => {
       },
     });
 
-    await queue.enqueueAll([releaseSportEventJob(queue, sportEventId)]);
+    await queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]);
     await runner.drain();
 
     expect(await suppressed(email)).toBe(false);
@@ -479,7 +479,7 @@ describe('unit of work for a job that lost its claim', () => {
       abandonedRuns: { failRunsOfJob: async () => 0 },
     });
 
-    await unitOfWork(refusing, () => queue.enqueueAll([releaseSportEventJob(queue, sportEventId)]), JOB_UNIT_OF_WORK);
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
     await runner.drain();
 
     expect(await suppressed(email)).toBe(false);

@@ -28,6 +28,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests, integrationAdapters, integrationPlayerFieldRows,
   integrationEventFieldCache,
+  asRootAdminRequest,
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { recordStatements, statementShape } from '../statement-log';
@@ -819,7 +820,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { event, entry } = await createPopulatedEvent();
 
     await expect(new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id)).resolves.toEqual([]);
-    await createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache).removeParticipant(event.id, entry.id);
+    await asRootAdminRequest(() => createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache).removeParticipant(event.id, entry.id));
 
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);
   });

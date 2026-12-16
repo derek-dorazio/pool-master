@@ -12,6 +12,7 @@ import {
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
@@ -96,7 +97,7 @@ async function week({ polled }: { polled: boolean }) {
 }
 
 function tiebreakers() {
-  return new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT });
+  return calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobHandler });
 }
 
 async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
@@ -208,7 +209,7 @@ describe('a polled week\'s tiebreaker game', () => {
 });
 
 describe('REFRESH_SLOT_TIEBREAKERS job', () => {
-  const refreshAt = (now: Date) => new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now });
+  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobHandler });
 
   it('[run-twice] a second refresh after the week\'s last kickoff was chosen chooses nothing again and queues no second rebuild', async () => {
     const { event, gameOf, slot } = await week({ polled: false });

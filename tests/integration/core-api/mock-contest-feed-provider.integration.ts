@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ownEventName } from '../../support/provider-own-event';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -36,7 +37,9 @@ import {
   teardownIntegrationTests,
   integrationSyncFindings,
   integrationSettlementWiring, integrationAdapters,
-  integrationEventDerivations, providerRowIdOf } from '../helpers';
+  integrationEventDerivations, providerRowIdOf,
+  asRootAdminRequest,
+} from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
 
@@ -595,7 +598,7 @@ describe('mock contest feed provider event-first verification', () => {
   it('pool-master-rop.68.1.3 bridges the real mock provider into adapter ingestion persistence, each golfer\'s ranking taken from the field', async () => {
     const prisma = getPrisma();
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
 
     const events = await adapter.getUpcomingEvents(Sport.GOLF, {
       from: new Date('2026-04-01T00:00:00.000Z'),
@@ -682,7 +685,7 @@ describe('mock contest feed provider event-first verification', () => {
   it('loads the provider field into an event mapped to the provider without overwriting its admin-authored header, schedule or status', async () => {
     const prisma = getPrisma();
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const detail = await adapter.getEventDetails(eventExternalId);
     expect(detail).not.toBeNull();
 
@@ -719,7 +722,7 @@ describe('mock contest feed provider event-first verification', () => {
     const provider = new MockContestFeedAdapter(mockProvider.baseUrl);
     const registry = new ProviderRegistry();
     registry.register(provider);
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
     const configReader = {
       getConfig: async () => syncVerificationConfig,
@@ -776,7 +779,7 @@ describe('mock contest feed provider event-first verification', () => {
     const nextSlots = await dueWork.findNextSlots({ leagues: await linkedEventsLeagues(prisma), now: syncVerificationNow });
     expect(fieldWindowEventIds(nextSlots, syncVerificationNow)).toEqual([await linkedEventId('golf-genesis-scottish-open-2026')]);
 
-    const manualField = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email);
+    const manualField = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email));
     const firstFieldRuns = await waitForProviderSyncRuns(manualField.syncRuns.map((run) => run.id));
     expect(firstFieldRuns[0].detailsJson).toEqual(expect.objectContaining({
       writeDiagnostics: expect.objectContaining({
@@ -790,7 +793,7 @@ describe('mock contest feed provider event-first verification', () => {
       }),
     }));
 
-    const manualFieldRefresh = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email);
+    const manualFieldRefresh = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email));
     const fieldRuns = await waitForProviderSyncRuns(manualFieldRefresh.syncRuns.map((run) => run.id));
     expect(fieldRuns[0]).toMatchObject({ kind: 'FIELD', changedCount: 0 });
     expect(fieldRuns[0].detailsJson).toEqual(expect.objectContaining({
@@ -802,7 +805,7 @@ describe('mock contest feed provider event-first verification', () => {
       },
     }));
 
-    await syncTick.tick();
+    await viaSweep(() => syncTick.tick());
     await runner.drain();
     const scheduledRuns = await waitForScheduledProviderSyncRuns(BALLDONTLIE_TEST_PROVIDER_ID, 1);
 
@@ -850,7 +853,7 @@ describe('mock contest feed provider event-first verification', () => {
     const provider = new MockContestFeedAdapter(mockProvider.baseUrl);
     const registry = new ProviderRegistry();
     registry.register(provider);
-    const settlement = createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
+    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
     // One queue and one runner over the job table, as the app has: two runners here would each
     // claim the other's jobs and fail them as unexpected.
     const backgroundJobs = integrationBackgroundJobs();
@@ -862,12 +865,12 @@ describe('mock contest feed provider event-first verification', () => {
       findings: integrationSyncFindings(),
       goLiveJobs: backgroundJobs.queue,
     });
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async (result, scope) =>
-        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() }),
+        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',
@@ -898,7 +901,7 @@ describe('mock contest feed provider event-first verification', () => {
     await syncLinkedEventsLeagues(prisma);
 
     provider.pinEventState(eventExternalId, 'locked');
-    const field = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email);
+    const field = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email));
     await waitForProviderSyncRuns(field.syncRuns.map((run) => run.id));
 
     const event = await prisma.sportEvent.findFirstOrThrow({
@@ -942,14 +945,14 @@ describe('mock contest feed provider event-first verification', () => {
 
     // Live scores are accepted only while the event is in progress, and the provider never
     // moves its status (#435): the admin starts it.
-    await eventLifecycleService.applySportEventStatusTransition({
+    await asRootAdminRequest(() => eventLifecycleService.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: 'IN_PROGRESS',
       actor: { type: 'ROOT_ADMIN' },
-    });
+    }));
 
     provider.pinEventState(eventExternalId, 'golf-r2-complete');
-    const r2Complete = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email);
+    const r2Complete = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email));
     await waitForProviderSyncRuns(r2Complete.syncRuns.map((run) => run.id));
 
     const leaderboardAfterR2 = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
@@ -972,7 +975,7 @@ describe('mock contest feed provider event-first verification', () => {
     ]);
 
     provider.pinEventState(eventExternalId, 'golf-correction');
-    const corrected = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email);
+    const corrected = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email));
     await waitForProviderSyncRuns(corrected.syncRuns.map((run) => run.id));
 
     const leaderboardAfterCorrection = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
@@ -983,7 +986,7 @@ describe('mock contest feed provider event-first verification', () => {
     expect(leaderAfterCorrection?.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
 
     provider.pinEventState(eventExternalId, 'golf-completed');
-    const finalLive = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email);
+    const finalLive = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email));
     await waitForProviderSyncRuns(finalLive.syncRuns.map((run) => run.id));
     await expect(prisma.contestEntryStanding.count({
       where: { contestId: { in: [directContest.id] } },
@@ -1039,7 +1042,7 @@ describe('mock contest feed provider event-first verification', () => {
     expect(completedLiveCandidates.map((live) => live.sportEventId)).not.toContain(event.id);
 
     provider.pinEventState(eventExternalId, 'golf-completed');
-    const rerunCompletedDetail = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email);
+    const rerunCompletedDetail = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email));
     await waitForProviderSyncRuns(rerunCompletedDetail.syncRuns.map((run) => run.id));
     await expect(prisma.contestEntryStanding.count({
       where: {
@@ -1062,7 +1065,7 @@ describe('mock contest feed provider event-first verification', () => {
     const getEventDetailsSpy = jest.spyOn(provider, 'getEventDetails');
     registry.register(provider);
 
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const feeds = new EventFeedSync(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),
