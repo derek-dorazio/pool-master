@@ -171,6 +171,14 @@ export function withTestJobStart<T>(start: JobStart, work: () => T): T {
   return testJobStarts.runRequest(() => start, work);
 }
 
+/**
+ * A job row the test lays itself, stamped {@link TEST_JOB_START} unless an entry point's scope is
+ * already open around it, as no app entry point queued it.
+ */
+export function asTestLaidJob<T>(work: () => T): T {
+  return hasJobStart() ? work() : withTestJobStart(TEST_JOB_START, work);
+}
+
 /** Whether an entry point's job start scope is open around the work in progress. */
 function hasJobStart(): boolean {
   try {

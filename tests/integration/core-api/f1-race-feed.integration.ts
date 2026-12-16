@@ -101,7 +101,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });
-  await endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+  await endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 }
 
 const eventsOf = (sportLeagueId: string) => getPrisma().sportEvent.findMany({

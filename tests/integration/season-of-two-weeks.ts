@@ -3,6 +3,7 @@
  * with two games, for the tests of a week being its covered slot (18.A0) and settling when its slot
  * completes (18.A). An OPEN straight-up pick'em contest covers both weeks, with one entry.
  */
+import { calledVia, viaJobHandler, viaMemberRequest } from '../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import {
   BackgroundJobStatus,
@@ -21,7 +22,7 @@ import { buildPredictionService } from '../../packages/core-api/src/composition/
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
-import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations } from './helpers';
+import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations, viaRootAdminRequest } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
@@ -40,12 +41,13 @@ import { newRulesConfigurationId } from '../support/rules-configuration';
 const HOUR = 60 * 60 * 1000;
 export const GAMES_PER_WEEK = 2;
 
+/** The pick routes' service, as a member's request calls it (#3414). */
 export function predictionService() {
   const prisma = getPrisma();
-  return buildPredictionService(integrationAdapters(prisma), {
+  return calledVia(buildPredictionService(integrationAdapters(prisma), {
     now: () => new Date(),
     domainEvents: testDomainEvents(),
-  });
+  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
 }
 
 /**
@@ -197,7 +199,8 @@ export async function seasonPlayed(completedAt = new Date()) {
 
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
-  return createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date());
+  // A result as the feed's sync job records it; the rest as a root admin's routes call them (#3414).
+  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminRequest, { recordResult: viaJobHandler });
 }
 
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */

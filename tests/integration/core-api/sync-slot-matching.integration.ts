@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -152,7 +153,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+  endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 
 /**
  * A football league whose regular season makes an event per week (#2182), with a WEEK slot for each
@@ -370,7 +371,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id, gameNumber: 1 }, select: { id: true } });
       return { slotId, sportEventId: eventSlot.sportEventId, match, gameId: game.id };
     }
-    const lockTimes = (now: Date) => new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), domainEvents: testDomainEvents(), now: () => now });
+    // The lock-time job's refresh, as that job runs it.
+    const lockTimes = (now: Date) => calledVia(new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), domainEvents: testDomainEvents(), now: () => now }), viaJobHandler);
     const locksOf = async (slotId: string, gameId: string) => {
       const [slot, game] = await Promise.all([
         getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } }),
@@ -1478,7 +1480,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const afterSync = SeasonSlotGamesResponseSchema.parse((await get(`/api/v1/events/season-slots/${slotIds.get('titles') ?? ''}/games`, rootAdmin)).json()).slot;
     expect(afterSync.findings.map((finding) => [finding.kind, finding.status])).toEqual([['GAMES_UNPLACED', 'OPEN']]);
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     await persistence.persistEventDetailWithDiagnostics({
       ...feedSlate(slate), providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, venue: undefined, endDate: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
@@ -2024,7 +2026,7 @@ describe('the sync jobs run twice over the same feed', () => {
       const { league } = await weekLeague([reg(5), reg(6)]);
       const sync = buildSync({ events: [weekFive(), slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')])] });
       const jobId = randomUUID();
-      const run = (attempt: number) => endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+      const run = (attempt: number) => endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 
       await run(1);
       expect((await eventsWithSlots(league.id)).map((event) => event.startDate)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')]);
@@ -2037,7 +2039,7 @@ describe('the sync jobs run twice over the same feed', () => {
     it('[run-twice] a retry that reads the same field writes no field row, team or mapping again, and queues no second games job', async () => {
       const { sportEventId, externalId } = await syncedWeek();
       const provider = fakeSportDataProvider({ providerId: SYNCED_PROVIDER_ID, getEventDetails: jest.fn(async () => weekFiveDetail(externalId)) });
-      const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date(), undefined, undefined, undefined, integrationSyncFindings(getAppPrisma()));
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date(), undefined, undefined, undefined, integrationSyncFindings(getAppPrisma())), viaJobHandler);
       const jobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
         onLiveScores: () => Promise.reject(new Error('a field job reads no live scores')),
@@ -2056,7 +2058,7 @@ describe('the sync jobs run twice over the same feed', () => {
   describe('SYNC_EVENT_GAMES_AND_TIERS job', () => {
     it('[run-twice] a second run over the same games makes no second match or Game and rewrites no tier or price', async () => {
       const { sportEventId, externalId } = await syncedWeek();
-      await new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date())
+      await calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date()), viaJobHandler)
         .persistEventDetailWithDiagnostics(weekFiveDetail(externalId), { sportEventId, providerRowId: PROVIDER_ROW_ID });
       const [job] = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, sportEventId }, select: { payload: true } });
       const services = integrationSportEventServices(getAppPrisma());

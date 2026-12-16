@@ -408,7 +408,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
   };
   const answering = new RatingBoxScoreBackfill(deps);
   /** The backfill job as the runner ends it: its own next run is written to the job table. */
-  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(answering.run(...args)) };
+  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(() => answering.run(...args)) };
   /** Takes the league's waiting backfill job off the table, as the runner's claim does, and answers its payload. */
   const claimBackfill = async () => {
     const job = await prisma.backgroundJob.findFirst({ where: { type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES, status: BackgroundJobStatus.QUEUED, sportLeagueId: fixture.league.id } });
@@ -497,7 +497,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     ...integrationBoxScoreScoring(getAppPrisma()),
   });
   const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
-  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(answering.run(...args)) };
+  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(() => answering.run(...args)) };
   const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() });
   const runner = integrationBackgroundJobs().runWith({
     SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),

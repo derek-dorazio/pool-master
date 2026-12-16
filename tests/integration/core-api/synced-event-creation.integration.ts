@@ -384,10 +384,10 @@ describe('Synced event creation', () => {
     // Members were last told a start a day before the one the feed settled on.
     await toldMembers(new Date(event.startDate.getTime() - DAY));
 
-    await expect(endJobAnswer(sportEvents.tellSettledStart(event.id))).resolves.toEqual({ changedCount: 1 });
-    await expectSecondRunWritesNothing(() => endJobAnswer(sportEvents.tellSettledStart(event.id)));
+    await expect(endJobAnswer(() => sportEvents.tellSettledStart(event.id))).resolves.toEqual({ changedCount: 1 });
+    await expectSecondRunWritesNothing(() => endJobAnswer(() => sportEvents.tellSettledStart(event.id)));
     await toldMembers(event.startDate);
-    await expect(expectSecondRunWritesNothing(() => endJobAnswer(sportEvents.tellSettledStart(event.id)))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(expectSecondRunWritesNothing(() => endJobAnswer(() => sportEvents.tellSettledStart(event.id)))).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
     expect(await prisma.backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).toBe(1);
   });

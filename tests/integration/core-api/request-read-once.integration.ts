@@ -1,3 +1,4 @@
+import { TEST_JOB_START, withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
@@ -614,7 +615,7 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
     // A retry of the email job queues nothing twice: each email is recorded once for its contest and recipient.
-    await enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId });
+    await withTestJobStart(TEST_JOB_START, () => enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId }));
     await drainBackgroundJobs();
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });

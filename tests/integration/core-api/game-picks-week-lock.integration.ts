@@ -40,6 +40,7 @@ import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '.
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { rowLocksOver } from '../../support/lock-code';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -74,7 +75,8 @@ function predictionService(before: () => Promise<void> = async () => {}) {
       return real.save(change);
     },
   };
-  return new PredictionService({
+  // A member's pick requests (#3414).
+  return calledVia(new PredictionService({
     now: () => new Date(),
     seats: new PrismaBracketSeatRepository(prisma),
     polls: new PrismaPollRankReader(prisma),
@@ -88,7 +90,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     field: new PrismaSportEventParticipantRepository(prisma),
     participants: new PrismaParticipantRepository(prisma, rowLocksOver(prisma)),
     predictions,
-  });
+  }), viaMemberRequest);
 }
 
 /**

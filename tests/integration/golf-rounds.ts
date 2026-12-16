@@ -5,7 +5,7 @@ import { testDomainEvents } from '../support/domain-events';
 import { recordingDerivations } from '../support/event-derivations';
 import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
 import type { GolfRoundStatus } from '../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
-import { integrationAdapters, integrationSyncFindings } from './helpers';
+import { integrationAdapters, integrationSyncFindings, asRootAdminRequest } from './helpers';
 
 /** One golfer's score in a round, as the stroke-play writer stores it. */
 export interface GolfRoundScore {
@@ -77,5 +77,5 @@ export interface EnteredGolfRound {
  */
 export async function enterGolfRound(sportEventId: string, roundNumber: number, rounds: readonly EnteredGolfRound[]): Promise<void> {
   const scores = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations());
-  await scores.applyRoundScores(sportEventId, roundNumber, rounds.map((round) => ({ ...round, status: round.status === undefined ? GameSideStatus.FINISHED : round.status })));
+  await asRootAdminRequest(() => scores.applyRoundScores(sportEventId, roundNumber, rounds.map((round) => ({ ...round, status: round.status === undefined ? GameSideStatus.FINISHED : round.status }))));
 }
