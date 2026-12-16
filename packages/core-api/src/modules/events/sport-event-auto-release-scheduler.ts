@@ -18,7 +18,7 @@ import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { autoReleaseHorizon, isWithinAutoReleaseWindow } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { releaseSportEventJob } from './release-sport-event-job';
 
 /** Hourly: a window is days long, and each try of a held event is logged. */
@@ -29,7 +29,7 @@ const SWEEP_LOCK_KEY = 'sport-event-auto-release';
 
 export interface SportEventAutoReleaseSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findAutoReleaseCandidates'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
@@ -72,7 +72,7 @@ export class SportEventAutoReleaseScheduler {
     const candidates = await this.options.sportEvents.findAutoReleaseCandidates(now, autoReleaseHorizon(now));
     const due = candidates.filter((candidate) => isWithinAutoReleaseWindow(candidate.nextSlotStart, candidate.autoReleaseDaysBeforeStart, now));
     if (due.length > 0) {
-      // poolmaster-allow-direct-job: the automatic release sweep's timer starts each release
+      // The automatic release sweep's timer starts each release (a sweep holds the job starter, #3152).
       await this.options.jobs.enqueueAll(due.map((candidate) => releaseSportEventJob(this.options.jobs, candidate.id)));
     }
     this.options.logger?.info(

@@ -32,7 +32,7 @@ import { leagueMembersOf, type LeagueMemberDeps, type LeagueMemberWithRole } fro
 import { easternDateOf, easternDayOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { memberJoinedNextDayJob } from './member-joined-job';
 
 /** The first this many joins of a league's day are told at once; the rest wait for the next day. */
@@ -48,7 +48,7 @@ export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
   email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
   /** Where the sweep queues each league's next day email (#2851). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** The next day's email goes at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   appBaseUrl: string;
@@ -139,7 +139,7 @@ export class MemberJoinedNotices implements DueNotifications {
     if (busy.length === 0) return;
     const due = await this.untoldJoins(busy, yesterday);
     if (due.length === 0) return;
-    // poolmaster-allow-direct-job: the member joined sweep's timer starts each league's next day email
+    // The member joined sweep's timer starts each league's next day email (a sweep holds the job starter, #3152).
     await this.deps.jobs.enqueueAll(due.map(({ leagueId }) => memberJoinedNextDayJob(this.deps.jobs, { leagueId, day: yesterday })));
   }
 

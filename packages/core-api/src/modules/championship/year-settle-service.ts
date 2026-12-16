@@ -16,7 +16,7 @@ import type { ChampionshipYearRepository, UnitOfWork } from '@poolmaster/shared/
 import { championshipYearSettlesAt } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { checkChampionshipYearJob } from './year-check-job-requests';
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -26,7 +26,7 @@ const CHECK_LOCK_KEY = 'championship-year-settle';
 
 export interface ChampionshipYearSettleSchedulerOptions {
   years: Pick<ChampionshipYearRepository, 'findOpenYears' | 'readSettleSeasons'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** Keeps the check to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
@@ -76,7 +76,7 @@ export class ChampionshipYearSettleScheduler {
       const settlesAt = championshipYearSettlesAt(seasonsByYear.get(year) ?? []);
       return settlesAt !== null && now.getTime() >= settlesAt.getTime();
     });
-    // poolmaster-allow-direct-job: the championship year check's timer queues the check of each year past its settle date
+    // The championship year check's timer queues the check of each year past its settle date (a sweep holds the job starter, #3152).
     const queued = await this.options.jobs.enqueueAll(due.map((year) => checkChampionshipYearJob(this.options.jobs, year)));
     this.options.logger?.info({ action: 'championship.yearCheck.ran', data: { openYears: open, dueYears: due, queuedCount: queued } }, 'Championship year check finished');
     return due;

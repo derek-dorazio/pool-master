@@ -15,9 +15,12 @@ import { toActivityJobDto } from '../../mappers';
 import { ActivityView } from '@poolmaster/shared/domain';
 import type { ActivityService } from './activity-service';
 import { AccessRole } from '../../plugins/route-access';
+import type { JobStarter } from '../background-jobs/background-job-queue';
 
 export interface ActivityModuleOptions {
   activity: ActivityService;
+  /** Queues a FAILED job again and wakes the runner (#2432): the retry route starts it (#3152). */
+  jobs: Pick<JobStarter, 'requeueFailed'>;
 }
 
 /** Retries one root admin may ask for a minute, below the root admin routes' own limit (#3227). */
@@ -68,7 +71,7 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
       response: { 200: schemaRef('ActivityJobResponse'), 401: envelope, 403: envelope, 404: envelope, 409: envelope, 429: envelope },
     },
     handler: async (request: FastifyRequest<{ Params: ActivityJobParams }>): Promise<ActivityJobResponse> => {
-      const retried = await opts.activity.retry(request.params.jobId);
+      const retried = await opts.activity.retried(request.params.jobId, await opts.jobs.requeueFailed(request.params.jobId));
       request.log.info(
         { action: 'activity.job.retried', data: { jobId: retried.job.id, type: retried.job.type, userId: request.authUser?.userId ?? null } },
         'A root admin queued a failed background job again',

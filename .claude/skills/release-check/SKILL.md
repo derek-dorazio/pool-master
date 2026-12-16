@@ -52,12 +52,6 @@ DB-backed failure means.
   down) per `rules/review-triggers.md` §5 *Reviewing for performance cost*. Fix
   it: new code adds no allow marker of any word (`rules/workflow-rules.md` §3 *Allow markers*).
   A fix deletes the marker that named its ticket: a marker that covers nothing is an error too.
-- **`poolmaster/follow-ups-via-domain-events` fails** → a write queues its own follow-up job or
-  board rebuild. Describe the change as a domain event and add a handler beside the job's
-  builder, per `rules/architecture-rules.md` §4 *Follow-up work is a domain event handler*. An
-  entry point that starts work (a webhook, an admin's route, a sweep on a timer) is handed the
-  job starter; a service is not, and no new `poolmaster-allow-direct-job` marker is added
-  (`rules/architecture-rules.md` §4 *Service Topology*).
 - **`poolmaster/no-list-lookup` fails** → a screen keeps one row, a count or an id/status/year
   slice of a list query. Use the single-item endpoint, a filter parameter, or a count from the
   server per `rules/react-ui-rules.md` §4 *TanStack Query Rules*. No

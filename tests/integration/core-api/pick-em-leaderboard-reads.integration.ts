@@ -41,8 +41,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests, integrationAdapters, integrationTiers,
-  integrationEventFieldCache,
-} from '../helpers';
+  integrationEventFieldCache, integrationBackgroundJobs } from '../helpers';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -220,7 +219,7 @@ async function midSeason() {
 describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('loads the games of all six weeks in one query, and the entries and picks of only the week under way, not a set per week', async () => {
     const season = await midSeason();
-    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const { result: leaderboard, statements } = await recordStatements(() => service.getPickEmLeaderboard(season.contest.id, season.viewerId).then((read) => read.board));
 
@@ -240,7 +239,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('reports each settled week\'s game count and tiebreaker total from the batched games, and the live week\'s too', async () => {
     const season = await midSeason();
 
-    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
+    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
     expect(leaderboard.weeks.map((week) => [week.gameCount, week.tiebreakerTotalPoints])).toEqual([
       [3, 37], [3, 37], [3, 37], [3, 37],
@@ -252,7 +251,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('scores the week under way live and leaves the weeks the entry did not submit, and the week to come, empty', async () => {
     const season = await midSeason();
 
-    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
+    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
     const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
     expect(row.weeks.map((week) => [week.submitted, week.points])).toEqual([
@@ -268,7 +267,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('counts a cancelled week for nothing: no games, no tiebreaker total, and settled without a live load', async () => {
     const cancelled = await createWeek('Week 1', new Date(Date.now() - 7 * DAY), SportEventStatus.CANCELLED);
     const { contest, viewerId } = await createPickEmContest([cancelled.event.id]);
-    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const service = createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const { result: leaderboard, statements } = await recordStatements(() => service.getPickEmLeaderboard(contest.id, viewerId).then((read) => read.board));
 
@@ -279,7 +278,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
 });
 
 describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)', () => {
-  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
   /** A week whose first game kicked off half an hour ago and whose other two kick off later, the entry picking the home team in each. */
   async function weekUnderWay() {
@@ -352,7 +351,7 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
 });
 
 describe('Stored pick\'em leaderboards (#1435)', () => {
-  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
   const snapshotRows = (contestId: string) => getPrisma().contestLeaderboardSnapshot.findMany({ where: { contestId } });
 
   it('answers a poll on another API task from the stored board, reading no entries, picks or games again', async () => {

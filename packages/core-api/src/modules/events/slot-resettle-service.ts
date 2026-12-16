@@ -29,8 +29,8 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type SlotResettleConsequence } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
 import type { ContestSettlementService } from '../contests/contest-settlement-service';
@@ -61,8 +61,8 @@ export interface SlotResettleServiceDeps {
   settlement: Pick<ContestSettlementService, 'resettleContest'>;
   findings: Pick<ProviderSyncFindingService, 'resolveResettledSlot'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
-  /** The root admin's request queues the Re-settle's job; the job's own fan-out is its answer. */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  /** Builds the Re-settle's job, which the root admin's route starts (#3152); the job's own fan-out is its answer. */
+  jobs: JobRequests;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -136,8 +136,8 @@ export class SlotResettleService {
   }
 
   /**
-   * Re-settles the slot: queues its job, as the root admin who asked, and answers what it does
-   * (#3300), as `preview` offered it. 404 SEASON_SLOT_NOT_FOUND for a slot the event does not
+   * Re-settles the slot: its job, checked, for the root admin's route to start (#3152), and what it
+   * does (#3300), as `preview` offered it. 404 SEASON_SLOT_NOT_FOUND for a slot the event does not
    * cover; 409 SEASON_SLOT_NOT_COMPLETED for one not COMPLETED with no COMPLETED squares contest on
    * its Games, which has nothing settled to correct; 409 CHAMPIONSHIP_YEAR_CLOSED when every
    * contest covering it is in a closed year. A slot no contest covers is re-settled too: its
@@ -145,7 +145,7 @@ export class SlotResettleService {
    * the consequence is worked out once, before the job is queued; the job lists its contests by
    * the same filter when it runs.
    */
-  async resettle(input: { sportEventId: string; seasonSlotId: string; actorUserId: string }): Promise<SlotResettleConsequence> {
+  async resettleJob(input: { sportEventId: string; seasonSlotId: string; actorUserId: string }): Promise<{ consequence: SlotResettleConsequence; job: BackgroundJobRequest }> {
     const { sportEventId, seasonSlotId, actorUserId } = input;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
     const consequence = await this.consequenceOf(slot);
@@ -156,14 +156,13 @@ export class SlotResettleService {
     if (refusal === 'CHAMPIONSHIP_YEAR_CLOSED') {
       throw new SportEventError(`Every contest covering Season slot ${seasonSlotId} is in a championship year its league has closed.`, refusal, 409);
     }
-    // poolmaster-allow-direct-job: the Re-settle is its job; the request writes nothing else (18.B)
-    await this.deps.jobs.enqueueAll([resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() })]);
     this.deps.logger?.info({
       action: 'events.slotResettle.requested',
       userId: actorUserId,
       data: { sportEventId, seasonSlotId, contests: consequence.resettles.contests, skippedClosedYear: consequence.standsYearClosed.contests },
     }, 'A root admin re-settled a Season slot');
-    return consequence;
+    // The Re-settle is its job; the request writes nothing else (18.B).
+    return { consequence, job: resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() }) };
   }
 
   /**

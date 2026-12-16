@@ -8,7 +8,7 @@ import { systemClock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { createEventFieldReader } from '../events/wiring';
 import type { EventFieldCache } from '../events/event-field-cache';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
@@ -77,7 +77,7 @@ export interface NotificationPorts {
 export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each contest's check (#2848). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -104,8 +104,8 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
 
 export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
-  /** Where an event change queues each contest's email job (#1458); only the app's own notices tell event changes. */
-  jobs?: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  /** Builds each contest's email job an event change writes (#1458); only the app's own notices tell event changes. */
+  jobs?: JobRequests;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
   /** The app's one tier service (#3004). */
@@ -148,7 +148,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
 export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each league's notices (#2850). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -231,7 +231,7 @@ export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | '
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
 export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -261,7 +261,7 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventPa
 export function createMemberJoinedNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each league's next day email (#2851). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -278,7 +278,7 @@ export function createMemberJoinedNotices(ports: Pick<NotificationPorts, 'league
 export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'users'>, options: {
   email: EmailService;
   /** Where the sweep queues each league's reminder (#2852). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;

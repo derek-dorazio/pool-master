@@ -24,9 +24,12 @@ import { checkBalldontlieSignature, readBalldontlieNotification, type Balldontli
 import type { ProviderNotificationService } from './provider-notifications';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 import { AccessRole, type DeliveryVerifier } from '../../plugins/route-access';
+import type { JobStarter } from '../background-jobs/background-job-queue';
 
 export interface ProviderWebhooksModuleOptions {
   notifications: Pick<ProviderNotificationService, 'receive'>;
+  /** Starts the syncs a delivery asks for (#3152), recorded as WEBHOOK by the delivery's job start. */
+  jobs: Pick<JobStarter, 'enqueueAll'>;
   /** The signing secret while BALLDONTLIE's webhooks are on (#1997); while they are off, every delivery is refused. */
   webhooks: Pick<ProviderWebhookSwitch, 'activeSecret'>;
   /**
@@ -120,10 +123,12 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
       }, 'Acknowledged a BALLDONTLIE notification PoolMaster does not act on');
       return reply.status(200).send({ success: true });
     }
-    const outcome = await opts.notifications.receive(notification);
+    const { events, jobs } = await opts.notifications.receive(notification);
+    // The delivery's syncs, in one write (#3152): the webhook route starts what the service asks for.
+    const queued = await opts.jobs.enqueueAll(jobs);
     logger.info({
       action: 'ingestion.balldontlieWebhook.received',
-      data: { deliveryId, notificationType: notification.notificationType, ...outcome },
+      data: { deliveryId, notificationType: notification.notificationType, events, queued },
     }, 'Received a BALLDONTLIE notification');
     return reply.status(200).send({ success: true });
   });
