@@ -920,7 +920,8 @@ export default tseslint.config(
         {
           zones: [{
             target: ['packages/core-api/src/modules', 'packages/core-api/src/plugins'],
-            from: ['packages/core-api/src/adapters', 'packages/core-api/src/composition'],
+            // `RepositoryClient` is the adapters' client type: a module holding it would hold Prisma.
+            from: ['packages/core-api/src/adapters', 'packages/core-api/src/composition', 'packages/core-api/src/core/repository-client.ts'],
             message: 'A module or plugin takes its ports and services as options; only the composition root builds adapters (#3004).',
           }],
         },
