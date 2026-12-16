@@ -8,7 +8,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { writeGolfRounds } from '../golf-rounds';
+import { enterGolfRound } from '../golf-rounds';
 import { ContestLeaderboardResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
 import { PARTICIPANT_SCORING_DEFINITIONS, Sport } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
@@ -284,15 +284,12 @@ async function createGolfLeaderboardParticipant(input: {
     },
   });
   const playing = input.status === 'IN_PROGRESS';
-  await writeGolfRounds(prisma, input.sportEventId, [
-    { roundNumber: 1, scores: [{ sportEventParticipantId: sportEventParticipant.id, strokes: input.strokes - 47, scoreToPar: input.scoreToPar + 2 }] },
-    {
-      roundNumber: 2,
-      scores: [{ sportEventParticipantId: sportEventParticipant.id, strokes: 47, scoreToPar: -2, ...(playing ? { status: null, thru: input.thru ?? null } : {}) }],
-    },
-  ]);
-  // poolmaster-allow-computed-write: a golfer's standing at set scores is the leaderboard read's input, not its subject
-  await prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: sportEventParticipant.id, status: input.status, asOf: new Date('2026-05-31T18:00:00.000Z'), scoreToPar: input.scoreToPar, total: input.strokes } });
+  // Entered as a root admin's upload enters them; the standing (the totals, and still playing or
+  // finished by round two's status) follows from the rounds.
+  await enterGolfRound(input.sportEventId, 1, [{ participantId: participant.id, strokes: input.strokes - 47, scoreToPar: input.scoreToPar + 2 }]);
+  await enterGolfRound(input.sportEventId, 2, [{
+    participantId: participant.id, strokes: 47, scoreToPar: -2, ...(playing ? { status: null, ...(input.thru === undefined ? {} : { thru: input.thru }) } : {}),
+  }]);
   return sportEventParticipant;
 }
 
