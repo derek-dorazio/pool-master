@@ -1,3 +1,4 @@
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
@@ -441,7 +442,7 @@ describe('Golf round scores — a live sync writes only what changed', () => {
 });
 
 describe('Golf round scores — the leaderboard rebuild an admin upload carries (#1466)', () => {
-  const rebuildJobCount = (sportEventId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+  const rebuildJobCount = (sportEventId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
 
   it('writes the event\'s rebuild job with the round and the standing it changes', async () => {
     const { event, round1, rory } = await createField('ranks-carry');
@@ -477,7 +478,7 @@ describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () 
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],
     }, { now: () => new Date(), ports: integrationAdapters(), providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
-    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id).dedupeKey } })).resolves.toBe(1);
+    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
   });
 });
 

@@ -5,6 +5,7 @@
  * once the event is under way its picks are scored and revealed. Against an in-memory world, so
  * each test asserts the stored picks, the entry's status and the view rather than the calls.
  */
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
@@ -100,7 +101,7 @@ function setup(options: {
   world.entries.set(aliceEntry.id, aliceEntry);
 
   let now = NOW;
-  const service = new PredictionService({
+  const service = calledVia(new PredictionService({
     polls: NO_POLLS,
     seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),
@@ -114,7 +115,7 @@ function setup(options: {
     participants: games.participantRepo(),
     predictions: games.predictionRepo(),
     now: () => now,
-  });
+  }), viaMemberRequest);
 
   const input = { contestId: contest.id, entryId: aliceEntry.id, contestSeasonSlotId: entrySlotId, actorUserId: alice.id };
   const entry = () => expectDefined(world.entries.get(aliceEntry.id));

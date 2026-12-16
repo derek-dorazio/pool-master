@@ -10,7 +10,7 @@ import { DraftEventNotices, DraftEventNoticesSweep, type DraftEventNoticeDeps, t
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -45,7 +45,7 @@ describe('DraftEventNotices', () => {
 
   /** The sweep, built apart from its due reads and the job starter only (#3415). */
   function draftSweep(): DraftEventNoticesSweep {
-    return new DraftEventNoticesSweep(noticeDeps());
+    return calledVia(new DraftEventNoticesSweep(noticeDeps()), viaSweep);
   }
 
   /** Both parts' dependencies: the job's handler takes the sender and readiness, the sweep the job starter. */

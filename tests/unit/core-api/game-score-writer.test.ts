@@ -1,8 +1,9 @@
+import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
-import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
+import { writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { bracketMatches } from '../../support/bracket-fixtures';
 import { bracketRoundSlots } from '../../support/round-slots';
@@ -123,6 +124,9 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
+
+/** The feed's score sync job writes a sync's scores (#3414). */
+const writeGameScores = (...args: Parameters<typeof writeScores>) => viaJobHandler(() => writeScores(...args));
 
 describe('writeGameScores', () => {
   it('records a final game\'s winner and score on the match linked to it through the admin\'s result path, which alone writes a single game\'s Game', async () => {
@@ -251,7 +255,7 @@ describe('writeGameScores', () => {
     // The postponement voids the picks on the game (#2016), and the reschedule voids nothing more.
     // Each reports its status move, so the publisher works the event's locks and statuses out
     // again after the batch; the postponement also as a game postponed (#3117).
-    expect(statusJobs).toEqual([[voidUnplayedGamePicksJob(EVENT_ID)], []]);
+    expect(statusJobs).toEqual([[voidUnplayedGamePicksJob(EVENT_ID, SYSTEM_START)], []]);
     expect(postponed.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_POSTPONED_OR_MOVED] }]);
     expect(rescheduled.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
   });

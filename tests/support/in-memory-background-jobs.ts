@@ -6,7 +6,7 @@
 
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
-import { JobStartMissingError, JobStarts } from '../../packages/core-api/src/core/job-start';
+import { JobStartMissingError, JobStarts, WEBHOOK_START } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
 export interface InMemoryBackgroundJobs extends BackgroundJobRepository {
@@ -155,18 +155,12 @@ export const TEST_JOB_START: JobStart = { trigger: JobTrigger.SCHEDULE };
 export const testJobStarts = new JobStarts();
 
 /**
- * A test queue's `currentStart` (#1861): what the entry point under way says, as in the app (a
- * request through the test app, a sweep, the runner's handler), or else `TEST_JOB_START`, so a
- * test that calls a service directly may queue a job.
+ * A test queue's `currentStart` (#1861, #3414): what the entry point under way says, as in the app:
+ * a request through the test app, a sweep, a job runner's handler, or `withTestJobStart` around a
+ * service a test calls directly, standing for the entry point that calls it in the app. With none
+ * under way it throws `JobStartMissingError`, as the app does.
  */
-export function testCurrentJobStart(): JobStart {
-  try {
-    return testJobStarts.current();
-  } catch (error) {
-    if (error instanceof JobStartMissingError) return TEST_JOB_START;
-    throw error;
-  }
-}
+export const testCurrentJobStart = (): JobStart => testJobStarts.current();
 
 /**
  * Runs `work` as if an entry point that records `start` were under way (#3152), for a test that
@@ -175,4 +169,95 @@ export function testCurrentJobStart(): JobStart {
  */
 export function withTestJobStart<T>(start: JobStart, work: () => T): T {
   return testJobStarts.runRequest(() => start, work);
+}
+
+/** Whether an entry point's job start scope is open around the work in progress. */
+function hasJobStart(): boolean {
+  try {
+    testJobStarts.current();
+    return true;
+  } catch (error) {
+    if (error instanceof JobStartMissingError) return false;
+    throw error;
+  }
+}
+
+/**
+ * An entry point a test stands in for when it calls a service directly (#3414): it runs `work`
+ * under the job start scope that entry point opens in the app, so the jobs the service queues
+ * record what they would there.
+ */
+export type TestEntryPoint = <T>(work: () => T) => T;
+
+/** The signed-in person a test's ADMIN or COMMISSIONER request stands for, where the test is not about who. */
+export const TEST_REQUEST_USER_ID = 'job-start-test-user';
+
+/** What a sweep's jobs record. */
+export const SWEEP_START: JobStart = { trigger: JobTrigger.SCHEDULE };
+
+/** What the jobs a job's handler queues record, and those a member's request asks for. */
+export const SYSTEM_START: JobStart = { trigger: JobTrigger.SYSTEM };
+
+/** What a root admin's request's jobs record, for the person `viaAdmin` signs in. */
+export const adminStart = (startedByUserId: string = TEST_REQUEST_USER_ID): JobStart => ({ trigger: JobTrigger.ADMIN, startedByUserId });
+
+/** What a commissioner's request's jobs record, for the person `viaCommissioner` signs in. */
+export const commissionerStart = (startedByUserId: string = TEST_REQUEST_USER_ID): JobStart => ({ trigger: JobTrigger.COMMISSIONER, startedByUserId });
+
+export { WEBHOOK_START };
+
+/** A timed sweep or the sync scheduler (`LockedSweep`): its jobs record SCHEDULE. */
+export const viaSweep: TestEntryPoint = (work) => testJobStarts.runSweep(work);
+
+/** A background job's handler (`BackgroundJobRunner`): the jobs it queues record SYSTEM. */
+export const viaJobHandler: TestEntryPoint = (work) => testJobStarts.runJobHandler(work);
+
+/** The provider webhook receiver: its jobs record WEBHOOK. */
+export const viaWebhook: TestEntryPoint = (work) => withTestJobStart(WEBHOOK_START, work);
+
+/** A member's request that asks for upkeep (the request plugin's SYSTEM start). */
+export const viaMemberRequest: TestEntryPoint = (work) => withTestJobStart(SYSTEM_START, work);
+
+/** A root admin's request: its jobs record ADMIN with the signed-in person. */
+export function viaAdmin(startedByUserId: string = TEST_REQUEST_USER_ID): TestEntryPoint {
+  return (work) => withTestJobStart(adminStart(startedByUserId), work);
+}
+
+/** A commissioner's request: its jobs record COMMISSIONER with the signed-in person. */
+export function viaCommissioner(startedByUserId: string = TEST_REQUEST_USER_ID): TestEntryPoint {
+  return (work) => withTestJobStart(commissionerStart(startedByUserId), work);
+}
+
+/** Which entry point calls each of a service's methods in the app; a method left out opens none. */
+export type TestEntryPoints<T> = { [K in keyof T]?: TestEntryPoint };
+
+/**
+ * `service` as its entry points call it (#3414): each method runs under the job start scope of
+ * the entry point that calls it in the app, given once for the whole service or per method, with
+ * `overrides` for the methods another entry point calls. Inside an entry point the test opened
+ * itself, the service runs under that one. A method with no entry point runs with none, so a job
+ * it queues throws, as in the app.
+ */
+export function calledVia<T extends object>(service: T, entry: TestEntryPoint | TestEntryPoints<T>, overrides: TestEntryPoints<T> = {}): T {
+  const entryOf = (key: PropertyKey): TestEntryPoint | undefined =>
+    (overrides as Record<PropertyKey, TestEntryPoint | undefined>)[key]
+      ?? (typeof entry === 'function' ? entry : (entry as Record<PropertyKey, TestEntryPoint | undefined>)[key]);
+  // A method a test sets on the service afterwards (as `jest.spyOn` does, around the method it
+  // read here) is answered as set: it already calls through the entry point.
+  const setAfter = new Set<PropertyKey>();
+  return new Proxy(service, {
+    get(target, key, receiver) {
+      const value: unknown = Reflect.get(target, key, receiver);
+      const run = entryOf(key);
+      if (typeof value !== 'function' || run === undefined || setAfter.has(key)) return value;
+      const call = (args: unknown[]) => (value as (...a: unknown[]) => unknown).apply(target, args);
+      // Called inside an entry point the test already opened, the service runs under it, as a
+      // service another one calls runs under its caller's entry point in the app.
+      return (...args: unknown[]) => (hasJobStart() ? call(args) : run(() => call(args)));
+    },
+    set(target, key, value, receiver) {
+      setAfter.add(key);
+      return Reflect.set(target, key, value, receiver);
+    },
+  });
 }

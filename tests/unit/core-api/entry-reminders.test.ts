@@ -26,7 +26,7 @@ import { EntryRemindersSweep, EntryReminders, dueReminderHours } from '../../../
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -170,11 +170,11 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
    * The sweep is built apart, from its due read and the job starter only (#3415).
    */
   async function sweep(service: EntryReminders, now: Date): Promise<void> {
-    await new EntryRemindersSweep({
+    await calledVia(new EntryRemindersSweep({
       contests: world.contestRepo(),
       readConfig: () => sweepConfig,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
-    }).queueDue(now);
+    }), viaSweep).queueDue(now);
     await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,

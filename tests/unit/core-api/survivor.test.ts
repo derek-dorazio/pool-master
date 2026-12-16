@@ -12,6 +12,7 @@
  * - Cara picks the Jets: out in week 1.
  * - Dan picks the Bills, then leaves week 2 in draft: out in week 2.
  */
+import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
@@ -156,11 +157,11 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     eventParticipants: games.fieldService(),
     now: () => now,
   });
-  const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
+  const contestService = calledVia(new ContestService(deps), viaMemberRequest);
+  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
-  const predictions = new PredictionService({
+  const predictions = calledVia(new PredictionService({
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     domainEvents: testDomainEvents(),
@@ -174,7 +175,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     participants: games.participantRepo(),
     predictions: games.predictionRepo(),
     now: () => now,
-  });
+  }), viaMemberRequest);
 
   const play = (game: SportEventRoundMatch, winner: MatchSide | null) => {
     games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore: 20, awayScore: winner === null ? 20 : 10 })]);
@@ -762,7 +763,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.setNow(later(WEEK_2, 2));
     context.games.participants.delete(context.team.Raiders);
     const logger = fakeLogger();
-    const read = await new ContestService({ ...context.deps, logger }).getSurvivorLeaderboard(context.contest.id, context.userOf('Bob'));
+    const read = await calledVia(new ContestService({ ...context.deps, logger }), viaMemberRequest).getSurvivorLeaderboard(context.contest.id, context.userOf('Bob'));
 
     expect(expectDefined(read.board.entries.find((entry) => entry.entryName === 'Bob')).weeks[0]).toMatchObject({ team: 'Chiefs', game: null });
     expect(logger.warn).toHaveBeenCalledWith(
@@ -809,7 +810,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
 
   it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {
     const context = setup();
-    const service = new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findByContest: async () => null } });
+    const service = calledVia(new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findByContest: async () => null } }), viaMemberRequest);
     await expect(service.getSurvivorLeaderboard(context.contest.id, context.userOf('Alice'))).rejects.toThrow('has no survivor rules');
   });
 });
@@ -941,7 +942,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const reads: string[] = [];
     const matches = context.games.matchRepo();
     const sportEvents = context.world.sportEventRepo();
-    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
       ...context.deps,
       matches: {
@@ -965,7 +966,7 @@ describe('ContestSettlementService — a survivor contest', () => {
       contests: context.world.contestRepo(),
       squares: fakeSquaresRepo(),
       championship: { recordContestFinishes: async () => 0 },
-    });
+    }), viaJobHandler);
 
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: later(WEEK_3, 48) }), await settlement.settleContest(second.id, { settleAt: later(WEEK_3, 48) })];
 

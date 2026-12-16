@@ -65,8 +65,10 @@ function setup(options: {
     now: time.now,
     sleep: () => Promise.resolve(),
   });
+  // A handler's jobs record what its runner's scope says; the jobs a test lays down record TEST_JOB_START.
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-  return { time, jobs, logger, handler, failRunsOfJob, runner, queue };
+  const seed = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START });
+  return { time, jobs, logger, handler, failRunsOfJob, runner, queue, seed };
 }
 
 function only(jobs: InMemoryBackgroundJobs) {
@@ -76,8 +78,8 @@ function only(jobs: InMemoryBackgroundJobs) {
 
 describe('background job runner (#1440)', () => {
   it('runs a due job with its type\'s handler, passing its payload, id and attempt, and marks it SUCCEEDED', async () => {
-    const { jobs, handler, runner, queue, time } = setup();
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, handler, runner, time, seed } = setup();
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -91,7 +93,7 @@ describe('background job runner (#1440)', () => {
   it('lets a long handler renew its lease to a full lease from now, so no other task claims it mid-run (#1819)', async () => {
     let leaseAfterRenewal: Date | undefined;
     let renewed: boolean | undefined;
-    const { jobs, runner, queue, time } = setup({
+    const { jobs, runner, time, seed } = setup({
       handler: async (_payload, context) => {
         time.advance(4 * MINUTE);
         renewed = await context.renewLease();
@@ -99,7 +101,7 @@ describe('background job runner (#1440)', () => {
         return { changedCount: 0 };
       },
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -111,7 +113,7 @@ describe('background job runner (#1440)', () => {
     let renewed: boolean | undefined;
     let leaseBefore: Date | undefined;
     let leaseAfter: Date | undefined;
-    const { jobs, runner, queue, time } = setup({
+    const { jobs, runner, time, seed } = setup({
       handler: async (_payload, context) => {
         jobs.rows[0].attempts += 1;
         leaseBefore = jobs.rows[0].leaseUntil;
@@ -121,7 +123,7 @@ describe('background job runner (#1440)', () => {
         return { changedCount: 0 };
       },
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -130,8 +132,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('keeps what a handler reports it did on the SUCCEEDED job, its changed rows and its result, for Activity to show (#1819, #1861)', async () => {
-    const { jobs, runner, queue } = setup({ handler: () => Promise.resolve({ changedCount: 3, result: { created: 2, updated: 1 } }) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, seed } = setup({ handler: () => Promise.resolve({ changedCount: 3, result: { created: 2, updated: 1 } }) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -140,8 +142,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('keeps no result on a job whose handler reports nothing', async () => {
-    const { jobs, runner, queue } = setup();
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, seed } = setup();
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -149,8 +151,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('deletes the job whose handler answers there is nothing to keep, leaving no row for Activity (#1865)', async () => {
-    const { jobs, runner, queue, logger } = setup({ handler: () => Promise.resolve(DISCARD_BACKGROUND_JOB) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, logger, seed } = setup({ handler: () => Promise.resolve(DISCARD_BACKGROUND_JOB) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -169,8 +171,8 @@ describe('background job runner (#1440)', () => {
 
     it('queues the jobs with the outcome, each started by the job, and tells the answer how many were written', async () => {
       const ends: number[] = [];
-      const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs(answered(queue), (queued) => { ends.push(queued); return { changedCount: queued }; }) });
-      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      const { jobs, runner, seed, queue } = setup({ handler: async () => new QueuesJobs(answered(queue), (queued) => { ends.push(queued); return { changedCount: queued }; }) });
+      await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
       await runner.drain();
 
@@ -184,10 +186,10 @@ describe('background job runner (#1440)', () => {
 
     it('queues its next run once when the job runs twice: the key the first run\'s next run holds writes no second', async () => {
       const ends: number[] = [];
-      const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs(answered(queue).slice(0, 1), (queued) => { ends.push(queued); return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued }; }) });
-      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      const { jobs, runner, seed, queue } = setup({ handler: async () => new QueuesJobs(answered(queue).slice(0, 1), (queued) => { ends.push(queued); return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued }; }) });
+      await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
       await runner.drain();
-      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
       await runner.drain();
 
@@ -200,8 +202,8 @@ describe('background job runner (#1440)', () => {
     it('queues the jobs of a run that waits or leaves no row, as it does for one that succeeds', async () => {
       const waiting = setup({ handler: async () => new QueuesJobs(answered(waiting.queue).slice(1), () => new RunAgainLater(NEXT_RUN, 'not done yet')) });
       const discarding = setup({ handler: async () => new QueuesJobs(answered(discarding.queue).slice(1), () => DISCARD_BACKGROUND_JOB) });
-      await enqueueOne(waiting.queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
-      await enqueueOne(discarding.queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      await enqueueOne(waiting.seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      await enqueueOne(discarding.seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
       await waiting.runner.drain();
       await discarding.runner.drain();
@@ -214,9 +216,9 @@ describe('background job runner (#1440)', () => {
     });
 
     it('calls the queue for nothing when the answer carries no job', async () => {
-      const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs([], (queued) => ({ changedCount: queued })) });
+      const { jobs, runner, seed } = setup({ handler: async () => new QueuesJobs([], (queued) => ({ changedCount: queued })) });
       const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
-      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
       enqueueAll.mockClear();
 
       await runner.drain();
@@ -226,8 +228,8 @@ describe('background job runner (#1440)', () => {
     });
 
     it('queues nothing when the handler throws after building its jobs', async () => {
-      const { jobs, runner, queue } = setup({ handler: async () => { answered(queue); throw new Error('the read failed'); } });
-      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+      const { jobs, runner, seed, queue } = setup({ handler: async () => { answered(queue); throw new Error('the read failed'); } });
+      await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
       await runner.drain();
 
@@ -236,7 +238,7 @@ describe('background job runner (#1440)', () => {
   });
 
   it('deletes nothing for a discarding try that outran its lease and was claimed again, so the newer attempt\'s row stands', async () => {
-    const { jobs, runner, queue, time, logger } = setup({
+    const { jobs, runner, time, logger, seed } = setup({
       handler: async (_payload, context) => {
         if (context.attempt !== 1) return { changedCount: 0 };
         time.advance(BACKGROUND_JOB_LEASE_MS);
@@ -245,7 +247,7 @@ describe('background job runner (#1440)', () => {
         return DISCARD_BACKGROUND_JOB;
       },
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -255,8 +257,8 @@ describe('background job runner (#1440)', () => {
 
   it('records the kind of a failure its error carries, a provider\'s 429 as RATE_LIMITED (#1861)', async () => {
     const rateLimited = Object.assign(new Error('BALLDONTLIE answered 429'), { jobErrorType: JobErrorType.RATE_LIMITED });
-    const { jobs, runner, queue } = setup({ handler: () => Promise.reject(rateLimited) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, seed } = setup({ handler: () => Promise.reject(rateLimited) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -265,8 +267,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('records a hold a handler reports, a release check that failed, as CHECK_FAILED on the SUCCEEDED job (#1861)', async () => {
-    const { jobs, runner, queue } = setup({ handler: () => Promise.resolve({ changedCount: 0, heldBack: JobErrorType.CHECK_FAILED }) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, seed } = setup({ handler: () => Promise.resolve({ changedCount: 0, heldBack: JobErrorType.CHECK_FAILED }) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -275,7 +277,7 @@ describe('background job runner (#1440)', () => {
 
   it('hands the handler its job\'s trigger, and records SYSTEM on every job the handler queues in turn (#1861)', async () => {
     let queueFollowUp: (() => Promise<unknown>) | undefined;
-    const { jobs, runner, queue, handler } = setup({
+    const { jobs, runner, handler, queue } = setup({
       handler: async () => {
         const next = queueFollowUp;
         queueFollowUp = undefined;
@@ -293,8 +295,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('marks a job whose handler throws a permanent failure FAILED on that try, without retrying it, and logs an error (#1819)', async () => {
-    const { jobs, runner, queue, logger, handler } = setup({ handler: () => Promise.reject(new PermanentBackgroundJobError('PROVIDER_LEAGUE_REFUSED: not in the plan')) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, logger, handler, seed } = setup({ handler: () => Promise.reject(new PermanentBackgroundJobError('PROVIDER_LEAGUE_REFUSED: not in the plan')) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -307,7 +309,7 @@ describe('background job runner (#1440)', () => {
   it('queues a job a provider\'s rate limit turned away again for the time the provider will answer, without counting the try', async () => {
     let calls = 0;
     let now = () => new Date(START);
-    const { jobs, runner, queue, logger, handler, time } = setup({
+    const { jobs, runner, logger, handler, time, seed } = setup({
       handler: () => {
         calls += 1;
         if (calls <= 5) {
@@ -318,7 +320,7 @@ describe('background job runner (#1440)', () => {
       },
     });
     now = time.now;
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -343,7 +345,7 @@ describe('background job runner (#1440)', () => {
   it('queues a job that answers it is not done yet again for the time it names, with no error, logged at INFO, and never fails it for waiting', async () => {
     let looks = 0;
     let now = () => new Date(START);
-    const { jobs, runner, queue, logger, handler, time } = setup({
+    const { jobs, runner, logger, handler, time, seed } = setup({
       handler: () => {
         looks += 1;
         if (looks <= 5) return Promise.resolve(new RunAgainLater(new Date(now().getTime() + 10 * MINUTE), 'contests not settled yet'));
@@ -351,7 +353,7 @@ describe('background job runner (#1440)', () => {
       },
     });
     now = time.now;
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -380,13 +382,13 @@ describe('background job runner (#1440)', () => {
   });
 
   it('records no wait, and warns, when another task claimed a waiting job again before this one could queue it for later', async () => {
-    const { jobs, runner, queue, logger } = setup({
+    const { jobs, runner, logger, seed } = setup({
       handler: () => {
         jobs.rows[0].attempts += 1;
         return Promise.resolve(new RunAgainLater(new Date(START + MINUTE), 'not yet'));
       },
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -397,8 +399,8 @@ describe('background job runner (#1440)', () => {
 
   it('fails a permanent failure for good even when its cause was a rate limit, so a refused league is never deferred forever', async () => {
     const cause = new ProviderRateLimitedError('test-provider', new Date(START + MINUTE), 'still 429 after every retry');
-    const { jobs, runner, queue } = setup({ handler: () => Promise.reject(new PermanentBackgroundJobError('gone', { cause })) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, seed } = setup({ handler: () => Promise.reject(new PermanentBackgroundJobError('gone', { cause })) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -406,13 +408,13 @@ describe('background job runner (#1440)', () => {
   });
 
   it('records nothing from a deferred try that outran its lease and was claimed again', async () => {
-    const { jobs, runner, queue, logger } = setup({
+    const { jobs, runner, logger, seed } = setup({
       handler: () => {
         jobs.rows[0].attempts += 1;
         return Promise.reject(new ProviderRateLimitedError('test-provider', new Date(START + MINUTE), 'its circuit is open'));
       },
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -421,8 +423,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('leaves a job queued for later untouched until its run time comes', async () => {
-    const { jobs, handler, runner, queue, time } = setup();
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { dedupeKey: null, runAt: new Date(START + 5 * MINUTE) });
+    const { jobs, handler, runner, time, seed } = setup();
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { dedupeKey: null, runAt: new Date(START + 5 * MINUTE) });
 
     await runner.drain();
     expect(handler).not.toHaveBeenCalled();
@@ -435,10 +437,10 @@ describe('background job runner (#1440)', () => {
   });
 
   it('retries a failing job 1, 5 and 30 minutes later, then marks it FAILED with the error and logs an error', async () => {
-    const { jobs, handler, runner, queue, time, logger } = setup({
+    const { jobs, handler, runner, time, logger, seed } = setup({
       handler: () => Promise.reject(new Error('provider timed out')),
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     for (const delay of [MINUTE, 5 * MINUTE, 30 * MINUTE]) {
       const failedAt = time.now().getTime();
@@ -500,7 +502,7 @@ describe('background job runner (#1440)', () => {
   });
 
   it('records nothing from a try that outran its lease and was claimed again, so the newer attempt\'s outcome stands', async () => {
-    const { jobs, runner, queue, time, logger } = setup({
+    const { jobs, runner, time, logger, seed } = setup({
       handler: async (_payload, context) => {
         if (context.attempt !== 1) return { changedCount: 0 };
         // The first try runs past its lease; another task claims the job and finishes it meanwhile.
@@ -510,7 +512,7 @@ describe('background job runner (#1440)', () => {
         throw new Error('first try failed late');
       },
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
 
@@ -595,7 +597,7 @@ describe('background job runner (#1440)', () => {
   it('claims no more jobs at a time than its concurrency, and still runs every due job in one drain', async () => {
     let running = 0;
     let mostAtOnce = 0;
-    const { jobs, handler, runner, queue } = setup({
+    const { jobs, handler, runner, seed } = setup({
       concurrency: 2,
       handler: async () => {
         running++;
@@ -606,7 +608,7 @@ describe('background job runner (#1440)', () => {
       },
     });
     for (let index = 1; index <= 5; index++) {
-      await jobs.enqueueAll([queue.request(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(index), { dedupeKey: null })]);
+      await jobs.enqueueAll([seed.request(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(index), { dedupeKey: null })]);
     }
 
     await runner.drain();
@@ -620,7 +622,7 @@ describe('background job runner (#1440)', () => {
   it('keeps running short jobs in the free slot while one slow job holds the other, instead of waiting for it (#1447)', async () => {
     let releaseSlow: (() => void) | undefined;
     const finished: string[] = [];
-    const { jobs, runner, queue } = setup({
+    const { jobs, runner, seed } = setup({
       concurrency: 2,
       handler: async (payload) => {
         if (payload.sportEventId === eventIdOf(1)) {
@@ -631,7 +633,7 @@ describe('background job runner (#1440)', () => {
       },
     });
     for (let index = 1; index <= 4; index++) {
-      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(index));
+      await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(index));
     }
 
     const draining = runner.drain();
@@ -650,7 +652,7 @@ describe('background job runner (#1440)', () => {
   it('claims a job queued while a slow job runs into the free slot at once, without waiting for the slow job', async () => {
     let releaseSlow: (() => void) | undefined;
     const finished: string[] = [];
-    const { runner, queue } = setup({
+    const { runner, seed } = setup({
       concurrency: 2,
       handler: async (payload) => {
         if (payload.sportEventId === eventIdOf(1)) {
@@ -660,12 +662,12 @@ describe('background job runner (#1440)', () => {
         return { changedCount: 0 };
       },
     });
-    queue.wakes(runner);
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(1));
+    seed.wakes(runner);
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(1));
     const draining = runner.drain();
     await new Promise((resolve) => { setImmediate(resolve); });
 
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2));
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2));
     for (let turn = 0; turn < 20 && finished.length < 1; turn++) {
       await new Promise((resolve) => { setImmediate(resolve); });
     }
@@ -679,7 +681,7 @@ describe('background job runner (#1440)', () => {
 
   it('runs a job queued while a drain is running before that drain ends, rather than leaving it for the next poll', async () => {
     let queueAnother: (() => Promise<void>) | undefined;
-    const { jobs, handler, runner, queue } = setup({
+    const { jobs, handler, runner, queue, seed } = setup({
       handler: async () => {
         const next = queueAnother;
         queueAnother = undefined;
@@ -688,7 +690,7 @@ describe('background job runner (#1440)', () => {
       },
     });
     queue.wakes(runner);
-    queueAnother = async () => { await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2)); };
+    queueAnother = async () => { await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2)); };
     await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload(1), start: TEST_JOB_START }]);
 
     await runner.drain();
@@ -699,15 +701,15 @@ describe('background job runner (#1440)', () => {
 
   it('once stopped, claims nothing more, while the job in flight still finishes', async () => {
     let release: (() => void) | undefined;
-    const { jobs, handler, runner, queue } = setup({
+    const { jobs, handler, runner, seed } = setup({
       concurrency: 1,
       handler: async () => {
         await new Promise<void>((resolve) => { release = resolve; });
         return { changedCount: 0 };
       },
     });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(1));
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2));
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(1));
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2));
 
     const draining = runner.drain();
     await new Promise((resolve) => { setImmediate(resolve); });
@@ -723,8 +725,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('never rejects a drain when a claim fails: it logs the error and the next drain runs the job', async () => {
-    const { jobs, handler, runner, queue, logger } = setup();
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, handler, runner, logger, seed } = setup();
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
     jest.spyOn(jobs, 'claimDue').mockRejectedValueOnce(new Error('connection reset'));
 
     await expect(runner.drain()).resolves.toBeUndefined();
@@ -736,9 +738,9 @@ describe('background job runner (#1440)', () => {
 
   it('records a failure with its cause, and a thrown value that is not an Error as text', async () => {
     const failures = [new Error('sync failed', { cause: new Error('provider timed out') }), 'rate limited'];
-    const { jobs, runner, queue } = setup({ handler: async () => { throw failures.shift() as unknown; } });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(1));
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2));
+    const { jobs, runner, seed } = setup({ handler: async () => { throw failures.shift() as unknown; } });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(1));
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(2));
 
     await runner.drain();
 
@@ -747,8 +749,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('logs a failure it cannot record and leaves the job for its lease to lapse', async () => {
-    const { jobs, runner, queue, logger } = setup({ handler: () => Promise.reject(new Error('provider timed out')) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, logger, seed } = setup({ handler: () => Promise.reject(new Error('provider timed out')) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
     jobs.markRetry = () => Promise.reject(new Error('connection reset'));
 
     await runner.drain();
@@ -799,8 +801,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('records no retry, and warns, when another task claimed a failed job again before this one could queue its retry', async () => {
-    const { jobs, runner, queue, logger } = setup({ handler: () => Promise.reject(new Error('provider timed out')) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, logger, seed } = setup({ handler: () => Promise.reject(new Error('provider timed out')) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
     jest.spyOn(jobs, 'markRetry').mockResolvedValueOnce(false);
 
     await runner.drain();
@@ -811,8 +813,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('records no final failure, and warns, when another task claimed a job on its last try again before this one could fail it', async () => {
-    const { jobs, runner, queue, time, logger } = setup({ handler: () => Promise.reject(new Error('provider timed out')) });
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, time, logger, seed } = setup({ handler: () => Promise.reject(new Error('provider timed out')) });
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
     for (const delay of [MINUTE, 5 * MINUTE, 30 * MINUTE]) {
       await runner.drain();
       time.advance(delay);
@@ -827,8 +829,8 @@ describe('background job runner (#1440)', () => {
   });
 
   it('starts polling once however often started, runs what is due at once, and stops polling when stopped', async () => {
-    const { jobs, runner, queue, logger } = setup();
-    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+    const { jobs, runner, logger, seed } = setup();
+    await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     runner.start();
     runner.start();

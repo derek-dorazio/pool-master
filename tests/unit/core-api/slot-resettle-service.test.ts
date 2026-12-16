@@ -17,7 +17,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { endOfAnswer } from '../../support/job-answers';
 
 const EVENT = 'event-1';
@@ -57,7 +57,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   const findings = { resolveResettledSlot: jest.fn<(seasonSlotId: string, lastSeenBefore: Date) => Promise<number>>(async () => 3) };
   const logger = fakeLogger();
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
-  const service = new SlotResettleService({
+  const service = calledVia(new SlotResettleService({
     slots: { findBySportEvents: async () => [slot] },
     sportEvents: { findById: async (id) => (id === EVENT ? buildSportEvent({ id: EVENT, scoringFamily: ScoringFamily.HEAD_TO_HEAD }) : null) },
     notices,
@@ -68,7 +68,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     jobs: queue,
     now: () => now,
     logger,
-  });
+  }), viaJobHandler, { preview: viaAdmin(), resettleJob: viaAdmin() });
   // The slot's job as the runner ends it: the jobs it answers are written through the queue.
   const answerSlotJob = service.resettleSlotContests.bind(service);
   service.resettleSlotContests = async (payload) => endOfAnswer(await answerSlotJob(payload), (requests) => queue.enqueueAll(requests));
@@ -330,8 +330,9 @@ describe('a correction\'s automatic Re-settle of a slot', () => {
     const { service, jobRows } = setup({ now: LATER, matchStatuses: [MatchStatus.IN_PROGRESS] });
     await service.resettleSlotContests(correctionPayload);
 
+    // A further correction's write, in the feed's sync job, queues its Re-settle.
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
-    await queue.enqueueAll([resettleSlotContestsJob(queue, { of: ResettleOf.CORRECTION, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: new Date(LATER.getTime() + 30 * 60_000) })]);
+    await viaJobHandler(() => queue.enqueueAll([resettleSlotContestsJob(queue, { of: ResettleOf.CORRECTION, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: new Date(LATER.getTime() + 30 * 60_000) })]));
 
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.payload)).toEqual([
       expect.objectContaining({ of: ResettleOf.CORRECTION, askedAt: REQUESTED.toISOString() }),

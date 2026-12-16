@@ -13,7 +13,7 @@ import {
   type ContestEmailJobDeps,
 } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue, InvalidBackgroundJobPayloadError } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot, buildContestConfiguration } from '../../factories';
 import type { BackgroundJobPayload } from '../../../packages/core-api/src/modules/background-jobs/background-job-payloads';
 import { fakeLogger } from '../../support/fake-logger';
@@ -51,7 +51,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     id, contestId: 'contest-1', squadId, squadName, entryNumber: 1, name, slots: [], createdAt: at, updatedAt: at,
   });
   const standings = [standing('entry-2', 2, 1), standing('entry-1', 1, 3)];
-  const jobs = new ContestEmailJobs({
+  const jobs = calledVia(new ContestEmailJobs({
     contests: { findById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
     finalStandings: {
@@ -69,7 +69,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     notices,
     logger,
     now: () => NOW,
-  });
+  }), viaJobHandler);
   return { jobs, notices, logger, contest };
 }
 
@@ -163,7 +163,8 @@ describe('ContestEmailJobs', () => {
 });
 
 describe('contest email job requests', () => {
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  // The job builders are the unit here: what started their jobs is an input the queue is given.
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
   it('keys each job by its type and contest, so a second move before it runs queues nothing more', () => {
     expect(contestStartedEmailsJob(queue, 'contest-1', 'sport-event-1')).toEqual({
@@ -253,7 +254,7 @@ describe('contest email job requests', () => {
     });
 
     it('builds a job keyed by the contest and the change, and refuses a change with no start', () => {
-      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
       expect(contestEventChangedEmailsJob(queue, 'contest-1', { id: 'sport-event-1', startDate: new Date('2026-04-16T11:40:00.000Z') }, { kind: 'CANCELLED' })).toEqual({
         type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS,
@@ -314,7 +315,7 @@ describe('contest email job requests', () => {
     });
 
     it('builds a job keyed by the contest, the event and the new start, so a later reopen is its own job', () => {
-      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
       expect(contestReopenedEmailsJob(queue, 'contest-1', 'sport-event-1', new Date(reopen.startsAt))).toEqual({
         type: BackgroundJobType.CONTEST_REOPENED_EMAILS,

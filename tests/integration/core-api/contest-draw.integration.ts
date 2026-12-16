@@ -3,6 +3,7 @@
  * row, every dealt pick and every entry's submission, and the guards that keep a contest from
  * being dealt twice or half dealt.
  */
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { whileTableRefuses } from '../refused-writes';
 import { randomUUID } from 'node:crypto';
 import {
@@ -241,7 +242,7 @@ describe('ContestEntryPickService.recordDraw', () => {
 describe('ContestEntryPickService.recordDraw writing the draw\'s follow-ups with it (#1969)', () => {
   it('writes the contest\'s leaderboard rebuild with the draw that submits every entry', async () => {
     const fixture = await seedRandomDrawContest();
-    const job = contestRebuildJob(fixture.contestId);
+    const job = contestRebuildJob(fixture.contestId, TEST_JOB_START);
 
     await integrationPickWrites().recordDraw({ ...drawOf(fixture), jobs: [job] });
 
@@ -254,7 +255,7 @@ describe('ContestEntryPickService.recordDraw writing the draw\'s follow-ups with
     const fixture = await seedRandomDrawContest();
 
     await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => integrationPickWrites()
-      .recordDraw({ ...drawOf(fixture), jobs: [contestRebuildJob(fixture.contestId)] }))).rejects.toThrow();
+      .recordDraw({ ...drawOf(fixture), jobs: [contestRebuildJob(fixture.contestId, TEST_JOB_START)] }))).rejects.toThrow();
 
     await expect(prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).resolves.toBe(0);
     await expect(prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).resolves.toBe(0);
@@ -460,7 +461,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await asWriteRoute(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }));
 
     expect(fixture.ownerIds.length).toBeGreaterThan(1);
-    await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId).dedupeKey }, select: { type: true, status: true } }))
+    await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId, TEST_JOB_START).dedupeKey }, select: { type: true, status: true } }))
       .resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
   });
 
@@ -825,12 +826,12 @@ describe('ContestEntryPickWriter', () => {
       const other = await seedRandomDrawContest();
       const at = new Date('2026-06-04T15:00:00.000Z');
 
-      await asWriteRoute(() => writer().moveDealtEntries(fixture.entryIds, contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at, [contestRebuildJob(fixture.contestId)]));
+      await asWriteRoute(() => writer().moveDealtEntries(fixture.entryIds, contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at, [contestRebuildJob(fixture.contestId, TEST_JOB_START)]));
 
       const rows = await prisma.contestEntrySlot.findMany({ where: { contestEntryId: { in: [...fixture.entryIds, ...other.entryIds] } }, select: { contestEntryId: true, status: true, submittedAt: true } });
       expect(rows.filter((row) => fixture.entryIds.includes(row.contestEntryId))).toEqual(fixture.entryIds.map((): unknown => expect.objectContaining({ status: ContestEntryStatus.SUBMITTED, submittedAt: at })));
       expect(rows.filter((row) => other.entryIds.includes(row.contestEntryId))).toEqual(other.entryIds.map((): unknown => expect.objectContaining({ status: ContestEntryStatus.DRAFT, submittedAt: null })));
-      await expect(prisma.backgroundJob.count({ where: { dedupeKey: contestRebuildJob(fixture.contestId).dedupeKey } })).resolves.toBe(1);
+      await expect(prisma.backgroundJob.count({ where: { dedupeKey: contestRebuildJob(fixture.contestId, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
     });
   });
 });

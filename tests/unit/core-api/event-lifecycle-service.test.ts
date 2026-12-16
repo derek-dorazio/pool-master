@@ -28,7 +28,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications/contest-notices';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { BackgroundJobQueue, PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot } from '../../factories';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
@@ -117,12 +117,13 @@ function lifecycleService(
 ): EventLifecycleService {
   const queue = jobs ?? startedJobs();
   const domainEvents = testDomainEvents({ queue, sportEventChanged: notice });
-  const service = new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
+  // Events move and their contests settle in the sync and settlement jobs (#3414).
+  const service = calledVia(new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
     activeJobs: jobTableOf(queue),
     slots: { findBySportEvents: async (sportEventIds) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter((slot) => sportEventIds.includes(slot.sportEventId)) },
-  }, () => clockAt ?? new Date(), logger);
+  }, () => clockAt ?? new Date(), logger), viaJobHandler);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
   const ended = <Payload>(answer: (payload: Payload) => Promise<BackgroundJobAnswer>) =>
     async (payload: Payload) => endOfAnswer(await answer(payload), (requests) => queue.enqueueAll(requests));
@@ -139,7 +140,7 @@ function startedEmailsJob(contestId: string) {
     payload: { contestId, sportEventId: 'sport-event-1' },
     sportEventId: 'sport-event-1',
     runAt: undefined,
-    start: TEST_JOB_START,
+    start: SYSTEM_START,
     dedupeKey: `CONTEST_STARTED_EMAILS:${contestId}`,
   };
 }
@@ -150,7 +151,7 @@ function contestRebuildJob(contestId: string) {
     type: BackgroundJobType.REBUILD_LEADERBOARDS,
     payload: { subject: 'CONTEST', id: contestId },
     runAt: undefined,
-    start: TEST_JOB_START,
+    start: SYSTEM_START,
     dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${contestId}`,
   };
 }
@@ -161,7 +162,7 @@ const activateJob = {
   payload: { sportEventId: 'sport-event-1' },
   sportEventId: 'sport-event-1',
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: SYSTEM_START,
   dedupeKey: 'ACTIVATE_EVENT_CONTESTS:sport-event-1',
 };
 
@@ -182,7 +183,7 @@ function rebuildJob() {
     payload: { subject: 'EVENT', id: 'sport-event-1' },
     sportEventId: 'sport-event-1',
     runAt: undefined,
-    start: TEST_JOB_START,
+    start: SYSTEM_START,
     dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:sport-event-1',
   };
 }
@@ -866,13 +867,13 @@ describe('EventLifecycleService — the go-live job waits for the next cutoff (#
   it('keeps one waiting go-live job per event and run time: a job for later never holds back one asked for now or for another time', () => {
     const jobs = startedJobs();
     const later = new Date('2026-05-03T20:00:00.000Z');
-    const keys = [
+    const keys = viaJobHandler(() => [
       activateEventContestsJob(jobs, 'sport-event-1'),
       activateEventContestsJob(jobs, 'sport-event-1', start),
       activateEventContestsJob(jobs, 'sport-event-1', start),
       activateEventContestsJob(jobs, 'sport-event-1', later),
       activateEventContestsJob(jobs, 'sport-event-2', start),
-    ].map((job) => job.dedupeKey);
+    ].map((job) => job.dedupeKey));
 
     expect(new Set(keys).size).toBe(4);
     expect(keys[1]).toBe(keys[2]);

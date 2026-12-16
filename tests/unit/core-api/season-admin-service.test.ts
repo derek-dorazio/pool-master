@@ -4,7 +4,7 @@ import { DomainEventType } from '../../../packages/core-api/src/modules/domain-e
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, calledVia, viaAdmin, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import type { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
 import { BackgroundJobType, ProviderSyncStart } from '@poolmaster/shared/domain';
@@ -59,15 +59,16 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; eventsMappingId?: s
     }),
   } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   const queued = jest.fn();
-  const job = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' }, { dedupeKey: null });
+  // The job the fake handler map answers is the test's own.
+  const job = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' }, { dedupeKey: null });
   const domainEvents = { collect: mockFn<DomainEvents['collect']>(async () => ({ jobs: [job], queued })) };
   const logger = fakeLogger();
-  const service = new SeasonAdminService({
+  const service = calledVia(new SeasonAdminService({
     seasons: repo,
     domainEvents,
     logger,
     now: () => options.now ?? new Date('2026-12-05T12:00:00Z'),
-  });
+  }), viaAdmin());
   return { service, repo, writes, idWrites, domainEvents, queued, job, logger };
 }
 

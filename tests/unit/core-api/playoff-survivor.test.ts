@@ -13,6 +13,7 @@
  * the final: out in round 3. Dan picks T7 and leaves round 2 without a pick: out in round 2. Cara
  * picks T2: out in round 1.
  */
+import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
@@ -132,9 +133,9 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     eventParticipants: games.fieldService(),
     now: () => now,
   });
-  const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
-  const predictions = new PredictionService({
+  const contestService = calledVia(new ContestService(deps), viaMemberRequest);
+  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const predictions = calledVia(new PredictionService({
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     domainEvents: testDomainEvents(),
@@ -148,7 +149,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     participants: games.participantRepo(),
     predictions: games.predictionRepo(),
     now: () => now,
-  });
+  }), viaMemberRequest);
 
   /** The entry's round, round 1 unless named. */
   const input = (name: Name, roundNumber = 1) => ({

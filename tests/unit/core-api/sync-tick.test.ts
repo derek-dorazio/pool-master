@@ -13,7 +13,7 @@ import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modu
 import { buildEventSyncedLeague, buildProviderMapping } from '../../factories';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaSweep, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -112,7 +112,7 @@ function tickOf(options: {
   };
   const sportLeagues = { findEventSynced: jest.fn(async () => options.leagues) };
   const logger = fakeLogger();
-  const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
+  const tick = runnableSweep((sweeps) => calledVia(new SyncTick({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportLeagues,
     dueWork,
@@ -127,7 +127,7 @@ function tickOf(options: {
     jobLock: options.lock === 'elsewhere' ? heldElsewhere() : heldHere(),
     now: () => now,
     logger,
-  }));
+  }), viaSweep));
   const syncRows = () => jobs.rows.filter((row) => row.type !== BackgroundJobType.CHECK_PROVIDER_FINDINGS);
   return {
     tick,
@@ -338,9 +338,10 @@ describe('SyncTick', () => {
     const nfl = league();
     const live = liveEvent(nfl.id);
     const { tick, queue, queued } = tickOf({ leagues: [nfl], live: [live] });
-    await queue.enqueueAll([eventSyncJob(queue, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.sportEventId }, {
+    // The webhook's job queued its reconcile.
+    await viaJobHandler(() => queue.enqueueAll([eventSyncJob(queue, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.sportEventId }, {
       runAt: at(minutes(10)), wait: EventSyncWait.RECONCILE,
-    })]);
+    })]));
 
     await tick.tick();
 

@@ -7,7 +7,7 @@ import {
   ProviderNotificationService,
   type ProviderNotification,
 } from '../../../packages/core-api/src/modules/ingestion/provider-notifications';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaWebhook } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { buildEventSyncedLeague } from '../../factories';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -79,7 +79,7 @@ function setup(
   const findByProviderExternalIds = jest.fn((_code: string, _scope: GameIdScope, ids: readonly string[]) => Promise.resolve(mapped.filter((each) => each.externalId !== null && ids.includes(each.externalId))));
   const recordGameNotification = jest.fn((_gameIds: readonly string[], _at: Date) => Promise.resolve());
   const raiseOfProvider = jest.fn((_providerId: string, _raises: readonly unknown[]) => Promise.resolve());
-  const service = new ProviderNotificationService({
+  const service = calledVia(new ProviderNotificationService({
     sportEvents: { findNotifiedEventsByProviderId, findNotifiedEventsOfGames },
     games: { findByProviderExternalIds, recordProviderNotification: recordGameNotification, recordEventNotification },
     sportLeagues: { findEventSynced: async () => SYNCED_LEAGUES },
@@ -88,7 +88,7 @@ function setup(
     now: () => NOW,
     ...delays,
     logger: fakeLogger(),
-  });
+  }), viaWebhook);
   // What the webhook route does with the service's answer (#3152): queue its jobs, answer what it did.
   const receive = async (notification: Parameters<ProviderNotificationService['receive']>[0]) => {
     const { events, jobs: requests } = await service.receive(notification);

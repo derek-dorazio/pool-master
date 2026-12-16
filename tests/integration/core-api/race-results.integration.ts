@@ -1,3 +1,4 @@
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -278,9 +279,9 @@ describe('FieldGameRepository — the leaderboard rebuild a result carries (#146
     const { prisma, event, arrow } = await seedRace();
     const repo = raceRepository();
 
-    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id)] });
+    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id, TEST_JOB_START)] });
 
-    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id).dedupeKey } })).resolves.toBe(1);
+    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
   });
 
   it('stores no result and no standing when the rebuild job cannot be written', async () => {
@@ -288,7 +289,7 @@ describe('FieldGameRepository — the leaderboard rebuild a result carries (#146
     const repo = raceRepository();
 
     await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => repo.applyOrder(event.id, {
-      sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id)],
+      sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id, TEST_JOB_START)],
     }))).rejects.toThrow();
 
     await expect(repo.findBySportEvent(event.id)).resolves.toEqual([]);

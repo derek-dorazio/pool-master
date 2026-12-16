@@ -1,3 +1,4 @@
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { ownEventName } from '../../support/provider-own-event';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -125,10 +126,10 @@ describe('IngestionPersistence', () => {
 
     await persistLinked(persistence, detail);
     const sportEventId = await eventIdOf(detail.externalId);
-    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     await expect(rebuildJobs()).resolves.toBe(1);
 
-    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     await persistLinked(persistence, detail);
     await expect(rebuildJobs()).resolves.toBe(0);
   });
@@ -138,10 +139,10 @@ describe('IngestionPersistence', () => {
     const persistence = withRebuilds();
     await persistLinked(persistence, detail);
     const sportEventId = await eventIdOf(detail.externalId);
-    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     // The seat write gives the team its seat's seed (#2182); the feed sends it none.
     await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId }, data: { seedNumber: 3 } });
-    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
 
     await persistLinked(persistence, detail);
 

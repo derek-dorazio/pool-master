@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
@@ -46,7 +47,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };
   const derivations = recordingDerivations();
-  const kickoffEntry = new RootAdminKickoffEntry({
+  const kickoffEntry = calledVia(new RootAdminKickoffEntry({
     derivations,
     sportEvents: { isTestEvent: async () => isTest },
     matches: { findBySportEvent: async () => bracket },
@@ -56,7 +57,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     entries: new AdminOverrideEntries({ overrides }),
     domainEvents: testDomainEvents(),
     now: () => NOW,
-  });
+  }), viaAdmin());
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
   return { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId, derivations };
 }

@@ -6,7 +6,7 @@ import {
   combineJobsForWrite,
   type BackgroundJobPayload,
 } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
@@ -21,7 +21,8 @@ const PAYLOAD: SyncPayload = {
 
 function setup() {
   const jobs = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+  // The queue is the unit here: what started its jobs is an input it is given.
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START });
   const runner = { wake: jest.fn() };
   queue.wakes(runner);
   return { jobs, queue, runner };

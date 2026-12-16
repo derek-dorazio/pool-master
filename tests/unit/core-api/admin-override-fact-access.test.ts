@@ -19,6 +19,7 @@ import { createAdminOverrideFactAccesses } from '../../../packages/core-api/src/
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
+import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 
 // Where each fact a root admin may override lives on a Game (#3281): read from the bracket, and
 // written through the fact's own owner writer, the one the admin's entry uses.
@@ -91,7 +92,8 @@ describe('a Game\'s kickoff, for the override actions', () => {
 
   it('clears Game 1\'s kickoff on its match and a later Game\'s on the Game itself, as the admin\'s write, and writes a kickoff back the same two ways', async () => {
     const { accesses, override, updateMatch, applySync } = setup();
-    const kickoff = accesses[AdminOverrideFact.GAME_KICKOFF];
+    // A root admin writes an override through the admin routes.
+    const kickoff = calledVia(accesses[AdminOverrideFact.GAME_KICKOFF], { write: viaAdmin() });
 
     await kickoff.write(override(), null, ADMIN, AT);
     await kickoff.write(override({ gameId: 'game-2', subjectId: 'game-2' }), null, ADMIN, AT);

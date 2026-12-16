@@ -27,6 +27,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { PlayInLinkInput } from '../../../packages/core-api/src/modules/events/play-in-links';
+import { calledVia, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
 
 const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
@@ -73,6 +74,19 @@ function season(
 
 const SENT = { providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025' };
 
+/**
+ * How the app calls the seat service (#3414): a root admin sets seats, teams, seed groups and
+ * play-in links through the admin routes; the provider game slate's sync job follows a loaded bracket.
+ */
+const SEAT_ENTRIES: TestEntryPoints<BracketSeatService> = {
+  setSeasonSlotSeats: viaAdmin(),
+  setSeasonTeams: viaAdmin(),
+  setSeasonSeedGroupNames: viaAdmin(),
+  loadProviderSeeds: viaAdmin(),
+  setPlayInLinks: viaAdmin(),
+  followLoadedBracket: viaJobHandler,
+};
+
 function harness(options: {
   seats: EventBracketSeats | null;
   field?: readonly FieldRow[];
@@ -96,7 +110,7 @@ function harness(options: {
   /** The field reads and field follows, in the order they ran. */
   const reads: string[] = [];
   const event = { id: EVENT_ID, sportLeagueId: LEAGUE_ID, status: SportEventStatus.DRAFT } as SportEvent;
-  const service = new BracketSeatService({
+  const service = calledVia(new BracketSeatService({
     now: () => new Date(),
     seats: {
       findForEvent: () => Promise.resolve(options.seats),
@@ -157,7 +171,7 @@ function harness(options: {
         return Promise.resolve([...(options.providerSeeds ?? [])]);
       },
     },
-  });
+  }), SEAT_ENTRIES);
   return { service, event, written, groupWrites, raised, resolved, valuesResolved, providerReads, seasonTeamWrites, nameWrites, followed, reads, linkWrites };
 }
 
