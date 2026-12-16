@@ -36,3 +36,11 @@ describe('the live-score pace for providers that send webhook notifications (#14
     expect((await notifiedProviderCadenceOf(webhooks)).get('balldontlie')?.pollIntervalMs).toBe(4 * 60_000);
   });
 });
+
+describe('the live-score pace of a provider with no connection', () => {
+  it('paces no provider the API never calls, since it has no poll intervals to pace by', async () => {
+    const pushed = { ...balldontlieTestProvider(), connection: null };
+
+    expect(await notifiedProviderCadenceOf({ onProviders: () => Promise.resolve([pushed]) })).toEqual(new Map());
+  });
+});
