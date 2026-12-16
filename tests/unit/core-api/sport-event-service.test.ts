@@ -2,7 +2,7 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { recordingDerivations } from '../../support/event-derivations';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
-import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
@@ -1803,7 +1803,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
-      slotStatuses: stubInstance(SlotStatusService, {}),
+      slotStatuses: stubInstance(AdminSlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
       slotWindows: stubInstance(SeasonSlotWindowService, {}),

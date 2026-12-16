@@ -7,7 +7,7 @@ import { SeasonSlotStatus, isSlotStatusSettled } from '@poolmaster/shared/domain
 import type { DomainEvents } from '../../packages/core-api/src/modules/domain-events';
 import type { ContestSettlementService, ContestSettlementSummary } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
-import { createTestUser, getAppPrisma, getPrisma, integrationSlotStatuses } from './helpers';
+import { createTestUser, getAppPrisma, getPrisma, integrationAdminSlotStatuses } from './helpers';
 import { setSlotStatusByHand } from '../support/slot-status-by-hand';
 
 export async function finishEventSlots(
@@ -19,7 +19,7 @@ export async function finishEventSlots(
     domainEvents: DomainEvents;
   },
 ): Promise<void> {
-  const service = integrationSlotStatuses(getAppPrisma(), { eventLifecycle: input.eventLifecycle, domainEvents: input.domainEvents });
+  const service = integrationAdminSlotStatuses(getAppPrisma(), { eventLifecycle: input.eventLifecycle, domainEvents: input.domainEvents });
   const slots = await getPrisma().sportEventSlot.findMany({
     where: { sportEventId: input.sportEventId },
     select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { status: true } } },
