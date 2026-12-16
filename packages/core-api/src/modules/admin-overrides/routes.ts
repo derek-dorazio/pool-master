@@ -10,7 +10,7 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/admin-overrides.dto';
 import type { AdminOverrideNoteRequest } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { toAdminOverrideActionResponse, toAdminOverrideResponse } from '../../mappers/admin-overrides.mapper';
+import { toAdminOverrideActionResponse, toAdminOverrideResponse, toStandingAdminOverridesResponse } from '../../mappers/admin-overrides.mapper';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { AccessRole } from '../../plugins/route-access';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -34,6 +34,17 @@ export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverri
   const envelope = schemaRef('ErrorEnvelope');
   const errors = (...statuses: number[]) =>
     Object.fromEntries([401, 403, 429, ...statuses].map((status) => [status, envelope]));
+
+  fastify.get('/standing', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Admin overrides'],
+      summary: 'List standing root admin overrides',
+      description: 'Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry first: what a root admin holds by hand. Each names its league and event, what its fact holds now, what the feed last said against it, the latest sync run that raised a finding about it and its open finding. getAdminOverride reads one with the actions it offers. Read in a fixed number of queries, however many overrides.',
+      operationId: 'listStandingAdminOverrides',
+      response: { 200: schemaRef('StandingAdminOverridesResponse'), ...errors() },
+    },
+  }, async (_request, reply) => reply.send(toStandingAdminOverridesResponse(await opts.adminOverrideActions.listStanding())));
 
   fastify.get<{ Params: { overrideId: string } }>('/:overrideId', {
     access: { roles: [AccessRole.ROOT_ADMIN] },

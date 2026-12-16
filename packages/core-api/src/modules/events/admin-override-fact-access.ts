@@ -6,13 +6,13 @@
  */
 import type { SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { AdminOverrideFact, gameKickoffWithPrecisionOf, PeriodKind, ProviderSyncKind, type AdminOverrideRecord, type GamePeriodScore, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import type { AdminOverrideFactAccesses } from '../admin-overrides/admin-override-actions';
+import type { AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresResettle'>;
 }
 
@@ -25,9 +25,25 @@ async function gameOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overri
   throw new SportEventError(`Sport event ${override.sportEventId} has no Game ${override.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
 }
 
-/** The periods of play of the override's side as the Game holds them; its shoot-out is not a period of play. */
-function sidePeriodsOf(game: SportEventRoundMatchGame, override: AdminOverrideRecord): GamePeriodScore[] {
-  return (game.sideResults.find((result) => result.sideNumber === override.sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
+/**
+ * Each override with its Game in its event's bracket: the brackets of all their events in one
+ * read. An override's Game goes only with the override, so a miss is a broken read.
+ */
+async function gamesOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overrides: readonly AdminOverrideWhere[]): Promise<{ override: AdminOverrideWhere; match: SportEventRoundMatch; game: SportEventRoundMatchGame }[]> {
+  if (overrides.length === 0) return [];
+  const matches = await deps.matches.findBySportEvents([...new Set(overrides.map((override) => override.sportEventId))]);
+  const gameById = new Map(matches.flatMap((match) => match.games.map((game) => [game.id, { match, game }] as const)));
+  return overrides.map((override) => {
+    const found = gameById.get(override.gameId);
+    if (found === undefined) throw new SportEventError(`Sport event ${override.sportEventId} has no Game ${override.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    return { override, ...found };
+  });
+}
+
+/** The periods of play of the override's side as the Game holds them, its shoot-out not being one; none played is no value. */
+function sidePeriodScoresOf(game: SportEventRoundMatchGame, override: Pick<AdminOverrideRecord, 'sideNumber'>): GamePeriodScore[] | null {
+  const played = (game.sideResults.find((result) => result.sideNumber === override.sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
+  return played.length === 0 ? null : played;
 }
 
 export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDeps): AdminOverrideFactAccesses {
@@ -38,6 +54,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         // A kickoff settles nothing: contests settle on results.
         return { value: gameKickoffWithPrecisionOf(game, match), resettles: () => Promise.resolve(false) };
       },
+      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
       write: async (override, kickoff, source, at) => {
         const { match, game } = await gameOf(deps, override);
         await writeAdminGameKickoff(deps, { sportEventId: override.sportEventId, match, game }, kickoff, source, at);
@@ -48,9 +65,9 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
-        const played = sidePeriodsOf(game, override);
-        return { value: played.length === 0 ? null : played, resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
+        return { value: sidePeriodScoresOf(game, override), resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
       },
+      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override)] as const)),
       write: async (override, periods, source) => {
         // The database pairs this fact with a side result (a CHECK), so an override of it with no side is a broken row.
         if (override.sideNumber === null) throw new Error(`Admin override ${override.id} of a side's period scores names no side of its Game.`);

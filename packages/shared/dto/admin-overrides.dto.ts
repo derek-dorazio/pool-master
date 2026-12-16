@@ -10,9 +10,10 @@ import {
   AdminOverrideStatus,
   PeriodKind,
   ProviderSyncFindingAction,
+  Sport,
   StartPrecision,
 } from '@poolmaster/shared/domain';
-import { DateTimeSchema } from './common.dto';
+import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { registerSchema } from './schema-registry';
 
 const AdminOverridePeriodSchema = z.object({
@@ -85,6 +86,31 @@ const AdminOverrideResponseSchema = z.object({
 }).describe('One root admin override.');
 export type AdminOverrideResponse = z.infer<typeof AdminOverrideResponseSchema>;
 
+const StandingAdminOverrideDtoSchema = z.object({
+  id: z.uuid().describe('The override: getAdminOverride reads it with each action it offers now.'),
+  fact: AdminOverrideDtoSchema.shape.fact,
+  kind: AdminOverrideDtoSchema.shape.kind,
+  status: z.enum([AdminOverrideStatus.OPEN, AdminOverrideStatus.KEPT_OVER_FEED]).describe('OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.'),
+  sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.') }).describe('The sport league of its event.'),
+  sportEvent: z.object({ id: z.uuid(), ...EVENT_NAME_FIELDS }).describe('The event its Game is in: where its value is seen and changed.'),
+  gameId: AdminOverrideDtoSchema.shape.gameId,
+  sideNumber: AdminOverrideDtoSchema.shape.sideNumber,
+  note: AdminOverrideDtoSchema.shape.note,
+  enteredBy: AdminOverrideDtoSchema.shape.enteredBy,
+  enteredAt: DateTimeSchema,
+  value: AdminOverrideValueDtoSchema.nullable().describe('What the fact holds now: the admin\'s value, which stands over the feed\'s; null for none.'),
+  heldFeedValue: AdminOverrideDtoSchema.shape.heldFeedValue,
+  heldFeedValueAt: AdminOverrideDtoSchema.shape.heldFeedValueAt,
+  keptAgainstFeedValue: AdminOverrideDtoSchema.shape.keptAgainstFeedValue,
+  lastSyncRunId: z.uuid().nullable().describe('The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.'),
+  openFindingId: z.uuid().nullable().describe('Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.'),
+}).describe('One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent.');
+
+const StandingAdminOverridesResponseSchema = z.object({
+  standingOverrides: z.array(StandingAdminOverrideDtoSchema).describe('Every standing override in every league, oldest entry first.'),
+}).describe('What a root admin holds by hand.');
+export type StandingAdminOverridesResponse = z.infer<typeof StandingAdminOverridesResponseSchema>;
+
 const AdminOverrideNoteRequestSchema = z.object({
   note: z.string().trim().min(1).max(500).describe('Why: kept with the override.'),
 }).describe('A root admin\'s reason for keeping a correction over the feed, or for putting a replaced value back.');
@@ -101,5 +127,7 @@ registerSchema('AdminOverrideValueDto', AdminOverrideValueDtoSchema);
 registerSchema('AdminOverrideConsequenceDto', AdminOverrideConsequenceDtoSchema);
 registerSchema('AdminOverrideDto', AdminOverrideDtoSchema);
 registerSchema('AdminOverrideResponse', AdminOverrideResponseSchema);
+registerSchema('StandingAdminOverrideDto', StandingAdminOverrideDtoSchema);
+registerSchema('StandingAdminOverridesResponse', StandingAdminOverridesResponseSchema);
 registerSchema('AdminOverrideNoteRequest', AdminOverrideNoteRequestSchema);
 registerSchema('AdminOverrideActionResponse', AdminOverrideActionResponseSchema);
