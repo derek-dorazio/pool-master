@@ -10,10 +10,10 @@ import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 
 /** A mapping to a provider league of this code and id, under the Provider row and feed id named. */
-function remapMapping(id: string, league: { id: string; code: string }, provider: { id: string; sourceId: string; name: string }): RemapProviderMapping {
+function remapMapping(id: string, league: { id: string; code: string }, provider: { id: string; sourceId: string; name: string; namesOurKeys?: boolean }): RemapProviderMapping {
   const providerLeague = balldontlieLeague(league.code, { id: league.id, name: 'NFL', sport: Sport.FOOTBALL });
   return {
-    ...feedMappingOf({ provider: { ...providerLeague.provider, id: provider.id, name: provider.name }, league: providerLeague.league }, id),
+    ...feedMappingOf({ provider: { ...providerLeague.provider, id: provider.id, name: provider.name, namesOurKeys: provider.namesOurKeys ?? false }, league: providerLeague.league }, id),
     providerId: provider.sourceId,
     sportLeagueId: 'nfl',
     sportLeague: { name: 'NFL', sport: Sport.FOOTBALL, timeZone: 'America/New_York' },
@@ -25,6 +25,11 @@ const NEXT = remapMapping('mapping-new', { id: 'pl-new', code: 'NFL' }, { id: 'p
 
 /** Another provider league of the current provider: its game, event and player ids are the same ones. */
 const SAME_PROVIDER = remapMapping('mapping-same', { id: 'pl-other', code: 'nfl-alt' }, { id: 'provider-old', sourceId: 'old-feed', name: 'Old Feed' });
+
+/** A provider league of a provider that names our own keys: its ids are ours, so a re-map onto it matches nothing (#3288). */
+const OUR_KEYS = remapMapping('mapping-keys', { id: 'pl-keys', code: 'NFL-DOCS' }, { id: 'provider-keys', sourceId: 'keys-feed', name: 'Documents', namesOurKeys: true });
+
+const IDENTITY_ADDED = { slots: 2, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 30, games: 12, seasons: 1 };
 
 const RUN_STARTED = new Date('2026-12-04T12:00:00Z');
 
@@ -50,7 +55,9 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
   const playersWritten: unknown[] = [];
   const confirmedWritten: unknown[] = [];
   const feedReads: string[] = [];
-  const mappings = new Map([[CURRENT.id, CURRENT], [NEXT.id, NEXT], [SAME_PROVIDER.id, SAME_PROVIDER]]);
+  const identityWrites: unknown[] = [];
+  const mapsMade: string[] = [];
+  const mappings = new Map([[CURRENT.id, CURRENT], [NEXT.id, NEXT], [SAME_PROVIDER.id, SAME_PROVIDER], [OUR_KEYS.id, OUR_KEYS]]);
   const service = new ProviderRemapService({
     remap: {
       findMapping: (_league, id) => Promise.resolve(mappings.get(id) ?? null),
@@ -74,12 +81,24 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       resolveOfLeagueOfProviderNotSeenSince: (providerRowId, input) => { resolved.push({ providerRowId, ...input }); return Promise.resolve(0); },
     },
+    // The switch's own refusal for a provider league that does not exist; any other is mapped when it is not yet.
+    providerLeagues: {
+      mapForRemap: (_league, providerLeagueId) => {
+        if (providerLeagueId === 'pl-unknown') return Promise.reject(Object.assign(new Error('Provider league pl-unknown was not found.'), { code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 }));
+        mapsMade.push(providerLeagueId);
+        if (![...mappings.values()].some((mapping) => mapping.providerLeagueId === providerLeagueId)) {
+          mappings.set(`mapping-of-${providerLeagueId}`, { ...NEXT, id: `mapping-of-${providerLeagueId}`, providerLeagueId });
+        }
+        return Promise.resolve();
+      },
+    },
+    identity: { applyAt: (sportLeagueId, target) => { identityWrites.push({ sportLeagueId, ...target }); return Promise.resolve(IDENTITY_ADDED); } },
     jobs: {
       request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, runAt: options.runAt, start: { trigger: JobTrigger.SCHEDULE } }),
     },
     now: () => RUN_STARTED,
   });
-  return { service, raised, resolved, written, feedReads, playersWritten, confirmedWritten };
+  return { service, raised, resolved, written, feedReads, playersWritten, confirmedWritten, identityWrites, mapsMade };
 }
 
 function game(id: string, eventId: string, scheduledDate: string, teams: readonly [string, string] | null, eventExternalIdAtTarget: string | null = null) {
@@ -111,16 +130,53 @@ describe('ProviderRemapService.remapJob', () => {
     expect(events.payload).toEqual({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
   });
 
-  it('refuses a provider league the league is not mapped to with 404, and one it already syncs from, or a league that syncs from none, with 422 PROVIDER_REMAP_NOT_A_SWITCH', async () => {
-    const { service } = harness({});
-    await expect(service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: 'pl-unmapped' })).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
+  it('maps the league to a provider league it is not mapped to yet and re-maps onto that mapping (#3288); refuses one that does not exist as the switch does, with 404, and one it already syncs from, or a league that syncs from none, with 422 PROVIDER_REMAP_NOT_A_SWITCH, mapping nothing', async () => {
+    const { service, mapsMade } = harness({});
+    const fresh = await service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: 'pl-fresh' });
+    expect(fresh.payload).toEqual({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: 'mapping-of-pl-fresh', fromSportLeagueProviderMappingId: CURRENT.id });
+    expect(mapsMade).toEqual(['pl-fresh']);
+
+    await expect(service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: 'pl-unknown' })).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
     await expect(service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: CURRENT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH', statusCode: 422 });
     const unsynced = harness({ selected: null });
     await expect(unsynced.service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH', statusCode: 422 });
+    expect(unsynced.mapsMade).toEqual([]);
+    expect(mapsMade).toEqual(['pl-fresh']);
   });
 });
 
 describe('ProviderRemapService.run', () => {
+  it('onto a provider naming our keys matches nothing and reads no feed: it writes the identity rows at the new mapping through the identity action, raises nothing, resolves what an earlier run raised and answers the rows added (#3288)', async () => {
+    const { service, raised, resolved, written, feedReads, identityWrites } = harness({
+      // What a feed match would have raised, were it run.
+      missing: [{ providerValue: 'QB', providerSeasonPlace: null, reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET, participantId: null }],
+      seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: null, games: [game('g1', 'e1', '2026-09-10T20:20:00Z', null)] }],
+    });
+
+    const result = await service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: OUR_KEYS.id, fromSportLeagueProviderMappingId: CURRENT.id });
+
+    expect(identityWrites).toEqual([{ sportLeagueId: 'nfl', sportLeagueProviderMappingId: OUR_KEYS.id, providerRowId: 'provider-keys' }]);
+    expect(result.changedCount).toBe(45);
+    expect(result.result).toEqual({ missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: IDENTITY_ADDED });
+    expect(raised).toEqual([]);
+    expect(written).toEqual([]);
+    expect(feedReads).toEqual([]);
+    expect(resolved).toEqual([
+      { providerRowId: 'provider-old', kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, sportLeagueId: 'nfl', lastSeenBefore: RUN_STARTED },
+      { providerRowId: 'provider-old', kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', lastSeenBefore: RUN_STARTED },
+      { providerRowId: 'provider-keys', kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, sportLeagueId: 'nfl', lastSeenBefore: RUN_STARTED },
+    ]);
+  });
+
+  it('onto a vendor provider still matches by its feed and writes no identity rows', async () => {
+    const { service, identityWrites, feedReads } = harness({ seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: 'S2026', games: [] }] });
+
+    await service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
+
+    expect(identityWrites).toEqual([]);
+    expect(feedReads).toEqual(['S2026']);
+  });
+
   it('raises an ERROR naming the current provider\'s value for each data mapping the new provider league lacks, and resolves the rest', async () => {
     const { service, raised, resolved } = harness({ missing: [
       { providerValue: 'QB', providerSeasonPlace: null, reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET, participantId: null },
@@ -130,7 +186,7 @@ describe('ProviderRemapService.run', () => {
 
     const result = await service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
 
-    expect(result).toEqual({ changedCount: 0, result: { missingMappings: 3, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [] } });
+    expect(result).toEqual({ changedCount: 0, result: { missingMappings: 3, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: null } });
     expect(raised).toEqual([
       expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: 'nfl', sportEventId: null, providerId: 'provider-old', providerValue: 'QB', participantId: null, providerValueName: null, reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET, reasonCount: null }),
       expect.objectContaining({ providerValue: '18', participantId: 'chiefs', reason: ProviderSyncFindingReason.TEAM_NOT_AT_TARGET }),
@@ -146,9 +202,9 @@ describe('ProviderRemapService.run', () => {
   it('re-maps nothing and raises nothing for a league with no sync yet, or onto the mapping it already syncs', async () => {
     const missing = [{ providerValue: 'QB', providerSeasonPlace: null, reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET, participantId: null }];
     const unsynced = harness({ missing, selected: null });
-    expect(await unsynced.service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id })).toEqual({ changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [] } });
+    expect(await unsynced.service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id })).toEqual({ changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: null } });
     const same = harness({ missing });
-    expect(await same.service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: CURRENT.id, fromSportLeagueProviderMappingId: CURRENT.id })).toEqual({ changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [] } });
+    expect(await same.service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: CURRENT.id, fromSportLeagueProviderMappingId: CURRENT.id })).toEqual({ changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: null } });
     expect([unsynced.raised, same.raised, unsynced.resolved, same.resolved]).toEqual([[], [], [], []]);
   });
 
@@ -232,7 +288,7 @@ describe('ProviderRemapService.run', () => {
       expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, severity: ProviderSyncFindingSeverity.ERROR, sportEventId: 'week-1', providerId: 'provider-old', providerValue: 'old-g2', providerValueName: null, reason: ProviderSyncFindingReason.GAME_NONE_ON_DAY, reasonCount: null }),
       expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, severity: ProviderSyncFindingSeverity.ERROR, sportEventId: 'golf-open', providerValue: 'old-open', providerValueName: null, reason: ProviderSyncFindingReason.EVENT_NOT_AT_TARGET }),
     ]);
-    expect(result).toEqual({ changedCount: 2, result: { missingMappings: 0, gamesMapped: 2, gamesUnmatched: 1, eventsUnmapped: 1, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [] } });
+    expect(result).toEqual({ changedCount: 2, result: { missingMappings: 0, gamesMapped: 2, gamesUnmatched: 1, eventsUnmapped: 1, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: null } });
   });
 
   it('gives an event no id at the new provider when its matched Games sit under two different events there', async () => {

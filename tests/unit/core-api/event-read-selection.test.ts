@@ -18,7 +18,7 @@ function scope(overrides: Partial<ProviderEventScope> = {}): ProviderEventScope 
     weeks: [],
     windows: [],
     eventGrouping: EventGrouping.ONE_EVENT,
-    dateWindow: null,
+    dateWindow: null, gameExternalIds: [],
     ...overrides,
   };
 }

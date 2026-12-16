@@ -45,8 +45,8 @@ import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-rece
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
 import { MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
-import { CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
-import { ContestLiveStandingsJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
+import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
 import { MoveEndedPlansToFreeJobPayloadSchema } from '../plans/move-ended-plans-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
@@ -101,8 +101,10 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: MemberJoinedNextDayJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: CommissionerNoticesJobPayloadSchema,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: CommissionerNoticeJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: SportEventLiveStandingsJobPayloadSchema,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: ContestLiveStandingsJobPayloadSchema,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: ContestStandingsMomentJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: SportEventStillDraftEmailsJobPayloadSchema,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: MoveEndedPlansToFreeJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
@@ -189,9 +191,11 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: () => ({}),
   // An office league's notices span every sport league it hears about, so the job names none.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: () => ({}),
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: () => ({}),
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: ({ sportEventId }) => ({ sportEventId }),
   // A contest may cover several events, so the job names none.
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: () => ({}),
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: () => ({}),
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
   // Every league whose preview has ended, whatever it plays, so the job names none.
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: () => ({}),

@@ -88,6 +88,8 @@ import {
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
+import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { activityModule } from '../../../packages/core-api/src/modules/activity/routes';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
@@ -386,6 +388,9 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       schedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
       findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
+      identity: new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getAppPrisma()), findings: integrationSyncFindings(getAppPrisma(), providerRows.rows) }),
+      // A re-map targets a provider league whose reader runs, as the switch does (#3288): no adapter is built here, so every one reads.
+      providerLeagues: integrationSportEventServices(getAppPrisma(), { ...providerRows.providers, hasReaderFor: () => true }).sportLeagues,
       jobs: backgroundJobs.queue,
     }),
     activity,

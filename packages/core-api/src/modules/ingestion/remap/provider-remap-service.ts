@@ -1,23 +1,29 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
+import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
 import { AdminOverrideFact, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
+import type { ProviderIdentityMappingService } from '../provider-identity-mapping-service';
+import type { SportLeagueService } from '../../sport-catalog/sport-league-service';
 import { remapProviderJob, type RemapProviderJobPayload } from './provider-remap-job-requests';
 import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
 import { isRemapTarget } from './remap-target';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
 
 export interface ProviderRemapServiceDeps {
-  /** The switch, not the re-map, reads the newest re-map's status; the settings list reads the mapped provider leagues. */
-  remap: Omit<ProviderRemapRepository, 'findLatestRemap' | 'findMappedProviderLeagueIds'>;
+  /** The switch, not the re-map, reads the newest re-map's status. */
+  remap: Omit<ProviderRemapRepository, 'findLatestRemap'>;
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagueOfProviderNotSeenSince'>;
+  /** Maps the league to the provider league a re-map targets when it is not yet, refused as the switch is (#3288). */
+  providerLeagues: Pick<SportLeagueService, 'mapForRemap'>;
+  /** Writes the identity rows at a provider naming our keys, which a re-map onto one does instead of matching (#3288 slice c3). */
+  identity: Pick<ProviderIdentityMappingService, 'applyAt'>;
   /** Builds a root admin's re-map, which its route starts (#3152). */
   jobs: JobRequests;
   logger?: FastifyBaseLogger;
@@ -47,10 +53,12 @@ interface ProviderRemapResult {
     playersMapped: number;
     playersUnmatched: number;
     kickoffOverrides: RemapKickoffAgreement[];
+    /** The identity rows a re-map onto a provider naming our keys wrote, by kind; null for one that matched by feed. */
+    identityMappingsAdded: ProviderDefinitionMappingCounts | null;
   };
 }
 
-const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [] } };
+const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: null } };
 
 /** Why a Game found no single game at the new provider (#2677), as a typed reason and its count. */
 function unmatchedReason(unmatched: RemapGameUnmatched): { reason: ProviderSyncFindingReason; reasonCount: number | null } {
@@ -72,26 +80,31 @@ export class ProviderRemapService {
   constructor(private readonly deps: ProviderRemapServiceDeps) {}
 
   /**
-   * A root admin's Run re-mapping (#2032): the re-map of some of the league's syncs onto one of
-   * its other provider leagues, checked, for its route to start (#3152). The syncs are those asked,
-   * or every sync the league runs, and they must all read one provider league now (#3288). 404
-   * SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not
-   * mapped to; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now;
-   * 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from none, or they all sync from that one.
+   * A root admin's Run re-mapping (#2032): the re-map of some of the league's syncs onto another
+   * provider league, checked, for its route to start (#3152). The syncs are those asked, or every
+   * sync the league runs, and they must all read one provider league now (#3288). The league is
+   * mapped to the provider league first when it is not yet (#3288). 404 SPORT_LEAGUE_NOT_FOUND;
+   * 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422
+   * PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from none, or they all sync from that one;
+   * then as choosing that provider league for a sync is refused: 404 PROVIDER_LEAGUE_NOT_FOUND,
+   * 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND. A refusal maps nothing.
    */
   async remapJob(input: { sportLeagueId: string; syncProviderLeagueId: string; syncKinds?: readonly ProviderSyncKind[] }): Promise<BackgroundJobRequest> {
     const league = await this.deps.sportLeagues.findById(input.sportLeagueId);
     if (league === null) throw new ProviderRemapError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
-    if (to === null) throw new ProviderRemapError(`${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
     const syncKinds = Object.values(ProviderSyncKind).filter((kind) => (input.syncKinds === undefined ? syncProviderOf(league, kind) !== null : input.syncKinds.includes(kind)));
     const current = this.currentMappingOf(league, syncKinds);
     if (current === 'DIFFER') {
       throw new ProviderRemapError(`${league.name}'s ${syncKinds.join(', ')} read different provider leagues now: re-map them one provider league at a time.`, 'PROVIDER_REMAP_KINDS_DIFFER', 422);
     }
-    if (current === null || syncKinds.length === 0 || !isRemapTarget({ currentProviderLeagueId: current.providerLeagueId, providerLeagueId: to.providerLeagueId, mapped: true })) {
-      throw new ProviderRemapError(`${league.name} does not sync ${syncKinds.join(', ')} from another provider league than ${to.providerLeagueName}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
+    if (current === null || syncKinds.length === 0 || !isRemapTarget({ currentProviderLeagueId: current.providerLeagueId, providerLeagueId: input.syncProviderLeagueId })) {
+      throw new ProviderRemapError(`${league.name} does not sync ${syncKinds.join(', ')} from another provider league than ${input.syncProviderLeagueId}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
     }
+    // The re-map is the first step of preparing a provider league for the league: it maps the league
+    // to it when it is not yet, refused as choosing it for a sync is (#3288). It selects no sync.
+    await this.deps.providerLeagues.mapForRemap(league, input.syncProviderLeagueId);
+    const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
+    if (to === null) throw new ProviderRemapError(`${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
     // Its start is the request's: ADMIN, with the root admin who asked.
     return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: current.id }, {});
   }
@@ -119,6 +132,7 @@ export class ProviderRemapService {
       this.deps.logger?.info({ action: 'ingestion.remap.nothingToRemap', ...payload, from: fromId }, 'A provider re-map found no other mapping to re-map onto');
       return NOTHING;
     }
+    if (to.providerLeague.provider.namesOurKeys) return this.writeIdentity(from, to, runStartedAt);
     const raises: ProviderSyncFindingRaise[] = [];
     // The values are the current feed's and the rows ours: no feed sent a name for them, and why
     // each was raised is its typed reason (#2677), never a sentence.
@@ -190,14 +204,7 @@ export class ProviderRemapService {
     const kickoffOverrides = await this.compareKickoffs(to, seasonGamesAt);
 
     await this.deps.findings.raise(raises);
-    const resolveSubjects = [
-      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, providerRowId: from.providerRowId },
-      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerRowId: from.providerRowId },
-      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, providerRowId: to.providerRowId },
-    ];
-    for (const { kind, providerRowId } of resolveSubjects) {
-      await this.deps.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowId, { kind, sportLeagueId: payload.sportLeagueId, lastSeenBefore: runStartedAt });
-    }
+    await this.resolveNotSeen(from, to, runStartedAt);
     const result = {
       missingMappings: missing.length,
       gamesMapped: games.mapped,
@@ -208,9 +215,36 @@ export class ProviderRemapService {
       playersMapped: players.mapped,
       playersUnmatched: players.theirsUnmatched.length,
       kickoffOverrides,
+      identityMappingsAdded: null,
     };
     this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result, kickoffOverrides: kickoffOverrides.length }, 'Re-mapped a sport league onto another provider league');
     return { changedCount: games.mapped + reconfirmed.length + players.mapped, result };
+  }
+
+  /**
+   * A re-map onto a provider naming our keys (#3288 slice c3): there is nothing to translate, since
+   * the new provider's id for each Season, event, participant and Game is its own, so it matches
+   * nothing and reads no feed or document. It writes those ids, and the definitions' keys, through
+   * the identity action's own function, raises nothing, and resolves what an earlier run raised.
+   */
+  private async writeIdentity(from: RemapProviderMapping, to: RemapProviderMapping, runStartedAt: Date): Promise<ProviderRemapResult> {
+    const added = await this.deps.identity.applyAt(to.sportLeagueId, { sportLeagueProviderMappingId: to.id, providerRowId: to.providerRowId });
+    await this.resolveNotSeen(from, to, runStartedAt);
+    const result = { ...NOTHING.result, identityMappingsAdded: added };
+    this.deps.logger?.info({ action: 'ingestion.remap.identityWritten', sportLeagueId: to.sportLeagueId, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: from.id, added }, 'Re-mapped a sport league onto a provider naming our keys');
+    return { changedCount: Object.values(added).reduce((sum, count) => sum + count, 0), result };
+  }
+
+  /** Each re-map finding of the league an earlier run raised and this one did not. */
+  private async resolveNotSeen(from: RemapProviderMapping, to: RemapProviderMapping, runStartedAt: Date): Promise<void> {
+    const resolveSubjects = [
+      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, providerRowId: from.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerRowId: from.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, providerRowId: to.providerRowId },
+    ];
+    for (const { kind, providerRowId } of resolveSubjects) {
+      await this.deps.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowId, { kind, sportLeagueId: to.sportLeagueId, lastSeenBefore: runStartedAt });
+    }
   }
 
   /**

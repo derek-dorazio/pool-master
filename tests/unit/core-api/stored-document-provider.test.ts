@@ -60,7 +60,7 @@ function scope(overrides: Partial<ProviderEventScope> = {}): ProviderEventScope 
     weeks: [],
     windows: [],
     eventGrouping: EventGrouping.ONE_EVENT,
-    dateWindow: null,
+    dateWindow: null, gameExternalIds: [],
     ...overrides,
   };
 }
@@ -207,19 +207,21 @@ describe('StoredDocumentProvider', () => {
     await expect(provider.getEventDetails(DOCUMENT_SEASON_ID, scope({ slotPlaces: [{ seasonSlotId: 'slot-9', place: elsewhere }] }))).resolves.toBeNull();
   });
 
-  it('cuts a Season\'s scores to the event\'s own games, which its FIELD document names', async () => {
-    const { provider } = providerOver([SLATE_FIELD, SLATE_SCORES]);
+  it('cuts a Season\'s game scores to the games the event\'s own Games hold an id for, reading no FIELD document (#3288)', async () => {
+    const { provider, findNewest } = providerOver([SLATE_SCORES]);
 
-    const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ slotPlaces: [{ seasonSlotId: 'slot-2', place: ROUND_TWO }] }));
+    const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ gameExternalIds: ['game-2'] }));
 
     expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-2']);
+    expect(findNewest.mock.calls.map(([, scoped]) => scoped.syncKind)).toEqual(['SCORES']);
   });
 
-  it('fails a Season\'s scores read when no FIELD document names the event\'s games, rather than answering another event\'s', async () => {
+  it('answers no game of a Season\'s scores to an event none of whose Games holds an id for one, rather than another event\'s', async () => {
     const { provider } = providerOver([SLATE_SCORES]);
 
-    await expect(provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ slotPlaces: [{ seasonSlotId: 'slot-2', place: ROUND_TWO }] })))
-      .rejects.toThrow('No FIELD document is loaded for PoolMaster Harbor Tour event read id 2026.');
+    const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ gameExternalIds: [] }));
+
+    expect(scores).toEqual({ category: 'GAME', games: [] });
   });
 
   it('answers a field event\'s scores as loaded, reading no FIELD document for them', async () => {
@@ -230,20 +232,20 @@ describe('StoredDocumentProvider', () => {
     expect(findNewest).toHaveBeenCalledTimes(1);
   });
 
-  it('answers an own event\'s game scores whole, since its FIELD document names the event itself and no Season to cut from', async () => {
+  it('answers an own event\'s game scores by the same rule: the games its Games hold an id for', async () => {
     const own = scoresDocumentWire({ eventReadId: 'open-1', scores: { category: 'GAME', games: [gameScore('game-1'), gameScore('game-2')] } });
-    const { provider } = providerOver([fieldDocumentWire(), own]);
+    const { provider } = providerOver([own]);
 
-    const scores = await provider.getLiveScores('open-1', scope({ providerSeasonId: null }));
+    const scores = await provider.getLiveScores('open-1', scope({ providerSeasonId: null, gameExternalIds: ['game-1', 'game-2'] }));
 
     expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-1', 'game-2']);
   });
 
-  it('gives an event that is its whole Season every game of the Season\'s document, and every game\'s score', async () => {
+  it('gives an event that is its whole Season every game of the Season\'s document, and every game\'s score its Games hold', async () => {
     const { provider } = providerOver([SLATE_FIELD, SLATE_SCORES]);
 
     const detail = await provider.getEventDetails(DOCUMENT_SEASON_ID, scope());
-    const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope());
+    const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ gameExternalIds: ['game-1', 'game-2', 'game-3'] }));
 
     expect(detail?.games?.map((game) => game.games[0].providerGameId)).toEqual(['game-1', 'game-2', 'game-3']);
     expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-1', 'game-2', 'game-3']);

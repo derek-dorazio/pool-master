@@ -17,6 +17,7 @@ import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
+import { ourKeysMappingsOfLeague, ourKeysParticipantRows } from './prisma-sync-provider';
 
 export class PrismaParticipantRepository implements ParticipantRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
@@ -143,14 +144,13 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     try {
       const row = await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         const created = await tx.participant.create({ data: toParticipantCreateData(participant) });
-        await tx.participantProviderMapping.create({
-          data: {
-            participantId: created.id,
-            sportLeagueId: participant.sportLeagueId,
-            participantType: participant.participantType,
-            providerId: feedId.providerId,
-            externalId: feedId.externalId,
-          },
+        const made = { participantId: created.id, sportLeagueId: participant.sportLeagueId, participantType: participant.participantType };
+        // Its feed's id, and its own id at every other provider naming our keys the league reads (#3288 slice c3).
+        await tx.participantProviderMapping.createMany({
+          data: [
+            { ...made, providerId: feedId.providerId, externalId: feedId.externalId },
+            ...ourKeysParticipantRows(await ourKeysMappingsOfLeague(tx, participant.sportLeagueId), [made], feedId.providerId),
+          ],
         });
         if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
         return created;
@@ -218,15 +218,13 @@ export class PrismaParticipantRepository implements ParticipantRepository {
         ...values,
       })),
     });
+    // Each its feed's id, and its own id at every other provider naming our keys the league reads (#3288 slice c3).
+    const ourKeys = await ourKeysMappingsOfLeague(this.prisma, sportLeague.id);
     await this.prisma.participantProviderMapping.createMany({
-      data: add.participants.map(({ participantId, providerRowId, externalId }) => ({
-        participantId,
-        sportLeagueId: sportLeague.id,
-        participantType: sportLeague.participantType,
-        providerId: providerRowId,
-        externalId,
-        lastSeenAt: seenAt,
-      })),
+      data: add.participants.flatMap(({ participantId, providerRowId, externalId }) => {
+        const made = { participantId, sportLeagueId: sportLeague.id, participantType: sportLeague.participantType };
+        return [{ ...made, providerId: providerRowId, externalId, lastSeenAt: seenAt }, ...ourKeysParticipantRows(ourKeys, [made], providerRowId)];
+      }),
     });
     await insertBackgroundJobs(this.prisma, jobs);
   }

@@ -9599,7 +9599,10 @@ export const zProviderIdentityMappingsResponse = z.object({
         conferences: z.int().gte(-9007199254740991).lte(9007199254740991),
         divisions: z.int().gte(-9007199254740991).lte(9007199254740991),
         seedGroups: z.int().gte(-9007199254740991).lte(9007199254740991),
-        events: z.int().gte(-9007199254740991).lte(9007199254740991)
+        events: z.int().gte(-9007199254740991).lte(9007199254740991),
+        participants: z.int().gte(-9007199254740991).lte(9007199254740991),
+        games: z.int().gte(-9007199254740991).lte(9007199254740991),
+        seasons: z.int().gte(-9007199254740991).lte(9007199254740991)
     })
 });
 
@@ -30301,8 +30304,10 @@ export const zActivityJobDto = z.object({
         'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
         'LEAGUE_MEMBER_JOINED_EMAILS',
         'LEAGUE_COMMISSIONER_NOTICES',
+        'LEAGUE_COMMISSIONER_NOTICE',
         'SPORT_EVENT_LIVE_STANDINGS',
         'CONTEST_LIVE_STANDINGS',
+        'CONTEST_STANDINGS_MOMENT',
         'SPORT_EVENT_STILL_DRAFT_EMAILS',
         'DRAW_SWEEPSTAKES',
         'CHECK_PROVIDER_FINDINGS',
@@ -30437,8 +30442,10 @@ export const zActivityListResponse = z.object({
             'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
             'LEAGUE_MEMBER_JOINED_EMAILS',
             'LEAGUE_COMMISSIONER_NOTICES',
+            'LEAGUE_COMMISSIONER_NOTICE',
             'SPORT_EVENT_LIVE_STANDINGS',
             'CONTEST_LIVE_STANDINGS',
+            'CONTEST_STANDINGS_MOMENT',
             'SPORT_EVENT_STILL_DRAFT_EMAILS',
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
@@ -30562,8 +30569,10 @@ export const zActivityJobResponse = z.object({
             'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
             'LEAGUE_MEMBER_JOINED_EMAILS',
             'LEAGUE_COMMISSIONER_NOTICES',
+            'LEAGUE_COMMISSIONER_NOTICE',
             'SPORT_EVENT_LIVE_STANDINGS',
             'CONTEST_LIVE_STANDINGS',
+            'CONTEST_STANDINGS_MOMENT',
             'SPORT_EVENT_STILL_DRAFT_EMAILS',
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
@@ -32200,7 +32209,8 @@ export const zProviderDocument = z.union([
  */
 export const zProviderDocumentLoadResponse = z.object({
     providerDocumentId: z.uuid(),
-    syncsQueued: z.int().gte(1).lte(9007199254740991)
+    syncsQueued: z.int().gte(1).lte(9007199254740991),
+    gamesNotHeld: z.array(z.string())
 });
 
 /**

@@ -534,21 +534,16 @@ describe('Stored bracket leaderboards (#1435)', () => {
     expect(deleteAll.mock.calls).toEqual([[[defaultKey, slotKey]]]);
   });
 
-  it('logs a rebuild that fails for another reason, keeps the stored board and counts it as unchanged', async () => {
+  it('fails the rebuild when a board\'s write fails for another reason, so its job is tried again, and keeps the stored board (#3069)', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK);
     await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    const logger = fakeLogger();
-    const service = calledVia(new ContestService({ ...context.deps, logger }), viaMemberRequest);
+    const service = calledVia(new ContestService({ ...context.deps, logger: fakeLogger() }), viaMemberRequest);
     jest.spyOn(context.deps.leaderboardSnapshots, 'save').mockRejectedValue(new Error('connection reset'));
     context.setNow(new Date(DURING.getTime() + 60_000));
 
-    await expect(service.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(0);
+    await expect(service.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).rejects.toThrow('connection reset');
     expect(context.world.leaderboardSnapshots.rows.size).toBe(1);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ contestId: context.contest.id, error: 'connection reset' }),
-      'leaderboard snapshot rebuild failed; the stored board stands until its next rebuild',
-    );
   });
 
   it('computes the board once for two viewers asking together, and both read the one stored version', async () => {

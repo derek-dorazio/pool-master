@@ -22179,7 +22179,7 @@
           },
           "remapOffered": {
             "type": "boolean",
-            "description": "Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one."
+            "description": "Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now."
           },
           "overrides": {
             "type": "array",
@@ -29670,6 +29670,24 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Event ids added: each of the league's events, read by its own id at the provider (#3288)."
+              },
+              "participants": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Participant ids added: each of the league's participants with no id at the provider yet, read there by its own id (#3288)."
+              },
+              "games": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Game ids added: each of the league's Games, read by its own id at the provider (#3288)."
+              },
+              "seasons": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Season ids added: each of the league's Seasons with no id at the provider yet, read there by its own id (#3288). A Season given an id there by a root admin keeps it."
               }
             },
             "required": [
@@ -29678,7 +29696,10 @@
               "conferences",
               "divisions",
               "seedGroups",
-              "events"
+              "events",
+              "participants",
+              "games",
+              "seasons"
             ],
             "additionalProperties": false,
             "description": "How many provider mapping rows of each kind the call added, over every provider naming our keys that a sync of the league reads. A definition that already had its row adds none, so a second call answers zeros."
@@ -107200,8 +107221,10 @@
               "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
               "LEAGUE_MEMBER_JOINED_EMAILS",
               "LEAGUE_COMMISSIONER_NOTICES",
+              "LEAGUE_COMMISSIONER_NOTICE",
               "SPORT_EVENT_LIVE_STANDINGS",
               "CONTEST_LIVE_STANDINGS",
+              "CONTEST_STANDINGS_MOMENT",
               "SPORT_EVENT_STILL_DRAFT_EMAILS",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
@@ -107579,8 +107602,10 @@
                     "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                     "LEAGUE_MEMBER_JOINED_EMAILS",
                     "LEAGUE_COMMISSIONER_NOTICES",
+                    "LEAGUE_COMMISSIONER_NOTICE",
                     "SPORT_EVENT_LIVE_STANDINGS",
                     "CONTEST_LIVE_STANDINGS",
+                    "CONTEST_STANDINGS_MOMENT",
                     "SPORT_EVENT_STILL_DRAFT_EMAILS",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
@@ -107923,8 +107948,10 @@
                   "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                   "LEAGUE_MEMBER_JOINED_EMAILS",
                   "LEAGUE_COMMISSIONER_NOTICES",
+                  "LEAGUE_COMMISSIONER_NOTICE",
                   "SPORT_EVENT_LIVE_STANDINGS",
                   "CONTEST_LIVE_STANDINGS",
+                  "CONTEST_STANDINGS_MOMENT",
                   "SPORT_EVENT_STILL_DRAFT_EMAILS",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
@@ -114645,11 +114672,19 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "description": "How many syncs of the document's kind the load queued: one for each Season or event it is for. Follow them on Activity."
+          },
+          "gamesNotHeld": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each game a game scores document names that no Game of a league syncing its scores from the provider league holds an id for (#3288): left out of every event's scores, never placed by its teams. Empty for every other document."
           }
         },
         "required": [
           "providerDocumentId",
-          "syncsQueued"
+          "syncsQueued",
+          "gamesNotHeld"
         ],
         "additionalProperties": false,
         "description": "What loading a provider document did."
@@ -132810,7 +132845,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "For a league some sync of which reads a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282; its events sync or another, #3288): writes, at each such provider league its syncs read, the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none there, and each of its events' id there. Each row's provider value is the definition's own key or code, or the event's own id, which is how that provider's documents name it; an event made later gets its id there as it is made. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider naming our keys. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "For a league some sync of which reads a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282; its events sync or another, #3288): writes, at each such provider league its syncs read, the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none there, and the id there of each of its events, of each participant that holds none there yet and of each Game. Each row's provider value is the definition's own key or code, or the event's, participant's or Game's own id, which is how that provider's documents name it; an event, participant or Game made later gets its id there as it is made. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider naming our keys. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -136430,7 +136465,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "Loads one document for a provider whose reads return loaded documents (#3282): what that provider states for one sync kind and scope. The document is stored as the newest of its scope, and the sync of its kind is queued for each Season or event it is for, the same jobs \"Sync now\" queues; both are written together or not at all, and the answer comes at once (202). Follow the syncs on Activity. Loading a document again replaces what the provider states for that scope: a sync of an unchanged document changes nothing. A document states its whole scope, so an event or participant left out of it is one the provider no longer states. A body over 5 MB answers 413. 400 FST_ERR_VALIDATION naming each field that does not fit the kind's shape. 404 PROVIDER_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND naming the league code. 422 PROVIDER_DOCUMENT_SHAPE_VERSION for a shapeVersion that is not the kind's current one; PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; PROVIDER_LEAGUE_DISABLED for a provider league that is switched off; PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the Season id, event read id or game ids the document names (the message names it); PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores under an event read id with no FIELD document loaded, which names the games each event takes; PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now. A refused load stores nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Loads one document for a provider whose reads return loaded documents (#3282): what that provider states for one sync kind and scope. The document is stored as the newest of its scope, and the sync of its kind is queued for each Season or event it is for, the same jobs \"Sync now\" queues; both are written together or not at all, and the answer comes at once (202). Follow the syncs on Activity. Loading a document again replaces what the provider states for that scope: a sync of an unchanged document changes nothing. A document states its whole scope, so an event or participant left out of it is one the provider no longer states. A body over 5 MB answers 413. 400 FST_ERR_VALIDATION naming each field that does not fit the kind's shape. 404 PROVIDER_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND naming the league code. 422 PROVIDER_DOCUMENT_SHAPE_VERSION for a shapeVersion that is not the kind's current one; PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; PROVIDER_LEAGUE_DISABLED for a provider league that is switched off; PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the Season id, event read id or game ids the document names (the message names it); PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now, or none of a game scores document's games is a Game of them. A refused load stores nothing. Game scores are synced for each event whose own Games hold an id at the provider league for one of the document's games, and each event takes only those games (#3288); a game no Game holds is listed in gamesNotHeld, never placed. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -136956,7 +136991,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "Queues the sport league's re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). The job checks the data rows the new provider league must have, matches the league's Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for \"map to\". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. The syncs re-mapped are those named, or every sync the league runs, and they must all read one provider league now (#3288). 404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from no provider league, or they sync from that one. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Queues the sport league's re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). The job checks the data rows the new provider league must have, matches the league's Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for \"map to\". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. The syncs re-mapped are those named, or every sync the league runs, and they must all read one provider league now (#3288). A provider league the sport league is not mapped to yet is mapped first, refused as choosing it for a sync is (404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND); a mapping no switch follows is read by no sync. A provider league of a provider that names our own keys reads no feed and matches nothing: the job writes the league's own ids there (the identity mapping action's rows, each only where missing) and raises no finding (#3288). 404 SPORT_LEAGUE_NOT_FOUND; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from no provider league, or they sync from that one. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
