@@ -19750,10 +19750,6 @@ export type EffectiveTierDto = {
          * Within-tier ordering position; null when the participant has no explicit order.
          */
         tierOrderIndex: number | null;
-        /**
-         * Per-participant budget price when the event defines one; null otherwise.
-         */
-        price: number | null;
     }>;
 };
 
@@ -19793,10 +19789,6 @@ export type ContestManagementSportEventDto = {
              * Within-tier ordering position; null when the participant has no explicit order.
              */
             tierOrderIndex: number | null;
-            /**
-             * Per-participant budget price when the event defines one; null otherwise.
-             */
-            price: number | null;
         }>;
     }>;
     /**
@@ -19866,10 +19858,6 @@ export type ContestManagementDetailDto = {
                  * Within-tier ordering position; null when the participant has no explicit order.
                  */
                 tierOrderIndex: number | null;
-                /**
-                 * Per-participant budget price when the event defines one; null otherwise.
-                 */
-                price: number | null;
             }>;
         }>;
         /**
@@ -21283,10 +21271,6 @@ export type ContestManagementResponse = {
                      * Within-tier ordering position; null when the participant has no explicit order.
                      */
                     tierOrderIndex: number | null;
-                    /**
-                     * Per-participant budget price when the event defines one; null otherwise.
-                     */
-                    price: number | null;
                 }>;
             }>;
             /**
@@ -27566,6 +27550,9 @@ export type SelectionStateResponse = {
         entryName: string;
         participantId: string | null;
         participantName: string | null;
+        /**
+         * The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one.
+         */
         price?: number;
         tierId?: string;
         tierName?: string;
@@ -27620,6 +27607,9 @@ export type SelectionStateResponse = {
              * The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            /**
+             * The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing.
+             */
             price?: number | null;
             ranking?: number | null;
             /**
@@ -27695,6 +27685,9 @@ export type SelectionPickResponse = {
         entryName: string;
         participantId: string | null;
         participantName: string | null;
+        /**
+         * The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one.
+         */
         price?: number;
         tierId?: string;
         tierName?: string;
@@ -28759,6 +28752,9 @@ export type RosterPickPreviewResponse = {
              * The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            /**
+             * The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing.
+             */
             price?: number | null;
             ranking?: number | null;
             /**
