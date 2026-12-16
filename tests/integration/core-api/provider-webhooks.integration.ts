@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
+import { createFeedGame } from '../../support/feed-game-writes';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { SuccessResponseSchema } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
@@ -13,7 +14,6 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
-import { timedPrecisionOf } from '../../support/timed-starts';
 
 // BALLDONTLIE's webhook notifications reach POST /api/v1/provider-webhooks/balldontlie (#1498),
 // signed with the endpoint secret. A verified notification about a game queues one live-score sync,
@@ -73,11 +73,8 @@ async function linkedEvent(input: {
   if (input.gameId !== undefined) {
     await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id } });
-    // poolmaster-allow-computed-write: the round's FIELD match, the game the webhook names; no field result is loaded to make it
-    const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 } });
-    const game = await prisma.sportEventRoundMatchGame.create({
-      data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1 },
-    });
+    // The round's FIELD match, the game the webhook names, as the field sync adds it.
+    const game = await createFeedGame(getAppPrisma(), { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1 });
     // Under the league's mapping of the provider league the event is linked through (#2678).
     await mapGameAtProvider(prisma, game, input.gameId);
   }
@@ -155,13 +152,11 @@ describe('BALLDONTLIE webhook receiver', () => {
     ]);
     const rounds = await prisma.sportEventRound.findMany({ where: { sportEventId: tournament.id }, orderBy: { roundNumber: 'asc' } });
     const [played, current] = await Promise.all(rounds.map(async (round) => {
-      // poolmaster-allow-computed-write: each round's FIELD match, the games the read names; no field result is loaded to make them
-      const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: tournament.id, sportEventRoundId: round.id, matchNumber: 1 } });
-      return prisma.sportEventRoundMatchGame.create({
-        data: {
-          sportEventId: tournament.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1,
-          scheduledDate: round.scheduledDate, scheduledDatePrecision: timedPrecisionOf(round.scheduledDate), status: round.roundNumber === 1 ? 'COMPLETED' : 'IN_PROGRESS',
-        },
+      // Each round's FIELD match, the games the read names, as the field sync adds them and the scores sync moves them.
+      return createFeedGame(getAppPrisma(), {
+        sportEventId: tournament.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1,
+        kickoff: { scheduledDate: round.scheduledDate, scheduledDatePrecision: StartPrecision.DATE_TIME },
+        status: round.roundNumber === 1 ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS,
       });
     }));
 
