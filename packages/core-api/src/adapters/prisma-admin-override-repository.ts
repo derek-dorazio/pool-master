@@ -9,11 +9,12 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, StandingAdminOverrideOfEvent } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, StandingAdminOverrideOfEvent } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_STATUS_MOVES,
   ADMIN_OVERRIDE_SUBJECT_KEYS,
   AdminOverrideStatus,
+  ProviderSyncFindingStatus,
   STANDING_ADMIN_OVERRIDE_STATUSES,
   statusMoveTo,
   type AdminOverrideFact,
@@ -66,6 +67,25 @@ const REOPEN_KEPT = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatu
 /** An override's event, as its shown name is read from it (#2314). */
 const EVENT_NAME_SELECT = { id: true, name: true } as const satisfies Prisma.SportEventSelect;
 
+/** A Game's event, its shown name and its league, as the list of every standing override reads them. */
+const LISTED_GAME_SELECT = {
+  eventSlot: { select: { sportEvent: { select: { ...EVENT_NAME_SELECT, sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } } } } } },
+} as const satisfies Prisma.SportEventRoundMatchGameSelect;
+
+/**
+ * The findings about an override, latest raised first: one per kind of finding an override can
+ * have (its subject is the override), so a handful at most.
+ */
+const OVERRIDE_FINDINGS = { select: { id: true, status: true, syncRunId: true }, orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }] } as const satisfies Prisma.AdminOverride$findingsArgs;
+
+const LISTED_SELECT = {
+  ...STANDING_SELECT,
+  enteredBy: RECORD_SELECT.enteredBy,
+  game: { select: LISTED_GAME_SELECT },
+  sideResult: { select: { ...STANDING_SELECT.sideResult.select, game: { select: LISTED_GAME_SELECT } } },
+  findings: OVERRIDE_FINDINGS,
+} as const satisfies Prisma.AdminOverrideSelect;
+
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
@@ -113,6 +133,38 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     const events = eventIds.length === 0 ? [] : await this.prisma.sportEvent.findMany({ where: { id: { in: eventIds } }, select: EVENT_NAME_SELECT });
     const names = await eventNamesOf(this.prisma, events);
     return withEvents.map(({ row, sportEventId }) => ({ ...toStanding(row), sportEventId, sportEventName: eventNameIn(names, sportEventId) }));
+  }
+
+  /**
+   * Cases:
+   * - a kickoff's override: its event and league read through its Game
+   * - a side's period scores' override: read through its side result's Game
+   * - the run that last met it: the latest raised of its findings, open or not; null with none
+   * - its open finding: null when none is open
+   */
+  async standingOverrides(): Promise<ListedStandingAdminOverride[]> {
+    // One joined statement (#2544): each row reaches its event and league through two kinds of subject.
+    const rows = await this.prisma.adminOverride.findMany({
+      relationLoadStrategy: 'join',
+      where: STANDING,
+      select: LISTED_SELECT,
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+    });
+    const withEvents = rows.map((row) => {
+      const event = (row.game ?? row.sideResult?.game)?.eventSlot.sportEvent;
+      if (event === undefined) throw new Error(`Override ${row.id} names no subject.`);
+      return { row, event };
+    });
+    const names = await eventNamesOf(this.prisma, withEvents.map(({ event }) => event));
+    return withEvents.map(({ row, event }) => ({
+      ...toStanding(row),
+      sportEventId: event.id,
+      sportEventName: eventNameIn(names, event.id),
+      sportLeague: { id: event.sportLeague.id, name: event.sportLeague.name, sport: event.sportLeague.sport.sport, sportUrlSegment: event.sportLeague.sport.urlSegment },
+      enteredBy: row.enteredBy,
+      lastSyncRunId: row.findings.find((finding) => finding.syncRunId !== null)?.syncRunId ?? null,
+      openFindingId: row.findings.find((finding) => finding.status === ProviderSyncFindingStatus.OPEN)?.id ?? null,
+    }));
   }
 
   async standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> {

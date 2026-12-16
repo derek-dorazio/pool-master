@@ -11,8 +11,10 @@ import {
   StartPrecision,
   type AdminOverrideRecord,
   type StandingAdminOverride,
+  Sport,
   type StartWithPrecision,
 } from '@poolmaster/shared/domain';
+import type { ListedStandingAdminOverride } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, storedFactAccesses, type AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, syncFindingActionsOf, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -57,10 +59,11 @@ const STANDING: StandingAdminOverride = {
 };
 
 /** The actions over one stored override, with what each collaborator was asked. */
-function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; openFinding?: boolean; standingNow?: boolean; resettles?: boolean } = {}) {
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; openFinding?: boolean; standingNow?: boolean; resettles?: boolean; listed?: ListedStandingAdminOverride[] } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
   const access = <Value>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value>['syncKinds']): AdminOverrideFactAccess<Value> => ({
     read: () => Promise.resolve({ value, resettles: () => Promise.resolve(state.resettles ?? false) }),
+    readValues: (overrides) => { calls.push([`${name}.readValues`, overrides.map(({ id }) => id)]); return Promise.resolve(new Map(overrides.map(({ id }) => [id, value] as const))); },
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
     syncKinds,
   });
@@ -68,6 +71,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     overrides: {
       find: () => Promise.resolve(override),
       standingOverride: () => Promise.resolve(state.standingNow === true ? STANDING : null),
+      standingOverrides: () => Promise.resolve(state.listed ?? []),
       open: (entry) => { calls.push(['open', entry.kind, entry.note, entry.subject]); return Promise.resolve({ ...STANDING, id: 'override-2', kind: entry.kind, note: entry.note }); },
       keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
       closeByAdmin: (id, close) => { calls.push(['closeByAdmin', id, close.reason, close.closedValue]); return Promise.resolve(true); },
@@ -116,7 +120,40 @@ describe('decideAdminEntry: a root admin\'s entry of a fact the feed also writes
   });
 });
 
+/** A standing override as the list of every one reads it. */
+function listed(id: string, fact: AdminOverrideFact): ListedStandingAdminOverride {
+  return {
+    ...STANDING, id, fact, subjectId: `${id}-subject`,
+    sportEventId: 'event-1', sportEventName: { name: 'Divisional', weekName: null },
+    sportLeague: { id: 'league-1', name: 'NFL', sport: Sport.FOOTBALL, sportUrlSegment: 'football' },
+    enteredBy: null, lastSyncRunId: null, openFindingId: null,
+  };
+}
+
 describe('AdminOverrideActions', () => {
+  it('lists every standing override in the order read, each with its fact\'s value now in stored form, reading each fact\'s values once for all its overrides', async () => {
+    const kickoff = timedAt('2027-01-12T18:00:00Z');
+    const rows = [listed('override-a', AdminOverrideFact.GAME_PERIOD_SCORES), listed('override-b', AdminOverrideFact.GAME_KICKOFF), listed('override-c', AdminOverrideFact.GAME_PERIOD_SCORES)];
+    const { actions, calls } = setup(null, { listed: rows, periods: quarters(7), kickoff });
+
+    const standing = await actions.listStanding();
+
+    expect(standing).toEqual([
+      { override: rows[0], value: stored(7) },
+      { override: rows[1], value: KICKOFF.toStored(kickoff) },
+      { override: rows[2], value: stored(7) },
+    ]);
+    expect(calls).toEqual(expect.arrayContaining([['periods.readValues', ['override-a', 'override-c']], ['kickoff.readValues', ['override-b']]]));
+    expect(calls).toHaveLength(2);
+  });
+
+  it('lists nothing and reads no fact when no override stands', async () => {
+    const { actions, calls } = setup(null);
+
+    await expect(actions.listStanding()).resolves.toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
   it('offers a standing fill only its removal, which clears the value, closes it as released with what it held and queues no sync (R2)', async () => {
     const { actions, calls } = setup(record({ kind: AdminOverrideKind.FILL }), { periods: quarters(9) });
 
