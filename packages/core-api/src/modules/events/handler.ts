@@ -64,7 +64,7 @@ import type { IngestionService } from '../ingestion/ingestion-service';
 import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
-import type { SlotStatusService } from './slot-status-service';
+import type { AdminSlotStatusService } from './admin-slot-status-service';
 import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
@@ -119,7 +119,7 @@ export interface EventHandlerDeps {
   /** Each slot's tiebreaker game (#2048): the Slots tab reads it and a root admin chooses it. */
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin sets a slot's status by hand (#2013): the one manual way an event's status moves. */
-  slotStatuses: Pick<SlotStatusService, 'setSlotStatus' | 'statusMoves'>;
+  slotStatuses: Pick<AdminSlotStatusService, 'setSlotStatus' | 'statusMoves'>;
   /** A root admin confirms the games a Season slot holds (#2349): a game with no code is placed only so. */
   slotGames: Pick<SeasonSlotGamesService, 'slotGames' | 'setSlotGames'>;
   /** A root admin sets a Season slot's date window (#2149), from the published schedule. */

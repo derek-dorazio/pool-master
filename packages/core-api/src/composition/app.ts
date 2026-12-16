@@ -51,6 +51,8 @@ import { LeagueEventEmailSettingsService } from '../modules/leagues/event-email-
 import { LeagueFeatureSwitchService } from '../modules/leagues/feature-switch-service';
 import { LeagueSetupGuideService } from '../modules/leagues/setup-guide-service';
 import { LeaguePlanService } from '../modules/plans/league-plan-service';
+import { moveEndedPlansToFreeJobHandler } from '../modules/plans/move-ended-plans-job';
+import { DrawReceiptsSweep } from '../modules/selections/draw-receipts-sweep';
 import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
 import { HistoryService } from '../modules/history/service';
@@ -150,7 +152,7 @@ import {
   createEntryReceipts,
   createDraftEventNotices,
   createSlotResettleNotices,
-  createDueNotifications,
+  createDueNotificationSweeps,
   createEntryReminders,
   createCommissionerNotices,
   createLiveStandings,
@@ -230,6 +232,7 @@ import {
   buildSelectionService,
   buildSlotResettleService,
   buildSlotStatusService,
+  buildAdminSlotStatusService,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildSquaresService,
@@ -390,8 +393,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     eventLifecycle: eventLifecycleService,
     domainEvents,
     findings: syncFindings,
-    locks: lockTimes,
-    tiebreakers: slotTiebreakers,
     competitions: seasonCompetitionStatuses,
     unitOfWork: jobUnitOfWork,
     logger: app.log,
@@ -404,6 +405,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     unitOfWork: jobUnitOfWork,
+  });
+  // A root admin's slot status move by hand (#2013), derived through the same derivation (#3389).
+  const adminSlotStatuses = buildAdminSlotStatusService(adapters, {
+    now,
+    domainEvents,
+    derivations: eventDerivations,
+    logger: app.log,
   });
   // The one writer of players' composite Game scores (#2027): a box score write calls it in its
   // unit of work (#3118), and a rating run's SCORE_GAME_PLAYERS job calls it.
@@ -481,7 +489,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
   const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork });
-  const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
   const ingestionPersistence = new IngestionPersistence(adapters, domainEvents, now, app.log, eventFieldCache, cdn, syncFindings);
@@ -535,28 +543,26 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
   // slow one never holds up another or the lifecycle sweep, their ticks spread over the interval.
-  // Each contest's entry reminder check runs as its own job, which the sweep queues (#2848).
-  const entryReminders = createEntryReminders(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, tiers });
-  // Each draw's receipts are a job the receipts sweep queues (#2853).
-  const drawReceipts = buildDrawReceipts(adapters, { selections: selectionService, jobs: backgroundJobs, logger: app.log });
-  // Each league's Premium preview ending reminder is a job the preview notices sweep queues (#2852).
-  const planPreviewNotices = createPlanPreviewNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
-  // Each league's commissioner notices are a job the commissioner notices sweep queues (#2850).
-  const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: createContestOfferingsReader(adapters) });
+  // Each kind is two parts built apart (#3415): a sweep, given only its due reads and the job
+  // starter, that finds what is due and queues a job for each; and the job's handler, given the
+  // writers and the email sender, which goes only into the runner's table below.
+  // Each contest's entry reminder check runs as its own job (#2848).
+  const entryReminders = createEntryReminders(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, tiers });
+  // Each draw's receipts are a job (#2853).
+  const drawReceipts = buildDrawReceipts(adapters, { selections: selectionService, logger: app.log });
+  // Each league's Premium preview ending reminder is a job (#2852), and so is the move to Free (#3415).
+  const planPreviewNotices = createPlanPreviewNotices(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
+  // Each league's commissioner notices are a job (#2850).
+  const offeringsReader = createContestOfferingsReader(adapters);
+  const commissionerNotices = createCommissionerNotices(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
   const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService, fieldCache: eventFieldCache });
-  // Each draft event's warning runs as its own job, which the sweep queues (#2917).
-  const draftEventNotices = createDraftEventNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
+  // Each draft event's warning runs as its own job (#2917).
+  const draftEventNotices = createDraftEventNotices(adapters, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
-    ...createDueNotifications({
-      memberJoined,
-      entryReminders,
-      planPreviewNotices,
-      commissionerNotices,
-      draftEventNotices,
-    }),
+    ...createDueNotificationSweeps(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
+    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: backgroundJobs, logger: app.log }) },
   ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now });
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
@@ -951,6 +957,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, now),
+    MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, now),
     SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, now),
@@ -1077,7 +1084,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       logger: app.log.child({ module: 'events.slot-window' }),
     }),
     slotTiebreakers,
-    slotStatuses,
+    slotStatuses: adminSlotStatuses,
     slotResettles,
     jobs: backgroundJobs,
   });

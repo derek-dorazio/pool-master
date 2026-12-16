@@ -1,7 +1,7 @@
 /**
- * Builds the notification emails (#845) from their Prisma adapters: the clock-driven ones for
- * sweeps of their own (`DueNotificationsScheduler`), and the contest milestone ones for the
- * services that move a contest.
+ * Builds the notification emails (#845) from their Prisma adapters: the clock-driven ones' sweeps
+ * (`createDueNotificationSweeps`, each on a `DueNotificationsScheduler`) apart from their job
+ * handlers (#3415), and the contest milestone ones for the services that move a contest.
  */
 
 import { systemClock } from '../../core/clock';
@@ -21,8 +21,13 @@ import { EntryReminders, type EntryReminderDeps } from './entry-reminders';
 import { LiveStandings, type LiveStandingsDeps } from './live-standings';
 import { MemberJoinedNotices } from './member-joined-notices';
 import { PlanPreviewNotices } from './plan-preview-notices';
+import type { CommissionerNoticesDueDeps } from './commissioner-notices-due';
+import { CommissionerNoticesSweep } from './commissioner-notices-sweep';
+import { DraftEventNoticesSweep } from './draft-event-notices-sweep';
+import { EntryRemindersSweep } from './entry-reminders-sweep';
+import { MemberJoinedNoticesSweep } from './member-joined-notices-sweep';
+import { PlanPreviewNoticesSweep } from './plan-preview-notices-sweep';
 import { SlotResettleNotices } from './slot-resettle-notices';
-import { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { DueNotificationKind, type NamedDueNotifications } from './due-notifications-scheduler';
 import type {
@@ -76,8 +81,6 @@ export interface NotificationPorts {
 
 export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
   email: EmailService;
-  /** Where the sweep queues each contest's check (#2848). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -147,8 +150,6 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
 
 export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
   email: EmailService;
-  /** Where the sweep queues each league's notices (#2850). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -191,8 +192,6 @@ export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEve
   logger: FastifyBaseLogger;
   /** The app's event service, which judges whether a draft is ready to release. */
   releaseReadiness: DraftEventNoticeDeps['releaseReadiness'];
-  /** Where the sweep queues each draft's warning job (#2917). */
-  jobs: DraftEventNoticeDeps['jobs'];
 }): DraftEventNotices {
   return new DraftEventNotices({
     sportEvents: ports.sportEvents,
@@ -260,9 +259,6 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventPa
 
 export function createMemberJoinedNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
-  /** Where the sweep queues each league's next day email (#2851). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
-  readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
 }): MemberJoinedNotices {
@@ -277,17 +273,13 @@ export function createMemberJoinedNotices(ports: Pick<NotificationPorts, 'league
 
 export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagueMemberships' | 'leagues' | 'users'>, options: {
   email: EmailService;
-  /** Where the sweep queues each league's reminder (#2852). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
   planEntitlements: PlanEntitlementsService;
 }): PlanPreviewNotices {
-  const leagues = ports.leagues;
   return new PlanPreviewNotices({
-    leagues,
-    plans: new LeaguePlanService({ now: systemClock, leagues, planEntitlements: options.planEntitlements, logger: options.logger }),
+    leagues: ports.leagues,
     memberships: ports.leagueMemberships,
     users: ports.users,
     ...options,
@@ -295,26 +287,41 @@ export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagueM
 }
 
 /**
- * Every clock-driven email, each kind named for the sweep and lock of its own it runs on
- * (`DueNotificationsScheduler`). Each is the app's own instance, whose jobs the runner also hands
- * it (#2847); `memberJoined` is the routes' own too, so a join and the sweep share one.
+ * Every clock-driven email's sweep but the Sweepstakes receipts' (#3415), each kind named for the
+ * sweep and lock of its own it runs on (`DueNotificationsScheduler`). A sweep only finds what is
+ * due and queues the jobs that act on it, so each is built from its due reads and the job starter
+ * alone: no email sender and no writer. Each kind's job handler is built apart, for the runner.
  */
-export function createDueNotifications(options: {
-  memberJoined: MemberJoinedNotices;
-  /** The app's own entry reminders, whose jobs the runner hands each contest's check (#2848). */
-  entryReminders: EntryReminders;
-  /** The app's own preview notices, whose jobs the runner hands each league's reminder (#2852). */
-  planPreviewNotices: PlanPreviewNotices;
-  /** The app's own commissioner notices, whose jobs the runner hands each league's notices (#2850). */
-  commissionerNotices: CommissionerNotices;
-  /** The app's own draft event notices, whose jobs the runner hands each draft's warning (#2917). */
-  draftEventNotices: DraftEventNotices;
+export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
+  /** The told checks only: the sweeps send nothing. */
+  email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
+  /** The sweeps' timers start each job (#3152). */
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  readConfig: () => EmailConfig;
+  /** The offerings Create contest offers, read the same way (#2020): the app's one offerings reader. */
+  offerings: CommissionerNoticesDueDeps['offerings'];
+  logger?: FastifyBaseLogger;
 }): NamedDueNotifications[] {
+  const { email, jobs, readConfig, logger } = options;
   return [
-    { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: options.entryReminders },
-    { kind: DueNotificationKind.COMMISSIONER_NOTICES, notifications: options.commissionerNotices },
-    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: options.draftEventNotices },
-    { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: options.memberJoined },
-    { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: options.planPreviewNotices },
+    { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: new EntryRemindersSweep({ contests: ports.contests, readConfig, jobs, logger }) },
+    {
+      kind: DueNotificationKind.COMMISSIONER_NOTICES,
+      notifications: new CommissionerNoticesSweep({
+        sportEvents: ports.sportEvents,
+        contests: ports.contests,
+        configurations: ports.contestConfigurations,
+        matches: ports.sportEventRoundMatches,
+        leagues: ports.leagues,
+        favorites: ports.leagueFavoriteSportLeagues,
+        offerings: options.offerings,
+        readConfig,
+        email,
+        jobs,
+      }),
+    },
+    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: new DraftEventNoticesSweep({ sportEvents: ports.sportEvents, email, jobs, logger }) },
+    { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: new MemberJoinedNoticesSweep({ memberships: ports.leagueMemberships, email, readConfig, jobs }) },
+    { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: new PlanPreviewNoticesSweep({ leagues: ports.leagues, email, readConfig, jobs }) },
   ];
 }

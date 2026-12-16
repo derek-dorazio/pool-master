@@ -10,9 +10,11 @@
  *    from their placed Games (`SeasonSlotDatesService`), slot and Game lock times
  *    (`LockTimeService`, #3074), and the slots' tiebreaker games (`SlotTiebreakerService`), each for
  *    the events whose changes reach it;
- * 2. the events' Season slots' statuses from their Matches (`SlotStatusService.refreshSlots`);
+ * 2. the events' Season slots' statuses from their Matches (`SlotStatusService.refreshSlots`),
+ *    except a slot a root admin just set by hand, which stays as the admin set it (#3389);
  * 3. each event's own status from its slots, through `EventLifecycleService`, from the events and
- *    slots step 2 read (`SlotRefreshResult.followEvents`);
+ *    slots step 2 read (`SlotRefreshResult.followEvents`), as the admin's move for an event one of
+ *    whose slots the admin set;
  * 4. the Season competitions the moved slots are in, and, after a result, those whose FINAL an
  *    event plays (the champion follows a corrected final), each once, with its phase
  *    (`SeasonCompetitionStatusService`).
@@ -27,7 +29,7 @@ import type { SportEvent } from '@poolmaster/shared/domain';
 import type { LockTimeService } from './lock-time-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 import type { SeasonSlotDatesService } from './season-slot-dates-service';
-import type { SlotStatusService } from './slot-status-service';
+import type { SlotSetByAdmin, SlotStatusService } from './slot-status-service';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 
 /**
@@ -56,6 +58,14 @@ export const EventWrite = {
 } as const;
 export type EventWrite = (typeof EventWrite)[keyof typeof EventWrite];
 
+/**
+ * A root admin set one of the event's slots' status by hand (#2013). Not an `EventWrite`: no
+ * writer names it to `afterWrite`, which would derive the admin's slot from its Matches and undo the
+ * move; only `afterAdminSlotSet` adds it, with the slot the admin set (#3389).
+ */
+const SLOT_STATUS_SET = 'SLOT_STATUS_SET';
+type DerivedWrite = EventWrite | typeof SLOT_STATUS_SET;
+
 /** A fact the derivation can move before the statuses, in the order each reads the last. */
 type ScheduleStep = 'dates' | 'locks' | 'tiebreakers';
 const STEP_ORDER: readonly ScheduleStep[] = ['dates', 'locks', 'tiebreakers'];
@@ -79,16 +89,18 @@ const STEPS_FOR = {
   MATCH_STATUS_MOVED: ['champion'],
   GAMES_CANCELLED: ['locks', 'champion'],
   LIFECYCLE_RESUMED: [],
-} as const satisfies Record<EventWrite, ReadonlyArray<ScheduleStep | 'champion'>>;
+  // A slot set COMPLETED or CANCELLED by hand can finish a FINAL its competition crowns from.
+  SLOT_STATUS_SET: ['champion'],
+} as const satisfies Record<DerivedWrite, ReadonlyArray<ScheduleStep | 'champion'>>;
 
 /** The schedule steps a set of changes runs, each once, in plan order. */
-function stepsFor(wrote: readonly EventWrite[]): ScheduleStep[] {
+function stepsFor(wrote: readonly DerivedWrite[]): ScheduleStep[] {
   const wanted = new Set<ScheduleStep | 'champion'>(wrote.flatMap((kind) => STEPS_FOR[kind]));
   return STEP_ORDER.filter((step) => wanted.has(step));
 }
 
 /** Whether a set of changes can move a champion with no slot moving. */
-function movesChampion(wrote: readonly EventWrite[]): boolean {
+function movesChampion(wrote: readonly DerivedWrite[]): boolean {
   return wrote.some((kind) => (STEPS_FOR[kind] as ReadonlyArray<ScheduleStep | 'champion'>).includes('champion'));
 }
 
@@ -137,6 +149,19 @@ export class EventDerivations {
   }
 
   /**
+   * Derives what a root admin's slot move moves (#2013, #3389), in the request's unit of work: the
+   * slot set stays as the admin set it and the event's other slots as they stand, the event follows
+   * its slots as the admin's move (its automatic lifecycle on or off), and the slot's competition
+   * follows it, with its champion if the slot finished a FINAL. A test slot started now is also a
+   * reschedule (its locks and tiebreaker games). The move and the slot it set come only together,
+   * so no derivation can see the one without the other.
+   */
+  async afterAdminSlotSet(set: SlotSetByAdmin, event: SportEvent, { startsNow }: { startsNow: boolean }): Promise<EventDerivation> {
+    const wrote: DerivedWrite[] = startsNow ? [SLOT_STATUS_SET, EventWrite.SLOTS_RESCHEDULED] : [SLOT_STATUS_SET];
+    return this.derive([{ sportEventId: set.sportEventId, wrote }], [event], [set]);
+  }
+
+  /**
    * Runs a writer that is not in a unit of work of its own (a sync's batch, while its job still
    * commits each write, #3005) and the derivation of every event it changed in one unit: a
    * derivation that fails rolls the batch back, so the next tick writes it again and derives it
@@ -156,8 +181,8 @@ export class EventDerivations {
    * whose changes reach it, and reads once for all of them, so a batch of many events costs what
    * one does. The steps keep their order; the statuses run for every event that changed.
    */
-  private async derive(changes: readonly EventChange[], held: readonly SportEvent[] = []): Promise<EventDerivation> {
-    const wroteBy = new Map<string, EventWrite[]>();
+  private async derive(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[], held: readonly SportEvent[] = [], setByAdmin: readonly SlotSetByAdmin[] = []): Promise<EventDerivation> {
+    const wroteBy = new Map<string, DerivedWrite[]>();
     for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, [...(wroteBy.get(sportEventId) ?? []), ...wrote]);
     const sportEventIds = [...wroteBy.keys()];
     if (sportEventIds.length === 0) return NOTHING_DERIVED;
@@ -167,7 +192,7 @@ export class EventDerivations {
         const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));
         if (reached.length > 0) ran[step] = (await this.runStep(step, reached)).changedCount;
       }
-      const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds, held);
+      const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds, held, setByAdmin);
       const events = await slots.followEvents();
       const championEvents = slots.events.filter((event) => movesChampion(wroteBy.get(event.id) ?? []));
       const competitions = await this.deps.competitions.refreshOfEvents(championEvents, slots.movedCompetitionIds);

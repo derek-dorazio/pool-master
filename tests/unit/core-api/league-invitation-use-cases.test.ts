@@ -19,10 +19,7 @@ import type {
   MailDeliveryMessage,
   MailDeliveryProvider,
 } from '../../../packages/core-api/src/modules/email/mail-delivery';
-import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications/member-joined-notices';
-import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
@@ -89,8 +86,6 @@ function setup(options: {
         squadMemberships: world.squadMemberships,
         users: world.users,
         email,
-        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
-        readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
         appBaseUrl,
       })
       : { tellJoined: async () => undefined },

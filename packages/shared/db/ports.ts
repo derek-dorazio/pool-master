@@ -340,6 +340,17 @@ export interface LeagueRepository {
   findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
 
   /**
+   * Whether any league not on Free has a renewal date at or before `now` (#3415): the preview
+   * notices sweep queues the move to Free only then. Active or not, as the move itself.
+   *
+   * Cases:
+   * - one-ended: a league not on Free whose date has passed answers true
+   * - none-ended: no such league (each on Free, or its date still ahead) answers false
+   * Due: a plan's renewal time has passed: the MOVE_ENDED_PLANS_TO_FREE job moves it.
+   */
+  hasEndedPlans(now: Date): Promise<boolean>;
+
+  /**
    * Moves every league not on Free whose renewal date is at or before `now` to Free (#986), each
    * logged as a plan change made by no one, in one transaction. Returns the leagues moved and the
    * plan each was on; run again, it finds none.

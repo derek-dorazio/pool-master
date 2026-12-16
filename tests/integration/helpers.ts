@@ -55,6 +55,7 @@ import {
   buildSelectionService,
   buildSlotResettleService,
   buildSlotStatusService,
+  buildAdminSlotStatusService,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildSquaresService,
@@ -81,7 +82,8 @@ import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
-import { createEntryReceipts, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
+import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
+import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { jobHandlers, testCurrentJobStart, testJobStarts } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
@@ -124,6 +126,7 @@ import { IngestionPersistence } from '../../packages/core-api/src/modules/ingest
 import { type SlotResettleService } from '../../packages/core-api/src/modules/events/slot-resettle-service';
 import type { ContestSettlementService } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { type SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
+import { type AdminSlotStatusService } from '../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
@@ -307,9 +310,37 @@ export function integrationSelectionService(prisma: PrismaClient, wiring: Integr
   });
 }
 
-/** The draw receipts sweep and handler (#1171, #2853), as index.ts builds them. */
-export function integrationDrawReceipts(prisma: PrismaClient, wiring: IntegrationSelectionWiring & { jobs: BackgroundJobQueue }): DrawReceipts {
-  return buildDrawReceipts(integrationAdapters(prisma), { selections: integrationSelectionService(prisma, wiring), jobs: wiring.jobs, logger: wiring.logger ?? fakeLogger() });
+/** The draw receipts job's handler (#1171, #2853), as index.ts builds it. */
+export function integrationDrawReceipts(prisma: PrismaClient, wiring: IntegrationSelectionWiring): DrawReceipts {
+  return buildDrawReceipts(integrationAdapters(prisma), { selections: integrationSelectionService(prisma, wiring), logger: wiring.logger ?? fakeLogger() });
+}
+
+/**
+ * Every clock-driven email's sweep (#845, #3415), by kind, as the app builds them: from their due
+ * reads and the job starter only, apart from their job handlers.
+ */
+export function integrationDueSweeps(prisma: PrismaClient, wiring: {
+  jobs: BackgroundJobQueue;
+  email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
+  readConfig: () => EmailConfig;
+  logger?: FastifyBaseLogger;
+}): Record<DueNotificationKind, DueNotifications> {
+  const adapters = integrationAdapters(prisma);
+  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationOfferings(prisma) });
+  const all = [...sweeps, { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: wiring.jobs, logger: wiring.logger }) }];
+  const of = (kind: DueNotificationKind): DueNotifications => {
+    const found = all.find((due) => due.kind === kind);
+    if (found === undefined) throw new Error(`No ${kind} sweep was built`);
+    return found.notifications;
+  };
+  return {
+    [DueNotificationKind.ENTRY_REMINDERS]: of(DueNotificationKind.ENTRY_REMINDERS),
+    [DueNotificationKind.COMMISSIONER_NOTICES]: of(DueNotificationKind.COMMISSIONER_NOTICES),
+    [DueNotificationKind.DRAFT_EVENT_NOTICES]: of(DueNotificationKind.DRAFT_EVENT_NOTICES),
+    [DueNotificationKind.MEMBER_JOINED_NOTICES]: of(DueNotificationKind.MEMBER_JOINED_NOTICES),
+    [DueNotificationKind.PLAN_PREVIEW_NOTICES]: of(DueNotificationKind.PLAN_PREVIEW_NOTICES),
+    [DueNotificationKind.DRAW_RECEIPTS]: of(DueNotificationKind.DRAW_RECEIPTS),
+  };
 }
 
 /** The prediction service (#716), as index.ts builds it. */
@@ -455,8 +486,8 @@ export function integrationSlotResettles(
 }
 
 /**
- * The slot status service (#2013) as index.ts builds it: the refresh jobs' and a root admin's slot
- * status, over the event lifecycle and the sync findings.
+ * The slot status service (#2013) as index.ts builds it: the system's slot status from Matches,
+ * over the event lifecycle and the sync findings.
  */
 export function integrationSlotStatuses(
   prisma: PrismaClient = getAppPrisma(),
@@ -467,10 +498,21 @@ export function integrationSlotStatuses(
     eventLifecycle: wiring.eventLifecycle ?? integrationEventLifecycle(prisma),
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
-    locks: integrationLockTimes(prisma),
-    tiebreakers: integrationSlotTiebreakers(prisma),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
+  });
+}
+
+/** A root admin's slot status move by hand (#2013) as index.ts builds it, derived through the event derivations (#3389). */
+export function integrationAdminSlotStatuses(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
+): AdminSlotStatusService {
+  const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
+  return buildAdminSlotStatusService(integrationAdapters(prisma), {
+    now: () => new Date(),
+    domainEvents,
+    derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
   });
 }
 

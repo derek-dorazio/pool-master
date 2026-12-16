@@ -31,7 +31,7 @@ import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
-import type { SlotStatusService } from './slot-status-service';
+import type { AdminSlotStatusService } from './admin-slot-status-service';
 import { AccessRole, type RouteAccess } from '../../plugins/route-access';
 import type { JobStarter } from '../background-jobs/background-job-queue';
 
@@ -46,7 +46,7 @@ export interface EventsModuleOptions {
   seasonSlotGamesService: EventHandlerDeps['slotGames'];
   seasonSlotWindowService: EventHandlerDeps['slotWindows'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
-  slotStatuses: Pick<SlotStatusService, 'setSlotStatus' | 'statusMoves'>;
+  slotStatuses: Pick<AdminSlotStatusService, 'setSlotStatus' | 'statusMoves'>;
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettleJob'>;
   /** Starts the job a root admin's Re-settle asks for (#3152). */
   jobs: Pick<JobStarter, 'enqueueAll'>;
