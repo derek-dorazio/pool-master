@@ -14,11 +14,11 @@ function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionS
 
 /**
  * A slot in progress at `now` (#3385): started by the one rule (its posted start passed), its play
- * not over (not completed or cancelled), and its posted end not passed. A slot with no posted end
- * stays in progress until its status says its play is over.
+ * not over (not completed or cancelled), and its posted end not passed. A synced slot that has a
+ * posted start has a posted end too: the events sync writes both together (`recordSyncedSlots`).
  */
 export function seasonSlotInProgressWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
-  return { AND: [seasonSlotStartedWhere(now), { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] }, OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] };
+  return { AND: [seasonSlotStartedWhere(now), { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] }, endsAt: { gt: now } }] };
 }
 
 /** A slot not started by `now`, with a posted start ahead: not cancelled, its posted start after `now`. */

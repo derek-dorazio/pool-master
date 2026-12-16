@@ -304,9 +304,10 @@ describe('email subjects: what the database refuses', () => {
     // The row's kind is held by its table's check, and it must match its email's through the foreign key.
     await expect(prisma.emailSubjectLeagueYear.create({ data: { ...subjectRow, emailMessageId: message.id, subjectKind: 'CONTEST', championshipYear: 2030 } }))
       .rejects.toThrow(/email_subject_league_years_subject_kind_check/);
-    // poolmaster-allow-computed-write: an email row for the subject table's checks under test, not a sent email
-    const twin = await prisma.emailMessage.create({ data: { templateKey: 'YEAR_IN_REVIEW', subjectKind: 'LEAGUE_YEAR', recipientEmail: to, recipientKey: to, leagueId, fromName: 'Subject League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT' } });
-    await expect(prisma.emailSubjectLeagueYear.create({ data: { ...subjectRow, emailMessageId: twin.id, subjectKind: 'LEAGUE_YEAR' } }))
+    // The same email to the same recipient about another year is recorded; its subject row moved
+    // onto the first email's year is a second subject row for the same email, which the key refuses.
+    const { message: twin } = await repository().record(email('YEAR_IN_REVIEW', yearOf(leagueId, 2027), to, { leagueId }));
+    await expect(prisma.emailSubjectLeagueYear.update({ where: { emailMessageId: twin.id }, data: { championshipYear: subjectRow.championshipYear } }))
       .rejects.toMatchObject({ code: 'P2002' });
   });
 
@@ -314,16 +315,15 @@ describe('email subjects: what the database refuses', () => {
     const { id: leagueId } = await league();
     const to = `slots-${RUN}@integration.test`;
     const prisma = getPrisma();
-    // poolmaster-allow-computed-write: an email row for the subject table's checks under test, not a sent email
-    const { id: emailMessageId } = await prisma.emailMessage.create({ data: { templateKey: 'EVENT_COMING_UP', subjectKind: 'LEAGUE_SLOT_SET', recipientEmail: to, recipientKey: to, leagueId, fromName: 'Subject League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT' } });
-    const insert = (seasonSlotIds: string) => prisma.$executeRawUnsafe(
-      `INSERT INTO email_subject_league_slot_sets (email_message_id, subject_kind, template_key, recipient_key, league_id, season_slot_ids)
-       VALUES ($1::uuid, 'LEAGUE_SLOT_SET', 'EVENT_COMING_UP', $2, $3::uuid, ${seasonSlotIds})`, emailMessageId, to, leagueId);
+    // A recorded slot-set email, whose subject row's set is then written as each bad set.
+    const { message } = await repository().record(email('EVENT_COMING_UP', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet([randomUUID()]) }, to, { leagueId }));
+    const writeSet = (seasonSlotIds: string) => prisma.$executeRawUnsafe(
+      `UPDATE email_subject_league_slot_sets SET season_slot_ids = ${seasonSlotIds} WHERE email_message_id = $1::uuid`, message.id);
 
     // A NULL set passes cardinality (NULL is not false) and never matches a unique, so the check names it.
-    await expect(insert('NULL')).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
-    await expect(insert(`'{}'::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
-    await expect(insert(`ARRAY['${randomUUID()}', NULL]::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(writeSet('NULL')).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(writeSet(`'{}'::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(writeSet(`ARRAY['${randomUUID()}', NULL]::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
   });
 });
 

@@ -30,6 +30,8 @@ import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, entrySlotsCrea
 import { fixtureSeasonId } from '../../support/event-edition';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import type { RandomDrawWrite } from '@poolmaster/shared/db';
+import { adaptersOver } from '../../support/adapters-over';
 
 // No mocks.
 
@@ -122,6 +124,7 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
       },
     });
     const entryIds: string[] = [];
+    const dealt: RandomDrawWrite['picks'][number][] = [];
     for (const [team, squad] of seeded.squads.entries()) {
       const entry = await prisma.contestEntry.create({
         data: {
@@ -133,16 +136,22 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
         },
       });
       entryIds.push(entry.id);
+      const held = field.slice(2 * team, 2 * team + 2);
+      if (contestType === ContestType.RANDOM_DRAW) {
+        dealt.push(...held.map((row, round) => ({ entryId: entry.id, sportEventParticipantId: row.id, lineupSlot: round + 1, pickSequence: round * seeded.squads.length + team + 1 })));
+        continue;
+      }
       await prisma.contestEntryPick.createMany({
-        data: field.slice(2 * team, 2 * team + 2).map((row) => ({
-          entryId: entry.id, sportEventParticipantId: row.id, pickedAt: new Date(),
-          isAutoPicked: contestType === ContestType.RANDOM_DRAW,
-        })),
+        data: held.map((row) => ({ entryId: entry.id, sportEventParticipantId: row.id, pickedAt: new Date() })),
       });
     }
     if (contestType === ContestType.RANDOM_DRAW) {
-      // poolmaster-allow-computed-write: a deal in field order, so each team holds the golfers the read expects; the deal itself shuffles
-      await prisma.contestDraw.create({ data: { contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds, drawnAt: new Date(event.startDate.getTime() - DAY) } });
+      // A deal in field order, so each team holds the golfers the read expects, recorded through
+      // the draw's own writer; the deal itself shuffles.
+      await adaptersOver(prisma).contestEntryPickWriter.recordDraw({
+        contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds,
+        drawnByUserId: null, receiptsPendingContestSeasonSlotId: null, picks: dealt,
+      });
     }
     return { contestId: contest.id, ...(await cupOf(event)) };
   };

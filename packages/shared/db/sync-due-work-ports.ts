@@ -139,9 +139,6 @@ export interface SyncDueWorkReader {
    * earliest posted start of its slots in progress. Judged by the slot's own dates, never by its
    * Games, so a league whose Games carry no start time (a golf tournament's) counts too. A test slot
    * never does. In one read.
-   * Cases:
-   * - dated-end: a slot whose posted end is after `now`
-   * - open-end: a slot with no posted end, whose status says its play is not over
    * Due: a slot in progress: the findings check judges each expected load of its league against the gap.
    */
   findLeaguesWithSlotInProgress(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LeagueSlotInProgressView[]>;

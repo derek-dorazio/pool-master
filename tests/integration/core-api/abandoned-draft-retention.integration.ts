@@ -15,7 +15,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { linkTestSlot, undateSyncedSlot } from '../../support/test-slots';
+import { linkTestSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
@@ -84,11 +84,14 @@ async function eventStarted(daysAgo: number) {
  * synced slot of its own starting `secondInDays` days from now (negative: in the past), as the
  * sync leaves each slot's start its first game's. The event's own start is its first slot's.
  */
-async function seasonLongEvent(firstDaysAgo: number, secondInDays: number) {
+async function seasonLongEvent(firstDaysAgo: number, secondInDays: number | null) {
   const prisma = getPrisma();
   const event = await eventStarted(firstDaysAgo);
   const first = await linkTestSlot(prisma, event, false);
-  const second = await linkTestSlot(prisma, { ...event, startDate: new Date(Date.now() + secondInDays * DAY) }, false);
+  // A second slot posted `secondInDays` ahead, or (null) one the sync has not dated yet.
+  const second = secondInDays === null
+    ? await linkUndatedSyncedSlot(prisma, event)
+    : await linkTestSlot(prisma, { ...event, startDate: new Date(Date.now() + secondInDays * DAY) }, false);
   return { event, first, second };
 }
 
@@ -183,9 +186,8 @@ describe('abandoned draft contest retention (#1195)', () => {
 
   it('keeps a draft on a synced slot the sync has given no start yet, which has no date to age by, alone or beside a slot that started 100 days ago', async () => {
     const { league } = await seedLeagueWithTeams(0);
-    const { event, first, second } = await seasonLongEvent(100, 7);
     // A slot's start is its first Game's, which the sync has not placed yet.
-    await undateSyncedSlot(getPrisma(), second);
+    const { event, first, second } = await seasonLongEvent(100, null);
     const kept = [
       await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]),
       await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first, second]),
