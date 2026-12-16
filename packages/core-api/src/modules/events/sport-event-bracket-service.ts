@@ -32,6 +32,8 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
+  SportLeagueSeasonRepository,
+  EventLockRule,
 } from '@poolmaster/shared/db';
 import {
   eventPlaysMatches,
@@ -63,6 +65,7 @@ import {
   squaresGameChoices,
   type SquaresGameChoice,
   StartPrecision,
+  MATCH_INITIAL_STATUS,
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
@@ -70,6 +73,7 @@ import { combineJobsForWrite, type JobsForWrite } from '../background-jobs/backg
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
+import { gameLockOf } from './lock-time-service';
 
 /** Where a match's winner moves on to: the next match, by round and number, and the side it fills there. */
 export interface BracketAdvance extends MatchPlace {
@@ -369,6 +373,8 @@ export interface SportEventBracketServiceDeps {
   contests: Pick<ContestRepository, 'recheckReminders'>;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The event's lock rule, which each new Game's lock is worked out by before its insert (#3376). */
+  seasons: Pick<SportLeagueSeasonRepository, 'findEventLockRule'>;
   newId?: () => string;
   now: Clock;
   logger?: FastifyBaseLogger;
@@ -416,7 +422,7 @@ export class SportEventBracketService {
    * Replaces the event's bracket with `matches`, all or none: an admin's list, or a feed's load,
    * whose Game 1s are written holding their games' provider ids (#3265). 409
    * SPORT_EVENT_BRACKET_LOCKED once the event is released; 422 BRACKET_INVALID with every problem
-   * found when its shape is wrong.
+   * found when its shape is wrong. Each new Game is written with its lock (`gameLockOf`, #3376).
    */
   async loadBracket(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<SportEventRoundMatch[]> {
     const matches = 'providerCode' in load ? load.matches : load;
@@ -438,7 +444,7 @@ export class SportEventBracketService {
       throw new SportEventError(`The bracket cannot be loaded: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
 
-    const writes = this.bracketWrite(load);
+    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId));
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
@@ -456,7 +462,8 @@ export class SportEventBracketService {
    * one naming a team that already plays a stored match of its knockout round, and each problem
    * `findBracketProblems` finds in a round's new matches (a team named twice in a knockout round,
    * one on both sides of a game, one off the field), round by round. A round of games limits
-   * nothing about how often a team plays in it.
+   * nothing about how often a team plays in it. Each new Game is written with its lock
+   * (`gameLockOf`, #3376).
    */
   async addRoundMatches(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<SportEventRoundMatch[]> {
     const matches = 'providerCode' in load ? load.matches : load;
@@ -497,7 +504,7 @@ export class SportEventBracketService {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused new rounds with problems');
       throw new SportEventError(`The rounds cannot be added: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
-    const writes = this.bracketWrite(load);
+    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId));
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.addMatches(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
@@ -506,33 +513,40 @@ export class SportEventBracketService {
   }
 
   /** A load as the repository writes it: an admin's matches, or a feed's with each Game 1's provider id (#3265). */
-  private bracketWrite(load: readonly BracketMatchInput[] | FeedBracketLoad): readonly SportEventRoundMatchWrite[] | { providerCode: ProviderCode; matches: FeedMatchWrite[] } {
-    if (!('providerCode' in load)) return this.matchWrites(load).map(({ write }) => write);
-    return { providerCode: load.providerCode, matches: this.matchWrites(load.matches).map(({ input, write }) => ({ ...write, gameOneExternalId: input.gameOneExternalId })) };
+  private bracketWrite(load: readonly BracketMatchInput[] | FeedBracketLoad, lockRule: EventLockRule): readonly SportEventRoundMatchWrite[] | { providerCode: ProviderCode; matches: FeedMatchWrite[] } {
+    if (!('providerCode' in load)) return this.matchWrites(load, lockRule).map(({ write }) => write);
+    return { providerCode: load.providerCode, matches: this.matchWrites(load.matches, lockRule).map(({ input, write }) => ({ ...write, gameOneExternalId: input.gameOneExternalId })) };
   }
 
   /**
-   * The rows of matches about to be written, each with a new id and its links to the others' ids,
-   * beside the input it was made from (so a feed match's Game 1 provider id joins its own row).
+   * The rows of matches about to be written, each with a new id, its links to the others' ids and
+   * its Game 1's lock by the one lock rule (#3376), beside the input it was made from (so a feed
+   * match's Game 1 provider id joins its own row).
    */
-  private matchWrites<Input extends BracketMatchInput>(matches: readonly Input[]): Array<{ input: Input; write: SportEventRoundMatchWrite }> {
+  private matchWrites<Input extends BracketMatchInput>(matches: readonly Input[], lockRule: EventLockRule): Array<{ input: Input; write: SportEventRoundMatchWrite }> {
     const newId = this.deps.newId ?? randomUUID;
     const now = this.deps.now();
     const idByPlace = new MatchPlaceMap(matches.map((match) => [match, newId()] as const));
-    return matches.map((match) => ({ input: match, write: {
-      id: idByPlace.get(match) as string,
-      roundNumber: match.roundNumber,
-      matchNumber: match.matchNumber,
-      sides: sidesOfInput(match, now),
-      isNeutralSite: match.isNeutralSite,
-      scheduledDate: match.scheduledDate,
-      scheduledDatePrecision: match.scheduledDate === null ? null : (match.scheduledDatePrecision ?? StartPrecision.DATE_TIME),
-      seedGroupId: match.seedGroupId ?? null,
-      advancesToMatchId: match.advancesTo ? idByPlace.get(match.advancesTo) as string : null,
-      advancesToSideNumber: match.advancesTo ? match.advancesTo.sideNumber : null,
-      loserAdvancesToMatchId: match.loserAdvancesTo ? idByPlace.get(match.loserAdvancesTo) as string : null,
-      loserAdvancesToSideNumber: match.loserAdvancesTo ? match.loserAdvancesTo.sideNumber : null,
-    } }));
+    return matches.map((match) => {
+      const scheduledDatePrecision = match.scheduledDate === null ? null : (match.scheduledDatePrecision ?? StartPrecision.DATE_TIME);
+      const kickoff = match.scheduledDate === null || scheduledDatePrecision === null ? null : { at: match.scheduledDate, precision: scheduledDatePrecision };
+      return { input: match, write: {
+        id: idByPlace.get(match) as string,
+        roundNumber: match.roundNumber,
+        matchNumber: match.matchNumber,
+        sides: sidesOfInput(match, now),
+        isNeutralSite: match.isNeutralSite,
+        scheduledDate: match.scheduledDate,
+        scheduledDatePrecision,
+        seedGroupId: match.seedGroupId ?? null,
+        advancesToMatchId: match.advancesTo ? idByPlace.get(match.advancesTo) as string : null,
+        advancesToSideNumber: match.advancesTo ? match.advancesTo.sideNumber : null,
+        loserAdvancesToMatchId: match.loserAdvancesTo ? idByPlace.get(match.loserAdvancesTo) as string : null,
+        loserAdvancesToSideNumber: match.loserAdvancesTo ? match.loserAdvancesTo.sideNumber : null,
+        // A new Game: not cancelled, not moved, and no lock yet.
+        gameOneLock: gameLockOf({ status: MATCH_INITIAL_STATUS, moved: false, kickoff, lock: null }, lockRule, now),
+      } };
+    });
   }
 
   /**
@@ -799,8 +813,9 @@ export class SportEventBracketService {
 
   /**
    * What a write loading, timing or pairing the event's games carries: the boards' rebuild, what
-   * follows a change to its games, and the jobs that date its slots and work out its locks and
-   * tiebreaker games again.
+   * follows a change to its games, and the job that works out its slots' dates, locks and
+   * tiebreaker games (`SPORT_EVENT_BRACKET_WRITTEN`). Those are one value per round, each a write of
+   * its own, so they follow by job (#2833); a new Game's lock comes with its insert (#3376).
    */
   private async gamesWrite(sportEventId: string): Promise<JobsForWrite> {
     return combineJobsForWrite(

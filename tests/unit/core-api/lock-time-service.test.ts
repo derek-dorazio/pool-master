@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import type { EventLockGame, EventLockSlot, EventLocks, LockWrites } from '@poolmaster/shared/db';
 import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
-import { LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
+import { gameLockOf, LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
 import { DomainEventType, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
@@ -186,5 +186,26 @@ describe('LockTimeService.refreshEventLocks', () => {
 
     await expect(service.refreshEventLocks(['event-gone'])).resolves.toEqual({ changedCount: 0 });
     expect(written).toEqual([]);
+  });
+});
+
+describe('gameLockOf', () => {
+  const rule = { timeZone: 'America/New_York', profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 } };
+
+  it('gives a new Game the very lock refreshEventLocks writes for it, timed or fed as a day, so a bracket write and the lock job lock a Game alike', async () => {
+    const newGames = [game(), game({ gameId: 'game-sun', kickoff: onDay('2027-10-10') })];
+    const { service, written } = serviceOver([slot({ games: newGames })]);
+
+    await service.refreshEventLocks(['event-week-5']);
+
+    expect(newGames.map((each) => ({ gameId: each.gameId, ...gameLockOf(each, rule, BEFORE_ALL) }))).toEqual(written[0]?.games);
+  });
+
+  it('gives no lock to a Game cancelled or moved, or to one with no kickoff', () => {
+    expect([
+      gameLockOf(game({ status: MatchStatus.CANCELLED }), rule, BEFORE_ALL),
+      gameLockOf(game({ moved: true }), rule, BEFORE_ALL),
+      gameLockOf(game({ kickoff: null }), rule, BEFORE_ALL),
+    ]).toEqual([null, null, null]);
   });
 });

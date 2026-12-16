@@ -18,6 +18,7 @@ import type {
   SportLeagueSeasonRepository,
   SyncedSlotsRecord,
   EventSlotKickoffs,
+  EventLockRule,
   EventLocks,
   LockWrites,
   SyncableSportLeagueSeason,
@@ -708,6 +709,16 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       status: seasonSlot.status,
       kickoffs: games.map((game) => gameKickoffOf(game, game.match)),
     }));
+  }
+
+  async findEventLockRule(sportEventId: string): Promise<EventLockRule> {
+    const { sportLeague } = await this.prisma.sportEvent.findUniqueOrThrow({
+      where: { id: sportEventId },
+      select: { sportLeague: { select: { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } } },
+      // The event, its league and the league's profile in one joined statement.
+      relationLoadStrategy: 'join',
+    });
+    return { timeZone: sportLeague.timeZone, profile: sportLeague.platformLockProfile };
   }
 
   async findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]> {
