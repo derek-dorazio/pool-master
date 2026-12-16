@@ -36177,6 +36177,20 @@ export type ProviderSyncFindingDto = {
         fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
     } | null;
     /**
+     * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
+     */
+    competition: {
+        id: string;
+        /**
+         * The competition's key in its league, such as REGULAR or CFP; nothing parses it.
+         */
+        code: string;
+        /**
+         * The league's own proper name for it (College Football Playoff); null: screens show its code.
+         */
+        name: string | null;
+    } | null;
+    /**
      * Why it was waived; set only while WAIVED.
      */
     waiveNote: string | null;
@@ -36439,6 +36453,20 @@ export type ProviderSyncFindingListResponse = {
             fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
         } | null;
         /**
+         * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
+         */
+        competition: {
+            id: string;
+            /**
+             * The competition's key in its league, such as REGULAR or CFP; nothing parses it.
+             */
+            code: string;
+            /**
+             * The league's own proper name for it (College Football Playoff); null: screens show its code.
+             */
+            name: string | null;
+        } | null;
+        /**
          * Why it was waived; set only while WAIVED.
          */
         waiveNote: string | null;
@@ -36634,6 +36662,20 @@ export type ProviderSyncFindingResponse = {
              * Which fact the override is of.
              */
             fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+        } | null;
+        /**
+         * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
+         */
+        competition: {
+            id: string;
+            /**
+             * The competition's key in its league, such as REGULAR or CFP; nothing parses it.
+             */
+            code: string;
+            /**
+             * The league's own proper name for it (College Football Playoff); null: screens show its code.
+             */
+            name: string | null;
         } | null;
         /**
          * Why it was waived; set only while WAIVED.
@@ -36980,6 +37022,20 @@ export type SeasonSlotGamesDto = {
             fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
         } | null;
         /**
+         * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
+         */
+        competition: {
+            id: string;
+            /**
+             * The competition's key in its league, such as REGULAR or CFP; nothing parses it.
+             */
+            code: string;
+            /**
+             * The league's own proper name for it (College Football Playoff); null: screens show its code.
+             */
+            name: string | null;
+        } | null;
+        /**
          * Why it was waived; set only while WAIVED.
          */
         waiveNote: string | null;
@@ -37230,6 +37286,20 @@ export type SeasonSlotGamesResponse = {
                  * Which fact the override is of.
                  */
                 fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
+            } | null;
+            /**
+             * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
+             */
+            competition: {
+                id: string;
+                /**
+                 * The competition's key in its league, such as REGULAR or CFP; nothing parses it.
+                 */
+                code: string;
+                /**
+                 * The league's own proper name for it (College Football Playoff); null: screens show its code.
+                 */
+                name: string | null;
             } | null;
             /**
              * Why it was waived; set only while WAIVED.
