@@ -174,7 +174,8 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
  * built through the leaderboard route for 'stored' and 'stale'. Measured: about 7 s a case locally
  * (the measured requests well under 1 s of it), the whole file 90 to 125 s on a CI shard, where
  * one 'stale' run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
- * own, so a read per event still shows as growth.
+ * own, so a read per event still shows as growth. 90 s is about 12 times the local time: room for
+ * a shard four times slower than the one that timed out, with a margin.
  */
 const LIVE_ENTRIES_CASE_TIMEOUT_MS = 90_000;
 
