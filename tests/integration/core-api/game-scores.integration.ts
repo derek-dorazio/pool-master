@@ -42,7 +42,7 @@ import { Prisma } from '@prisma/client';
 import { ADMIN_OVERRIDE_SUBJECT_KEYS, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type AdminOverrideSubject, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, withTestJobStart } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
@@ -244,7 +244,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null, start: { trigger: JobTrigger.SYSTEM } });
+  return withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }));
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */

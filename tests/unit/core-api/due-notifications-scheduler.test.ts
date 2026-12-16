@@ -17,6 +17,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
+import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const SWEPT_AT = new Date('2026-06-01T13:00:00.000Z');
@@ -101,7 +102,7 @@ describe('DueNotificationsScheduler', () => {
     it('spreads the kinds\' sweeps thirty seconds apart, all after the lifecycle sweep\'s tick, then each every interval', async () => {
       const kinds = [DueNotificationKind.ENTRY_REMINDERS, DueNotificationKind.DRAW_RECEIPTS, DueNotificationKind.COMMISSIONER_NOTICES]
         .map((kind) => ({ kind, notifications: { queueDue: jest.fn(async () => undefined) } }));
-      const schedulers = staggeredDueNotificationsSchedulers(kinds, { now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobLock: heldHere(), sweeps: lockedSweeps });
+      const schedulers = staggeredDueNotificationsSchedulers(kinds, { now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobLock: heldHere(), sweeps: lockedSweeps(testJobStarts) });
       const swept = () => kinds.map(({ notifications }) => notifications.queueDue.mock.calls.length);
 
       schedulers.forEach((due) => due.start());

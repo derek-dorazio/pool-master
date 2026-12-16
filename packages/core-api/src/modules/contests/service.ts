@@ -795,7 +795,8 @@ export class ContestService {
    */
   private async rebuildStaleStoredBoards(boards: readonly LiveBoard[]): Promise<void> {
     const stale = boards.flatMap((board) => (board.staleStored ? [board.contestId] : []));
-    // poolmaster-allow-direct-job: a read that found stale stored boards asks for them, no write behind it (#1788)
+    // A read that found stale stored boards asks for them, no write behind it (#1788). This is the
+    // one service still handed a queue (the rebuilds'), until #3114 lands (#3152).
     if (stale.length > 0) await storeFromRead(STALE_BOARD_REBUILDS, () => this.deps.leaderboardRebuilds.contestsChanged(stale));
   }
 

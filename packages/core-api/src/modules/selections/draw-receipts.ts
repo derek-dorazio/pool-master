@@ -20,7 +20,7 @@ import type { SelectionService } from './service';
 import { JobErrorType } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { sweepstakesDrawReceiptsJob } from './draw-receipts-job';
 
@@ -31,7 +31,7 @@ export interface DrawReceiptsDeps {
   contests: Pick<ContestRepository, 'findDrawReceiptsPendingIds' | 'findDrawReceiptsPendingOf' | 'clearDrawReceiptsPending' | 'recordDrawReceiptsFailed'>;
   selections: Pick<SelectionService, 'sendDrawReceipts'>;
   /** Where the sweep queues each draw's receipts (#2853). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -45,7 +45,7 @@ export class DrawReceipts implements DueNotifications {
   async queueDue(): Promise<void> {
     const contestIds = await this.deps.contests.findDrawReceiptsPendingIds();
     if (contestIds.length === 0) return;
-    // poolmaster-allow-direct-job: the receipts sweep's timer starts each draw's receipts
+    // The receipts sweep's timer starts each draw's receipts (a sweep holds the job starter, #3152).
     const queuedCount = await this.deps.jobs.enqueueAll(contestIds.map((contestId) => sweepstakesDrawReceiptsJob(this.deps.jobs, contestId)));
     this.deps.logger?.debug({ action: 'email.drawReceipts.swept', data: { dueCount: contestIds.length, queuedCount } }, 'Sweepstakes receipts sweep queued its draws');
   }

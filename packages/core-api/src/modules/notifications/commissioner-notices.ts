@@ -91,7 +91,7 @@ import { closesOnAGame, contestClosesAtGiven } from './contest-summary';
 import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { commissionerNoticesJob } from './commissioner-notices-job';
 
 const HOUR_MS = 60 * 60_000;
@@ -140,7 +140,7 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   standings: Pick<ContestEntryStandingRepository, 'findWinnersByContests'>;
   email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
   /** Where the sweep queues each league's notices (#2850). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }
@@ -312,7 +312,7 @@ export class CommissionerNotices implements DueNotifications {
       ...await this.queueContestsNotOpen(run),
     ]);
     if (due.size === 0) return;
-    // poolmaster-allow-direct-job: the commissioner notices sweep's timer starts each league's notices
+    // The commissioner notices sweep's timer starts each league's notices (a sweep holds the job starter, #3152).
     await this.deps.jobs.enqueueAll([...due].map((leagueId) => commissionerNoticesJob(this.deps.jobs, leagueId)));
   }
 

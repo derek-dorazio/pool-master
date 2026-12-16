@@ -1807,6 +1807,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
       slotWindows: stubInstance(SeasonSlotWindowService, {}),
+      jobs: { enqueueAll: async () => 0 },
     });
     const countContests = jest.spyOn(context.sportEvents, 'countContests');
     return { ...context, handlers, listBracket, countContests };

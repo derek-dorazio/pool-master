@@ -15,9 +15,7 @@ import type { BracketStandingsReadDeps } from './bracket-standings';
 import { ContestService, type ContestServiceDeps, type StoredLeaderboard } from './service';
 import { readLeaderboardSnapshotMaxAgeMs } from './leaderboard-snapshots';
 import { JobLeaderboardRebuilds } from './leaderboard-rebuild-job-requests';
-import { BackgroundJobQueue } from '../background-jobs';
 import type { DomainEvents } from '../domain-events';
-import { currentJobStart } from '../../core/job-start';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
@@ -102,7 +100,7 @@ function createContestLeaderboardReadDeps(
 const leaderboardSnapshotMaxAgeMs = readLeaderboardSnapshotMaxAgeMs(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'backgroundJobs' | 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contestLeaderboardSnapshots' | 'contests' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contestLeaderboardSnapshots' | 'contests' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -110,6 +108,11 @@ export function createContestService(
     tiers: ContestServiceDeps['tiers'];
     /** The app's one event field cache, built in index.ts (#1163). */
     fieldCache: EventFieldCache;
+    /**
+     * The app's one job queue, built at the composition root (#3152). A stale stored board is
+     * rebuilt by a job; the queue stays here until #3114 turns that rebuild into a follow-up.
+     */
+    leaderboardRebuildJobs: ConstructorParameters<typeof JobLeaderboardRebuilds>[0];
     email?: EmailService;
     appBaseUrl?: string;
   },
@@ -139,7 +142,7 @@ export function createContestService(
     leaderboardSnapshotMaxAgeMs,
     // Stale stored boards that my entries or a cup's projection computed are rebuilt by a job
     // (#1788), which the runner on any task claims on its next poll.
-    leaderboardRebuilds: new JobLeaderboardRebuilds(new BackgroundJobQueue({ now: systemClock, jobs: ports.backgroundJobs, currentStart: currentJobStart })),
+    leaderboardRebuilds: new JobLeaderboardRebuilds(options.leaderboardRebuildJobs),
   });
 }
 

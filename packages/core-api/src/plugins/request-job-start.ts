@@ -1,7 +1,8 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { JobTrigger, JobTriggerOrder, type PersonJobTrigger } from '@poolmaster/shared/domain';
-import { runWithJobStartSource } from '../core/job-start';
+import { WEBHOOK_START, type JobStarts } from '../core/job-start';
+import { AccessRole, effectiveRoles } from './route-access';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -31,17 +32,19 @@ export function actsAs(request: FastifyRequest, trigger: PersonJobTrigger): void
  * requires (`actsAs`) and the signed-in person, read when the job is queued, after the gates and
  * the auth guard have run. A member's own request queues no job of its own
  * (`rules/architecture-rules.md` §4 *Service Topology*); the upkeep it asks for, such as rebuilding a contest's stale board
- * once per contest, records SYSTEM. A request with no one signed in says nothing, so a job it
- * queued would throw, unless the code queueing it says what started it, as the provider webhook
- * receiver does (WEBHOOK).
+ * once per contest, records SYSTEM. A provider's signed delivery (`WEBHOOK_SIGNED`) records
+ * WEBHOOK. Any other request with no one signed in says nothing, so a job it queued would throw.
  *
  * Callback style for the same reason as the read memo: every later hook and the handler run
  * inside the scope.
  */
-function requestJobStartPlugin(fastify: FastifyInstance): void {
+function requestJobStartPlugin(fastify: FastifyInstance, options: { starts: Pick<JobStarts, 'runRequest'> }): void {
   fastify.addHook('onRequest', (request, _reply, done) => {
-    runWithJobStartSource(
+    options.starts.runRequest(
       () => {
+        // A provider's signed delivery (the webhook receiver) starts its jobs as WEBHOOK (#3152).
+        const access = request.routeOptions.config.access;
+        if (access !== undefined && effectiveRoles(access).includes(AccessRole.WEBHOOK_SIGNED)) return WEBHOOK_START;
         if (!request.authUser) return undefined;
         return request.jobTrigger === undefined
           ? { trigger: JobTrigger.SYSTEM }

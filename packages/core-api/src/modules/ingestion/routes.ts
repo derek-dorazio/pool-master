@@ -24,20 +24,25 @@ import type { ProviderSettingsService } from './provider-settings-service';
 import type { ProviderDocumentService } from './provider-document-service';
 import type { NewestProviderDocumentReader } from './newest-provider-document';
 import { createIngestionHandlers } from './handler';
-import { requireAuthUser } from '../../plugins/auth-guard';
 import { toActivityJobDto } from '../../mappers';
 import type { LeagueEventsSync } from '../events/league-events-sync';
 import type { ActivityService } from '../activity/activity-service';
 import type { ProviderRemapService } from './remap/provider-remap-service';
+import type { JobStarter } from '../background-jobs/background-job-queue';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface IngestionModuleOptions {
   ingestionService: IngestionService;
   providerRegistry: ProviderRegistry;
   /** A sport league's events sync (#1819), for its Sync now. */
-  leagueEventsSync: Pick<LeagueEventsSync, 'syncNow'>;
+  leagueEventsSync: Pick<LeagueEventsSync, 'syncNowJob'>;
   /** A sport league's re-map before a provider switch (#2032), for its Run re-mapping. */
-  providerRemap: Pick<ProviderRemapService, 'queue'>;
+  providerRemap: Pick<ProviderRemapService, 'remapJob'>;
+  /**
+   * Starts the job a root admin's Sync now or Run re-mapping asks for (#3152): a route that starts
+   * work on request holds the starter, and the services under it only build the job.
+   */
+  jobs: Pick<JobStarter, 'enqueueRequestReturning'>;
   /** Answers the queued job as its Activity row reads. */
   activity: Pick<ActivityService, 'present'>;
   /** The Providers page's edits (#1997). */
@@ -248,11 +253,10 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       response: { 202: schemaRef('ActivityJobResponse'), ...errors(404, 422) },
     },
     handler: async (request: FastifyRequest<{ Params: { sportLeagueId: string }; Body: LeagueEventsSyncRequest }>, reply: FastifyReply) => {
-      const job = await opts.leagueEventsSync.syncNow({
+      const job = await opts.jobs.enqueueRequestReturning(await opts.leagueEventsSync.syncNowJob({
         sportLeagueId: request.params.sportLeagueId,
         sportLeagueSeasonId: request.body.sportLeagueSeasonId,
-        requestedByUserId: requireAuthUser(request).userId,
-      });
+      }));
       const [presented] = await opts.activity.present([job]);
       return reply.code(202).send({ job: toActivityJobDto(presented) });
     },
@@ -277,11 +281,10 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       response: { 202: schemaRef('ActivityJobResponse'), ...errors(404, 422) },
     },
     handler: async (request: FastifyRequest<{ Params: { sportLeagueId: string }; Body: ProviderRemapRequest }>, reply: FastifyReply) => {
-      const job = await opts.providerRemap.queue({
+      const job = await opts.jobs.enqueueRequestReturning(await opts.providerRemap.remapJob({
         sportLeagueId: request.params.sportLeagueId,
         syncProviderLeagueId: request.body.syncProviderLeagueId,
-        requestedByUserId: requireAuthUser(request).userId,
-      });
+      }));
       const [presented] = await opts.activity.present([job]);
       return reply.code(202).send({ job: toActivityJobDto(presented) });
     },

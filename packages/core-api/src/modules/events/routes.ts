@@ -33,6 +33,7 @@ import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { SlotStatusService } from './slot-status-service';
 import { AccessRole, type RouteAccess } from '../../plugins/route-access';
+import type { JobStarter } from '../background-jobs/background-job-queue';
 
 export interface EventsModuleOptions {
   ingestionService: IngestionService;
@@ -46,7 +47,9 @@ export interface EventsModuleOptions {
   seasonSlotWindowService: EventHandlerDeps['slotWindows'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   slotStatuses: Pick<SlotStatusService, 'setSlotStatus' | 'statusMoves'>;
-  slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
+  slotResettles: Pick<SlotResettleService, 'preview' | 'resettleJob'>;
+  /** Starts the job a root admin's Re-settle asks for (#3152). */
+  jobs: Pick<JobStarter, 'enqueueAll'>;
 }
 
 const TAGS = ['Events'];
@@ -81,6 +84,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     slotTiebreakers: opts.slotTiebreakers,
     slotStatuses: opts.slotStatuses,
     slotResettles: opts.slotResettles,
+    jobs: opts.jobs,
     slotGames: opts.seasonSlotGamesService,
     slotWindows: opts.seasonSlotWindowService,
   });

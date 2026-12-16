@@ -98,7 +98,7 @@ import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } f
 import { summarizeContest } from './contest-summary';
 import { activeLeagueMembers, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { contestEntryRemindersJob } from './entry-reminder-job';
 
@@ -134,7 +134,7 @@ export function dueReminderHours(closesAt: Date, reminderHours: readonly number[
 export interface EntryReminderDeps extends LeagueMemberDeps {
   contests: Pick<ContestRepository, 'findReminderCheckIdsDue' | 'findReminderCheckDue' | 'scheduleReminderCheck'>;
   /** Where the sweep queues each contest's check (#2848). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The contest's rules: its cutoff, and a draft's roster size. */
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
@@ -214,7 +214,7 @@ export class EntryReminders implements DueNotifications {
     // Only the contests whose check has come are read (#1170), not every open and live contest.
     const contestIds = await this.deps.contests.findReminderCheckIdsDue(now);
     if (contestIds.length === 0) return;
-    // poolmaster-allow-direct-job: the entry reminder sweep's timer starts each contest's check
+    // The entry reminder sweep's timer starts each contest's check (a sweep holds the job starter, #3152).
     const queuedCount = await this.deps.jobs.enqueueAll(contestIds.map((contestId) => contestEntryRemindersJob(this.deps.jobs, contestId)));
     this.deps.logger?.debug({ action: 'email.entryReminders.swept', data: { dueCount: contestIds.length, queuedCount } }, 'Entry reminder sweep queued its contests\' checks');
   }

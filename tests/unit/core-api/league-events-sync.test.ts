@@ -28,7 +28,7 @@ import { type CoveredEventUnlisted, type ProviderEventsKeptCurrent, type Provide
 import type { ProviderParticipant, ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, withTestJobStart } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -37,7 +37,6 @@ import { mockFn } from '../../support/mock-fn';
 import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { expectDefined } from '../../support/expect-defined';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
-import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 
@@ -189,7 +188,7 @@ function build(options: {
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
   });
-  const runner = new BackgroundJobRunner({
+  const runner = new BackgroundJobRunner({ starts: testJobStarts, 
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: (payload, context) => sync.run(payload, context) }),
@@ -200,8 +199,13 @@ function build(options: {
   // What the sync tick queues for the leagues' events syncs: one scheduled job each.
   const queueScheduled = () => queue.enqueueAll(options.leagues
     .filter((league) => league.selectedProviderMapping !== null && league.isActive)
-    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { start: SCHEDULE_START })));
-  return { sync, queueScheduled, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
+    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, {})));
+  // What the admin route does with Sync now's job (#3152): queues it under the route's ADMIN start.
+  const syncNow = (input: { sportLeagueId: string; sportLeagueSeasonId?: string; requestedByUserId: string }) => {
+    const { requestedByUserId, ...asked } = input;
+    return withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: requestedByUserId }, async () => queue.enqueueRequestReturning(await sync.syncNowJob(asked)));
+  };
+  return { sync, syncNow, queueScheduled, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
 }
 
 /** A lease renewal for a try that still holds its claim. */
@@ -246,10 +250,10 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
-      const { sync, jobs } = build({ leagues: [pga], seasons, wakes: false });
+      const { syncNow, jobs } = build({ leagues: [pga], seasons, wakes: false });
       const adminId = randomUUID();
 
-      const job = await sync.syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, requestedByUserId: adminId });
+      const job = await syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, requestedByUserId: adminId });
 
       expect(job).toMatchObject({ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: pga.id });
       expect(jobs.rows.map((row) => [row.payload, row.trigger, row.startedByUserId])).toEqual([
@@ -260,9 +264,9 @@ describe('LeagueEventsSync', () => {
     it('names no Season when none is asked, so the job reads the current Season and every later one', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
-      const { sync, jobs } = build({ leagues: [pga], seasons, wakes: false });
+      const { syncNow, jobs } = build({ leagues: [pga], seasons, wakes: false });
 
-      await sync.syncNow({ sportLeagueId: pga.id, requestedByUserId: randomUUID() });
+      await syncNow({ sportLeagueId: pga.id, requestedByUserId: randomUUID() });
 
       expect(jobs.rows[0]?.payload).toEqual({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id });
     });
@@ -270,11 +274,11 @@ describe('LeagueEventsSync', () => {
     it('answers the job already waiting for the league\'s same Seasons rather than queueing a second', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
-      const { sync, jobs, queueScheduled } = build({ leagues: [pga], seasons, wakes: false });
+      const { syncNow, jobs, queueScheduled } = build({ leagues: [pga], seasons, wakes: false });
       await queueScheduled();
       const waiting = jobs.rows[0];
 
-      const job = await sync.syncNow({ sportLeagueId: pga.id, requestedByUserId: randomUUID() });
+      const job = await syncNow({ sportLeagueId: pga.id, requestedByUserId: randomUUID() });
 
       expect(job.id).toBe(waiting.id);
       expect(jobs.rows).toHaveLength(1);
@@ -284,11 +288,11 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
-      const { sync, jobs, queueScheduled } = build({ leagues: [pga], seasons, wakes: false });
+      const { syncNow, jobs, queueScheduled } = build({ leagues: [pga], seasons, wakes: false });
       await queueScheduled();
       const waiting = jobs.rows[0];
 
-      const job = await sync.syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.last.id, requestedByUserId: randomUUID() });
+      const job = await syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.last.id, requestedByUserId: randomUUID() });
 
       expect(job.id).not.toBe(waiting.id);
       expect(job.payload).toMatchObject({ sportLeagueSeasonId: own.last.id });
@@ -298,11 +302,11 @@ describe('LeagueEventsSync', () => {
     it('refuses a league that does not exist with SPORT_LEAGUE_NOT_FOUND and one no provider syncs with SPORT_LEAGUE_NOT_SYNCED', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const unsynced = syncedLeague(seasons, { selectedProviderMapping: null });
-      const { sync, jobs } = build({ leagues: [unsynced], seasons });
+      const { syncNow, jobs } = build({ leagues: [unsynced], seasons });
 
-      await expect(sync.syncNow({ sportLeagueId: randomUUID(), requestedByUserId: randomUUID() }))
+      await expect(syncNow({ sportLeagueId: randomUUID(), requestedByUserId: randomUUID() }))
         .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
-      await expect(sync.syncNow({ sportLeagueId: unsynced.id, requestedByUserId: randomUUID() }))
+      await expect(syncNow({ sportLeagueId: unsynced.id, requestedByUserId: randomUUID() }))
         .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
       expect(jobs.rows).toHaveLength(0);
     });
@@ -311,11 +315,11 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf({ next: { providerSeasonId: null } });
       const pga = syncedLeague(seasons, {}, own);
-      const { sync, jobs } = build({ leagues: [pga], seasons, wakes: false });
+      const { syncNow, jobs } = build({ leagues: [pga], seasons, wakes: false });
 
-      await expect(sync.syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: randomUUID(), requestedByUserId: randomUUID() }))
+      await expect(syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: randomUUID(), requestedByUserId: randomUUID() }))
         .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
-      await expect(sync.syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, requestedByUserId: randomUUID() }))
+      await expect(syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, requestedByUserId: randomUUID() }))
         .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED', statusCode: 422 });
       expect(jobs.rows).toHaveLength(0);
     });
@@ -379,7 +383,7 @@ describe('LeagueEventsSync', () => {
       ];
       const { sync, sportEvents } = build({ leagues: [nba], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
 
-      const answer = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+      const answer = await testJobStarts.runJobHandler(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE })); // as the runner runs a handler (#3152)
 
       expect([...(importInputs(sportEvents).at(0)?.ratingSlotIds ?? [])]).toEqual(['week-3']);
       expect(jobsOfAnswer(answer).map((request) => [request.type, request.sportEventId, request.start.trigger])).toEqual([
