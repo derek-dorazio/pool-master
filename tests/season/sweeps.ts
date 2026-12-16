@@ -18,7 +18,6 @@ import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/champ
 import { CheckChampionshipYearJobPayloadSchema } from '../../packages/core-api/src/modules/championship/year-check-job-requests';
 import { buildBackgroundJobQueue, buildParticipantService, buildProviderSyncFindingService } from '../../packages/core-api/src/composition/services';
 import { adaptersOver } from '../support/adapters-over';
-import { ProviderSettingsStore } from '../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { testDomainEvents } from '../support/domain-events';
 import { fakeLogger } from '../support/fake-logger';
 import { SEASON_DATABASE_URL } from './harness';
@@ -38,10 +37,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   const jobLock = new PostgresJobLock(SEASON_DATABASE_URL);
   try {
-    // The provider rows the job queue names a provider's id from, as the app loads them at startup.
     const adapters = adaptersOver(prisma);
-    const providerRows = new ProviderSettingsStore(adapters.providerSettings);
-    await providerRows.load();
     const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: currentJobStart });
     return await work({ prisma, jobLock, jobs });
   } finally {

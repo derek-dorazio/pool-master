@@ -64,18 +64,19 @@ import type { EventSyncKind } from './core/sync-orchestrator';
 import type { ProviderRegistry } from './core/provider-registry';
 
 /**
- * How the tick paces the scores of providers that send webhook notifications (#1499). Each
- * notification syncs its event within a minute, so the tick is only their safety net: it syncs each
+ * How the tick paces the scores of one provider that sends webhook notifications (#1499). Each
+ * notification syncs its event within a minute, so the tick is only its safety net: it syncs each
  * such event every `pollIntervalMs`, one played as a FIELD (a golf round) every
  * `roundPollIntervalMs`, and warns when play has gone on for its provider league's quiet window
  * with no notification. Other providers' events keep the SCORES interval.
  */
-export interface NotifiedProviderCadence {
-  /** The providers sending notifications, by the id their feeds carry. */
-  providerIds: readonly string[];
+export interface NotifiedProviderPace {
   pollIntervalMs: number;
   roundPollIntervalMs: number;
 }
+
+/** Each provider sending notifications, by the id its feeds carry, with its own pace from its row. */
+export type NotifiedProviderCadence = ReadonlyMap<string, NotifiedProviderPace>;
 
 const LOCK_KEY = 'sync-tick';
 /** One hour, for the stat correction window's hours. */
@@ -86,10 +87,10 @@ export interface SyncTickOptions {
   dueWork: SyncDueWorkReader;
   jobHistory: Pick<BackgroundJobRepository, 'findLatestRunAt'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
-  registry: Pick<ProviderRegistry, 'all'>;
+  registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
-  /** Read each tick, so a change to a Provider row takes effect (#1997); undefined while no provider sends webhooks. */
-  notifiedProviderCadence: () => Promise<NotifiedProviderCadence | undefined>;
+  /** Read each tick, so a change to a Provider row takes effect (#1997); empty while no provider sends webhooks. */
+  notifiedProviderCadence: () => Promise<NotifiedProviderCadence>;
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
   jobLock: JobLock;
@@ -191,8 +192,7 @@ export class SyncTick {
 
   /** Each active league synced from a provider running here (#2073), with its provider league's settings. */
   private syncedLeagues(leagues: readonly EventSyncedLeague[]): Array<Omit<TickLeague, 'seasonState'>> {
-    const running = new Set(this.options.registry.all().map((provider) => provider.providerCode));
-    return syncedLeagueMappings(leagues, running).map((league) => ({
+    return syncedLeagueMappings(leagues, this.options.registry.builtCodes()).map((league) => ({
       ...league,
       quietAfterMs: league.pace.quietAfterMinutes * 60_000,
       sendsNotifications: league.pace.webhookEventSet !== ProviderWebhookEventSet.NONE,
@@ -292,11 +292,11 @@ export class SyncTick {
     return live.flatMap((event) => {
       const league = leaguesById.get(event.sportLeagueId);
       if (league === undefined) return [];
-      const notified = league.sendsNotifications && cadence !== undefined && cadence.providerIds.includes(league.providerId);
-      if (notified) this.warnIfQuiet(event, league, now);
-      const eventIntervalMs = !notified
+      const pace = league.sendsNotifications ? cadence.get(league.providerId) : undefined;
+      if (pace !== undefined) this.warnIfQuiet(event, league, now);
+      const eventIntervalMs = pace === undefined
         ? intervalMs(league)
-        : event.games.some((game) => game.playedAsField) ? cadence.roundPollIntervalMs : cadence.pollIntervalMs;
+        : event.games.some((game) => game.playedAsField) ? pace.roundPollIntervalMs : pace.pollIntervalMs;
       if (!isSyncDue(lastRunAt.get(event.sportEventId), eventIntervalMs, now)) return [];
       return [eventSyncJob(this.options.jobs, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, { start: SCHEDULE_START })];
     });

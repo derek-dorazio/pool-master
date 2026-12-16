@@ -13,7 +13,6 @@ import {
   type ProviderSettings,
   type ProviderSettingsUpdate,
 } from '@poolmaster/shared/domain';
-import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
 export type ProviderSettingsErrorCode =
@@ -51,7 +50,6 @@ export interface ProviderSettingsServiceDeps {
   repository: Pick<ProviderSettingsRepository, 'findById' | 'update' | 'updateLeague' | 'createLeague' | 'createIfMissing'>;
   /** Whether this environment allows made-up test data (`allowsTestData`). */
   allowsTestData: boolean;
-  store: Pick<ProviderSettingsStore, 'replace'>;
   webhooks: Pick<ProviderWebhookSwitch, 'isSecretSet'>;
   logger?: FastifyBaseLogger;
 }
@@ -89,7 +87,6 @@ export class ProviderSettingsService {
     }
     const saved = await this.deps.repository.update(providerId, updates);
     if (saved === 'NOT_FOUND') throw notFound(providerId);
-    this.deps.store.replace(saved);
     this.deps.logger?.info(
       { action: 'ingestion.providerSettings.updated', providerId, providerCode: saved.code, fields: Object.keys(updates) },
       'Updated a provider\'s settings',
@@ -109,7 +106,6 @@ export class ProviderSettingsService {
       throw new ProviderSettingsError('This environment allows no test data, so it has no test data provider.', 'TEST_DATA_NOT_ALLOWED');
     }
     const provider = await this.deps.repository.createIfMissing(TEST_DATA_PROVIDER);
-    this.deps.store.replace(provider);
     this.deps.logger?.info({ action: 'ingestion.providerSettings.testDataProviderMade', providerId: provider.id, providerCode: provider.code }, 'The test data provider has its row');
     return { providerId: provider.id };
   }
@@ -130,7 +126,6 @@ export class ProviderSettingsService {
     if (saved === 'CODE_TAKEN') {
       throw new ProviderSettingsError(`${provider.name} already has a league with the code "${league.code}".`, 'PROVIDER_LEAGUE_CODE_TAKEN');
     }
-    this.deps.store.replace({ ...provider, leagues: [...provider.leagues, saved] });
     this.deps.logger?.info(
       { action: 'ingestion.providerSettings.leagueCreated', providerId, providerLeagueId: saved.id, providerLeagueCode: saved.code },
       'Added a league to a provider',
@@ -145,7 +140,6 @@ export class ProviderSettingsService {
    */
   async updateLeague(providerId: string, leagueId: string, updates: ProviderLeagueSettingsUpdate): Promise<ProviderLeagueSettings> {
     if (updates.loadExpectations !== undefined && updates.loadExpectations.length > 0) {
-      // Read from the table, not the rows held: the provider may have been made on another task.
       const provider = await this.deps.repository.findById(providerId);
       if (provider !== null && isConnectedProvider(provider)) {
         throw new ProviderSettingsError(`${provider.name} is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.`, 'PROVIDER_TAKES_NO_DOCUMENTS');
@@ -155,8 +149,6 @@ export class ProviderSettingsService {
     if (saved === null) {
       throw new ProviderSettingsError(`Provider ${providerId} has no league ${leagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND');
     }
-    const provider = await this.deps.repository.findById(providerId);
-    if (provider !== null) this.deps.store.replace(provider);
     this.deps.logger?.info(
       { action: 'ingestion.providerSettings.leagueUpdated', providerId, providerLeagueId: leagueId, providerLeagueCode: saved.code, fields: Object.keys(updates) },
       'Updated a provider league\'s settings',

@@ -1,3 +1,5 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
+import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
 import { AdminOverrideFact, AdminOverrideKind, gameNumbered, StartPrecision, type AdminOverrideStoredValue, type AdminOverrideSubject, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
@@ -43,7 +45,9 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };
+  const derivations = recordingDerivations();
   const kickoffEntry = new RootAdminKickoffEntry({
+    derivations,
     sportEvents: { isTestEvent: async () => isTest },
     matches: { findBySportEvent: async () => bracket },
     bracket: { updateMatch },
@@ -54,7 +58,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     now: () => NOW,
   });
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
-  return { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId };
+  return { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId, derivations };
 }
 
 describe('RootAdminKickoffEntry', () => {
@@ -69,8 +73,8 @@ describe('RootAdminKickoffEntry', () => {
     expect(closed).toEqual([]);
   });
 
-  it('writes a later Game\'s kickoff on the Game itself as the admin\'s, with the job that dates its slot again, and opens its override', async () => {
-    const { kickoffEntry, updateMatch, applySync, opened } = entry();
+  it('writes a later Game\'s kickoff on the Game itself as the admin\'s, derives its event as games changed so its slot is dated again, and opens its override', async () => {
+    const { kickoffEntry, updateMatch, applySync, opened, derivations } = entry();
 
     await kickoffEntry.enter(EVENT_ID, 'game-2', KICKOFF, ADMIN);
 
@@ -78,7 +82,8 @@ describe('RootAdminKickoffEntry', () => {
     const [sync, jobs] = expectDefined(applySync.mock.calls[0], 'the Game write');
     expect(sync.rescheduled).toEqual([{ id: 'game-2', scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME }]);
     expect(sync.enterableFacts).toEqual({ source: ADMIN, at: NOW, overrideEffects: [] });
-    expect((jobs ?? []).map((job) => job.type)).toContain('REFRESH_SEASON_SLOT_DATES');
+    expect((jobs ?? []).map((job) => job.type)).not.toContain('REFRESH_SEASON_SLOT_DATES');
+    expect(derivations.calls).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }]);
     expect(opened.map((each) => each.subject.subjectId)).toEqual(['game-2']);
   });
 

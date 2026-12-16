@@ -6293,8 +6293,10 @@ model SportLeagueCompetitionSeedGroupProviderMapping {
   seedGroup                  SportLeagueCompetitionSeedGroup @relation(fields: [sportLeagueCompetitionId, seedGroupId], references: [sportLeagueCompetitionId, id], onDelete: Cascade, map: "seed_group_provider_mappings_seed_group_fkey")
   sportLeagueProviderMapping SportLeagueProviderMapping      @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: Cascade, map: "seed_group_provider_mappings_provider_mapping_fkey")
 
-  /// A feed value names one group of a provider's league, and a group has one value per provider.
-  @@unique([sportLeagueProviderMappingId, providerValue], map: "seed_group_provider_mappings_value_key")
+  /// A feed value names one group of a competition at a provider's league (#3386: two competitions
+  /// of one league may share a group code, each group its own row), and a group has one value per
+  /// provider. Readers look a value up within the competition.
+  @@unique([sportLeagueProviderMappingId, sportLeagueCompetitionId, providerValue], map: "seed_group_provider_mappings_competition_value_key")
   @@unique([sportLeagueProviderMappingId, seedGroupId], map: "seed_group_provider_mappings_group_key")
   @@index([sportLeagueCompetitionId, seedGroupId], map: "seed_group_provider_mappings_seed_group_idx")
   @@index([sportLeagueId, sportLeagueCompetitionId], map: "seed_group_provider_mappings_competition_idx")

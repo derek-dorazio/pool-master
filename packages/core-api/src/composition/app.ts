@@ -94,7 +94,6 @@ import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-sco
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
 import { ProviderSyncKind } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf } from '../modules/ingestion/notified-provider-cadence';
-import { ProviderSettingsStore } from '../modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
 import { IngestionService } from '../modules/ingestion/ingestion-service';
@@ -268,11 +267,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // Every sweep and job runs its writes in one unit of work (#3005).
   const jobUnitOfWork = new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
 
-  // The providers come from their rows (#1997): read, and their adapters registered, when the app is ready.
+  // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
-  const providerSettings = new ProviderSettingsStore(adapters.providerSettings, app.log);
   const providerWebhooks = new ProviderWebhookSwitch(adapters.providerSettings, edges.providerWebhookSecrets);
-  const providers = providerLookupOf(providerSettings, registry);
+  const providers = providerLookupOf(adapters.providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
   const testDataAllowed = allowsTestData(readAppEnv(edges.env));
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
@@ -340,7 +338,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const gamePickVoids = predictionService;
   const seasonSlotDates = new SeasonSlotDatesService({
     seasons: adapters.sportLeagueSeasons,
-    domainEvents,
     logger: app.log,
   });
   // Lock times (#3077): when entries and picks on each slot and Game close.
@@ -388,14 +385,26 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     domainEvents,
     findings: syncFindings,
     locks: lockTimes,
+    tiebreakers: slotTiebreakers,
     competitions: seasonCompetitionStatuses,
+    unitOfWork: jobUnitOfWork,
     logger: app.log,
   });
   // An event's derived statuses, written in the unit of work of the write they follow (#3111).
   const eventDerivations = new EventDerivations({
+    dates: seasonSlotDates,
+    locks: lockTimes,
+    tiebreakers: slotTiebreakers,
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     unitOfWork: jobUnitOfWork,
+  });
+  // The one writer of players' composite Game scores (#2027): a box score write calls it in its
+  // unit of work (#3118), and a rating run's SCORE_GAME_PLAYERS job calls it.
+  const gamePlayerScores = new GamePlayerScoreService({ now: now,
+    scores: adapters.gamePlayerScores,
+    stats: adapters.gamePlayerStats,
+    domainEvents,
   });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = buildSlotResettleService(adapters, {
@@ -465,7 +474,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork });
   const memberJoined = createMemberJoinedNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -808,11 +817,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     now: now,
     sportLeagues: adapters.sportLeagues,
     sportEvents: adapters.sportEvents,
-    providers: adapters.providerSettings,
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
     findings: syncFindings,
-    domainEvents,
+    scores: gamePlayerScores,
+    unitOfWork: jobUnitOfWork,
   });
   // An event's box scores for the Games a contest picking players covers (#2026), queued by the sync tick.
   const eventBoxScoreSync = new EventBoxScoreSync({
@@ -870,11 +879,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
-  const gamePlayerScores = new GamePlayerScoreService({ now: now,
-    scores: adapters.gamePlayerScores,
-    stats: adapters.gamePlayerStats,
-    domainEvents,
-  });
   // A league's player tier sets, built as each slot falls due (#2030).
   const playerTierSets = createPlayerTierSetService(adapters, { jobs: backgroundJobs, findings: syncFindings }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
@@ -919,9 +923,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SYNC_EVENT_GAMES_AND_TIERS: (payload) => syncedFieldFollowUps.run(payload),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
-    REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
-    REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames(payload.sportEventId),
-    REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks(payload.sportEventId),
+    REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),
+    REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames([payload.sportEventId]),
+    REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks([payload.sportEventId]),
     RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(adapters.contests, now),
     RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(adapters.contests, now),
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
@@ -930,8 +934,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
     SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
-    // Both catch an event up where its writer did not derive it (switch-on, release; #3117 retires them).
-    REFRESH_SLOT_STATUS: (payload) => eventDerivations.afterWrite(payload.sportEventId),
+    // A job queued before #3117 runs its event's statuses, as its writer now does; #3119 drops it.
+    REFRESH_SLOT_STATUS: (payload) => eventDerivations.afterWrite([payload.sportEventId], []),
     REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetition(payload.seasonCompetitionId),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
@@ -1068,6 +1072,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
       domainEvents,
+      derivations: eventDerivations,
       logger: app.log.child({ module: 'events.slot-window' }),
     }),
     slotTiebreakers,
@@ -1117,15 +1122,15 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagueEventsSync,
     providerRemap,
     activity,
-    providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
-    providerDocuments: buildProviderDocumentService(adapters, { providers: providerSettings, jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
+    providerSettings: buildProviderSettingsService(adapters, { webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
+    providerDocuments: buildProviderDocumentService(adapters, { jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
   app.register(adminOverridesModule, {
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({
       overrides: adapters.adminOverrides,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations })),
       findings: syncFindings,
       sync: ingestionService,
       now,
@@ -1178,7 +1183,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
 
   return {
     appSettings,
-    providerSettings,
     providerWebhooks,
     providerRateLimits,
     syncFindings,

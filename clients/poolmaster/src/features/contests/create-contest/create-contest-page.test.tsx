@@ -21,7 +21,7 @@ import { everySportContestTypes } from '@/test/sport-play';
 /** Every sport the API offers, as the sport league list's `sports` answers them. */
 const EVERY_SPORT = Object.values(Sport);
 
-/** How the templates here score (#2018), as the API sends a template's `scoring`. */
+/** How the templates here score (#2018), as the API sends a template configuration's `scoring`. */
 const GOLF_SCORING = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } as const;
 const DOUBLING_SCORING = { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } as const;
 const CORRECT_PICK_SCORING = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
@@ -294,8 +294,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           rulesLimits: RULES_LIMITS,
           fixedEntryLimit: null,
           scoringBounds: SCORING_BOUNDS,
-          scoring: GOLF_SCORING,
-          configuration: {
+          configuration: { scoring: GOLF_SCORING,
             maxEntriesPerSquad: 1,
             contestType: 'TIERED',
             picksPerTier: 1,
@@ -318,8 +317,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           rulesLimits: RULES_LIMITS,
           fixedEntryLimit: null,
           scoringBounds: SCORING_BOUNDS,
-          scoring: GOLF_SCORING,
-          configuration: {
+          configuration: { scoring: GOLF_SCORING,
             maxEntriesPerSquad: 1,
             contestType: 'TIERED',
             picksPerTier: 2,
@@ -412,8 +410,7 @@ function basketballPresets(): Array<Record<string, unknown>> {
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
-    scoring: contestType === 'PICK_EM' ? CORRECT_PICK_SCORING : DOUBLING_SCORING,
-    configuration: { contestType, maxEntriesPerSquad: 1, ...configuration },
+    configuration: { scoring: contestType === 'PICK_EM' ? CORRECT_PICK_SCORING : DOUBLING_SCORING, contestType, maxEntriesPerSquad: 1, ...configuration },
   });
   return [
     preset(BASKETBALL_PICK_EM_TEMPLATE_ID, 'PICK_EM', 'PREDICTION', { mode: 'STRAIGHT_UP' }),
@@ -637,7 +634,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     listContestConfigTemplatesMock.mockReturnValue(new Promise((resolve) => { releaseTemplates = resolve; }));
     const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; weekName: null; startDate: string }> } }).data.events;
     listContestOfferingsMock.mockResolvedValue({ data: {
-      offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league', scoring: GOLF_SCORING })],
+      offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' })],
       events: [{ sportEventId: event.id, nextSlotName: null }],
       sports: everySportContestTypes().map((entry) => entry.sport),
     } });
@@ -665,8 +662,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
             rulesLimits: RULES_LIMITS,
             fixedEntryLimit: null,
             scoringBounds: SCORING_BOUNDS,
-            scoring: GOLF_SCORING,
-            configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 10 },
+            configuration: { scoring: GOLF_SCORING, maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 10 },
           },
         ],
       },
@@ -802,7 +798,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
   });
 
   it('offers only the formats the chosen event\'s own league offers, never one only another league of the sport offers', async () => {
-    const nbaTiered = { ...basketballPresets()[0], id: '80300000-0000-4000-8000-000000000009', sportLeagueId: 'nba', contestType: 'TIERED', contestFormat: 'ROSTER', templateKey: 'nba-tiered', name: 'NBA TIERED', configuration: { contestType: 'TIERED', maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 2 } };
+    const nbaTiered = { ...basketballPresets()[0], id: '80300000-0000-4000-8000-000000000009', sportLeagueId: 'nba', contestType: 'TIERED', contestFormat: 'ROSTER', templateKey: 'nba-tiered', name: 'NBA TIERED', configuration: { contestType: 'TIERED', maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 2, scoring: DOUBLING_SCORING } };
     primeBasketballMocks(
       [basketballEvent(), basketballEvent({ id: 'bb-nba', name: 'NBA Playoffs', sportLeagueId: 'nba', startDate: '2099-04-18T16:00:00.000Z' })],
       TOURNAMENT_ROUND_SLOTS,
@@ -971,8 +967,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       rulesLimits: RULES_LIMITS,
       fixedEntryLimit: null,
       scoringBounds: SCORING_BOUNDS,
-      scoring: DOUBLING_SCORING,
-      configuration: { contestType: 'BRACKET', maxEntriesPerSquad: 1 },
+      configuration: { scoring: DOUBLING_SCORING, contestType: 'BRACKET', maxEntriesPerSquad: 1 },
       ...overrides,
     });
     const BRACKET_TEMPLATES = [
@@ -1138,8 +1133,7 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
-    scoring: GOLF_SCORING,
-    configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
+    configuration: { scoring: GOLF_SCORING, maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
   };
   // The LPGA Tour's own copy of the same setup, never its default here.
   const LPGA_PICK_6 = { ...PGA_DEFAULT, id: '62400000-0000-4000-8000-000000000004', sportLeagueId: LPGA_LEAGUE_ID, isDefault: false };
@@ -1153,7 +1147,7 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     // Listed after the league's pick 6, so which one starts checked is the default rule, not the list order.
     sortOrder: 2,
     isDefault,
-    configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 8 },
+    configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 8, scoring: GOLF_SCORING },
   });
 
   /** One LPGA-style event; the list answers that league's preset only when asked for the league. */
@@ -1218,8 +1212,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
-    scoring: GOLF_SCORING,
-    configuration: { maxEntriesPerSquad: 1, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 },
+    configuration: { scoring: GOLF_SCORING, maxEntriesPerSquad: 1, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 },
   };
 
   /** The common mocks with the budget preset added and the one event priced, or not. */
@@ -1321,8 +1314,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       rulesLimits: RULES_LIMITS,
       fixedEntryLimit: null,
       scoringBounds: SCORING_BOUNDS,
-      scoring: GOLF_SCORING,
-      configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 },
+      configuration: { scoring: GOLF_SCORING, maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 },
     },
     {
       id: '77777777-7777-4777-8777-777777777777',
@@ -1340,8 +1332,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       rulesLimits: RULES_LIMITS,
       fixedEntryLimit: null,
       scoringBounds: SCORING_BOUNDS,
-      scoring: GOLF_SCORING,
-      configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2 },
+      configuration: { scoring: GOLF_SCORING, maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2 },
     },
   ];
 
@@ -1476,8 +1467,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
               rulesLimits: RULES_LIMITS,
               fixedEntryLimit: null,
               scoringBounds: SCORING_BOUNDS,
-              scoring: { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 } },
-              configuration: {
+              configuration: { scoring: { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 } },
                 maxEntriesPerSquad: 1,
                 contestType: 'TIERED',
                 picksPerTier: 1,
@@ -1607,8 +1597,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
-    scoring: FORMULA_1_SCORING,
-    configuration: { maxEntriesPerSquad: 1, ...configuration },
+    configuration: { scoring: FORMULA_1_SCORING, maxEntriesPerSquad: 1, ...configuration },
   });
   // The series' presets as the migration seeds them: budget is the default and sorts first.
   const FORMULA_1_PRESETS = [
@@ -1883,8 +1872,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: 1,
     scoringBounds: SCORING_BOUNDS,
-    scoring: SQUARES_SCORING,
-    configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
+    configuration: { scoring: SQUARES_SCORING, contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
   };
 
   it('lists the playoffs under way for squares, offers its games still to kick off with the Super Bowl first, takes one entry per member, and creates the contest on the chosen game', async () => {
@@ -1926,7 +1914,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     primeFootballMocks();
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
     const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
-    const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
+    const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId } as const;
     // The playoffs' squares setup can start at either slot still open; every other event is served as usual.
     const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: EVERY_SPORT });
     listContestOfferingsMock.mockResolvedValue({ data: {
@@ -1962,7 +1950,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
   it('starts at the slot a commissioner email names, so a Super Bowl email opens on the Super Bowl rather than the playoffs\' first open slot', async () => {
     primeFootballMocks();
     const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
-    const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
+    const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId } as const;
     const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: EVERY_SPORT });
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [
@@ -2023,15 +2011,15 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     rounds: 1,
     sportLeagueId: 'nfl',
   };
-  const nflTemplate = (overrides: Record<string, unknown>) => ({
+  const nflTemplate = ({ configuration, ...overrides }: { configuration: Record<string, unknown>; [field: string]: unknown }) => ({
     coverageMode: 'ONE_SLOT',
     sportLeagueId: 'nfl',
     active: true,
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
-    scoring: CORRECT_PICK_SCORING,
     ...overrides,
+    configuration: { scoring: CORRECT_PICK_SCORING, ...configuration },
   });
   const WEEK_TEMPLATES = [
     nflTemplate({
@@ -2076,8 +2064,8 @@ describe('Commissioner tools › Contests › Create contest › templates by na
         picksPerTier: 1,
         countedScores: 7,
         maxEntriesPerSquad: 1,
+        scoring: DOUBLING_SCORING,
       },
-      scoring: DOUBLING_SCORING,
     }),
   ];
 

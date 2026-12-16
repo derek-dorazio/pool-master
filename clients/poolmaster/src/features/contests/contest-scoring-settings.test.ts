@@ -79,7 +79,7 @@ describe('scoringSettingsUiFor', () => {
   it('offers the settings of the setup\'s participant scoring definition, and none for one without settings or before a template is chosen; with none, the contest\'s scoring is its setup\'s', () => {
     expect(knockoutUi.Fields).toBe(KnockoutRoundPointsFields);
     expect(finishUi.Fields).toBe(FinishPositionPointsFields);
-    const survivor = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null } as const;
+    const survivor = { scoringDefinition: ScoringDefinition.CORRECT_PICK } as const;
     const squares = { scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN } as const;
     const golf = { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } } as const;
     expect(scoringSettingsUiFor(null).Fields).toBeNull();

@@ -1,4 +1,4 @@
-import { contestHasEntryRoom, ContestRulesRequestSchema, fixedEntryLimitOf, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { contestHasEntryRoom, ContestRulesRequestSchema, fixedEntryLimitOf, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -45,11 +45,11 @@ describe('survivorLivesOf', () => {
 
 describe('the retired bracket start round and tiers used', () => {
   it('drops a starting round sent with bracket rules, so every bracket is picked from the first round to the final', () => {
-    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.BRACKET, startsAtRound: 3, maxEntriesPerSquad: null })).toEqual({ contestType: ContestType.BRACKET, maxEntriesPerSquad: null });
+    expect(ContestRulesRequestSchema.parse({ contestType: ContestType.BRACKET, startsAtRound: 3, maxEntriesPerSquad: null })).toEqual({ contestType: ContestType.BRACKET, maxEntriesPerSquad: null });
   });
 
   it('drops the tiers used sent with tiered rules, so a tiered entry picks from every tier of the event', () => {
-    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, tiersUsed: 4, maxEntriesPerSquad: null }))
+    expect(ContestRulesRequestSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, tiersUsed: 4, maxEntriesPerSquad: null }))
       .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null });
   });
 });

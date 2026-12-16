@@ -11,29 +11,28 @@ async function cadenceFor(provider: ProviderSettings, secret: string | undefined
 
 describe('the live-score pace for providers that send webhook notifications (#1499, #1997)', () => {
   it('sets no cadence while the provider\'s webhook secret is not set, so every event keeps the admin\'s interval', async () => {
-    expect(await cadenceFor(balldontlieTestProvider(), undefined)).toBeUndefined();
+    expect(await cadenceFor(balldontlieTestProvider(), undefined)).toEqual(new Map());
   });
 
   it('sets no cadence while the provider\'s webhooks are switched off on its row, even with the secret set', async () => {
-    expect(await cadenceFor(balldontlieTestProvider({ webhooksEnabled: false }), 'whsec_x')).toBeUndefined();
-    expect(await cadenceFor(balldontlieTestProvider({ isEnabled: false }), 'whsec_x')).toBeUndefined();
+    expect(await cadenceFor(balldontlieTestProvider({ webhooksEnabled: false }), 'whsec_x')).toEqual(new Map());
+    expect(await cadenceFor(balldontlieTestProvider({ isEnabled: false }), 'whsec_x')).toEqual(new Map());
   });
 
-  it('paces BALLDONTLIE from its row once its webhooks are on: its safety-net poll and its round poll', async () => {
-    expect(await cadenceFor(balldontlieTestProvider({}, { webhookPollMinutes: 10, webhookRoundPollMinutes: 3 }), 'whsec_x')).toEqual(expect.objectContaining({
-      providerIds: ['balldontlie'],
+  it('paces a provider from its own row once its webhooks are on: its safety-net poll and its round poll', async () => {
+    expect(await cadenceFor(balldontlieTestProvider({}, { webhookPollMinutes: 10, webhookRoundPollMinutes: 3 }), 'whsec_x')).toEqual(new Map([['balldontlie', {
       pollIntervalMs: 10 * 60_000,
       roundPollIntervalMs: 3 * 60_000,
-    }));
+    }]]));
   });
 
   it('paces from the row as it is read at each tick, so a poll changed on another server is used at the next tick (#3383)', async () => {
     let row = balldontlieTestProvider({}, { webhookPollMinutes: 10 });
     const webhooks = new ProviderWebhookSwitch({ findAll: () => Promise.resolve([row]), findEnabled: () => Promise.resolve([row]) }, { [ProviderCode.BALLDONTLIE]: 'whsec_x' });
-    expect((await notifiedProviderCadenceOf(webhooks))?.pollIntervalMs).toBe(10 * 60_000);
+    expect((await notifiedProviderCadenceOf(webhooks)).get('balldontlie')?.pollIntervalMs).toBe(10 * 60_000);
 
     row = balldontlieTestProvider({}, { webhookPollMinutes: 4 });
 
-    expect((await notifiedProviderCadenceOf(webhooks))?.pollIntervalMs).toBe(4 * 60_000);
+    expect((await notifiedProviderCadenceOf(webhooks)).get('balldontlie')?.pollIntervalMs).toBe(4 * 60_000);
   });
 });

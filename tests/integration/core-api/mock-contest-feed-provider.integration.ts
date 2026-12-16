@@ -1,6 +1,7 @@
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ownEventName } from '../../support/provider-own-event';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { feedScope } from '../../support/balldontlie-feed-scope';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
@@ -80,7 +81,7 @@ function emptyLiveScorePersistenceResult() {
   return {
     updatesReturned: 0,
     updatesPersisted: 0,
-    statusMoved: false,
+    changed: [],
     updatesSkipped: 0,
     writeDiagnostics: {
       summary: {
@@ -755,7 +756,7 @@ describe('mock contest feed provider event-first verification', () => {
       registry,
       // The tick here queues only fields: the leagues' events sync is not this test's.
       schedule: { getConfig: async () => ({ ...syncVerificationConfig, EVENTS: { ...syncVerificationConfig.EVENTS, enabled: false } }) },
-      notifiedProviderCadence: () => Promise.resolve(undefined),
+      notifiedProviderCadence: () => Promise.resolve(new Map()),
       jobLock: heldHere(),
       now: () => syncVerificationNow,
     }));
@@ -1076,17 +1077,19 @@ describe('mock contest feed provider event-first verification', () => {
 
     // #205 deleted the one-off re-ingest; the event field sync (`submitEventSync`) is how an
     // event's field is loaded on demand.
+    // The tournament is read by its own id under its league, whose provider row is switched on.
+    const ownIdScope = feedScope('pga', null);
     const [fieldJob] = await feeds.runEventSync({
       sport: Sport.GOLF,
       providerId: 'balldontlie',
       eventId: eventExternalId,
       sportEventId: linkedEvent.id,
-      scope: null,
+      scope: ownIdScope,
       kinds: ['FIELD'],
     });
 
     expect(fieldJob.status).toBe('COMPLETED');
-    expect(getEventDetailsSpy).toHaveBeenCalledWith(eventExternalId, null);
+    expect(getEventDetailsSpy).toHaveBeenCalledWith(eventExternalId, ownIdScope);
     expect(getUpcomingEventsSpy).not.toHaveBeenCalled();
 
     const hydratedEventParticipantCount = await prisma.sportEventParticipant.count({

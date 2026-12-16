@@ -18,6 +18,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -96,7 +97,6 @@ import { submittedSyncRunIdsOf } from '../../packages/core-api/src/modules/inges
 import { EventFeedSync, type IngestionCallbacks } from '../../packages/core-api/src/modules/ingestion/core';
 import { type ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
-import { ProviderSettingsStore } from '../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../../packages/core-api/src/modules/ingestion/provider-lookup';
 import {
@@ -127,6 +127,8 @@ import { type SlotStatusService } from '../../packages/core-api/src/modules/even
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
+import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
+import { SlotTiebreakerService } from '../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
@@ -352,7 +354,7 @@ export function integrationEventsModuleServices(
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
-    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents }),
+    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents, derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
 }
 
@@ -465,13 +467,21 @@ export function integrationSlotStatuses(
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
     locks: integrationLockTimes(prisma),
+    tiebreakers: integrationSlotTiebreakers(prisma),
     competitions: integrationSeasonCompetitionStatuses(prisma, wiring),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   });
 }
 
+/** The slot tiebreaker game rule (#2048) as index.ts builds it. */
+export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
+  return new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, findings: integrationSyncFindings(prisma), domainEvents });
+}
+
 /**
- * An event's derived facts (#3111) as index.ts builds them: slot, event, competition and phase
- * status, written in the unit of work of the write they follow.
+ * An event's derived facts (#3111) as index.ts builds them: slot dates, lock times, tiebreaker
+ * games, and slot, event, competition and phase status, written in the unit of work of the write
+ * they follow.
  */
 export function integrationEventDerivations(
   prisma: PrismaClient = getAppPrisma(),
@@ -479,6 +489,9 @@ export function integrationEventDerivations(
 ): EventDerivations {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   return new EventDerivations({
+    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons }),
+    locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
+    tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma, { domainEvents }),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
@@ -504,33 +517,42 @@ export function integrationSeasonCompetitionStatuses(
   });
 }
 
+/**
+ * The box score writer's scoring as index.ts wires it (#3118): the one scorer of players' Game
+ * points, run in the stat write's unit of work.
+ */
+export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork } {
+  const ports = integrationAdapters(prisma);
+  return {
+    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, domainEvents }),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
+  };
+}
+
 /** EMAIL_CONFIG's defaults, for event services a test builds with no settings of its own (#1735). */
 export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
 
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true);
+  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents));
 }
 
 /**
- * The Provider rows as the app wires them (#1997): the store read once, BALLDONTLIE's webhook
+ * The Provider rows as the app wires them (#1997, #3383): the table's reads, BALLDONTLIE's webhook
  * switch with the test secret, the lookup a sport league's sync is checked against, and the
  * Providers page's saves. No adapter is built from the rows: a test registers its own providers.
  */
-export async function integrationProviderSettings(prisma: PrismaClient, registry: ProviderRegistry) {
+export function integrationProviderSettings(prisma: PrismaClient, registry: ProviderRegistry) {
   const adapters = integrationAdapters(prisma);
-  const store = new ProviderSettingsStore(adapters.providerSettings);
-  await store.load();
   const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
   return {
-    store,
     /** The Provider table's reads, as the services that read rows each time are given them (#3383). */
     rows: adapters.providerSettings,
     webhooks,
-    providers: providerLookupOf(store, registry),
-    settingsService: buildProviderSettingsService(adapters, { store, webhooks, allowsTestData: true }),
-    documentService: buildProviderDocumentService(adapters, { providers: store, jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), allowsTestData: true, now: () => new Date() }),
+    providers: providerLookupOf(adapters.providerSettings, registry),
+    settingsService: buildProviderSettingsService(adapters, { webhooks, allowsTestData: true }),
+    documentService: buildProviderDocumentService(adapters, { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), allowsTestData: true, now: () => new Date() }),
   };
 }
 
@@ -580,15 +602,6 @@ export function integrationEventSyncJobs(
     registry,
     schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
   });
-}
-
-/** The shared app's Provider rows, once it is built. */
-let sharedProviderSettings: ProviderSettingsStore | undefined;
-
-/** The shared app's Provider rows as it holds them, for a test that builds a provider's adapter from them as the app's start does. */
-export function getProviderRows(): ProviderSettingsStore {
-  if (sharedProviderSettings === undefined) throw new Error('The shared app is not built yet: call setupIntegrationTests() first.');
-  return sharedProviderSettings;
 }
 
 /** Get the shared Fastify app instance (created once per test suite). */
@@ -652,6 +665,9 @@ const TEST_APP_JOB_TYPES = [
   'FLAG_CROWNED_CUP_CORRECTION',
   'REFRESH_SEASON_COMPETITION_STATUS',
   'REFRESH_SEASON_PHASE_STATUS',
+  // Queued by no write since #3117: one left from before still runs, as the app's runner runs it.
+  'REFRESH_SLOT_STATUS',
+  'REFRESH_EVENT_STATUS',
   'SCORE_GAME_PLAYERS',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
@@ -690,13 +706,10 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     eventFieldCache: integrationEventFieldCache,
     leagueMembershipCache,
   });
-  // Settings and the Provider rows are read before the app serves, as the app reads them when it
-  // is ready; neither starts its refresh timer. No adapter is built from the rows: a test
-  // registers the providers it needs.
+  // Settings are read before the app serves, as the app reads them when it is ready, with no
+  // refresh timer. No adapter is built here: a test registers the providers it needs.
   await parts.appSettings.load();
   appSettings = parts.appSettings;
-  await parts.providerSettings.load();
-  sharedProviderSettings = parts.providerSettings;
   // The outbox's sender has no timer here: a queued email wakes it, as in the app, and
   // deliverQueuedIntegrationEmail() waits for it to reach the sink.
   emailSender = parts.emailSender;

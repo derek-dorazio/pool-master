@@ -6,9 +6,10 @@
  * again (#2028). A player with any stat row in the Game gets a row under
  * each profile, 0 where the profile weighs none of their stats.
  *
- * It runs as the `SCORE_GAME_PLAYERS` job, which a box score write queues for the Games it changed.
- * Two such jobs for one Game can run together (a box score changing again while the first runs);
- * when the other wrote first, the scoring reads the stats again and writes once more.
+ * A box score write calls it for the Games it changed, in the write's unit of work (#3118); a
+ * rating run's `SCORE_GAME_PLAYERS` job calls it for Games scored under an older composite. Two
+ * scorings of one Game can run together (that job and a box score write); when the other wrote
+ * first, the scoring reads the stats again and writes once more.
  */
 
 import type { Clock } from '../../core/clock';

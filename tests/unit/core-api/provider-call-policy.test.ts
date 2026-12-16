@@ -53,8 +53,16 @@ async function settle<T>(promise: Promise<T>): Promise<{ value?: T; error?: unkn
   return outcome;
 }
 
-function policy(options: Partial<ProviderCallPolicyOptions> = {}) {
-  return new ProviderCallPolicy({ providerId: 'TEST_PROVIDER', requestsPerMinute: 6_000, maxTasks: 1, now: () => new Date(), ...options });
+/**
+ * A policy whose calls bring `requestsPerMinute` as the Provider row's limit unless a call names
+ * its own, as each call does from the row its work read (#3383).
+ */
+function policy({ requestsPerMinute = 6_000, ...options }: Partial<ProviderCallPolicyOptions> & { requestsPerMinute?: number } = {}) {
+  const calls = new ProviderCallPolicy({ providerId: 'TEST_PROVIDER', maxTasks: 1, now: () => new Date(), ...options });
+  return {
+    execute: <T>(attempt: () => Promise<T>, limit: number = requestsPerMinute) => calls.execute(attempt, limit),
+    intervalMs: (limit: number = requestsPerMinute) => calls.intervalMs(limit),
+  };
 }
 
 describe('provider call policy (league model 1c)', () => {
@@ -79,7 +87,7 @@ describe('provider call policy (league model 1c)', () => {
 
       for (let call = 0; call < 3; call += 1) await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
 
-      expect(calls.intervalMs).toBe(1_000);
+      expect(calls.intervalMs()).toBe(1_000);
       expect(at.map((time) => time - START)).toEqual([0, 1_000, 2_000]);
     });
 
@@ -91,34 +99,31 @@ describe('provider call policy (league model 1c)', () => {
       await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
       await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
 
-      expect(calls.intervalMs).toBe(3_000);
+      expect(calls.intervalMs()).toBe(3_000);
       expect(at[1] - at[0]).toBe(3_000);
     });
 
-    it('reads a limit given as a function for each request, so a Providers page edit paces the next one', async () => {
+    it('paces each request by the limit that call brings, so a Providers page edit paces the next piece of work', async () => {
       const clock = virtualClock();
-      let limit = 60;
-      const calls = policy({ requestsPerMinute: () => limit, ...clock });
+      const calls = policy(clock);
       const at: number[] = [];
+      const call = () => { at.push(clock.ms()); return Promise.resolve('ok'); };
 
-      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
-      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
-      limit = 6;
-      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
-      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
+      await calls.execute(call, 60);
+      await calls.execute(call, 60);
+      await calls.execute(call, 6);
+      await calls.execute(call, 6);
 
       // The third's slot was reserved at the old pace; the gap after it is the new one.
       expect(at.map((time) => time - START)).toEqual([0, 1_000, 2_000, 12_000]);
-      expect(calls.intervalMs).toBe(10_000);
+      expect(calls.intervalMs(6)).toBe(10_000);
     });
 
-    it('refuses a request once a limit read for each request is no longer a whole number of at least one, sending nothing', async () => {
-      let limit = 60;
-      const calls = policy({ requestsPerMinute: () => limit, ...virtualClock() });
-      limit = 0;
+    it.each([0, 2.5, -1])('refuses a request that brings a limit of %s, sending nothing', async (requestsPerMinute) => {
+      const calls = policy(virtualClock());
       const attempt = jest.fn(() => Promise.resolve('ok'));
 
-      await expect(calls.execute(attempt)).rejects.toThrow('TEST_PROVIDER requestsPerMinute must be a whole number of at least 1, not 0.');
+      await expect(calls.execute(attempt, requestsPerMinute)).rejects.toThrow(`TEST_PROVIDER requestsPerMinute must be a whole number of at least 1, not ${String(requestsPerMinute)}.`);
       expect(attempt).not.toHaveBeenCalled();
     });
 
@@ -129,10 +134,6 @@ describe('provider call policy (league model 1c)', () => {
       await Promise.all([1, 2, 3].map(() => calls.execute(() => Promise.resolve('ok'))));
 
       expect(waits).toEqual([1_000, 2_000]);
-    });
-
-    it.each([0, 2.5, -1])('refuses a requestsPerMinute of %s', (requestsPerMinute) => {
-      expect(() => policy({ requestsPerMinute })).toThrow(`TEST_PROVIDER requestsPerMinute must be a whole number of at least 1, not ${String(requestsPerMinute)}.`);
     });
 
     it.each([0, 1.5])('refuses a task pool maximum of %s', (maxTasks) => {

@@ -77,11 +77,28 @@ export interface ProviderSettings {
   leagues: ProviderLeagueSettings[];
 }
 
+/** A Provider row alone, without its leagues. */
+export type ProviderRow = Omit<ProviderSettings, 'leagues'>;
+
+/** A ProviderLeague row alone, without the load expectations its child rows hold. */
+export type ProviderLeagueRow = Omit<ProviderLeagueSettings, 'loadExpectations'>;
+
+/**
+ * A provider league with its provider, as one read joins them (#3383): the rows a piece of work
+ * reads with its own reads and hands to every provider call it makes. Nothing holds a copy between
+ * two pieces of work, so an edit on the Providers page, or a row another task made, is what the
+ * next read sees.
+ */
+export interface ProviderLeagueWithProvider {
+  provider: ProviderRow;
+  league: ProviderLeagueRow;
+}
+
 /** A provider the API calls: its settings with the connection present. */
 export type ConnectedProviderSettings = ProviderSettings & { connection: ProviderConnection };
 
 /** Whether the API calls this provider over the network. */
-export function isConnectedProvider(provider: ProviderSettings): provider is ConnectedProviderSettings {
+export function isConnectedProvider<P extends Pick<ProviderSettings, 'connection'>>(provider: P): provider is P & { connection: ProviderConnection } {
   return provider.connection !== null;
 }
 

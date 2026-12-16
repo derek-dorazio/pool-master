@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, SeasonSpanView, EventSyncedLeague, ProviderLeaguePace, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, EventSyncedLeague, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import { MatchStatus, OVERDUE_AFTER_MS, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
@@ -51,7 +51,7 @@ function league(overrides: Partial<SportLeague> & { selectedProviderMapping?: Sp
 }
 
 /** A league whose provider's plan has no player stats. */
-const NO_STATS = { provider: { isEnabled: true, syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } };
+const NO_STATS = { provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } };
 
 function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}): LiveEventView {
   return {
@@ -87,6 +87,8 @@ function checkOf(options: {
   seasons?: SeasonSpanView[];
   /** How many findings each raise opens: by default as many as it raises. */
   opens?: (raises: readonly unknown[]) => number;
+  /** The leagues with a Season slot in progress, and since when: by default none. */
+  inProgress?: LeagueSlotInProgressView[];
   /** When each provider league's newest document of a kind was loaded: by default never. */
   loads?: ProviderDocumentLoadTime[];
 }) {
@@ -99,8 +101,9 @@ function checkOf(options: {
   };
   const documents = { findNewestLoadTimes: jest.fn(async (_providerLeagueIds: readonly string[]) => options.loads ?? []) };
   let now = NOW;
-  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'> = {
+  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'> = {
     findLiveEvents: jest.fn(async () => options.live ?? []),
+    findLeaguesWithSlotInProgress: jest.fn(async () => options.inProgress ?? []),
     findOverdueGames: jest.fn(async () => options.overdue ?? []),
     findCoveredSlotsWithoutGames: jest.fn(async () => options.slotsWithoutGames ?? []),
     findCoveredSlotsWithoutStart: jest.fn(async () => options.slotsWithoutStart ?? []),
@@ -820,13 +823,13 @@ describe('ProviderFindingsCheck', () => {
     const SCORES_EVERY_15: readonly ProviderLoadExpectation[] = [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }];
     const tour = (loadExpectations = SCORES_EVERY_15) => league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: TOUR_PROVIDER_LEAGUE, providerLeagueCode: 'tour' }) }, { loadExpectations });
     const overdueRaises = (findings: ReturnType<typeof checkOf>['findings']) => findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'PROVIDER_LOAD_OVERDUE');
-    /** An event of the league whose play got under way this many minutes ago. */
-    const inPlayFor = (sportLeagueId: string, playMinutes: number) => liveEvent(sportLeagueId, { games: [{ scheduledDate: at(-minutes(playMinutes)), playedAsField: true }] });
+    /** The league with a Season slot in progress since this many minutes ago. */
+    const slotInProgressFor = (sportLeagueId: string, playMinutes: number): LeagueSlotInProgressView => ({ sportLeagueId, inProgressSince: at(-minutes(playMinutes)) });
     const loaded = (syncKind: ProviderSyncKind, minutesAgo: number): ProviderDocumentLoadTime => ({ providerLeagueId: TOUR_PROVIDER_LEAGUE, syncKind, loadedAt: at(-minutes(minutesAgo)) });
 
-    it('raises a WARNING naming the league and the sync kind once play has been under way for the expected gap with no load of the kind, and keeps it open', async () => {
+    it('raises a WARNING naming the league and the sync kind once a slot of the league has been in progress for the expected gap with no load of the kind, and keeps it open', async () => {
       const league = tour();
-      const { run, findings } = checkOf({ leagues: [league], live: [inPlayFor(league.id, 15)] });
+      const { run, findings } = checkOf({ leagues: [league], inProgress: [slotInProgressFor(league.id, 15)] });
 
       await run();
 
@@ -836,7 +839,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises nothing a minute short of the gap, and resolves what was open', async () => {
       const league = tour();
-      const { run, findings } = checkOf({ leagues: [league], live: [inPlayFor(league.id, 14)] });
+      const { run, findings } = checkOf({ leagues: [league], inProgress: [slotInProgressFor(league.id, 14)] });
 
       await run();
 
@@ -844,10 +847,10 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping.providerId, []);
     });
 
-    it('counts the gap from the newest load of the kind once one came after play got under way: a load 10 minutes ago holds nothing, one 20 minutes ago holds it', async () => {
+    it('counts the gap from the newest load of the kind once one came after the slot started: a load 10 minutes ago holds nothing, one 20 minutes ago holds it', async () => {
       const league = tour();
-      const fresh = checkOf({ leagues: [league], live: [inPlayFor(league.id, 120)], loads: [loaded(ProviderSyncKind.SCORES, 10)] });
-      const stale = checkOf({ leagues: [league], live: [inPlayFor(league.id, 120)], loads: [loaded(ProviderSyncKind.SCORES, 20)] });
+      const fresh = checkOf({ leagues: [league], inProgress: [slotInProgressFor(league.id, 120)], loads: [loaded(ProviderSyncKind.SCORES, 10)] });
+      const stale = checkOf({ leagues: [league], inProgress: [slotInProgressFor(league.id, 120)], loads: [loaded(ProviderSyncKind.SCORES, 20)] });
 
       await fresh.run();
       await stale.run();
@@ -860,7 +863,7 @@ describe('ProviderFindingsCheck', () => {
       const league = tour([{ syncKind: ProviderSyncKind.FIELD, expectedGapMinutes: 60 }, { syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }]);
       const { run, findings } = checkOf({
         leagues: [league],
-        live: [inPlayFor(league.id, 120)],
+        inProgress: [slotInProgressFor(league.id, 120)],
         loads: [loaded(ProviderSyncKind.FIELD, 5)],
       });
 
@@ -869,9 +872,19 @@ describe('ProviderFindingsCheck', () => {
       expect(overdueRaises(findings).map((raise) => raise.syncKind)).toEqual(['SCORES']);
     });
 
-    it('raises nothing while no event of the league is in play, however old its newest load, and resolves what was open', async () => {
+    it('raises a WARNING for a league whose slot is in progress though its Game in play has no start time, judging by the slot and not the Games', async () => {
       const league = tour();
-      const { run, findings } = checkOf({ leagues: [league], live: [], loads: [loaded(ProviderSyncKind.SCORES, DAY_MINUTES)] });
+      const undated = liveEvent(league.id, { games: [{ scheduledDate: null, playedAsField: true }] });
+      const { run, findings } = checkOf({ leagues: [league], live: [undated], inProgress: [slotInProgressFor(league.id, 120)], loads: [loaded(ProviderSyncKind.SCORES, 60)] });
+
+      await run();
+
+      expect(overdueRaises(findings).map((raise) => [raise.sportLeagueId, raise.syncKind])).toEqual([[league.id, 'SCORES']]);
+    });
+
+    it('raises nothing while no slot of the league is in progress, even with a Game in play, however old its newest load, and resolves what was open', async () => {
+      const league = tour();
+      const { run, findings } = checkOf({ leagues: [league], live: [liveEvent(league.id, { games: [{ scheduledDate: at(-minutes(120)), playedAsField: true }] })], inProgress: [], loads: [loaded(ProviderSyncKind.SCORES, DAY_MINUTES)] });
 
       await run();
 
@@ -879,21 +892,21 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping.providerId, []);
     });
 
-    it('reads neither the events in play nor the loads for leagues whose provider league expects none, and resolves what was open', async () => {
+    it('reads neither the slots in progress nor the loads for leagues whose provider league expects none, and resolves what was open', async () => {
       const nfl = league();
       const { run, findings, documents, dueWork } = checkOf({ leagues: [nfl], schedule: { ...SCHEDULE, SCORES: { ...SCHEDULE.SCORES, enabled: false } } });
 
       await run();
 
       expect(documents.findNewestLoadTimes).not.toHaveBeenCalled();
-      expect(dueWork.findLiveEvents).not.toHaveBeenCalled();
+      expect(dueWork.findLeaguesWithSlotInProgress).not.toHaveBeenCalled();
       expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, []);
     });
 
     it('reads the loads of the expecting provider leagues once, however many leagues sync from one', async () => {
       const first = tour();
       const second = tour();
-      const { run, findings, documents } = checkOf({ leagues: [first, second], live: [inPlayFor(first.id, 30), inPlayFor(second.id, 5)] });
+      const { run, findings, documents } = checkOf({ leagues: [first, second], inProgress: [slotInProgressFor(first.id, 30), slotInProgressFor(second.id, 5)] });
 
       await run();
 

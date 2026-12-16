@@ -6,13 +6,14 @@
  */
 
 import { displayString, enumLabel } from './display-strings/display-strings';
-import { GamePickBasis, PickEmMode, ContestType, ScoringDefinition } from './enums';
+import { GamePickBasis, PickEmMode, ContestType, type ScoringDefinition } from './enums';
 import type { SportNoun } from './sport-vocabulary';
 
 /**
- * The values of a contest's rules that its sentence words, by contest type. A caller hands over
- * the contest's or its setup's rules as the API answers them (or as the API stores them, for an
- * email): this names only what is worded, so both fit, and nothing here is a rule's definition.
+ * The values of a contest's rules that its sentence words, by contest type, with a pick'em's
+ * scoring, which its sentence words too (#2018, #2452). A caller hands over the contest's or its
+ * setup's configuration as the API answers it, one value typed by contest type (#3379): this names
+ * only what is worded, so both fit, and nothing here is a rule's definition.
  */
 export type ContestRulesWords =
   | { contestType: typeof ContestType.TIERED; countedScores: number; picksPerTier: number }
@@ -24,11 +25,12 @@ export type ContestRulesWords =
   | SurvivorRulesWords
   | { contestType: typeof ContestType.SQUARES; maxSquaresPerEntry: number };
 
-/** A pick'em's rules as its sentence words them. */
+/** A pick'em's rules and scoring as its sentence words them. */
 interface PickEmRulesWords {
   contestType: typeof ContestType.PICK_EM;
   mode: PickEmMode;
   rankedTopN: number | null;
+  scoring: { scoringDefinition: typeof ScoringDefinition.CORRECT_PICK; settings: CorrectPickWords };
 }
 
 /** A survivor's rules as its sentence words them. */
@@ -43,14 +45,6 @@ interface CorrectPickWords {
   pointsPerWin: number;
   pickBasis: GamePickBasis;
 }
-
-/**
- * A contest's scoring as its rules sentence reads it: the definition, and a pick'em's correct-pick
- * settings. Every other definition's settings are worded elsewhere, so they are not named.
- */
-export type ContestScoringWords =
-  | { scoringDefinition: typeof ScoringDefinition.CORRECT_PICK; settings: CorrectPickWords | null }
-  | { scoringDefinition: Exclude<ScoringDefinition, typeof ScoringDefinition.CORRECT_PICK> };
 
 /** Knockout round-points settings as their sentence words them. */
 export interface KnockoutRoundPointsWords {
@@ -194,36 +188,13 @@ function describeCorrectPickPoints(mode: PickEmMode, pointsPerWin: number, local
   return displayString('word.rulesCorrectPick', { count: pointsPerWin }, locale);
 }
 
-/** A pick'em's rules with the settings of its scoring (#2018, #2452): what its sentence words. */
-type PickEmRulesToWord = PickEmRulesWords & CorrectPickWords;
-
-/**
- * The rules `formatContestRules` words: a contest's rules, a pick'em's with its scoring settings,
- * since its sentence says what a pick names and scores.
- */
-type ContestRulesToWord = Exclude<ContestRulesWords, PickEmRulesWords> | PickEmRulesToWord;
-
-/**
- * A contest's rules paired with its scoring, as the API sends them side by side (the contest's or
- * its setup's): a pick'em's rules take its correct-pick settings. A pick'em always scores correct
- * picks with settings (the contest's scoring is copied from its setup, #2018), so any other pairing
- * is an answer the model forbids and throws rather than reading as a default.
- */
-function rulesToWord(rules: ContestRulesWords, scoring: ContestScoringWords): ContestRulesToWord {
-  if (rules.contestType !== ContestType.PICK_EM) return rules;
-  if (scoring.scoringDefinition !== ScoringDefinition.CORRECT_PICK || scoring.settings === null) {
-    throw new Error(`A pick'em's rules came with ${scoring.scoringDefinition} scoring and no correct-pick settings`);
-  }
-  return { ...rules, ...scoring.settings };
-}
-
 /**
  * A pick'em contest's rules: the winner of every game, or the team that covers when its pick basis
  * is against the spread (#720, #2018), what a correct pick scores (#2452), and its ranked top N
  * (#2165). Every value is the contest's or its setup's, as the API sends it: this words them and
  * decides none.
  */
-function describePickEmRules({ mode, rankedTopN, pickBasis, pointsPerWin }: PickEmRulesToWord, locale: string | null | undefined) {
+function describePickEmRules({ mode, rankedTopN, scoring: { settings: { pickBasis, pointsPerWin } } }: PickEmRulesWords, locale: string | null | undefined) {
   const pick = pickBasis === GamePickBasis.STRAIGHT_UP
     ? describePickEmMode(mode, locale)
     : mode === PickEmMode.CONFIDENCE
@@ -271,19 +242,17 @@ export function describeBracketRules(locale?: string | null) {
  * `tiers` are the contest's (`ContestTierCounts`, as the API answers them): an event with no tiers
  * yet still reads sensibly, and every score counts where the scores that count fill the roster. `participant` is
  * what the event's sport calls a competitor. `salaryCap` is the event's too, named in a budget
- * sentence when it is known. `scoring` is the contest's or its setup's, as the API sends it beside
- * the rules: a pick'em's sentence says what a pick names and scores from its settings (#2018,
- * #2452). `locale` is the reader's (#1962); none reads the app's language.
+ * sentence when it is known. A pick'em's `configuration` carries its scoring, whose settings say
+ * what a pick names and scores (#2018, #2452, #3379). `locale` is the reader's (#1962); none
+ * reads the app's language.
  */
 export function formatContestRules(
-  rules: ContestRulesWords,
-  scoring: ContestScoringWords,
+  configuration: ContestRulesWords,
   tiers: ContestTierCounts,
   participant: SportNoun,
   salaryCap: number | null,
   locale?: string | null,
 ) {
-  const configuration = rulesToWord(rules, scoring);
   switch (configuration.contestType) {
     case ContestType.TIERED:
       return formatTieredRules(configuration, tiers, participant, locale);

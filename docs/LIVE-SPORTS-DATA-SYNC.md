@@ -96,15 +96,17 @@ flowchart LR
 Each provider is a `Provider` row with its `ProviderLeague` rows (#1997), seeded by migration and
 edited on the root admin's Providers page: base URL, request rate, webhook switch, safety-net
 poll minutes, and per league its webhook event set, `quietAfterMinutes`,
-`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values; the
-running tasks read the rows again every minute, so an edit needs no restart.
-`registerConfiguredProviders` (`ingestion/core/provider-wiring.ts`) registers each enabled row's
-adapter at startup, and reads only its enabled leagues. A sport league syncs from the provider
+`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values, and
+an edit needs no restart.
+`registerProviderAdapters` (`ingestion/core/provider-wiring.ts`) builds one adapter per Provider
+code as the task starts, from the code and the task's secrets alone, and an adapter holds no row:
+every call is handed the provider league and provider rows it works for (*Provider rows that
+change while a task runs* below). A sport league syncs from the provider
 league its selected `SportLeagueProviderMapping` names; the migration mapped the leagues it could
-match and selected the mapping of each league that was synced before. The running adapters are
+match and selected the mapping of each league that was synced before. The built adapters are
 held in `ProviderRegistry` by Provider code (#2073): `forLeague` resolves a league's provider
 through that selected mapping, and refuses a league with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
-whose provider is not running (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
+whose provider is not running, its row switched off or its adapter not built here (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
 of the sport. Providers have no priority: two leagues of one sport may sync from different
 providers. The scheduler runs its loops for the sports that have an active league whose selected
 mapping names a running provider.
@@ -183,11 +185,11 @@ Two columns on `Provider` say how a provider differs, and nothing reads a provid
 The provider of loaded documents takes new ones through the API:
 `POST /api/v1/ingestion/provider-settings/{providerId}/leagues` (`createProviderLeague`, root
 admin; 409 `PROVIDER_LEAGUE_CODE_TAKEN`, 422 `PROVIDER_LEAGUES_NOT_ADDABLE` for a called
-provider). Every task serves the league at once: no task holds the provider rows (#3383). A
+provider). Every task serves the league at once: a load, a sync being turned on and a sync job
+each read the provider league with its provider from the database when they run (#3383), and a
 repository read of a sport league or event joins its selected mapping's provider league and
-provider (`SYNC_PROVIDER_SELECT`, #3366), the sync tick and the findings check read each synced
-league with its provider league's pace (`findEventSynced`, #3384), and everything else reads the
-rows it needs through `ProviderSettingsRepository` when it acts.
+provider (`SYNC_PROVIDER_SELECT`, #3366), so none depends on rows a task read earlier. The sync tick and the findings check read each synced
+league with its provider league's pace in the same query (`findEventSynced`, #3384).
 
 **Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
 the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:
@@ -257,8 +259,9 @@ mapped, and those findings offer it as their action (`WRITE_IDENTITY_MAPPINGS`) 
 provider. 422 `SPORT_LEAGUE_NOT_SYNCED` for a league that syncs from no provider, 422
 `PROVIDER_NAMES_ITS_OWN_VALUES` for a league syncing from a provider that names its own. The rows
 go through `ProviderDefinitionMappingRepository`, the one writer of those tables outside
-migrations. A seed group's row is unique per provider mapping and value, so two competitions of one
-league that share a group code get one row. Scored formats and session types are not written by
+migrations. A seed group's row is unique per provider mapping, competition and value (#3386), so two
+competitions of one league that share a group code each get their own row, and a seed load reads a
+group value within the slot's own competition. Scored formats and session types are not written by
 this action.
 
 **Setting up a league that syncs from loaded documents.** Each step is a root admin's call to the
@@ -278,12 +281,15 @@ for a sync kind (`ProviderLeagueDto.loadExpectations`, 1 minute to 30 days,
 `settingRanges.loadGapMinutes`), saved with the league's other settings as one set that replaces
 the last (`updateProviderLeague`; 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider's
 league). The provider's findings check (`ProviderFindingsCheck.checkOverdueLoads`) raises a
-`PROVIDER_LOAD_OVERDUE` warning for a league and sync kind when the league has a Game in play and
-no document of that kind has been loaded for the gap, counted from when play got under way or from
-the last load when that is later. A load of the kind resolves the finding in the same write, and
-the check resolves it when the league is no longer in play or the gap is removed. A league with no
-expected gap is never overdue. Play is under way from its Games' start times, so a Game with no
-start time does not count, as for the quiet live scores finding.
+`PROVIDER_LOAD_OVERDUE` warning for a league and sync kind when a Season slot of the league is in
+progress and no document of that kind has been loaded for the gap, counted from when the earliest
+of those slots started or from the last load when that is later. A load of the kind resolves the
+finding in the same write, and the check resolves it when no slot of the league is in progress or
+the gap is removed. A league with no expected gap is never overdue. "In progress" is the slot's own
+dates (`seasonSlotInProgressWhere`, #3385): its posted start passed, its play not over, its posted
+end not passed. It is never judged by the slot's Games, so a league whose Games carry no start time
+(a golf tournament's) is judged the same as any other. A slot with no posted start is not in
+progress; where a contest covers it, it raises `START_TIME_MISSING` instead.
 
 **The test data provider.** `ProviderCode.TEST_DATA` is a second provider of loaded documents, for
 made-up data: the same adapter, started on load, naming our keys. No migration seeds it. A root
@@ -295,14 +301,28 @@ and production do not, and the environment variable is required, so a deployed t
 does not start. Where test data is not allowed, making the row, loading a document for the
 provider and creating a test slot each answer 403 `TEST_DATA_NOT_ALLOWED` and write nothing.
 
-**Provider rows that change while a task runs.** No task holds a copy of the Provider rows
-(#3383). Adapters are built once, at start, one per Provider code, and hold no row data: each call
-carries the provider league and provider rows it was read with. Whether a provider is running is
-its adapter being built and the row just read being enabled. So a provider league made, a setting
-saved or a provider switched on or off on one task is what every task reads at its next sync, with
-no restart and no wait: the sync tick, the findings check, a webhook delivery (which reads the
-provider's row once and acts on its enabled leagues), the webhook pace, the rate-limit finding, the
-box score sync's plan check and the Providers page each read the rows when they act.
+**Provider rows that change while a task runs.** No request, job or adapter works from a held
+copy of a Provider or ProviderLeague row (#3383). Each piece of work reads the rows with the read
+it already makes: an event's feed scope (`findFeedScope`) and a league's feed source
+(`findFeedSource`) join the provider league and its provider, a load reads the league by its
+provider's and its own code, and turning a sync on reads the provider league by id
+(`ProviderSettingsRepository.findLeagueByCode`, `findLeagueById`, `findEnabled`, `findByCode`).
+The rows ride on every adapter call (`ProviderLeagueWithProvider`), so the base URL, the rate
+limit, a league's sport and whether it is switched on are the row's as just read.
+
+The adapters are wiring: `registerProviderAdapters` builds one per Provider code as the task
+starts and never again. A called provider whose secret is not set on the task is not built. A
+provider runs when its adapter was built here and its row, as the work read it, is switched on
+(`ProviderRegistry.running`, `forLeague`, `forEvent`), so a provider or league made, switched on
+or switched off takes hold at the next piece of work on every task, with no restart and nothing
+rebuilt. `requireEnabledProvidersBuilt` reads the enabled rows once as a deployed task starts and
+refuses the start when an enabled called provider's adapter was not built, or none was.
+
+Nothing else holds the rows either: the sync tick and the findings check read each synced league
+with its provider league's pace (`findEventSynced`, #3384); a webhook delivery reads its
+provider's row once and acts on its enabled leagues; the webhook pace, the rate-limit finding, the
+box score sync's plan check, the findings' Provider ids and the Providers page each read the rows
+when they act.
 
 ### Rate limit and retries
 
@@ -313,7 +333,7 @@ final); the policy is the only layer that retries.
 
 | What | Rule |
 |---|---|
-| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit is read for each request from the Provider row the call carries, read with the work it is part of, so a Providers page edit takes effect at the next sync without a restart. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
+| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit comes with each request, from the Provider row the work that makes it read (its feed scope or feed source joins it), so a Providers page edit takes effect at the next piece of work without a restart, and pacing adds no database read of its own. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
 | Retries | A 429, a 5xx or no answer is tried up to 3 more times. A 429's Retry-After (whole seconds) is honoured up to 30 s; otherwise the wait doubles from 1 s with half jitter, capped at 30 s. Any other status, or a body that breaks the contract, is not retried. |
 | Breaker | Five 429s in a row open the provider's circuit for 60 s; calls meanwhile are refused without reaching the provider. 5xx failures do not count toward it. |
 | RATE_LIMITED | A call the open circuit refuses, a 429 asking for more than 30 s, or a 429 still there after every retry throws `ProviderRateLimitedError`. The sync that made the call throws it on, and the job runner queues the job again for when the provider will answer (the circuit's reopening, or the Retry-After) without counting the try toward its attempts (`docs/BACKGROUND-JOBS.md`). A manual sync's feed it turned away is marked FAILED and the feeds still waiting run on the next try. A scheduled sweep stops at it and the next tick carries on. |
@@ -815,7 +835,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   settles only once every final Game of its covered slots has had a box score read begun after
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
-  writer names such a Game in `GAME_PLAYER_STATS_CHANGED` even when its rows did not change). Until
+  writer scores such a Game in its unit of work even when its rows did not change, #3118). Until
   then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
   for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
   or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the

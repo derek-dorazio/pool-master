@@ -43,8 +43,8 @@ export interface SeasonCompetitionMove {
 /** Season competition and phase status (#2158): what the refresh reads, and its guarded writes. */
 export interface SeasonCompetitionStatusRepository {
   findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null>;
-  /** The Season competitions whose real FINAL Season slot the event plays. */
-  findCompetitionIdsOfEventFinals(sportEventId: string): Promise<string[]>;
+  /** The Season competitions whose real FINAL Season slot any of the events plays, each once; none for no events. */
+  findCompetitionIdsOfEventFinals(sportEventIds: readonly string[]): Promise<string[]>;
   /** The one write of a competition's status and champion: the move with the follow-up jobs, in one transaction; false when the row had moved on. */
   moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null>;

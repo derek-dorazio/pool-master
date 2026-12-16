@@ -21,7 +21,7 @@ const LATER = new Date(NOW.getTime() + INTERVAL_MINUTES * 60_000);
 const PROVIDER_ROW = 'provider-row-1';
 
 const MAPPING: NonNullable<SportLeague['selectedProviderMapping']> = {
-  id: 'mapping-1', providerLeagueId: 'provider-league-1', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: PROVIDER_ROW, providerId: 'adapter-id-1',
+  id: 'mapping-1', providerLeagueId: 'provider-league-1', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: PROVIDER_ROW, providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'adapter-id-1',
 };
 const game = (id: string, sportEventId: string): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, sides: [] });
 const read = (rowsWritten: number): GameBoxScoreSyncResult => ({ planHasStats: true, gamesRead: 1, gamesChanged: rowsWritten === 0 ? 0 : 1, rowsWritten, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });

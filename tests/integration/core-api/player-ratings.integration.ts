@@ -32,7 +32,6 @@ import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/a
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
@@ -42,15 +41,22 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationBoxScoreScoring } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { eventsReadBy } from '../../support/event-read-id';
-import { providerRowsReading } from '../../support/provider-rows-reading';
 
-beforeAll(() => setupIntegrationTests());
+/** BALLDONTLIE's `hasPlayerStats` as its migration left it: the box score sync reads the plan with the league. */
+let providerHadPlayerStats = false;
+beforeAll(async () => {
+  await setupIntegrationTests();
+  const prisma = getPrisma();
+  providerHadPlayerStats = (await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).hasPlayerStats;
+  await prisma.provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: true } });
+});
 afterAll(async () => {
+  await getPrisma().provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: providerHadPlayerStats } });
   await cleanupTestData();
   await teardownIntegrationTests();
 });
@@ -252,7 +258,7 @@ describe('rating a league\'s players', () => {
 
     expect(await historyFindings(league.id)).toEqual([]);
     const scoringJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SCORE_GAME_PLAYERS, sportEventId: sportEventIdOf(1) }, select: { payload: true } });
-    expect(scoringJobs.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id, sportEventId: sportEventIdOf(1), sportEventRoundMatchGameIds: [expect.any(String)], finalBoxScoreGameIds: [] }]);
+    expect(scoringJobs.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id, sportEventId: sportEventIdOf(1), sportEventRoundMatchGameIds: [expect.any(String)] }]);
   });
 
   it('scoring a completed slot\'s Games under the composite writes a rating of the league with the scores, so the queued scoring closes the loop', async () => {
@@ -481,12 +487,11 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   const boxScores = new GameBoxScoreSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    providers: providerRowsReading([balldontlieTestProvider({ hasPlayerStats: true })]),
     sportEvents: eventsReadBy('2026'),
     boxScoreSource: { listBoxScores: async (_sportLeagueId, _eventReadId, providerGameIds) => lines(providerGameIds) },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     findings: integrationSyncFindings(),
-    domainEvents: testDomainEvents(),
+    ...integrationBoxScoreScoring(getAppPrisma()),
   });
   const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
   const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(answering.run(...args)) };
@@ -507,7 +512,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
 }
 
 describe('the box score backfill rating its league through the handler map (#2918)', () => {
-  it('a backfill run that writes stat rows queues no rating itself: the stat write\'s scoring rates the league once the jobs run', async () => {
+  it('a backfill run that writes stat rows queues no rating itself: the stat write scores them in its unit of work, and that scoring rates the league once the jobs run', async () => {
     const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
     await fixture.boxScore(1, () => 9);
     const run = await chainedBackfillOf(fixture, () => 30);
@@ -517,8 +522,8 @@ describe('the box score backfill rating its league through the handler map (#291
 
     await run.backfill.run({ sportLeagueId: fixture.league.id, askedGameIds: [] }, run.context);
 
-    await expect(run.jobsOf(BackgroundJobType.RATE_LEAGUE_PLAYERS)).resolves.toEqual([]);
-    await expect(run.jobsOf(BackgroundJobType.SCORE_GAME_PLAYERS)).resolves.toEqual([{ status: BackgroundJobStatus.QUEUED }]);
+    await expect(run.jobsOf(BackgroundJobType.SCORE_GAME_PLAYERS)).resolves.toEqual([]);
+    await expect(run.jobsOf(BackgroundJobType.RATE_LEAGUE_PLAYERS)).resolves.toEqual([{ status: BackgroundJobStatus.QUEUED }]);
 
     await run.runner.drain();
 

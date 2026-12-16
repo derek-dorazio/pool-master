@@ -492,7 +492,7 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     await createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations())
       .persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
     // What the score publisher runs once the call-off's batch is written (#3111).
-    await integrationEventDerivations().afterWrite(event.id);
+    await integrationEventDerivations().afterWrite([event.id], []);
     await drainBackgroundJobs();
 
     const matches = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { status: true } });
@@ -530,7 +530,7 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
 
     await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
     // What the score publisher runs once the call-off's batch is written (#3111).
-    await integrationEventDerivations().afterWrite(event.id);
+    await integrationEventDerivations().afterWrite([event.id], []);
     await drainBackgroundJobs();
 
     const rounds = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { status: true, sportEventRound: { select: { roundNumber: true } } }, orderBy: { sportEventRound: { roundNumber: 'asc' } } });

@@ -7,6 +7,7 @@
 
 import type { ScoringFamily, ProviderCode, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
+import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
 import type { SlotTierLayout } from './tier-profiles';
 import type { SlotPeriods } from './slot-periods';
@@ -25,11 +26,23 @@ export interface SportLeagueProviderMapping {
   providerName: string;
   /** The provider's row (`Provider.id`), which findings and mapping rows name; never sent to the web. */
   providerRowId: string;
+  /** Whether the provider is switched on, as the mapping's own read found its row (#3383). */
+  providerIsEnabled: boolean;
+  /** Whether the provider's plan includes player stats, as the mapping's own read found its row (#3383). */
+  providerHasPlayerStats: boolean;
   /**
    * The provider's adapter id, as its feed's events and participants name it, read through
    * `providerSourceIdOf`.
    */
   providerId: string;
+}
+
+/**
+ * A sport league's provider mapping as a read of its provider needs it (#3383): with the provider
+ * league and provider rows the mapping's own read joined, which every provider call is handed.
+ */
+export interface SportLeagueFeedMapping extends SportLeagueProviderMapping {
+  providerLeague: ProviderLeagueWithProvider;
 }
 
 /** A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's League. */

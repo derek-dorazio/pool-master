@@ -7,7 +7,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateUpdate, PollRankReader } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateDto, ListContestConfigTemplatesQuery } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestRulesProblem, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
 
@@ -50,10 +50,15 @@ export class ContestConfigTemplateRulesMismatchError extends Error {
   }
 }
 
-/** A template's scoring settings must be its own definition's (#2018): an edit changes the settings, never the definition. */
+/**
+ * A template's scoring settings must be its own definition's (#2018): an edit changes the settings,
+ * never the definition, and sends none where its scoring takes none (a survivor's, a squares grid's).
+ */
 export class ContestConfigTemplateScoringMismatchError extends Error {
-  constructor(templateScoringDefinition: string, requestedScoringDefinition: string) {
-    super(`This template is scored by ${templateScoringDefinition}, so its scoring settings must be ${templateScoringDefinition} settings, not ${requestedScoringDefinition}.`);
+  constructor(templateScoringDefinition: string, requestedScoringDefinition: string, takesSettings = true) {
+    super(takesSettings
+      ? `This template is scored by ${templateScoringDefinition}, so its scoring settings must be ${templateScoringDefinition} settings, not ${requestedScoringDefinition}.`
+      : `This template is scored by ${templateScoringDefinition}, which takes no settings.`);
     this.name = 'ContestConfigTemplateScoringMismatchError';
   }
 }
@@ -205,13 +210,16 @@ export class ContestConfigTemplateService {
       throw new ContestConfigTemplateRulesProblemError(code, message);
     }
     const scoring = input.configuration?.scoring;
-    if (scoring !== undefined && scoring.scoringDefinition !== existing.scoring.scoringDefinition) {
+    // Settings of the template's own definition, and only where its scoring takes settings: a
+    // survivor's correct picks and a squares grid take none (#3379).
+    const takesSettings = isParticipantScoring(existing.scoring) || isPickEmScoring(existing.scoring);
+    if (scoring !== undefined && (!takesSettings || scoring.scoringDefinition !== existing.scoring.scoringDefinition)) {
       this.logger.warn({
         templateId,
         templateScoringDefinition: existing.scoring.scoringDefinition,
         requestedScoringDefinition: scoring.scoringDefinition,
       }, 'contest template admin update refused for scoring of another definition');
-      throw new ContestConfigTemplateScoringMismatchError(existing.scoring.scoringDefinition, scoring.scoringDefinition);
+      throw new ContestConfigTemplateScoringMismatchError(existing.scoring.scoringDefinition, scoring.scoringDefinition, takesSettings);
     }
 
     // Only an active template can be the default: deactivating one takes its default off, and

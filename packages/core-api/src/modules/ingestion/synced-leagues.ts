@@ -1,6 +1,7 @@
 /**
  * Which sport leagues are synced here (#2073): each active league whose selected provider mapping
- * names a provider running on this task. The sync tick and the provider findings check (#2921)
+ * names a provider that is switched on, as the leagues' own read found its row (#3383), and whose
+ * adapter was built on this task. The sync tick and the provider findings check (#2921)
  * both start from this one list.
  */
 
@@ -18,11 +19,11 @@ export interface SyncedLeagueMapping extends SyncedLeagueRef {
   pace: ProviderLeaguePace;
 }
 
-/** Each active league synced from a provider running here, in the order given. */
-export function syncedLeagueMappings(leagues: readonly EventSyncedLeague[], runningProviderCodes: ReadonlySet<ProviderCode>): SyncedLeagueMapping[] {
+/** Each active league synced from a provider that is switched on and one of `builtProviderCodes`, in the order given. */
+export function syncedLeagueMappings(leagues: readonly EventSyncedLeague[], builtProviderCodes: ReadonlySet<ProviderCode>): SyncedLeagueMapping[] {
   return leagues.flatMap((league) => {
     const mapping = league.selectedProviderMapping;
-    if (!league.isActive || !runningProviderCodes.has(mapping.providerCode)) return [];
+    if (!league.isActive || !mapping.providerIsEnabled || !builtProviderCodes.has(mapping.providerCode)) return [];
     return [{
       sportLeagueId: league.id,
       sportLeagueProviderMappingId: mapping.id,

@@ -12,7 +12,7 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, ProviderSettingsRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
 import { eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -24,12 +24,12 @@ export interface GameBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
-  /** The Provider row, read for each sync (#3383): whose plan has player stats. */
-  providers: Pick<ProviderSettingsRepository, 'findByCode'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
-  domainEvents: GamePlayerStatWriterOptions['domainEvents'];
+  /** The one scorer of players' Game points, run in the write's unit of work (#3118). */
+  scores: GamePlayerStatWriterOptions['scores'];
+  unitOfWork: GamePlayerStatWriterOptions['unitOfWork'];
   now: Clock;
 }
 
@@ -53,7 +53,7 @@ export class GameBoxScoreSync {
   private readonly writer: GamePlayerStatWriter;
 
   constructor(private readonly options: GameBoxScoreSyncOptions) {
-    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, domainEvents: options.domainEvents });
+    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, scores: options.scores, unitOfWork: options.unitOfWork });
   }
 
   /** Reads and writes the box scores of these Games of the league's event; a Game its provider has no id for is not read. */
@@ -63,8 +63,8 @@ export class GameBoxScoreSync {
     const mapping = sportLeague.selectedProviderMapping;
     if (mapping === null) throw new GameBoxScoreSyncError(`No provider syncs ${sportLeague.name}, so it has no box scores.`);
 
-    const provider = await this.options.providers.findByCode(mapping.providerCode);
-    if (provider?.hasPlayerStats !== true) {
+    // Whether the plan has player stats is read with the league (#3383).
+    if (!mapping.providerHasPlayerStats) {
       await this.raisePlanHasNoStats(mapping.providerId, sportLeagueId);
       return { planHasStats: false };
     }

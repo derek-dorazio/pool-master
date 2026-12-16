@@ -96,7 +96,7 @@ export function CreateContestPage() {
       if (parsed.error !== null) {
         throw new Error(parsed.error);
       }
-      const scoring = scoringSettingsUiFor(template.scoring).parse(submitted, template.scoring);
+      const scoring = scoringSettingsUiFor(template.configuration.scoring).parse(submitted, template.configuration.scoring);
       if (scoring.error !== null) {
         throw new Error(scoring.error);
       }
@@ -195,7 +195,7 @@ export function CreateContestPage() {
           participant={sportVocabulary(draft.sport).participant}
           rulesError={draft.rulesError}
           contestType={values.contestType}
-          scoring={draft.selectedTemplate?.scoring ?? null}
+          scoring={draft.selectedTemplate?.configuration.scoring ?? null}
           tiebreaker={draft.selectedTemplate?.tiebreaker ?? null}
           tierCount={draft.tierCount}
         />

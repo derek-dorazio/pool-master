@@ -44,7 +44,7 @@ import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
-import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
@@ -217,6 +217,47 @@ describe('the slots each synced league plays next', () => {
     await linkedEventStarting(other, at(HOUR));
 
     await expect(new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW })).resolves.toEqual([]);
+  });
+});
+
+describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => {
+  const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findLeaguesWithSlotInProgress({ leagues, now: NOW });
+
+  it('[dated-end] answers each league once, from the earliest start of its slots in progress, leaving out a slot not started, one ended, one completed, a test slot and another league\'s', async () => {
+    const prisma = getPrisma();
+    const league = await syncedLeague();
+    const other = await syncedLeague();
+    await linkedEventStarting(league, at(-3 * HOUR), at(2 * 24 * HOUR));
+    await linkedEventStarting(league, at(-1 * HOUR), at(1 * 24 * HOUR));
+    await linkedEventStarting(league, at(1 * HOUR), at(2 * 24 * HOUR));
+    await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR));
+    const completed = await linkedEventStarting(league, at(-6 * HOUR), at(1 * 24 * HOUR));
+    await setEventSlotsStatusByHand(prisma, completed.id, SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    const testSlot = await linkedEventStarting(league, at(-9 * HOUR), at(1 * 24 * HOUR));
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: testSlot.id } }, data: { isTestData: true, label: 'a test slot' } });
+    await linkedEventStarting(other, at(-8 * HOUR), at(1 * 24 * HOUR));
+
+    const { result, statements } = await recordStatements(() => read([league]));
+
+    expect(result).toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-3 * HOUR) }]);
+    expect(statements).toHaveLength(1);
+  });
+
+  it('[open-end] counts a started slot with no posted end until its status says its play is over', async () => {
+    const prisma = getPrisma();
+    const league = await syncedLeague();
+    const open = await linkedEventStarting(league, at(-2 * HOUR), null);
+
+    await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-2 * HOUR) }]);
+    await setEventSlotsStatusByHand(prisma, open.id, SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    await expect(read([league])).resolves.toEqual([]);
+  });
+
+  it('reads nothing, sending no statement, when the check names no league', async () => {
+    const { result, statements } = await recordStatements(() => read([]));
+
+    expect(result).toEqual([]);
+    expect(statements).toHaveLength(0);
   });
 });
 
@@ -420,7 +461,7 @@ describe('one sync tick', () => {
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      notifiedProviderCadence: () => Promise.resolve(cadence),
+      notifiedProviderCadence: () => Promise.resolve(cadence ?? new Map()),
       jobLock: heldHere(),
       now: () => NOW,
     }));
@@ -439,7 +480,7 @@ describe('one sync tick', () => {
     await lastScoresRun(notified);
     const polledLive = await lastScoresRun(polled);
 
-    await tick({ providerIds: ['balldontlie'], pollIntervalMs: 10 * MINUTE, roundPollIntervalMs: 10 * MINUTE }).tick();
+    await tick(new Map([['balldontlie', { pollIntervalMs: 10 * MINUTE, roundPollIntervalMs: 10 * MINUTE }]])).tick();
 
     const queuedScores = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_SCORES, status: 'QUEUED' }, select: { sportEventId: true } });
     expect(queuedScores).toEqual([{ sportEventId: polledLive.id }]);
@@ -613,7 +654,7 @@ describe('the Games that may be overdue (#2013)', () => {
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      notifiedProviderCadence: () => Promise.resolve(undefined),
+      notifiedProviderCadence: () => Promise.resolve(new Map()),
       jobLock: heldHere(),
       now: () => now,
     }));

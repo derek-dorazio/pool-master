@@ -98,6 +98,7 @@ function tickOf(options: {
     findGamesPastKickoff: jest.fn(async () => []),
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
     findBoxScoreGames: jest.fn(async () => options.boxScoreGames ?? []),
+    findLeaguesWithSlotInProgress: jest.fn(async () => []),
   };
   const sportLeagues = { findEventSynced: jest.fn(async () => options.leagues) };
   const logger = fakeLogger();
@@ -112,7 +113,7 @@ function tickOf(options: {
       ...(options.onLoadProviders ?? []).map((providerCode) => fakeSportDataProvider({ providerId: providerCode.toLowerCase(), providerCode })),
     ),
     schedule: { getConfig: async () => options.schedule ?? SCHEDULE },
-    notifiedProviderCadence: () => Promise.resolve(options.cadence),
+    notifiedProviderCadence: () => Promise.resolve(options.cadence ?? new Map()),
     jobLock: options.lock === 'elsewhere' ? heldElsewhere() : heldHere(),
     now: () => now,
     logger,
@@ -158,7 +159,7 @@ describe('SyncTick', () => {
     const scheduled = league();
     const loaded = league(
       { selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.POOLMASTER, providerId: 'poolmaster' }) },
-      { provider: { isEnabled: true, syncStart: ProviderSyncStart.ON_LOAD, hasPlayerStats: false } },
+      { provider: { syncStart: ProviderSyncStart.ON_LOAD, hasPlayerStats: false } },
     );
     const live = liveEvent(loaded.id);
     const { tick, queued, jobs } = tickOf({
@@ -235,7 +236,7 @@ describe('SyncTick', () => {
   });
 
   it('queues no box score job for a league offering a contest that picks players on a plan without stats, and raises nothing itself (its finding is the findings check\'s)', async () => {
-    const nfl = league({}, { provider: { isEnabled: true, syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } });
+    const nfl = league({}, { provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } });
     const { tick, jobs, dueWork } = tickOf({
       leagues: [nfl], playerPick: [nfl.id],
       boxScoreGames: [{ sportLeagueId: nfl.id, sportEventId: randomUUID(), sportEventRoundMatchGameId: randomUUID() }],
@@ -454,11 +455,10 @@ describe('SyncTick', () => {
   });
 
   describe('for a provider that sends webhook notifications (#1499)', () => {
-    const cadence = (providerId = 'balldontlie'): NotifiedProviderCadence => ({
-      providerIds: [providerId],
+    const cadence = (providerId = 'balldontlie'): NotifiedProviderCadence => new Map([[providerId, {
       pollIntervalMs: minutes(15),
       roundPollIntervalMs: minutes(2),
-    });
+    }]]);
     const scoresOnly = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false } };
 
     it("syncs a notified provider's game event only every 15 minutes, while another provider's keeps the SCORES interval", async () => {
@@ -482,6 +482,32 @@ describe('SyncTick', () => {
       const syncsOf = (event: LiveEventView) => queued().filter((job) => job.sportEventId === event.sportEventId).length;
       expect(syncsOf(notifiedEvent)).toBe(2);
       expect(syncsOf(otherEvent)).toBe(3);
+    });
+
+    it("paces each notified provider's events by that provider's own poll, not another's (#3383)", async () => {
+      const first = league();
+      const second = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'second-feed' }) });
+      const [firstEvent, secondEvent] = [liveEvent(first.id), liveEvent(second.id)];
+      const { tick, queued, advance, finishAll } = tickOf({
+        leagues: [first, second],
+        live: [firstEvent, secondEvent],
+        schedule: scoresOnly,
+        cadence: new Map([
+          ['balldontlie', { pollIntervalMs: minutes(15), roundPollIntervalMs: minutes(2) }],
+          ['second-feed', { pollIntervalMs: minutes(5), roundPollIntervalMs: minutes(2) }],
+        ]),
+      });
+      await tick.tick();
+      finishAll();
+      advance(minutes(5));
+      await tick.tick();
+      finishAll();
+      advance(minutes(5));
+      await tick.tick();
+
+      const syncsOf = (event: LiveEventView) => queued().filter((job) => job.sportEventId === event.sportEventId).length;
+      expect(syncsOf(firstEvent)).toBe(1);
+      expect(syncsOf(secondEvent)).toBe(3);
     });
 
     it('syncs a notified event played as a FIELD (a golf round) every 2 minutes', async () => {

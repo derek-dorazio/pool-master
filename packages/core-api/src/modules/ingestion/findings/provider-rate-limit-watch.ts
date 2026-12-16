@@ -131,7 +131,7 @@ export class ProviderRateLimitWatch {
     for (const league of await this.deps.syncedLeagues()) {
       const mapping = league.selectedProviderMapping;
       const pace = league.providerLeaguePace;
-      if (mapping.providerCode !== code || !pace.isEnabled || !pace.provider.isEnabled) continue;
+      if (mapping.providerCode !== code || !mapping.providerIsEnabled || !pace.isEnabled) continue;
       providerId = mapping.providerRowId;
       const severity = severityAfter(elapsedMs, pace.quietAfterMinutes);
       if (severity === null || streak.raised.get(league.id) === severity) continue;

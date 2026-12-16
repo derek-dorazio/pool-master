@@ -28,7 +28,7 @@ import { selectedMappingRow } from '../../support/selected-mapping';
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const at = (iso: string) => new Date(iso);
 
-const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
+const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
 const LEAGUE_ROW = {
   id: 'tour', isActive: true,
   selectedProviderMapping: { ...SYNCED_TO_BALLDONTLIE, providerLeague: { ...SYNCED_TO_BALLDONTLIE.providerLeague, provider: { ...SYNCED_TO_BALLDONTLIE.providerLeague.provider, isEnabled: true, webhooksEnabled: false } } }, autoReleaseDaysBeforeStart: 7, sport: { sport: Sport.GOLF },

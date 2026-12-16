@@ -121,7 +121,7 @@ function lifecycleService(
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
     activeJobs: jobTableOf(queue),
-    slots: { findBySportEvent: async (sportEventId) => [{ seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter(() => sportEventId === 'sport-event-1') },
+    slots: { findBySportEvents: async (sportEventIds) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter((slot) => sportEventIds.includes(slot.sportEventId)) },
   }, () => clockAt ?? new Date(), logger);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
   const ended = <Payload>(answer: (payload: Payload) => Promise<BackgroundJobAnswer>) =>
@@ -266,7 +266,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(start.release).toBeUndefined();
   });
 
-  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards, catches it up with its slots and builds its league\'s due player sets, the start also takes its contests live', async () => {
+  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards and builds its league\'s due player sets, the start also takes its contests live; the release queues no status catch-up, which its caller derives (#3117)', async () => {
     const store = new InMemorySportEvents();
     const event = store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT, sportLeagueSeasonId: 'season-2026' });
     const jobs = startedJobs();
@@ -277,11 +277,28 @@ describe('EventLifecycleService release guard (#431)', () => {
 
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
-      [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
     expect(jobs.queued).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts from the event its caller holds without reading it again, and a held draft another caller released since moves nothing and answers the event as it now stands', async () => {
+    const store = new InMemorySportEvents();
+    store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT });
+    const repo = store.sportEventRepo();
+    const held = structuredClone(expectDefined(await repo.findById('sport-event-1')));
+    const findById = jest.spyOn(repo, 'findById');
+    const service = lifecycleService(contestDeps(), repo, fakeLogger());
+
+    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
+    // The one read is of the event as the move left it.
+    expect(findById).toHaveBeenCalledTimes(1);
+
+    const moveStatus = jest.spyOn(repo, 'moveStatus');
+    const result = await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
+    expect(await moveStatus.mock.results[0]?.value).toEqual([]);
+    expect(result.sportEvent.status).toBe(SportEventStatus.SCHEDULED);
   });
 
   it('writes no job when another caller released the event first, since that release wrote them', async () => {

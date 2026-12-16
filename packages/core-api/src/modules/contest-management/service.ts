@@ -115,7 +115,7 @@ import {
   contestTierCounts,
   isPicksByTierRules,
 } from '@poolmaster/shared/domain';
-import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
+import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
 import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type CoveredSlotTiming, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
@@ -1742,7 +1742,6 @@ function buildContestManagementDetail(
     ...contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null),
     rulesLimits: contestRulesLimits(pollRankCount),
     fixedEntryLimit: fixedEntryLimitOf(contest.contestType),
-    scoring: configuration.scoring,
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(contest.contestType),
     salaryCap,
@@ -1759,7 +1758,7 @@ function buildContestManagementDetail(
     configuration: {
       id: configuration.id,
       contestId: configuration.contestId,
-      ...configuration.rules,
+      ...withScoringOfType(configuration.rules, configuration.scoring, `Contest ${contest.id}`),
       maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null,
     },
   };

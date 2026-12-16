@@ -4,7 +4,7 @@ import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/in
 import { ProviderLeagueRefusedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { mappedSeasonTypes, vendor } from '../../../support/provider-places';
 
@@ -39,9 +39,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
   global.fetch = api.fetch;
   let clock = Date.UTC(2025, 4, 20);
   const adapter = new BalldontlieAdapter({
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
-    leagues: BALLDONTLIE_TEST_LEAGUES,
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });
@@ -69,7 +67,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' });
+      const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' });
 
       expect(listed.map((event) => [event.externalId, event.name, event.venue, event.providerLeagueCode])).toEqual([
         ['1108', 'Monaco Grand Prix', 'Circuit de Monaco', 'f1'],
@@ -91,7 +89,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2025-12-31T00:00:00Z') }, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1') })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2025-12-31T00:00:00Z') }, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1') })).rejects.toThrow('by Season');
       expect(harness.api.requests).toEqual([]);
     });
 
@@ -99,7 +97,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup({ ...defaultRoutes, '/f1/v1/sessions': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))
+      await expect(harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))
         .rejects.toBeInstanceOf(ProviderLeagueRefusedError);
     });
   });
@@ -114,7 +112,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     });
     restore = harness.restore;
 
-    const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))[1];
+    const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))[1];
     const scores = await harness.adapter.getLiveScores('1124', F1);
 
     expect(abuDhabi).toMatchObject({ venue: undefined, location: undefined, startDate: new Date('2025-12-05T09:30:00.000Z'), endDate: new Date('2025-12-05T09:30:00.000Z') });
@@ -232,7 +230,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const drivers = await harness.adapter.getLeagueParticipants(Sport.AUTO_RACING, { providerLeagueCode: 'f1', providerSeasonId: '2025' });
+    const drivers = await harness.adapter.getLeagueParticipants(Sport.AUTO_RACING, { providerLeague: balldontlieLeague('f1'), providerSeasonId: '2025' });
 
     expect(drivers.map((driver) => driver.name)).toEqual(['Lando Norris', 'Charles Leclerc', 'Oscar Piastri', 'Lewis Hamilton']);
   });

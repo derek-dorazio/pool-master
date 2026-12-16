@@ -141,7 +141,7 @@ function emptyLiveScorePersistenceResult() {
   return {
     updatesReturned: 0,
     updatesPersisted: 0,
-    statusMoved: false,
+    changed: [],
     updatesSkipped: 0,
     writeDiagnostics: {
       summary: {
@@ -161,7 +161,7 @@ class OperationalContractProvider implements SportDataProvider {
   providerName = 'Contract Provider';
   readonly providerCode = ProviderCode.BALLDONTLIE;
 
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
 
@@ -320,7 +320,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   });
   const prisma = getPrisma();
   const backgroundJobs = integrationBackgroundJobs();
-  const providerRows = await integrationProviderSettings(getAppPrisma(), registry);
+  const providerRows = integrationProviderSettings(getAppPrisma(), registry);
   const ingestionService = new IngestionService({
     now: () => new Date(),
     registry,
@@ -1773,14 +1773,14 @@ describe('Contract verification (root admin)', () => {
         expect(res.statusCode).toBe(200);
         return ActivityListResponseSchema.parse(res.json()).jobs;
       };
-      // The sync, and a lock-time job queued with each event it created (#3078).
+      // The sync; each event it created has its locks worked out in the sync's own write, so no lock job is queued (#3117).
       const syncOf = (read: readonly { type: string; status: string }[]) => read.find((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       let all = await readActivity();
       for (let tries = 0; syncOf(all)?.status !== 'SUCCEEDED' && tries < 50; tries += 1) {
         await new Promise((resolve) => { setTimeout(resolve, 100); });
         all = await readActivity();
       }
-      expect(new Set(all.filter((each) => each.type === 'REFRESH_EVENT_LOCKS').map((each) => each.sportEventId)).size).toBe(2);
+      expect(all.filter((each) => each.type === 'REFRESH_EVENT_LOCKS')).toEqual([]);
       const jobs = all.filter((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       expect(jobs).toHaveLength(1);
       const [job] = jobs;

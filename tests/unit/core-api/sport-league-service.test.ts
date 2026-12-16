@@ -58,20 +58,19 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
   });
   const findLeague = (providerLeagueId: string) => {
     const league = leagues.find((candidate) => candidate.id === providerLeagueId);
-    return league && withProvider(league);
+    return Promise.resolve(league === undefined ? null : withProvider(league));
   };
   return {
-    allLeagues: () => leagues.map(withProvider),
+    enabledLeagues: () => Promise.resolve(leagues.map(withProvider)),
     findLeague,
-    findLeagueLookingAgain: (providerLeagueId) => Promise.resolve(findLeague(providerLeagueId)),
-    readsLeague: (providerCode, providerLeagueCode) => readLeagues[providerCode]?.includes(providerLeagueCode) ?? false,
+    hasReaderFor: (providerCode, providerLeagueCode) => readLeagues[providerCode]?.includes(providerLeagueCode) ?? false,
   };
 }
 
 /** A league mapped to BALLDONTLIE's PGA TOUR and syncing from it. */
 const SYNCED_TO_PGA = {
   id: 'mapping-pga', providerLeagueId: 'pl-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'balldontlie',
 };
 
 function participant(id: string, name: string): Participant {
