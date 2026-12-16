@@ -398,10 +398,14 @@ export class ProviderSyncFindingService {
   /**
    * A league's check against one Provider's values, with no event (10h.3a, a seed load's group
    * values), still finds these: the league's other OPEN findings of the kind naming that Provider
-   * resolve, in one statement. Returns how many did.
+   * resolve, in one statement; with `sportLeagueCompetitionId`, only that competition's (a seed
+   * load's, #3398). Returns how many did.
    */
-  async resolveLeagueValuesOfProvider(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; exceptProviderValues: readonly string[] }): Promise<number> {
-    return this.deps.repository.resolveOpenOfLeagueWithoutEventExceptValues({ kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: input.providerId, exceptProviderValues: input.exceptProviderValues }, this.now());
+  async resolveLeagueValuesOfProvider(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; sportLeagueCompetitionId?: string; exceptProviderValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueWithoutEventExceptValues(
+      { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: input.providerId, sportLeagueCompetitionId: input.sportLeagueCompetitionId, exceptProviderValues: input.exceptProviderValues },
+      this.now(),
+    );
   }
 
   /**
@@ -512,6 +516,16 @@ export class ProviderSyncFindingService {
     const provider = await this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpenOfLeagueValues({ ...input, providerId: provider.id }, this.now());
+  }
+
+  /** Those about a value within its competition (a seed group's, #3398): each pair a competition and a value it now maps. */
+  async resolveCompetitionValuesOfSource(
+    providerSourceId: string,
+    input: { kind: ProviderSyncFindingKind; sportLeagueId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] },
+  ): Promise<number> {
+    const provider = await this.providerOfSourceId(providerSourceId);
+    if (provider === undefined) return 0;
+    return this.deps.repository.resolveOpenOfLeagueCompetitionValues({ ...input, providerId: provider.id }, this.now());
   }
 
   /** Those about no event and one of `providerValues` (a Season's own findings, a placed conference code). */

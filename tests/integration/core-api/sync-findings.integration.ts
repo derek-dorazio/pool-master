@@ -13,6 +13,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   BackgroundJobType,
   JobTrigger,
+  LeaguePhase,
   ProviderCode,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
@@ -226,6 +227,33 @@ describe('the sync findings table', () => {
       { sportEventId: week1.id, status: ProviderSyncFindingStatus.RESOLVED },
       { sportEventId: week2.id, status: ProviderSyncFindingStatus.OPEN },
     ]));
+  });
+
+  it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfLeagueCompetitionValues resolves the open unmapped-group findings of each competition and value named, leaving the same value of another competition and another value of the same competition open (#3398)', async () => {
+    const prisma = getPrisma();
+    const provider = await balldontlie();
+    const league = await golfLeague();
+    const phase = await prisma.sportLeaguePhase.create({ data: { sportLeagueId: league.id, phase: LeaguePhase.POSTSEASON, isSynced: true }, select: { id: true, phase: true } });
+    const competition = (code: string, orderIndex: number) => prisma.sportLeagueCompetition.create({
+      data: { sportLeagueId: league.id, sportLeaguePhaseId: phase.id, leaguePhase: phase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code, orderIndex },
+      select: { id: true },
+    });
+    const [east, west] = [await competition('EAST_CUP', 101), await competition('WEST_CUP', 102)];
+    const unmappedGroup = (sportLeagueCompetitionId: string, providerValue: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue, providerValueName: null, sportLeagueCompetitionId,
+    });
+    await repository().raise([unmappedGroup(east.id, 'A'), unmappedGroup(west.id, 'A'), unmappedGroup(east.id, 'B')], NOW);
+
+    const resolved = await repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerId: provider.id, competitionValues: [{ sportLeagueCompetitionId: east.id, providerValue: 'A' }] }, NOW);
+
+    expect(resolved).toBe(1);
+    const statuses = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { sportLeagueCompetitionId: true, providerValue: true, status: true } });
+    expect(new Set(statuses.map((row) => [row.sportLeagueCompetitionId === east.id ? 'east' : 'west', row.providerValue, row.status].join(' ')))).toEqual(new Set([
+      `east A ${ProviderSyncFindingStatus.RESOLVED}`,
+      `west A ${ProviderSyncFindingStatus.OPEN}`,
+      `east B ${ProviderSyncFindingStatus.OPEN}`,
+    ]));
+    await expect(repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerId: provider.id, competitionValues: [] }, NOW)).resolves.toBe(0);
   });
 
   it('resolves a Season\'s open findings about its events but those still found, leaving another Season\'s of the same league open (#2431)', async () => {

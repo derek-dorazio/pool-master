@@ -80430,6 +80430,36 @@
             ],
             "additionalProperties": false
           },
+          "competition": {
+            "description": "The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "type": "string",
+                "description": "The competition's key in its league, such as REGULAR or CFP; nothing parses it."
+              },
+              "name": {
+                "description": "The league's own proper name for it (College Football Playoff); null: screens show its code.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "name"
+            ],
+            "additionalProperties": false
+          },
           "waiveNote": {
             "description": "Why it was waived; set only while WAIVED.",
             "type": [
@@ -80526,6 +80556,7 @@
           "seasonSlot",
           "cup",
           "adminOverride",
+          "competition",
           "waiveNote",
           "firstSeenAt",
           "lastSeenAt",
@@ -81157,6 +81188,36 @@
                   ],
                   "additionalProperties": false
                 },
+                "competition": {
+                  "description": "The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "The competition's key in its league, such as REGULAR or CFP; nothing parses it."
+                    },
+                    "name": {
+                      "description": "The league's own proper name for it (College Football Playoff); null: screens show its code.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
                 "waiveNote": {
                   "description": "Why it was waived; set only while WAIVED.",
                   "type": [
@@ -81253,6 +81314,7 @@
                 "seasonSlot",
                 "cup",
                 "adminOverride",
+                "competition",
                 "waiveNote",
                 "firstSeenAt",
                 "lastSeenAt",
@@ -81737,6 +81799,36 @@
                 ],
                 "additionalProperties": false
               },
+              "competition": {
+                "description": "The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "The competition's key in its league, such as REGULAR or CFP; nothing parses it."
+                  },
+                  "name": {
+                    "description": "The league's own proper name for it (College Football Playoff); null: screens show its code.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "code",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
               "waiveNote": {
                 "description": "Why it was waived; set only while WAIVED.",
                 "type": [
@@ -81833,6 +81925,7 @@
               "seasonSlot",
               "cup",
               "adminOverride",
+              "competition",
               "waiveNote",
               "firstSeenAt",
               "lastSeenAt",
@@ -82575,6 +82668,36 @@
                   ],
                   "additionalProperties": false
                 },
+                "competition": {
+                  "description": "The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "The competition's key in its league, such as REGULAR or CFP; nothing parses it."
+                    },
+                    "name": {
+                      "description": "The league's own proper name for it (College Football Playoff); null: screens show its code.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
                 "waiveNote": {
                   "description": "Why it was waived; set only while WAIVED.",
                   "type": [
@@ -82671,6 +82794,7 @@
                 "seasonSlot",
                 "cup",
                 "adminOverride",
+                "competition",
                 "waiveNote",
                 "firstSeenAt",
                 "lastSeenAt",
@@ -83261,6 +83385,36 @@
                       ],
                       "additionalProperties": false
                     },
+                    "competition": {
+                      "description": "The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "code": {
+                          "type": "string",
+                          "description": "The competition's key in its league, such as REGULAR or CFP; nothing parses it."
+                        },
+                        "name": {
+                          "description": "The league's own proper name for it (College Football Playoff); null: screens show its code.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
                     "waiveNote": {
                       "description": "Why it was waived; set only while WAIVED.",
                       "type": [
@@ -83357,6 +83511,7 @@
                     "seasonSlot",
                     "cup",
                     "adminOverride",
+                    "competition",
                     "waiveNote",
                     "firstSeenAt",
                     "lastSeenAt",

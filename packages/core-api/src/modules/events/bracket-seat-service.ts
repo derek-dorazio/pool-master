@@ -238,8 +238,9 @@ export class BracketSeatService {
    * league whose provider sends no seeds, SPORT_LEAGUE_SEASON_NOT_MAPPED for a Season the provider
    * has no id for, and the provider's refusal as the sync reads it. A seed the feed sends in a group
    * (10h.3a, a World Cup group's winner) is seated by the group's provider mapping row; a group value
-   * with no row seats nothing and raises SEED_GROUP_UNMAPPED, one per value, until a migration adds it;
-   * the next load resolves it.
+   * no competition of the league maps seats nothing and raises SEED_GROUP_UNMAPPED for the slot's
+   * competition, one per value, until a migration adds it; that competition's next load resolves it
+   * (#3398).
    */
   async loadProviderSeeds(seasonSlotId: string, userId: string): Promise<SeasonSlotSeats> {
     const data = await this.readEditableSeasonSlot(seasonSlotId);
@@ -250,15 +251,21 @@ export class BracketSeatService {
       throw new SportEventError(`Season slot ${seasonSlotId}'s Season has no id at the league's provider.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
     }
     const fed = await this.deps.providerSeeds.listPlayoffSeeds(data.sportLeagueId, data.providerSeasonId);
-    const unmapped = [...new Set(fed.flatMap((seed) => (seed.groupValue !== null && !data.providerGroupValues.has(seed.groupValue) ? [seed.groupValue] : [])))];
+    // The provider's seeds read is league-wide (#3398): a value another competition of the league
+    // maps is that competition's group, so only a value no competition maps is raised, under the
+    // competition being loaded, as the feed names none.
+    const mappedAnywhere = (value: string) => data.providerGroupValues.has(value) || data.providerGroupValuesOfOtherCompetitions.has(value);
+    const unmapped = [...new Set(fed.flatMap((seed) => (seed.groupValue !== null && !mappedAnywhere(seed.groupValue) ? [seed.groupValue] : [])))];
+    const sportLeagueCompetitionId = data.sportLeagueCompetitionId;
     if (unmapped.length > 0) {
       await this.deps.findings.raise(unmapped.map((value) => ({
-        kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: data.sportLeagueId, sportEventId: null, providerId: data.providerId, providerValue: value, providerValueName: null,
+        kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: data.sportLeagueId, sportEventId: null, providerId: data.providerId, providerValue: value, providerValueName: null, sportLeagueCompetitionId,
       })));
     }
-    // A value a migration has since mapped stops being raised, so its finding resolves.
+    // This competition's findings for a value some competition has since mapped resolve; another
+    // competition's stay for its own load.
     if (data.providerId !== null) {
-      await this.deps.findings.resolveLeagueValuesOfProvider({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: data.sportLeagueId, providerId: data.providerId, exceptProviderValues: unmapped });
+      await this.deps.findings.resolveLeagueValuesOfProvider({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: data.sportLeagueId, providerId: data.providerId, sportLeagueCompetitionId, exceptProviderValues: unmapped });
     }
     const seeds = fed.flatMap((seed): ProviderSeed[] => {
       if (seed.groupValue === null) return [{ externalId: seed.externalId, seed: seed.seed, seedGroupId: null }];

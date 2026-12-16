@@ -68,7 +68,7 @@ function season(
   event: SeasonSlotBracketSeats['event'],
   provider: Pick<SeasonSlotBracketSeats, 'providerSeeds' | 'providerSeasonId'> = { providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: '2025' },
 ): SeasonSlotBracketSeats {
-  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), providerId: 'provider', providerGroupValues: new Map(), ...provider };
+  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), providerId: 'provider', providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(), ...provider };
 }
 
 const SENT = { providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025' };
@@ -472,10 +472,20 @@ describe('BracketSeatService', () => {
 
       await service.loadProviderSeeds('SF', 'admin-1');
 
-      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', exceptProviderValues: ['M'] }]);
+      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', sportLeagueCompetitionId: 'competition', exceptProviderValues: ['M'] }]);
 
       expect(written).toEqual([[{ seatId: 'SF-A-1', participantId: 'a', teamSetAt: expect.any(Date) }, { seatId: 'SF-A-2', participantId: 'b', teamSetAt: expect.any(Date) }]]);
-      expect(raised).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE_ID, sportEventId: null, providerId: 'provider', providerValue: 'M', providerValueName: null }]);
+      expect(raised).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE_ID, sportEventId: null, providerId: 'provider', providerValue: 'M', providerValueName: null, sportLeagueCompetitionId: 'competition' }]);
+    });
+
+    it('raises nothing for a group value another competition of the league maps, as the provider\'s seeds read is league-wide, and seats nothing from it (#3398)', async () => {
+      const providerSeeds = [{ externalId: 'feed-a', seed: 1, groupValue: 'A' }, { externalId: 'feed-c', seed: 1, groupValue: 'M' }];
+      const { service, raised, valuesResolved } = harness({ seats: null, season: { ...worldCup(), providerGroupValuesOfOtherCompetitions: new Set(['M']) }, providerSeeds });
+
+      await service.loadProviderSeeds('SF', 'admin-1');
+
+      expect(raised).toEqual([]);
+      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', sportLeagueCompetitionId: 'competition', exceptProviderValues: [] }]);
     });
   });
 

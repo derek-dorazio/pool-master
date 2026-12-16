@@ -59,6 +59,11 @@ export const ProviderSyncFindingDtoSchema = z.object({
     id: z.uuid().describe('The override (AdminOverrideDto.id): what its actions are taken on.'),
     fact: z.enum(AdminOverrideFact).describe('Which fact the override is of.'),
   }).nullable().describe('The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind.'),
+  competition: z.object({
+    id: z.uuid(),
+    code: z.string().describe('The competition\'s key in its league, such as REGULAR or CFP; nothing parses it.'),
+    name: z.string().nullable().describe('The league\'s own proper name for it (College Football Playoff); null: screens show its code.'),
+  }).nullable().describe('The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.'),
   waiveNote: z.string().nullable().describe('Why it was waived; set only while WAIVED.'),
   firstSeenAt: DateTimeSchema.describe('When the sync first raised it.'),
   lastSeenAt: DateTimeSchema.describe('When the sync last raised it.'),

@@ -33,7 +33,7 @@ class ProviderIdentityMappingError extends Error {
 
 export interface ProviderIdentityMappingServiceDeps {
   mappings: ProviderDefinitionMappingRepository;
-  findings: Pick<ProviderSyncFindingService, 'resolveValuesOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'resolveValuesOfSource' | 'resolveCompetitionValuesOfSource'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -72,18 +72,21 @@ export class ProviderIdentityMappingService {
       seedGroups: league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, seedGroupId: group.id, providerValue: group.code })),
     });
     // The values the provider can now be read with: a finding about one of them has its row. A
-    // SEED_GROUP_UNMAPPED finding names no competition (its subject is the league, provider and
-    // value), and every competition's group with that code has its own row now (#3386), so it
-    // resolves by value.
+    // SEED_GROUP_UNMAPPED finding names its competition (#3398), and resolves only where that
+    // competition has a group with that code, which now has its own row.
     const source = providerSourceIdOf(provider.code);
-    const mapped: Record<IdentityMappedValueKind, readonly string[]> = {
+    const mapped: Record<Exclude<IdentityMappedValueKind, typeof ProviderSyncFindingKind.SEED_GROUP_UNMAPPED>, readonly string[]> = {
       [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: league.slots.map((slot) => slot.key),
       [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: league.conferences.map((conference) => conference.code),
       [ProviderSyncFindingKind.DIVISION_UNMAPPED]: league.divisions.map((division) => division.code),
-      [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: league.seedGroups.map((group) => group.code),
     };
     let resolved = 0;
     for (const kind of IDENTITY_MAPPED_VALUE_KINDS) {
+      if (kind === ProviderSyncFindingKind.SEED_GROUP_UNMAPPED) {
+        const competitionValues = league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, providerValue: group.code }));
+        if (competitionValues.length > 0) resolved += await this.deps.findings.resolveCompetitionValuesOfSource(source, { kind, sportLeagueId, competitionValues });
+        continue;
+      }
       const providerValues = mapped[kind];
       if (providerValues.length > 0) resolved += await this.deps.findings.resolveValuesOfSource(source, { kind, sportLeagueId, providerValues });
     }

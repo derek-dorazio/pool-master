@@ -30948,6 +30948,15 @@ export interface components {
                  */
                 fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
             } | null;
+            /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+            competition: {
+                /** Format: uuid */
+                id: string;
+                /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                code: string;
+                /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                name: string | null;
+            } | null;
             /** @description Why it was waived; set only while WAIVED. */
             waiveNote: string | null;
             /**
@@ -31151,6 +31160,15 @@ export interface components {
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
                 } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -31308,6 +31326,15 @@ export interface components {
                      * @enum {string}
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
                 } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
@@ -31571,6 +31598,15 @@ export interface components {
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
                 } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -31772,6 +31808,15 @@ export interface components {
                          * @enum {string}
                          */
                         fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    } | null;
+                    /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                    competition: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                        code: string;
+                        /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                        name: string | null;
                     } | null;
                     /** @description Why it was waived; set only while WAIVED. */
                     waiveNote: string | null;
