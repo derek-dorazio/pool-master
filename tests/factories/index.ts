@@ -182,8 +182,8 @@ export function buildEventSyncedLeague(
   const eventsMapping = overrides.eventsMapping ?? buildProviderMapping();
   return {
     ...buildSportLeague(overrides),
-    // One mapping for every kind (#3288), as the league settings Save sets it.
-    syncProviders: Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping: eventsMapping })),
+    // One mapping for every kind (#3288), as the league settings Save sets it, unless the test names the rows.
+    syncProviders: overrides.syncProviders ?? Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping: eventsMapping })),
     eventsMapping,
     providerLeaguePace: buildProviderLeaguePace(pace),
   };

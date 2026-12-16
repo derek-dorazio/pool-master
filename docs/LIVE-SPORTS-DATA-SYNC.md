@@ -107,7 +107,9 @@ each naming one of its `SportLeagueProviderMapping` rows, and a kind with no row
 `syncProviderOf(league, kind)` is the only way code learns a kind's provider: a reader inside a
 sync asks for its job's own kind, and a reader outside one asks for the kind that writes the fact
 it reads (schedule, Seasons, slots and seeds: EVENTS; field: FIELD; scores and their findings:
-SCORES; positions: ROSTER; player stats and ratings: BOX_SCORES). The league settings Save still
+SCORES; positions: ROSTER; player stats and ratings: BOX_SCORES). The sync tick queues a roster
+or box score sync only for a league with that kind's row (positions are read under the ROSTER
+row's mapping, and stats need the BOX_SCORES row's provider to have them). The league settings Save still
 sets one provider league for every kind until the per-kind route lands. The built adapters are
 held in `ProviderRegistry` by Provider code (#2073): `forLeague(league, kind)` resolves a kind's
 provider through its row, and refuses a kind with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or

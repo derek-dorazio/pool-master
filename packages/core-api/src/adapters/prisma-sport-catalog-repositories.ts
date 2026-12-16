@@ -92,7 +92,7 @@ import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-re
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
-import { FEED_SYNC_PROVIDERS_SELECT, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
+import { FEED_SYNC_PROVIDERS_SELECT, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncMappingRowOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
@@ -141,7 +141,7 @@ type EventSyncedLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof EVENT
 /** The league with its events sync's provider league's pace. `SYNCED_LEAGUE` answers only leagues with an events sync; the check narrows the type. */
 function toEventSyncedLeague(row: EventSyncedLeagueRow): EventSyncedLeague[] {
   const league = toSportLeague(row);
-  const events = row.syncProviders.find(({ syncKind }) => syncKind === ProviderSyncKind.EVENTS)?.sportLeagueProviderMapping ?? null;
+  const events = syncMappingRowOf(row, ProviderSyncKind.EVENTS);
   if (events === null) return [];
   const { isEnabled, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours, syncExpectations, provider } = events.providerLeague;
   return [{

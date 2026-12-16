@@ -6,7 +6,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import { ProviderSyncKind } from '@poolmaster/contract';
-import { providerSourceIdOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
+import { providerSourceIdOf, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 
 /** A sport league's provider mapping with its provider league and that league's provider. */
 export const SELECTED_MAPPING_SELECT = {
@@ -139,9 +139,20 @@ export function toFeedSyncProviders(row: FeedSyncProvidersRow): SportLeagueSyncK
   return row.syncProviders.map((each) => ({ syncKind: each.syncKind, mapping: toFeedMapping(each.sportLeagueProviderMapping) }));
 }
 
+/**
+ * The mapping row a kind's sync reads, as the league's sync rows were selected; null when that kind
+ * is not synced. Asks `syncProviderOf`, the one kind lookup (#3288).
+ */
+export function syncMappingRowOf<MappingRow>(
+  row: { syncProviders: ReadonlyArray<{ syncKind: ProviderSyncKind; sportLeagueProviderMapping: MappingRow }> },
+  kind: ProviderSyncKind,
+): MappingRow | null {
+  return syncProviderOf({ syncProviders: row.syncProviders.map(({ syncKind, sportLeagueProviderMapping }) => ({ syncKind, mapping: sportLeagueProviderMapping })) }, kind);
+}
+
 /** The provider league a kind's sync reads, with its provider; null when that kind is not synced. */
 function syncProviderLeagueOf(row: SyncProviderRow, kind: ProviderSyncKind): SelectedMappingRow['providerLeague'] | null {
-  return row.syncProviders.find((each) => each.syncKind === kind)?.sportLeagueProviderMapping.providerLeague ?? null;
+  return syncMappingRowOf(row, kind)?.providerLeague ?? null;
 }
 
 /** The provider id a kind's synced facts carry; null when that kind is not synced. */

@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { BoxScoreGameView, EventSyncedLeague, LiveEventView, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader } from '@poolmaster/shared/db';
+import type { BoxScoreGameView, EventSyncedLeague, LiveEventView, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
 import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, type FieldWindowSlot, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
@@ -50,6 +50,16 @@ function league(overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueP
   }, { statCorrectionHours: STAT_CORRECTION_HOURS, ...pace });
 }
 
+/** Those of `ids` among the leagues asked about. */
+function askedOf(input: { leagues: readonly SyncedLeagueRef[] }, ids: readonly string[] = []): Set<string> {
+  return new Set(ids.filter((id) => input.leagues.some((league) => league.sportLeagueId === id)));
+}
+
+/** A league's sync rows naming `mapping` for every kind but `missing`, as the migration leaves a league whose provider did not offer that kind (#3288). */
+function syncRowsExcept(mapping: SportLeagueProviderMapping, missing: ProviderSyncKind): SportLeague['syncProviders'] {
+  return Object.values(ProviderSyncKind).filter((syncKind) => syncKind !== missing).map((syncKind) => ({ syncKind, mapping }));
+}
+
 function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}): LiveEventView {
   return {
     sportEventId: randomUUID(),
@@ -88,14 +98,15 @@ function tickOf(options: {
       ?? leagues.map((tickLeague) => ({ sportLeagueId: tickLeague.sportLeagueId, startsAt: at(-minutes(60 * 24 * 30)), endsAt: at(minutes(60 * 24 * 30)) }))),
     findNextSlots: jest.fn(async () => options.slots ?? []),
     findLiveEvents: jest.fn(async () => options.live ?? []),
-    findRosteredLeagueIds: jest.fn(async () => new Set(options.rostered ?? [])),
+    // Like the reader, each answers only of the leagues it is asked about.
+    findRosteredLeagueIds: jest.fn(async (input: { leagues: readonly SyncedLeagueRef[] }) => askedOf(input, options.rostered)),
     findOverdueGames: jest.fn(async () => []),
     findCoveredSlotsWithoutGames: jest.fn(async () => []),
     findCoveredSlotsWithoutStart: jest.fn(async () => []),
     findCoveredSlotsAwaitingSettle: jest.fn(async () => []),
     findUndatedCoveredGames: jest.fn(async () => []),
     findGamesPastKickoff: jest.fn(async () => []),
-    findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
+    findPlayerPickLeagueIds: jest.fn(async (input: { leagues: readonly SyncedLeagueRef[] }) => askedOf(input, options.playerPick)),
     findBoxScoreGames: jest.fn(async () => options.boxScoreGames ?? []),
     findLeaguesWithSlotInProgress: jest.fn(async () => []),
   };
@@ -191,6 +202,35 @@ describe('SyncTick', () => {
     expect(dueWork.findRosteredLeagueIds).toHaveBeenCalledTimes(1);
   });
 
+  it('queues no roster sync for a league whose mapping names position codes but which has no roster sync row, and reads positions only under a roster row\'s mapping (#3288)', async () => {
+    const mapping = buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl' });
+    const withoutRoster = league({ eventsMapping: mapping, syncProviders: syncRowsExcept(mapping, ProviderSyncKind.ROSTER) });
+    const rostered = league();
+    const { tick, queued, dueWork } = tickOf({ leagues: [withoutRoster, rostered], rostered: [withoutRoster.id, rostered.id] });
+
+    await tick.tick();
+
+    expect(queued().filter((job) => job.type === BackgroundJobType.SYNC_LEAGUE_ROSTER)).toEqual([
+      { type: BackgroundJobType.SYNC_LEAGUE_ROSTER, sportLeagueId: rostered.id, sportEventId: undefined },
+    ]);
+    expect(dueWork.findRosteredLeagueIds).toHaveBeenCalledWith({ leagues: [{ sportLeagueId: rostered.id, sportLeagueProviderMappingId: rostered.eventsMapping.id }] });
+  });
+
+  it('queues no box score job for a league offering a contest that picks players but which has no box scores sync row, and reads its templates not at all (#3288)', async () => {
+    const mapping = buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl' });
+    const withoutBoxScores = league({ eventsMapping: mapping, syncProviders: syncRowsExcept(mapping, ProviderSyncKind.BOX_SCORES) });
+    const { tick, jobs, dueWork } = tickOf({
+      leagues: [withoutBoxScores], playerPick: [withoutBoxScores.id],
+      boxScoreGames: [{ sportLeagueId: withoutBoxScores.id, sportEventId: randomUUID(), sportEventRoundMatchGameId: randomUUID() }],
+    });
+
+    await tick.tick();
+
+    expect(dueWork.findPlayerPickLeagueIds).not.toHaveBeenCalled();
+    expect(dueWork.findBoxScoreGames).not.toHaveBeenCalled();
+    expect(jobs.rows.filter((row) => row.type === BackgroundJobType.SYNC_EVENT_BOX_SCORES)).toEqual([]);
+  });
+
   it('queues one box score job per event with Games due, naming its Games, in a league offering a contest that picks players, and reads nothing more for leagues offering none', async () => {
     const nfl = league();
     const nba = league();
@@ -235,7 +275,7 @@ describe('SyncTick', () => {
   });
 
   it('queues no box score job for a league offering a contest that picks players on a plan without stats, and raises nothing itself (its finding is the findings check\'s)', async () => {
-    const nfl = league({}, { provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } });
+    const nfl = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl', providerHasPlayerStats: false }) });
     const { tick, jobs, dueWork } = tickOf({
       leagues: [nfl], playerPick: [nfl.id],
       boxScoreGames: [{ sportLeagueId: nfl.id, sportEventId: randomUUID(), sportEventRoundMatchGameId: randomUUID() }],
