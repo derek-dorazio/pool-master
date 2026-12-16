@@ -11,12 +11,13 @@ import { integrationSettlementWiring,
   setupIntegrationTests,
   teardownIntegrationTests,
   endJobAnswer, integrationAdapters } from '../helpers';
-import { writeGolfRounds } from '../golf-rounds';
+import { enterGolfRound } from '../golf-rounds';
+import { recordingDerivations } from '../../support/event-derivations';
 import { finishSlotsAndSettle, finishSlotsAndSettleEach, type ContestSettleOutcomes } from '../finish-slots';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
-import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
+import { createEventLifecycleService, createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestEmailJobs } from '../../../packages/core-api/src/modules/notifications';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
@@ -112,29 +113,31 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
       }),
     ]);
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Settlement Invitational ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: new Date('2026-05-31T22:00:00.000Z') }] });
-    const participants = await Promise.all([
-      createSettlementParticipant({
+    // One at a time: each enters its golfer's round as an upload of its own.
+    const participants = [];
+    for (const golfer of [
+      {
         sportId: sport.id,
         sportEventId: event.id,
         name: `Winner A ${suffix}`,
         scoreToPar: -7,
         strokes: 281,
-      }),
-      createSettlementParticipant({
+      },
+      {
         sportId: sport.id,
         sportEventId: event.id,
         name: `Counter B ${suffix}`,
         scoreToPar: -2,
         strokes: 286,
-      }),
-      createSettlementParticipant({
+      },
+      {
         sportId: sport.id,
         sportEventId: event.id,
         name: `Dropped C ${suffix}`,
         scoreToPar: 3,
         strokes: 291,
-      }),
-    ]);
+      },
+    ]) participants.push(await createSettlementParticipant(golfer));
     const [directContest, invalidContest, noRuleContest] = await Promise.all([
       createSettlementContest({
         leagueId: league.id,
@@ -240,8 +243,8 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     // #246 — the freeze. A late provider correction (Winner A's -7 becomes +10, which would
     // drop the winner's best-2 total to +1 and tie it with the runner-up) followed by the event
     // being settled again must not rewrite a COMPLETED contest's result.
-    // poolmaster-allow-computed-write: a golfer's standing is settlement's input here; the stroke-play writer that works it out has its own tests
-    await prisma.sportEventParticipantStanding.updateMany({ where: { sportEventParticipantId: participants[0].id }, data: { scoreToPar: 10 } });
+    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations())
+      .updateRoundScore(event.id, 1, expectDefined(participants[0], 'winner').id, { strokes: 298, scoreToPar: 10 });
     const second = await settleEventEach(service, event.id);
 
     // The COMPLETED contest is not settled again; the two it could not score are tried again, and fail again.
@@ -389,8 +392,10 @@ describe('settling a finished slot — query scaling (18.A)', () => {
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GQS${suffix.toUpperCase()}`, name: `Golf Scaling League ${suffix}` } });
     const owner = await createTestUser({ displayName: `Golf Scaling ${suffix}` });
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Scaling Open ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: EVENT_END }] });
-    const golfers = await Promise.all([-4, -1, 2].map((scoreToPar, index) =>
-      createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Scaling Golfer ${index} ${suffix}`, scoreToPar, strokes: 288 + scoreToPar })));
+    const golfers = [];
+    for (const [index, scoreToPar] of [-4, -1, 2].entries()) {
+      golfers.push(await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Scaling Golfer ${index} ${suffix}`, scoreToPar, strokes: 288 + scoreToPar }));
+    }
     const contestIds: string[] = [];
     for (let number = 1; number <= contests; number++) {
       const contest = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Scaling ${suffix} ${number}` });
@@ -454,22 +459,17 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Unplayed Classic ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: new Date('2026-05-31T22:00:00.000Z') }] });
     await createEventRounds(prisma, event.id, 4);
     // The leader played all four rounds at 70 on par 72, so every round's par is derivable.
-    const leader = await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Leader ${suffix}`, scoreToPar: -8, strokes: 280 });
-    const cut = await createSettlementParticipant({
-      sportId: sport.id, sportEventId: event.id, name: `Cut ${suffix}`, scoreToPar: 2, strokes: 146, status: 'ELIMINATED',
-    });
-    // A cut golfer's last round is FINISHED, as the stroke-play writer stores a MISSED_CUT round (#2008).
-    const writeRound = (sportEventParticipantId: string, roundNumber: number, strokes: number) =>
-      writeGolfRounds(prisma, event.id, [{ roundNumber, scores: [{ sportEventParticipantId, strokes, scoreToPar: strokes - 72 }] }]);
-    for (const roundNumber of [1, 2, 3, 4]) {
-      await writeRound(leader.id, roundNumber, 70);
-    }
-    await writeRound(cut.id, 1, 72);
-    await writeRound(cut.id, 2, 74);
+    const leader = await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Leader ${suffix}` });
+    const cut = await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Cut ${suffix}` });
     // Never flagged as cut by the feed: still COMPLETE, two rounds at par, nothing after.
-    const unflagged = await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Unflagged ${suffix}`, scoreToPar: 0, strokes: 144 });
-    await writeRound(unflagged.id, 1, 72);
-    await writeRound(unflagged.id, 2, 72);
+    const unflagged = await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Unflagged ${suffix}` });
+    // Each round entered as a root admin's upload is, which works out every golfer's standing from
+    // their rounds: the leader -8 over four rounds of 70, the cut golfer +2, cut after round 2
+    // (ELIMINATED), the unflagged golfer level after two.
+    const round = (golfer: { participantId: string }, strokes: number, missedCut?: boolean) => ({ participantId: golfer.participantId, strokes, scoreToPar: strokes - 72, ...(missedCut && { missedCut }) });
+    await enterGolfRound(event.id, 1, [round(leader, 70), round(cut, 72), round(unflagged, 72)]);
+    await enterGolfRound(event.id, 2, [round(leader, 70), round(cut, 74, true), round(unflagged, 72)]);
+    for (const roundNumber of [3, 4]) await enterGolfRound(event.id, roundNumber, [round(leader, 70)]);
     const contest = await prisma.contest.create({
       data: {
         leagueId: league.id,
@@ -526,13 +526,16 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
   });
 });
 
+/**
+ * A golfer on the event's field. With a score, they play the event's one round at it, entered as a
+ * root admin's upload is, which works out their standing (its total and score to par).
+ */
 async function createSettlementParticipant(input: {
   sportId: string;
   sportEventId: string;
   name: string;
-  scoreToPar: number;
-  strokes: number;
-  status?: 'COMPLETE' | 'ELIMINATED' | 'WITHDRAWN';
+  scoreToPar?: number;
+  strokes?: number;
 }) {
   const prisma = getPrisma();
   const participant = await prisma.participant.create({
@@ -549,10 +552,10 @@ async function createSettlementParticipant(input: {
       participantId: participant.id,
     },
   });
-  await prisma.sportEventParticipantStanding.create({
-    // poolmaster-allow-computed-write: a golfer's standing is settlement's input here; the stroke-play writer that works it out has its own tests
-    data: { sportEventParticipantId: sportEventParticipant.id, status: input.status ?? 'COMPLETE', asOf: new Date('2026-05-31T22:00:00.000Z'), scoreToPar: input.scoreToPar, total: input.strokes },
-  });
+  if (input.strokes !== undefined && input.scoreToPar !== undefined) {
+    if ((await prisma.sportEventRound.count({ where: { sportEventId: input.sportEventId } })) === 0) await createEventRounds(prisma, input.sportEventId, 1);
+    await enterGolfRound(input.sportEventId, 1, [{ participantId: participant.id, strokes: input.strokes, scoreToPar: input.scoreToPar }]);
+  }
   return sportEventParticipant;
 }
 
