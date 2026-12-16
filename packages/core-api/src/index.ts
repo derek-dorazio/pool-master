@@ -79,7 +79,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const jobStarts = new JobStarts();
   // Every service, job handler, scheduler and route, assembled in one place the tests share (#3004).
   const {
-    appSettings, providerSettings, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
+    appSettings, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
     backgroundJobs, jobHandlers, providerSyncRunLedger, emailSender, schedulers,
   } = composeApp(app, adapters, {
     prisma,
@@ -133,15 +133,12 @@ export function buildApp(options: BuildAppOptions = {}) {
     // place of a stored value; the background refresh then carries other tasks' saves here.
     await appSettings.load();
     appSettings.start();
-    // The copy of the provider rows the cadence facts and the webhook switch still read (#3383 removes it).
-    await providerSettings.load();
-    providerSettings.start();
     bootPhasesMs.settingsLoaded = Math.round(performance.now());
     // No task starts where a test data provider row exists and the environment allows no test data (#3282).
     requireNoTestDataProvider(await adapters.providerSettings.findByCode(ProviderCode.TEST_DATA), process.env, app.log);
     // A deployed task does not start while an enabled provider the API calls has no adapter here.
     requireEnabledProvidersBuilt(registry, await adapters.providerSettings.findEnabled(), process.env, app.log);
-    providerWebhooks.warnFlagsWithoutSecret(app.log);
+    await providerWebhooks.warnFlagsWithoutSecret(app.log);
 
     // An API-only task (#1186) serves requests and leaves everything below to the worker.
     if (!role.runsBackgroundWork) {
@@ -196,7 +193,6 @@ export function buildApp(options: BuildAppOptions = {}) {
 
   app.addHook('onClose', async () => {
     appSettings.stop();
-    providerSettings.stop();
     syncTick.stop();
     eventLifecycleScheduler.stop();
     squaresAutoDrawScheduler.stop();

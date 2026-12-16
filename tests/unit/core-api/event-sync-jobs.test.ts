@@ -46,6 +46,7 @@ import { asPrismaClient } from '../../support/prisma-double';
 import { buildSportEvent } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
@@ -105,7 +106,7 @@ function setup(options: {
     sportEvents,
     syncRuns: runs,
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
-    providerSettings: { all: () => [] },
+    providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     syncRunLedger: ledger,

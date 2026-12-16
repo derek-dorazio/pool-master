@@ -72,7 +72,7 @@ export class ProviderRemapService {
       throw new ProviderRemapError(`${league.name} does not sync from another provider league than ${to.providerLeagueName}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
     }
     // Its start is the request's: ADMIN, with the root admin who asked.
-    return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id }, { providerCode: to.providerCode });
+    return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id }, {});
   }
 
   async run(payload: RemapProviderJobPayload): Promise<ProviderRemapResult> {

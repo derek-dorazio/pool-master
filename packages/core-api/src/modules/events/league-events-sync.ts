@@ -39,7 +39,6 @@ import {
   type SportLeagueProviderMapping,
   findingSubjectOfPlace,
   samePlace,
-  type ProviderCode,
   type ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
@@ -148,7 +147,7 @@ export class LeagueEventsSync {
       ...(input.sportLeagueSeasonId === undefined
         ? { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id }
         : { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }),
-    }, { providerCode: sportLeague.selectedProviderMapping.providerCode });
+    }, {});
   }
 
   /** The SYNC_LEAGUE_EVENTS job. */
@@ -204,7 +203,7 @@ export class LeagueEventsSync {
       if (ratingWeek !== undefined && ratingSeason?.providerSeasonId != null) {
         synced.push(await this.syncRatingWeek(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId }, ratingWeek));
       }
-      ratingWeekJobs.push(...this.ratingWeekJobs(ratingWeeks, selected.providerCode));
+      ratingWeekJobs.push(...this.ratingWeekJobs(ratingWeeks));
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, {
         stats: countsOf(synced),
@@ -482,12 +481,12 @@ export class LeagueEventsSync {
    * ago, so no scheduled sync reads them: the sync tick reads the next slot's field and the scores
    * of Games due now.
    */
-  private ratingWeekJobs(ratingWeeks: readonly RatingWeekSlot[], providerCode: ProviderCode): BackgroundJobRequest[] {
+  private ratingWeekJobs(ratingWeeks: readonly RatingWeekSlot[]): BackgroundJobRequest[] {
     return ratingWeeks.flatMap((week) => (week.event === null ? [] : [eventSyncJob(
       this.options.jobs,
       week.event.hasGames ? ProviderSyncKind.SCORES : ProviderSyncKind.FIELD,
       { of: EventSyncOf.OWN_RUN, sportEventId: week.event.sportEventId },
-      { providerCode },
+      {},
     )]));
   }
 

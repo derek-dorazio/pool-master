@@ -7,7 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import type { RatingWindowGame } from '@poolmaster/shared/db';
-import { BackgroundJobKind, BackgroundJobType, JobErrorType, ProviderCode, backgroundJobTypesOfKind, type BackgroundJobRequest, type SportLeague } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobErrorType, ProviderCode, type BackgroundJobRequest, type SportLeague } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -21,7 +21,7 @@ const LATER = new Date(NOW.getTime() + INTERVAL_MINUTES * 60_000);
 const PROVIDER_ROW = 'provider-row-1';
 
 const MAPPING: NonNullable<SportLeague['selectedProviderMapping']> = {
-  id: 'mapping-1', providerLeagueId: 'provider-league-1', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'adapter-id-1',
+  id: 'mapping-1', providerLeagueId: 'provider-league-1', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: PROVIDER_ROW, providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'adapter-id-1',
 };
 const game = (id: string, sportEventId: string): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, sides: [] });
 const read = (rowsWritten: number): GameBoxScoreSyncResult => ({ planHasStats: true, gamesRead: 1, gamesChanged: rowsWritten === 0 ? 0 : 1, rowsWritten, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
@@ -40,7 +40,7 @@ function backfill(input: {
   seasonLeadDays?: number;
 }) {
   const asked: { sportLeagueId: string; gameIds: readonly string[] }[] = [];
-  const dueAsked: { providerId: string; types: readonly BackgroundJobType[]; now: Date }[] = [];
+  const dueAsked: Date[] = [];
   const queued: BackgroundJobRequest[] = [];
   const queue = testJobQueue();
   const service = new RatingBoxScoreBackfill({
@@ -52,8 +52,7 @@ function backfill(input: {
       findSeasonSpans: async () => [{ sportLeagueId: 'league-1', ...(input.season ?? { startsAt: new Date('2026-09-01T00:00:00.000Z'), endsAt: new Date('2027-02-15T00:00:00.000Z') }) }],
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: INTERVAL_MINUTES }, OFFSEASON: { intervalMinutes: INTERVAL_MINUTES * 4 } } }, seasonLeadDays: input.seasonLeadDays ?? 0 }) },
-    jobHistory: { hasDueJob: async (due) => { dueAsked.push(due); return input.syncDue === true; } },
-    providerIdOf: () => PROVIDER_ROW,
+    jobHistory: { hasDueProviderSync: async (at) => { dueAsked.push(at); return input.syncDue === true; } },
     boxScores: { syncGames: async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(5); } },
     jobs: queue,
     now: () => NOW,
@@ -111,18 +110,14 @@ describe('RatingBoxScoreBackfill.run', () => {
     expect(run.queued).toEqual([]);
   });
 
-  it('gives way while a sync of its provider is due: it asks for every other sync job type of that Provider row, reads nothing, and runs again one interval later without the try counting', async () => {
+  it('gives way while any provider\'s sync is due, its own or another\'s: it asks once, as of now, reads nothing, and runs again one interval later without the try counting', async () => {
     const run = backfill({ missing: [game('g4', 'event-2')], syncDue: true });
 
     const error = await run.service.run({ sportLeagueId: 'league-1', askedGameIds: [] }, run.context).catch((err: unknown) => err);
 
     expect(jobDeferredUntilOf(error)).toEqual(LATER);
     expect(jobErrorTypeOf(error)).toBe(JobErrorType.CHECK_FAILED);
-    expect(run.dueAsked).toEqual([{
-      providerId: PROVIDER_ROW,
-      types: backgroundJobTypesOfKind(BackgroundJobKind.SYNC).filter((type) => type !== BackgroundJobType.BACKFILL_RATING_BOX_SCORES),
-      now: NOW,
-    }]);
+    expect(run.dueAsked).toEqual([NOW]);
     expect(run.asked).toEqual([]);
     expect(run.queued).toEqual([]);
   });

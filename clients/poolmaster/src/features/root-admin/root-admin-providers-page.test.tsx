@@ -76,7 +76,7 @@ const settingRanges = {
   loadGapMinutes: { min: 1, max: 43200 },
 };
 
-function seed({ providers = [provider(), provider({ providerId: 'mock', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
+function seed({ providers = [provider(), provider({ providerId: 'mock', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...providerSettingsFixture({ webhooksEnabled: false }), id: 'provider-mock', name: 'Mock feed', connection: null, leagues: [] } })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
   mocks.listProviders.mockResolvedValue({ data: { providers, settingRanges } });
   mocks.getSettingsGroup.mockResolvedValue({ data: group });
   mocks.getIngestionSchedule.mockResolvedValue({ data: schedule });
@@ -229,16 +229,6 @@ describe('RootAdminProvidersPage', () => {
     expect(row.getAllByText('No runs').length).toBe(2);
     await userEvent.click(screen.getByTestId('root-admin-provider-balldontlie'));
     expect(await screen.findByTestId('root-admin-provider-dialog-webhooks')).toHaveTextContent('Off: switched on, but its signing secret is not set');
-  });
-
-  it('offers no Edit for a provider with no Provider row', async () => {
-    seed();
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-provider-mock'));
-    const dialog = within(await screen.findByTestId('root-admin-provider-dialog'));
-    expect(dialog.queryByRole('button', { name: 'Change provider settings' })).not.toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Check now' })).toBeInTheDocument();
   });
 
   it('lists each provider league with its sport, switch and lengths, and Edit saves only what changed', async () => {

@@ -135,7 +135,6 @@ export async function expectJobQueuedAgainWritesNothing(
         runAt: new Date(Date.now() - 1_000),
         ...(job.sportEventId !== null && { sportEventId: job.sportEventId }),
         ...(job.sportLeagueId !== null && { sportLeagueId: job.sportLeagueId }),
-        ...(job.providerId !== null && { providerId: job.providerId }),
       });
       copyIds.push(copy.id);
     }

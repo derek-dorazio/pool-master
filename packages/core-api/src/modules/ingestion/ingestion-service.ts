@@ -13,6 +13,7 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 import type {
   BackgroundJobRepository,
   BackgroundJobScopeCount,
+  ProviderSettingsRepository,
   ProviderSyncRunRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -38,7 +39,6 @@ import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
 import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
-import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
 /** The window the provider list counts rate-limited jobs over (#1881). */
@@ -65,8 +65,8 @@ export interface ProviderSummary {
   syncedSportLeagueCount: number;
   /** Its jobs that ended on its rate limit, or wait to retry after it, in the last 24 hours (#1881). */
   rateLimitedJobsLast24h: number;
-  /** Its Provider row and leagues, with whether its signing secret is set; null for a provider running without a row. */
-  settings: (ProviderSettings & { webhookSecretSet: boolean }) | null;
+  /** Its Provider row and leagues, with whether its signing secret is set. */
+  settings: ProviderSettings & { webhookSecretSet: boolean };
 }
 
 export interface ProviderManualSyncSubmissionResult {
@@ -152,7 +152,7 @@ export interface IngestionServiceDependencies {
   /** The synced sport leagues, counted per provider on the provider list. */
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
   /** The Provider rows (#1997). */
-  providerSettings: Pick<ProviderSettingsStore, 'all'>;
+  providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Whether each provider's webhooks are on, and its secret set. */
   webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   /** Background jobs that hit a provider's rate limit, counted per provider on the provider list. */
@@ -174,7 +174,7 @@ export class IngestionService {
   private readonly sportEvents: SportEventRepository;
   private readonly syncRuns: ProviderSyncRunRepository;
   private readonly sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  private readonly providerSettings: Pick<ProviderSettingsStore, 'all'>;
+  private readonly providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   private readonly webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   private readonly jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;
   private readonly now: Clock;
@@ -207,8 +207,8 @@ export class IngestionService {
    * no route calls a provider live.
    */
   async listProviders(): Promise<ProviderSummary[]> {
-    const rows = this.providerSettings.all();
-    // Each provider by the id its feed carries.
+    // Each provider is listed from its row, read now (#3383); an adapter built without a row is not a provider here.
+    const rows = await this.providerSettings.findAll();
     const providerIds = rows.map((row) => providerSourceIdOf(row.code));
     const [eventSummaries, syncedLeagues, rateLimited, runCounts] = await Promise.all([
       this.sportEvents.summarizeByProviders(providerIds),
@@ -220,11 +220,9 @@ export class IngestionService {
     const syncedLeagueCounts = new Map<string, number>();
     const leagueProviders = new Map<string, string>();
     for (const league of syncedLeagues) {
-      const providerId = league.selectedProviderMapping?.providerId;
-      if (providerId !== undefined) {
-        syncedLeagueCounts.set(providerId, (syncedLeagueCounts.get(providerId) ?? 0) + 1);
-        leagueProviders.set(league.id, providerId);
-      }
+      const { providerId } = league.selectedProviderMapping;
+      syncedLeagueCounts.set(providerId, (syncedLeagueCounts.get(providerId) ?? 0) + 1);
+      leagueProviders.set(league.id, providerId);
     }
     const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
     const summaries = rows.map((row): ProviderSummary => {
@@ -325,7 +323,6 @@ export class IngestionService {
         sportEventId: event.id,
         sportLeagueId: event.sportLeagueId,
         job: (runs) => eventSyncJob(this.jobs, kind, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: event.id, syncRunId: requireSubmittedRun(runs).id }, {
-          providerCode: provider.providerCode,
         }),
       }));
     }

@@ -8,17 +8,14 @@
  * The provider call policy tells the watch of every call's ending, synchronously; the watch does
  * its database work after, one Provider at a time, so a call never waits on it. The streak is
  * held in memory by each task: a task that restarts begins a new one, and resolves what an
- * earlier task left open at the first answer it hears.
+ * earlier task left open at the first answer it hears. The Provider's leagues are read when the
+ * watch acts, never held (#3383): a refusing Provider's leagues are read at most once a minute,
+ * from its first minute, so a severity changes within a minute of its threshold.
  */
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import {
-  ProviderSyncFindingSeverity,
-  type ProviderCode,
-  type ProviderLeagueSettings,
-  type ProviderSettings,
-  type SportLeague,
-} from '@poolmaster/shared/domain';
+import { ProviderSyncFindingSeverity, type ProviderCode } from '@poolmaster/shared/domain';
+import type { EventSyncedLeague, ProviderSettingsRepository } from '@poolmaster/shared/db';
 import { errorMessage } from '../../../core/error-message';
 import type { ProviderRateLimitObserver } from '../core/provider-call-policy';
 import type { ProviderSyncFindingService } from './provider-sync-finding-service';
@@ -26,15 +23,15 @@ import type { ProviderSyncFindingService } from './provider-sync-finding-service
 /** How long a Provider rate limits every call before its leagues get a WARNING. */
 export const PROVIDER_RATE_LIMITED_WARNING_AFTER_MS = 15 * 60_000;
 
+/** How often a refusing Provider's leagues are read for a severity that changed. */
+const RATE_LIMITED_RECHECK_MS = 60_000;
+
 export interface ProviderRateLimitWatchDeps {
   findings: Pick<ProviderSyncFindingService, 'raiseProviderRateLimited' | 'resolveProviderRateLimited'>;
-  /** The Provider rows, in memory (ProviderSettingsStore). */
-  providers: {
-    byCode(code: ProviderCode): ProviderSettings | undefined;
-    enabledLeagues(code: ProviderCode): ProviderLeagueSettings[];
-  };
-  /** The sport leagues a provider's sync creates events for, with the mapping each syncs from. */
-  syncedLeagues: () => Promise<readonly Pick<SportLeague, 'id' | 'selectedProviderMapping'>[]>;
+  /** The Provider rows, read when an answer ends a streak: the Provider's id to resolve under. */
+  providers: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
+  /** The sport leagues a provider's sync creates events for, each with its mapping and its provider league's pace. */
+  syncedLeagues: () => Promise<readonly Pick<EventSyncedLeague, 'id' | 'selectedProviderMapping' | 'providerLeaguePace'>[]>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -44,7 +41,7 @@ interface Streak {
   since: number | null;
   /** The severity raised so far on each league, by sport league id. */
   raised: Map<string, ProviderSyncFindingSeverity>;
-  /** How far into the streak the leagues were last read; a read happens only past a new threshold. */
+  /** How far into the streak the leagues were last read; -1 before the first read. */
   checkedMs: number;
   /** Whether a finding may be open: true at start, for what an earlier task left. */
   mayHaveOpen: boolean;
@@ -89,8 +86,7 @@ export class ProviderRateLimitWatch {
     streak.since ??= now;
     const since = streak.since;
     const elapsedMs = now - since;
-    const crossed = this.thresholdsMs(code).some((threshold) => threshold > streak.checkedMs && threshold <= elapsedMs);
-    if (!crossed) return;
+    if (!isCheckDue(streak.checkedMs, elapsedMs)) return;
     streak.checkedMs = elapsedMs;
     this.queue(code, streak, async () => {
       try {
@@ -110,26 +106,17 @@ export class ProviderRateLimitWatch {
     streak.raised.clear();
     streak.checkedMs = -1;
     streak.mayHaveOpen = false;
-    const provider = this.deps.providers.byCode(code);
-    if (provider === undefined) return;
     this.queue(code, streak, async () => {
-      const resolved = await this.deps.findings.resolveProviderRateLimited(provider.id);
+      const providerId = (await this.deps.providers.findIdsByCodes([code])).get(code);
+      if (providerId === undefined) return;
+      const resolved = await this.deps.findings.resolveProviderRateLimited(providerId);
       if (resolved > 0) {
         this.deps.logger?.info(
-          { action: 'ingestion.syncFinding.providerRateLimitEnded', providerId: provider.id, resolved },
+          { action: 'ingestion.syncFinding.providerRateLimitEnded', providerId, resolved },
           'A provider that was rate limiting answered again',
         );
       }
     });
-  }
-
-  /**
-   * The streak lengths at which a severity can change: the quarter of an hour and each league's
-   * quiet threshold. The leagues are read only when a refusal comes past one not yet read, so a
-   * short burst of 429s reads nothing and a long one reads once a threshold.
-   */
-  private thresholdsMs(code: ProviderCode): number[] {
-    return [PROVIDER_RATE_LIMITED_WARNING_AFTER_MS, ...this.deps.providers.enabledLeagues(code).map((league) => league.quietAfterMinutes * 60_000)];
   }
 
   /**
@@ -139,23 +126,21 @@ export class ProviderRateLimitWatch {
    */
   private async raise(code: ProviderCode, streak: Streak, since: number, elapsedMs: number): Promise<void> {
     if (streak.since !== since) return;
-    const provider = this.deps.providers.byCode(code);
-    if (provider === undefined) return;
-    const quietMinutesOf = new Map(this.deps.providers.enabledLeagues(code).map((league) => [league.id, league.quietAfterMinutes] as const));
+    let providerId: string | null = null;
     const changed: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }[] = [];
     for (const league of await this.deps.syncedLeagues()) {
       const mapping = league.selectedProviderMapping;
-      if (mapping?.providerCode !== code) continue;
-      const quietMinutes = quietMinutesOf.get(mapping.providerLeagueId);
-      if (quietMinutes === undefined) continue;
-      const severity = severityAfter(elapsedMs, quietMinutes);
+      const pace = league.providerLeaguePace;
+      if (mapping.providerCode !== code || !mapping.providerIsEnabled || !pace.isEnabled) continue;
+      providerId = mapping.providerRowId;
+      const severity = severityAfter(elapsedMs, pace.quietAfterMinutes);
       if (severity === null || streak.raised.get(league.id) === severity) continue;
       changed.push({ sportLeagueId: league.id, severity });
     }
-    if (changed.length === 0) return;
+    if (providerId === null || changed.length === 0) return;
     // The streak ended while the leagues were read: its answer resolves, and nothing is raised.
     if (streak.since !== since) return;
-    await this.deps.findings.raiseProviderRateLimited({ providerId: provider.id, leagues: changed });
+    await this.deps.findings.raiseProviderRateLimited({ providerId, leagues: changed });
     // An answer during the write queues its resolve after this; the next streak starts from nothing.
     if (streak.since !== since) return;
     for (const league of changed) streak.raised.set(league.sportLeagueId, league.severity);
@@ -170,6 +155,15 @@ export class ProviderRateLimitWatch {
       );
     });
   }
+}
+
+/**
+ * Whether a refusal this far into the streak reads the leagues: none in its first minute, then at
+ * most one a minute, so a short burst of 429s reads nothing and a long one reads once a minute
+ * whatever each league's quiet threshold is.
+ */
+function isCheckDue(checkedMs: number, elapsedMs: number): boolean {
+  return elapsedMs >= RATE_LIMITED_RECHECK_MS && (checkedMs < 0 || elapsedMs - checkedMs >= RATE_LIMITED_RECHECK_MS);
 }
 
 /** ERROR at the league's quiet threshold, WARNING after a quarter of an hour, else nothing yet. */

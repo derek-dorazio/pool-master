@@ -152,7 +152,7 @@ export class ProviderDocumentService {
 
   /** The sync jobs of the document's kind, one for each Season or event it is for, and the leagues it is for. */
   private async syncJobs(document: ProviderDocument, provider: ProviderRow, league: ProviderLeagueSettings): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[] }> {
-    const options = { providerCode: provider.code };
+    const options = {};
     const of = `${provider.name} ${league.name}`;
     switch (document.kind) {
       case ProviderSyncKind.EVENTS:

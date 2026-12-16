@@ -57,7 +57,7 @@ export class SeasonRun {
     let server = await startSeasonServer({ certPath: certificate.certPath, smtpPort: mail.port });
     let admin = (await signIn(server.baseUrl, ROOT_ADMIN.username, ROOT_ADMIN.password)).client;
     // The provider the API calls over the network: the one the fake vendor stands in for.
-    const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings?.connection != null);
+    const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings.connection !== null);
     if (!provider) throw new Error('The reference data has no provider the API calls');
     // The fake plays a plan with player stats, as production's paid plan is, and with the highest
     // request rate the API takes: the reference data's is the free plan's five a minute.

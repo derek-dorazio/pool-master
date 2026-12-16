@@ -10,12 +10,13 @@ import type { FEED_MAPPING_SELECT, SelectedMappingRow } from '../../packages/cor
 type FeedMappingRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof FEED_MAPPING_SELECT }>;
 
 export interface TestProviderLeague {
-  provider: SelectedMappingRow['providerLeague']['provider'];
+  /** The provider columns; a plan with no player stats unless a test says otherwise. */
+  provider: Omit<SelectedMappingRow['providerLeague']['provider'], 'hasPlayerStats'> & { hasPlayerStats?: boolean };
   league: Omit<SelectedMappingRow['providerLeague'], 'provider'>;
 }
 
 export function selectedMappingRow({ provider, league }: TestProviderLeague, id = `mapping-${league.id}`): SelectedMappingRow {
-  return { id, providerLeagueId: league.id, providerLeague: { ...league, provider } };
+  return { id, providerLeagueId: league.id, providerLeague: { ...league, provider: { hasPlayerStats: false, ...provider } } };
 }
 
 /**
@@ -33,6 +34,7 @@ export function feedMappingOf(providerLeague: ProviderLeagueWithProvider, id = `
     providerName: provider.name,
     providerRowId: provider.id,
     providerIsEnabled: provider.isEnabled,
+    providerHasPlayerStats: provider.hasPlayerStats,
     providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };

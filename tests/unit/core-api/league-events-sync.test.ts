@@ -195,7 +195,7 @@ function build(options: {
   // What the sync tick queues for the leagues' events syncs: one scheduled job each.
   const queueScheduled = () => queue.enqueueAll(options.leagues
     .filter((league) => league.selectedProviderMapping !== null && league.isActive)
-    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { providerCode: expectDefined(league.selectedProviderMapping).providerCode })));
+    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, {})));
   // What the admin route does with Sync now's job (#3152): queues it under the route's ADMIN start.
   const syncNow = (input: { sportLeagueId: string; sportLeagueSeasonId?: string; requestedByUserId: string }) => {
     const { requestedByUserId, ...asked } = input;

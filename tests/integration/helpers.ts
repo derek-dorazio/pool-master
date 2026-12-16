@@ -79,7 +79,7 @@ import {
 } from '../../packages/core-api/src/modules/email';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { ProviderCode, SeasonCompetitionStatus, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createEntryReceipts, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
 import { jobHandlers, testCurrentJobStart, testJobStarts } from '../support/in-memory-background-jobs';
@@ -97,7 +97,6 @@ import { submittedSyncRunIdsOf } from '../../packages/core-api/src/modules/inges
 import { EventFeedSync, type IngestionCallbacks } from '../../packages/core-api/src/modules/ingestion/core';
 import { type ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
-import { ProviderSettingsStore } from '../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../../packages/core-api/src/modules/ingestion/provider-lookup';
 import {
@@ -115,7 +114,7 @@ import { type PredictionService } from '../../packages/core-api/src/modules/sele
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
 import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
-import type { EmailChangeTransaction, UserRepository } from '@poolmaster/shared/db';
+import type { EmailChangeTransaction, ProviderSettingsRepository, UserRepository } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
 import { type ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -349,12 +348,12 @@ export function integrationPlayerFieldRows(domainEvents: Pick<DomainEvents, 'col
 /** The services the events routes are given, as index.ts builds them (#3004). */
 export function integrationEventsModuleServices(
   prisma: PrismaClient,
-  wiring: { providerRegistry: ProviderRegistry; webhookProviderIds: () => readonly string[]; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
+  wiring: { providerRegistry: ProviderRegistry; webhooks: Pick<ProviderWebhookSwitch, 'isOn'>; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
 ) {
   const adapters = integrationAdapters(prisma);
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
-    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhookProviderIds: wiring.webhookProviderIds }),
+    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
@@ -539,37 +538,32 @@ export function integrationSportEventServices(prisma: PrismaClient = getAppPrism
 }
 
 /**
- * The Provider rows as the app wires them (#1997): the store read once, BALLDONTLIE's webhook
+ * The Provider rows as the app wires them (#1997, #3383): the table's reads, BALLDONTLIE's webhook
  * switch with the test secret, the lookup a sport league's sync is checked against, and the
  * Providers page's saves. No adapter is built from the rows: a test registers its own providers.
  */
-export async function integrationProviderSettings(prisma: PrismaClient, registry: ProviderRegistry) {
+export function integrationProviderSettings(prisma: PrismaClient, registry: ProviderRegistry) {
   const adapters = integrationAdapters(prisma);
-  const store = new ProviderSettingsStore(adapters.providerSettings);
-  await store.load();
-  const webhooks = new ProviderWebhookSwitch(store, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
+  const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
   return {
-    store,
+    /** The Provider table's reads, as the services that read rows each time are given them (#3383). */
+    rows: adapters.providerSettings,
     webhooks,
-    webhookProviderIds: () => webhooks.onProviderIds(),
     providers: providerLookupOf(adapters.providerSettings, registry),
-    settingsService: buildProviderSettingsService(adapters, { store, webhooks, allowsTestData: true }),
+    settingsService: buildProviderSettingsService(adapters, { webhooks, allowsTestData: true }),
     documentService: buildProviderDocumentService(adapters, { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), allowsTestData: true, now: () => new Date() }),
   };
 }
 
-/**
- * The sync findings service (#1999) as index.ts builds it, over the Provider rows the store holds;
- * by default a fresh read of them, as a live-score write's tests pass it.
- */
 /** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
 export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
   return new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 }
 
+/** The sync findings service (#1999) as index.ts builds it, reading the Provider rows when it raises; a test may pass rows of its own. */
 export function integrationSyncFindings(
   prisma: PrismaClient = getAppPrisma(),
-  providers: { all(): readonly ProviderSettings[] } = sharedProviderSettings ?? { all: () => [] },
+  providers: Pick<ProviderSettingsRepository, 'findAll' | 'findIdsByCodes'> = integrationAdapters(prisma).providerSettings,
   /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
   now?: () => Date,
 ): ProviderSyncFindingService {
@@ -608,9 +602,6 @@ export function integrationEventSyncJobs(
     schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
   });
 }
-
-/** The shared app's Provider rows, once it is built. */
-let sharedProviderSettings: ProviderSettingsStore | undefined;
 
 /** Get the shared Fastify app instance (created once per test suite). */
 export function getApp(): FastifyInstance {
@@ -709,13 +700,10 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     eventFieldCache: integrationEventFieldCache,
     leagueMembershipCache,
   });
-  // Settings and the Provider rows are read before the app serves, as the app reads them when it
-  // is ready; neither starts its refresh timer. No adapter is built from the rows: a test
-  // registers the providers it needs.
+  // Settings are read before the app serves, as the app reads them when it is ready, with no
+  // refresh timer. No adapter is built here: a test registers the providers it needs.
   await parts.appSettings.load();
   appSettings = parts.appSettings;
-  await parts.providerSettings.load();
-  sharedProviderSettings = parts.providerSettings;
   // The outbox's sender has no timer here: a queued email wakes it, as in the app, and
   // deliverQueuedIntegrationEmail() waits for it to reach the sink.
   emailSender = parts.emailSender;

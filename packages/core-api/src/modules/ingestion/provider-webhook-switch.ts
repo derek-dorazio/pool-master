@@ -5,8 +5,8 @@
  * startup, and raised as an ERROR finding by the worker on each league the Provider syncs (#1999).
  */
 import type { FastifyBaseLogger } from 'fastify';
-import { providerSourceIdOf, type ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
-import { providerByCode } from './provider-settings-store';
+import type { ProviderCode, ProviderSettings } from '@poolmaster/shared/domain';
+import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 
 /** Each provider's webhook signing secret, by its code; a provider with none set is left out. */
 export type ProviderWebhookSecrets = Readonly<Partial<Record<ProviderCode, WebhookSigningSecret>>>;
@@ -14,9 +14,13 @@ export type ProviderWebhookSecrets = Readonly<Partial<Record<ProviderCode, Webho
 /** A webhook signing secret, from Secrets Manager: a credential, not a display word. */
 type WebhookSigningSecret = string;
 
+/** The row fields that say whether a provider's webhooks are switched on. */
+type WebhookFlags = Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'>;
+
 export class ProviderWebhookSwitch {
   constructor(
-    private readonly providers: { all(): readonly ProviderSettings[] },
+    /** The Provider rows, read for each question that asks about every provider (#3383). */
+    private readonly providers: Pick<ProviderSettingsRepository, 'findAll' | 'findEnabled'>,
     private readonly secrets: ProviderWebhookSecrets,
   ) {}
 
@@ -25,30 +29,32 @@ export class ProviderWebhookSwitch {
     return this.secrets[code] !== undefined;
   }
 
-  /** The provider's signing secret while its webhooks are on; undefined otherwise. */
-  activeSecret(code: ProviderCode): string | undefined {
-    const provider = providerByCode(this.providers.all(), code);
-    return provider !== undefined && isOn(provider) ? this.secrets[code] : undefined;
+  /**
+   * The provider's signing secret while its webhooks are on, from its row as the caller just read
+   * it; undefined while they are off or the provider has no row.
+   */
+  activeSecret(provider: WebhookFlags | null): string | undefined {
+    return provider !== null && isOn(provider) ? this.secrets[provider.code] : undefined;
   }
 
   /** Whether the provider's webhooks are on. */
-  isOn(provider: Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'>): boolean {
+  isOn(provider: WebhookFlags): boolean {
     return isOn(provider) && this.isSecretSet(provider.code);
   }
 
-  /** The providers whose webhooks are on, by the id their events carry. */
-  onProviderIds(): readonly string[] {
-    return this.providers.all().filter((provider) => this.isOn(provider)).map((provider) => providerSourceIdOf(provider.code));
+  /** The providers whose webhooks are on, read now. */
+  async onProviders(): Promise<ProviderSettings[]> {
+    return (await this.providers.findEnabled()).filter((provider) => this.isOn(provider));
   }
 
   /** Whether the provider's webhooks are switched on while its signing secret is not set here. */
-  isFlagWithoutSecret(provider: Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'>): boolean {
+  isFlagWithoutSecret(provider: WebhookFlags): boolean {
     return isOn(provider) && !this.isSecretSet(provider.code);
   }
 
   /** Logs each provider whose webhooks are switched on while its signing secret is not set. */
-  warnFlagsWithoutSecret(logger?: FastifyBaseLogger): void {
-    for (const provider of this.providers.all()) {
+  async warnFlagsWithoutSecret(logger?: FastifyBaseLogger): Promise<void> {
+    for (const provider of await this.providers.findAll()) {
       if (this.isFlagWithoutSecret(provider)) {
         logger?.error(
           { action: 'ingestion.providerWebhooks.secretMissing', providerCode: provider.code },
@@ -59,6 +65,6 @@ export class ProviderWebhookSwitch {
   }
 }
 
-function isOn(provider: Pick<ProviderSettings, 'isEnabled' | 'webhooksEnabled'>): boolean {
+function isOn(provider: Omit<WebhookFlags, 'code'>): boolean {
   return provider.isEnabled && provider.webhooksEnabled;
 }

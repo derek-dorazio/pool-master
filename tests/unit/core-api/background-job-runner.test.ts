@@ -1,4 +1,4 @@
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger } from '@poolmaster/shared/domain';
 import {
   BACKGROUND_JOB_LEASE_MS,
   BackgroundJobQueue,
@@ -24,7 +24,6 @@ import { enqueueOne } from '../../support/enqueue-one';
 const START = new Date('2026-11-07T12:00:00.000Z').getTime();
 const MINUTE = 60_000;
 /** The Provider row a job queued for POOLMASTER names. */
-const PROVIDER_ID = '00000000-0000-4000-8000-0000000000b1';
 
 type SyncPayload = BackgroundJobPayload<typeof BackgroundJobType.SYNC_EVENT_FIELD>;
 
@@ -66,7 +65,7 @@ function setup(options: {
     now: time.now,
     sleep: () => Promise.resolve(),
   });
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: (code) => (code === ProviderCode.POOLMASTER ? PROVIDER_ID : undefined) });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   return { time, jobs, logger, handler, failRunsOfJob, runner, queue };
 }
 

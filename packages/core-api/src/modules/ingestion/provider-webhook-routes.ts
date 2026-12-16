@@ -10,7 +10,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { BalldontlieWebhookNotification } from '@poolmaster/shared/dto';
-import { ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
+import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 // Registers ErrorEnvelope and SuccessResponse, which this module's responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/common.dto';
@@ -21,7 +22,6 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { sendError } from '../../core/error-handler';
 import { checkBalldontlieSignature, readBalldontlieNotification, type BalldontlieWebhookLeague } from './adapters/balldontlie/balldontlie-webhooks';
 import type { ProviderNotificationService } from './provider-notifications';
-import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 import { AccessRole, type DeliveryVerifier } from '../../plugins/route-access';
 import type { JobStarter } from '../background-jobs/background-job-queue';
@@ -32,8 +32,11 @@ export interface ProviderWebhooksModuleOptions {
   jobs: Pick<JobStarter, 'enqueueAll'>;
   /** The signing secret while BALLDONTLIE's webhooks are on (#1997); while they are off, every delivery is refused. */
   webhooks: Pick<ProviderWebhookSwitch, 'activeSecret'>;
-  /** BALLDONTLIE's enabled leagues, which say which notifications are acted on. */
-  providerSettings: Pick<ProviderSettingsStore, 'enabledLeagues'>;
+  /**
+   * BALLDONTLIE's row, read once per delivery (#3383): whether its webhooks are on, and its
+   * enabled leagues, which say which notifications are acted on.
+   */
+  providers: Pick<ProviderSettingsRepository, 'findByCode'>;
   now: Clock;
 }
 
@@ -51,6 +54,8 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
   // The signature covers the body's bytes exactly as posted, so within this module JSON is kept as
   // a raw buffer beside its parsed form.
   const rawBodies = new WeakMap<FastifyRequest, Buffer>();
+  /** BALLDONTLIE's row as the delivery's check read it, so the handler acts on the same row. */
+  const providerRows = new WeakMap<FastifyRequest, ProviderSettings>();
   fastify.addContentTypeParser('application/json', { parseAs: 'buffer' }, (request, body, done) => {
     try {
       const raw = body as Buffer;
@@ -67,7 +72,9 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
   const signedWithEndpointSecret: DeliveryVerifier = {
     async verify(request: FastifyRequest, reply: FastifyReply): Promise<void> {
       const logger = request.contextLogger;
-      const secret = opts.webhooks.activeSecret(ProviderCode.BALLDONTLIE);
+      const provider = await opts.providers.findByCode(ProviderCode.BALLDONTLIE);
+      if (provider !== null) providerRows.set(request, provider);
+      const secret = opts.webhooks.activeSecret(provider);
       const check = secret === undefined
         ? 'NOT_CONFIGURED'
         : checkBalldontlieSignature({
@@ -107,7 +114,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
   }, async (request: FastifyRequest<{ Body: BalldontlieWebhookNotification }>, reply: FastifyReply) => {
     const logger = request.contextLogger;
     const deliveryId = singleHeader(request.headers['x-bdl-webhook-id']) ?? null;
-    const leagues: readonly BalldontlieWebhookLeague[] = opts.providerSettings.enabledLeagues(ProviderCode.BALLDONTLIE);
+    const leagues: readonly BalldontlieWebhookLeague[] = providerRows.get(request)?.leagues.filter((league) => league.isEnabled) ?? [];
     const notification = readBalldontlieNotification(request.body, leagues);
     if (!notification) {
       logger.info({
