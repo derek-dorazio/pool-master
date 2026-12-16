@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
-import type { MatchStatus } from '@poolmaster/shared/domain';
+import { randomUUID } from 'node:crypto';
+import { MATCH_INITIAL_STATUS, MatchStatus, type StartPrecision } from '@poolmaster/shared/domain';
+import { createGames, createMatches } from '../../packages/core-api/src/adapters/match-status';
 import { adaptersOver } from './adapters-over';
 
 // A Game's facts as the feed's score sync writes them (`SportEventRoundMatchGameRepository.applySync`),
@@ -30,4 +32,37 @@ export async function syncGameStatus(prisma: PrismaClient, game: FeedGame, statu
 /** Records that the provider moved a Game to another week's Game, as the score sync records it. */
 export async function syncGameMoved(prisma: PrismaClient, game: FeedGame, movedToGameId: string): Promise<void> {
   await adaptersOver(prisma).sportEventRoundMatchGames.applySync({ ...NOTHING, sportEventId: game.sportEventId, moved: [{ id: game.id, movedToGameId }] });
+}
+
+/** The statuses the sync's live-status write (`applyStatuses`) moves a Match to. */
+const LIVE_MATCH_STATUSES = [MatchStatus.IN_PROGRESS, MatchStatus.POSTPONED] as const;
+
+/** A Match and its Game 1 as a feed's Game sync adds one: no sides, its kickoff on both. */
+export interface FeedGameCreate {
+  sportEventId: string;
+  sportEventRoundId: string;
+  sportEventSlotId: string;
+  matchNumber: number;
+  kickoff?: { scheduledDate: Date; scheduledDatePrecision: StartPrecision } | null;
+  /** The status the score sync has moved the Game to (a live one its Match too); unplayed when left out. */
+  status?: MatchStatus;
+}
+
+/**
+ * Creates a Match and its Game 1 through their status owner (`createMatches`/`createGames`), unplayed,
+ * then moves the Game to `status` as the score sync does, and a live status to its Match as the
+ * sync's live statuses do (a decided Match is a result writer's). Answers the Game.
+ */
+export async function createFeedGame(prisma: PrismaClient, game: FeedGameCreate) {
+  const matchId = randomUUID();
+  const gameId = randomUUID();
+  const kickoff = game.kickoff ?? { scheduledDate: null, scheduledDatePrecision: null };
+  await createMatches(prisma, [{ id: matchId, sportEventId: game.sportEventId, sportEventRoundId: game.sportEventRoundId, matchNumber: game.matchNumber, status: MATCH_INITIAL_STATUS, ...kickoff }]);
+  await createGames(prisma, [{ id: gameId, sportEventId: game.sportEventId, sportEventRoundMatchId: matchId, sportEventSlotId: game.sportEventSlotId, gameNumber: 1, status: MATCH_INITIAL_STATUS, ...kickoff }]);
+  if (game.status !== undefined && game.status !== MATCH_INITIAL_STATUS) {
+    const live = LIVE_MATCH_STATUSES.find((status) => status === game.status);
+    if (live !== undefined) await adaptersOver(prisma).sportEventRoundMatches.applyStatuses([{ id: matchId, status: live }]);
+    await syncGameStatus(prisma, { id: gameId, sportEventId: game.sportEventId, sportEventRoundMatchId: matchId }, game.status);
+  }
+  return prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId } });
 }

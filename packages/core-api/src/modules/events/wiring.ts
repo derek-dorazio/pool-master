@@ -353,7 +353,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>,
   /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**
@@ -524,7 +524,7 @@ export function createEventLifecycleService(
     /** Where a finished slot's job queues a settle job per contest covering it (18.A). */
     jobs: EventSettlementDeps['jobs'];
     /** Where a draft field contest that can never open is raised (#2015). */
-    findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>;
+    findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider'>;
     /** Where the go-live job queues itself again at the next contest's cutoff (#2927). */
     goLiveJobs: EventLifecycleContestDeps['goLiveJobs'];
     /** The clock its jobs read once at their start; the wall clock unless a caller names another (#3082). */

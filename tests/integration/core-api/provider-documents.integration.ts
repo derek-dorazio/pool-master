@@ -313,7 +313,7 @@ describe('loadProviderDocument (#3282)', () => {
 });
 
 /** Raises an open finding of the PoolMaster provider in the league, as its sync or check would. */
-async function raisedFinding(sportLeagueId: string, subject: { kind: ProviderSyncFindingKind; providerValue?: string; syncKind?: ProviderSyncKind }) {
+async function raisedFinding(sportLeagueId: string, subject: { kind: ProviderSyncFindingKind; providerValue?: string; syncKind?: ProviderSyncKind; sportLeagueCompetitionId?: string }) {
   const provider = await poolmaster();
   await new PrismaProviderSyncFindingRepository(getPrisma()).raise([{
     severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue: null, providerValueName: null, ...subject,
@@ -352,7 +352,7 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     expect(await findingStatuses(league.sportLeagueId)).toEqual({ 'CONFERENCE_UNMAPPED EAST': ProviderSyncFindingStatus.RESOLVED, 'CONFERENCE_UNMAPPED NORTH': ProviderSyncFindingStatus.OPEN });
   });
 
-  it('writes a seed group\'s row in each competition of the league whose group has the same code, so each competition\'s group reads as its own, and resolves the open finding about that code', async () => {
+  it('writes a seed group\'s row in each competition of the league whose group has the same code, so each competition\'s group reads as its own, and resolves each of those competitions\' open finding about that code, leaving open the finding of a competition with no such group', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const league = await mappedLeague(await addedProviderLeague(admin.headers));
@@ -369,7 +369,10 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     });
     const firstGroup = await groupOf(first.id);
     const secondGroup = await groupOf(second.id);
-    await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, providerValue: 'A' });
+    const groupless = await competition('NORTH_CUP', 103);
+    for (const each of [first, second, groupless]) {
+      await raisedFinding(league.sportLeagueId, { kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, providerValue: 'A', sportLeagueCompetitionId: each.id });
+    }
 
     const res = await write(league.sportLeagueId, admin.accessToken);
 
@@ -381,7 +384,12 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
       [second.id, { sportLeagueCompetitionId: second.id, seedGroupId: secondGroup.id, providerValue: 'A' }],
     ]));
     expect(rows).toHaveLength(2);
-    expect((await findingStatuses(league.sportLeagueId))['SEED_GROUP_UNMAPPED A']).toBe(ProviderSyncFindingStatus.RESOLVED);
+    const seedGroupFindings = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED }, select: { sportLeagueCompetitionId: true, status: true } });
+    expect(new Map(seedGroupFindings.map((row) => [row.sportLeagueCompetitionId, row.status]))).toEqual(new Map([
+      [first.id, ProviderSyncFindingStatus.RESOLVED],
+      [second.id, ProviderSyncFindingStatus.RESOLVED],
+      [groupless.id, ProviderSyncFindingStatus.OPEN],
+    ]));
   });
 
   it('refuses a league syncing from a provider that names its own values (422), a league that syncs from none (422), an unknown league (404) and a member (403), writing no row', async () => {

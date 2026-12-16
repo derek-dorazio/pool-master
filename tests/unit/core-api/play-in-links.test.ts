@@ -61,6 +61,7 @@ function slotData(overrides: Partial<SeasonSlotBracketSeats> = {}): SeasonSlotBr
     seasonGroupSeatIds: new Set(),
     providerId: null,
     providerGroupValues: new Map(),
+    providerGroupValuesOfOtherCompetitions: new Set(),
     ...overrides,
   };
 }

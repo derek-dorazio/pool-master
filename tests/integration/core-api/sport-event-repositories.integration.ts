@@ -39,7 +39,7 @@ import { tierSetSlot } from '../../support/event-tier-sets';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
+import { dateSyncedSlot, linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncMappingIdOf } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -277,8 +277,9 @@ describe('SportEventRepository — writes', () => {
     // Its computed start has passed, but its one slot (a game moved later) has not started.
     const startLater = await createEvent('Computed Start Passed, Slot Ahead');
     await createContestFixture(startLater.id);
-    // poolmaster-allow-computed-write: the slot's start, later than the event's, is the case under test; its games are not
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slotOfEventWhere(startLater.id), data: { startsAt: new Date('2026-06-08T12:00:00.000Z') } });
+    // The sync dates the slot later than the event's computed start (a game moved later).
+    const { id: laterSlotId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: slotOfEventWhere(startLater.id), select: { id: true } });
+    await dateSyncedSlot(getPrisma(), laterSlotId, { startsAt: new Date('2026-06-08T12:00:00.000Z'), endsAt: new Date('2026-06-08T15:00:00.000Z') });
     // Its lock follows its start, as the lock-time job the sync's write queues moves it (#3078).
     await refreshEventLocks([startLater.id]);
 

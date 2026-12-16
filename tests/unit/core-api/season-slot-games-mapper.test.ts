@@ -23,6 +23,7 @@ const UNPLACED: ProviderSyncFinding = {
   seasonSlot: null,
   cup: null,
   adminOverride: null,
+  competition: null,
   waiveNote: null,
   firstSeenAt: AT,
   lastSeenAt: AT,
