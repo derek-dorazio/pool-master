@@ -445,6 +445,9 @@ export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProv
     blockers: [...change.blockers],
     openErrorFindings: change.openErrorFindings,
     strandedRankedContests: change.strandedRankedContests.map(({ id, name, rankedTopN }) => ({ contestId: id, name, rankedTopN })),
-    overrides: change.overrides.map(({ adminOverrideId, fact, sportEventId, gameId, sideNumber, outcome }) => ({ adminOverrideId, fact, sportEventId, gameId, sideNumber, outcome })),
+    remapOffered: change.remapOffered,
+    overrides: change.overrides.map(({ adminOverrideId, fact, sportEventId, sportEventName, gameId, sideNumber, outcome }) => ({
+      adminOverrideId, fact, sportEvent: { id: sportEventId, name: sportEventName.name, weekName: sportEventName.weekName }, gameId, sideNumber, outcome,
+    })),
   };
 }

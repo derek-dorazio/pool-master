@@ -199,8 +199,8 @@ export function buildSportLeagueHandlers(
     },
 
     previewSyncProviderChange: async (request: FastifyRequest<SportLeagueParams & { Querystring: SyncProviderChangeQuery }>): Promise<SyncProviderChangeDto> => {
-      const { providerLeagueId, syncKind } = request.query;
-      const change = await sportLeagues.previewSyncProviderChange(request.params.sportLeagueId, { providerLeagueId: providerLeagueId ?? null, syncKinds: syncKind === undefined ? undefined : [syncKind] });
+      const { providerLeagueId, syncKinds } = request.query;
+      const change = await sportLeagues.previewSyncProviderChange(request.params.sportLeagueId, { providerLeagueId: providerLeagueId ?? null, syncKinds });
       return mapSyncProviderChangeToDto(change);
     },
 

@@ -3208,7 +3208,7 @@ export interface paths {
         get?: never;
         /**
          * Choose the provider some of a sport league's syncs read
-         * @description The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032). A provider no sync of the league reads any more has its warnings and notices for the league closed. Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["selectSyncProviders"];
         post?: never;
@@ -3227,7 +3227,7 @@ export interface paths {
         };
         /**
          * Preview a change of the provider a sport league's syncs read
-         * @description What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick'em the new poll cannot cover). Lists the standing admin overrides of facts a switching sync writes, each with whether the new provider agrees, as the newest re-map onto it read it. Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick'em the new poll cannot cover). Lists the standing admin overrides of facts a switching sync writes, each with what the new provider's first sync does to it by its kind (a fill gives way to the first full value; a correction is kept and a differing value held out). Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["previewSyncProviderChange"];
         put?: never;
@@ -12040,11 +12040,8 @@ export interface components {
              * @description The provider league the syncs would read; omitted: turning them off.
              */
             providerLeagueId?: string;
-            /**
-             * @description The one sync the change is for, as a Syncs row asks; omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.
-             * @enum {string}
-             */
-            syncKind?: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+            /** @description The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync. */
+            syncKinds?: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
         };
         /** @description A standing admin override a provider change reaches: the first sync from the new provider meets it as any sync does. */
         SyncProviderChangeOverrideDto: {
@@ -12058,11 +12055,23 @@ export interface components {
              * @enum {string}
              */
             fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-            /**
-             * Format: uuid
-             * @description The event of the Game it is on.
-             */
-            sportEventId: string;
+            /** @description The event of the Game it is on, with its shown name. */
+            sportEvent: {
+                /**
+                 * Format: uuid
+                 * @description The event (SportEventDto id).
+                 */
+                id: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+            };
             /**
              * Format: uuid
              * @description The Game it is on, or is on a side of.
@@ -12119,6 +12128,8 @@ export interface components {
                 /** @description How many ranked teams its games count. */
                 rankedTopN: number;
             }[];
+            /** @description Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one. */
+            remapOffered: boolean;
             /** @description The standing admin overrides of facts a switching sync writes, by Game; empty when nothing switches. */
             overrides: {
                 /**
@@ -12131,11 +12142,23 @@ export interface components {
                  * @enum {string}
                  */
                 fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-                /**
-                 * Format: uuid
-                 * @description The event of the Game it is on.
-                 */
-                sportEventId: string;
+                /** @description The event of the Game it is on, with its shown name. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
                 /**
                  * Format: uuid
                  * @description The Game it is on, or is on a side of.
@@ -52333,8 +52356,8 @@ export interface operations {
             query?: {
                 /** @description The provider league the syncs would read; omitted: turning them off. */
                 providerLeagueId?: string;
-                /** @description The one sync the change is for, as a Syncs row asks; omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync. */
-                syncKind?: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @description The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync. */
+                syncKinds?: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
             };
             header?: never;
             path: {

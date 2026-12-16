@@ -1755,7 +1755,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
   });
 
-  it('standingOverridesOfLeague reads the standing overrides of the facts asked on the Games of the league\'s events, each with its event, leaving out closed rows, other facts and another league\'s (#3288)', async () => {
+  it('standingOverridesOfLeague reads the standing overrides of the facts asked on the Games of the league\'s events, each with its event and the event name, leaving out closed rows, other facts and another league\'s (#3288)', async () => {
     const { event, admin, first, second } = await gamesWithSides();
     const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
     const kickoff = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
@@ -1766,11 +1766,11 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
 
     const { result, statements } = await recordStatements(() => overrides().standingOverridesOfLeague(sportLeagueId, both));
 
-    // The overrides, then their Games, side results, sides and the side results' Games: a fixed number however many there are.
-    expect(statements).toHaveLength(5);
-    expect(new Map(result.map((each) => [each.id, [each.gameId, each.sideNumber, each.sportEventId]]))).toEqual(new Map([
-      [kickoff.id, [first.id, null, event.id]],
-      [periods.id, [second.id, 1, event.id]],
+    // The overrides, then their Games, side results, sides, the side results' Games and the events' names: a fixed number however many there are.
+    expect(statements).toHaveLength(6);
+    expect(new Map(result.map((each) => [each.id, [each.gameId, each.sideNumber, each.sportEventId, each.sportEventName.name]]))).toEqual(new Map([
+      [kickoff.id, [first.id, null, event.id, event.name]],
+      [periods.id, [second.id, 1, event.id, event.name]],
     ]));
     await expect(overrides().standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.GAME_PERIOD_SCORES])).resolves.toEqual([expect.objectContaining({ id: periods.id })]);
     await expect(overrides().standingOverridesOfLeague(randomUUID(), both)).resolves.toEqual([]);

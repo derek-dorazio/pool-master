@@ -9968,9 +9968,9 @@ export type SyncProviderChangeQuery = {
      */
     providerLeagueId?: string;
     /**
-     * The one sync the change is for, as a Syncs row asks; omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.
+     * The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.
      */
-    syncKind?: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+    syncKinds?: Array<'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES'>;
 };
 
 /**
@@ -9986,9 +9986,31 @@ export type SyncProviderChangeOverrideDto = {
      */
     fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
     /**
-     * The event of the Game it is on.
+     * The event of the Game it is on, with its shown name.
      */
-    sportEventId: string;
+    sportEvent: {
+        /**
+         * The event (SportEventDto id).
+         */
+        id: string;
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
+    };
     /**
      * The Game it is on, or is on a side of.
      */
@@ -10071,6 +10093,10 @@ export type SyncProviderChangeDto = {
         rankedTopN: number;
     }>;
     /**
+     * Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one.
+     */
+    remapOffered: boolean;
+    /**
      * The standing admin overrides of facts a switching sync writes, by Game; empty when nothing switches.
      */
     overrides: Array<{
@@ -10083,9 +10109,31 @@ export type SyncProviderChangeDto = {
          */
         fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES';
         /**
-         * The event of the Game it is on.
+         * The event of the Game it is on, with its shown name.
          */
-        sportEventId: string;
+        sportEvent: {
+            /**
+             * The event (SportEventDto id).
+             */
+            id: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
+        };
         /**
          * The Game it is on, or is on a side of.
          */
@@ -57718,9 +57766,9 @@ export type PreviewSyncProviderChangeData = {
          */
         providerLeagueId?: string;
         /**
-         * The one sync the change is for, as a Syncs row asks; omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.
+         * The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.
          */
-        syncKind?: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        syncKinds?: Array<'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES'>;
     };
     url: '/api/v1/sport-leagues/{sportLeagueId}/sync-providers/change';
 };

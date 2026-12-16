@@ -21906,16 +21906,20 @@
             "type": "string",
             "format": "uuid"
           },
-          "syncKind": {
-            "description": "The one sync the change is for, as a Syncs row asks; omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.",
-            "type": "string",
-            "enum": [
-              "EVENTS",
-              "FIELD",
-              "SCORES",
-              "ROSTER",
-              "BOX_SCORES"
-            ]
+          "syncKinds": {
+            "description": "The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "EVENTS",
+                "FIELD",
+                "SCORES",
+                "ROSTER",
+                "BOX_SCORES"
+              ]
+            }
           }
         },
         "additionalProperties": false,
@@ -21937,10 +21941,53 @@
             ],
             "description": "The fact it holds; a sync the change moves writes it."
           },
-          "sportEventId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The event of the Game it is on."
+          "sportEvent": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The event (SportEventDto id)."
+              },
+              "name": {
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "weekName"
+            ],
+            "additionalProperties": false,
+            "description": "The event of the Game it is on, with its shown name."
           },
           "gameId": {
             "type": "string",
@@ -21968,7 +22015,7 @@
         "required": [
           "adminOverrideId",
           "fact",
-          "sportEventId",
+          "sportEvent",
           "gameId",
           "sideNumber",
           "outcome"
@@ -22120,6 +22167,10 @@
             },
             "description": "The ranked pick'em contests not yet final that the new provider league's poll cannot cover (blocker RANKED_POLL_TOO_SHORT), by name."
           },
+          "remapOffered": {
+            "type": "boolean",
+            "description": "Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one."
+          },
           "overrides": {
             "type": "array",
             "items": {
@@ -22138,10 +22189,53 @@
                   ],
                   "description": "The fact it holds; a sync the change moves writes it."
                 },
-                "sportEventId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The event of the Game it is on."
+                "sportEvent": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The event (SportEventDto id)."
+                    },
+                    "name": {
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "weekName"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The event of the Game it is on, with its shown name."
                 },
                 "gameId": {
                   "type": "string",
@@ -22169,7 +22263,7 @@
               "required": [
                 "adminOverrideId",
                 "fact",
-                "sportEventId",
+                "sportEvent",
                 "gameId",
                 "sideNumber",
                 "outcome"
@@ -22189,6 +22283,7 @@
           "blockers",
           "openErrorFindings",
           "strandedRankedContests",
+          "remapOffered",
           "overrides"
         ],
         "additionalProperties": false,
@@ -131524,7 +131619,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032). A provider no sync of the league reads any more has its warnings and notices for the league closed. Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -131634,7 +131729,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick'em the new poll cannot cover). Lists the standing admin overrides of facts a switching sync writes, each with whether the new provider agrees, as the newest re-map onto it read it. Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick'em the new poll cannot cover). Lists the standing admin overrides of facts a switching sync writes, each with what the new provider's first sync does to it by its kind (a fill gives way to the first full value; a correction is kept and a differing value held out). Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -131648,19 +131743,23 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "EVENTS",
-                "FIELD",
-                "SCORES",
-                "ROSTER",
-                "BOX_SCORES"
-              ]
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "EVENTS",
+                  "FIELD",
+                  "SCORES",
+                  "ROSTER",
+                  "BOX_SCORES"
+                ]
+              }
             },
             "in": "query",
-            "name": "syncKind",
+            "name": "syncKinds",
             "required": false,
-            "description": "The one sync the change is for, as a Syncs row asks; omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync."
+            "description": "The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync."
           },
           {
             "schema": {

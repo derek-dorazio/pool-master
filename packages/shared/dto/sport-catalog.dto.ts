@@ -174,14 +174,17 @@ export type SyncProvidersRequest = z.infer<typeof SyncProvidersRequestSchema>;
 
 const SyncProviderChangeQuerySchema = z.object({
   providerLeagueId: z.uuid().optional().describe('The provider league the syncs would read; omitted: turning them off.'),
-  syncKind: z.enum(ProviderSyncKind).optional().describe('The one sync the change is for, as a Syncs row asks; omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.'),
+  syncKinds: z.array(z.enum(ProviderSyncKind)).min(1).optional().describe('The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync.'),
 }).describe('A change of the provider some of a sport league\'s syncs read, as the preview is asked for it.');
 export type SyncProviderChangeQuery = z.infer<typeof SyncProviderChangeQuerySchema>;
 
 const SyncProviderChangeOverrideDtoSchema = z.object({
   adminOverrideId: z.uuid().describe('The standing override (AdminOverrideDto id).'),
   fact: z.enum(AdminOverrideFact).describe('The fact it holds; a sync the change moves writes it.'),
-  sportEventId: z.uuid().describe('The event of the Game it is on.'),
+  sportEvent: z.object({
+    id: z.uuid().describe('The event (SportEventDto id).'),
+    ...EVENT_NAME_FIELDS,
+  }).describe('The event of the Game it is on, with its shown name.'),
   gameId: z.uuid().describe('The Game it is on, or is on a side of.'),
   sideNumber: z.number().int().nullable().describe('The side of the Game it is about; null for the Game itself.'),
   outcome: z.enum(SyncSwitchOverrideOutcome).describe('What the first sync from the new provider does to it, by the override\'s kind: a fill gives way to its first full value, a correction is kept and a differing value held out.'),
@@ -203,6 +206,7 @@ const SyncProviderChangeDtoSchema = z.object({
   blockers: z.array(z.enum(SyncProviderChangeBlocker)).describe('What holds the change back, each with its fix as its display string; empty unless BLOCKED.'),
   openErrorFindings: z.number().int().nonnegative().describe('The league\'s open ERROR findings, which hold a switch back (OPEN_ERROR_FINDINGS).'),
   strandedRankedContests: z.array(SyncProviderChangeRankedContestDtoSchema).describe('The ranked pick\'em contests not yet final that the new provider league\'s poll cannot cover (blocker RANKED_POLL_TOO_SHORT), by name.'),
+  remapOffered: z.boolean().describe('Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one.'),
   overrides: z.array(SyncProviderChangeOverrideDtoSchema).describe('The standing admin overrides of facts a switching sync writes, by Game; empty when nothing switches.'),
 }).describe('What a change of the provider some of a sport league\'s syncs read will do, worked out by the same function the change itself is refused by.');
 export type SyncProviderChangeDto = z.infer<typeof SyncProviderChangeDtoSchema>;

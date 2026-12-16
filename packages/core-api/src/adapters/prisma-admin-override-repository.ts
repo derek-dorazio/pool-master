@@ -25,6 +25,7 @@ import {
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 const STANDING_SELECT = {
   id: true,
@@ -61,6 +62,9 @@ const CLOSE = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.CLOS
 const KEEP = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.KEPT_OVER_FEED);
 /** A kept override goes back to OPEN when the feed sends a value the admin never ruled on. */
 const REOPEN_KEPT = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.OPEN);
+
+/** An override's event, as its shown name is read from it (#2314). */
+const EVENT_NAME_SELECT = { id: true, name: true } as const satisfies Prisma.SportEventSelect;
 
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -100,11 +104,15 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       select: { ...STANDING_SELECT, game: { select: { sportEventId: true } }, sideResult: { select: { ...STANDING_SELECT.sideResult.select, game: { select: { sportEventId: true } } } } },
       orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
     });
-    return rows.map((row) => {
+    const withEvents = rows.map((row) => {
       const sportEventId = row.game?.sportEventId ?? row.sideResult?.game.sportEventId;
       if (sportEventId === undefined) throw new Error(`Override ${row.id} names no subject.`);
-      return { ...toStanding(row), sportEventId };
+      return { row, sportEventId };
     });
+    const eventIds = [...new Set(withEvents.map(({ sportEventId }) => sportEventId))];
+    const events = eventIds.length === 0 ? [] : await this.prisma.sportEvent.findMany({ where: { id: { in: eventIds } }, select: EVENT_NAME_SELECT });
+    const names = await eventNamesOf(this.prisma, events);
+    return withEvents.map(({ row, sportEventId }) => ({ ...toStanding(row), sportEventId, sportEventName: eventNameIn(names, sportEventId) }));
   }
 
   async standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> {

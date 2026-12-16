@@ -36,6 +36,7 @@ import {
   SyncProviderChangeBlocker,
   SyncProviderChangeState,
   type AdminOverrideFact,
+  type EventName,
   BackgroundJobStatus,
   FieldOrderBasis,
   ProviderSyncFindingSeverity,
@@ -186,6 +187,7 @@ export interface SyncProviderChangeOverride {
   adminOverrideId: string;
   fact: AdminOverrideFact;
   sportEventId: string;
+  sportEventName: EventName;
   gameId: string;
   sideNumber: number | null;
   outcome: SyncSwitchOverrideOutcome;
@@ -205,6 +207,14 @@ export interface SyncProviderChange {
   /** The ranked pick'em contests not yet final the new provider league's poll cannot cover (RANKED_POLL_TOO_SHORT). */
   strandedRankedContests: UnfinishedRankedContest[];
   overrides: SyncProviderChangeOverride[];
+  /**
+   * Whether Run re-mapping onto the provider league is what the change waits for and can be queued
+   * (#2032): its re-map has not finished, the switching syncs read one provider league now, and the
+   * league is mapped to the new one.
+   */
+  remapOffered: boolean;
+  /** The providers (Provider row ids) with a provider league a sync reads now and none reads after the change: their open warnings and notices close on it. */
+  providersLeft: string[];
 }
 
 /** The stranded ranked contests a refusal names, each with its top N. */
@@ -378,10 +388,9 @@ export class SportLeagueService {
       );
     }
     await this.deps.sportLeagues.setSyncProviders(sportLeague.id, { syncKinds: change.syncKinds, providerLeagueId: request.providerLeagueId });
-    const left = [...new Set(change.switching.flatMap((kind) => syncProviderOf(sportLeague, kind)?.providerRowId ?? []))];
-    if (left.length > 0) {
-      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerIds: left }, this.deps.now());
-      this.deps.logger?.info({ sportLeagueId, providerIds: left, closedFindings: closed }, 'A sport league no longer syncs from a provider');
+    if (change.providersLeft.length > 0) {
+      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerIds: change.providersLeft }, this.deps.now());
+      this.deps.logger?.info({ sportLeagueId, providerIds: change.providersLeft, closedFindings: closed }, 'A sport league no longer syncs from a provider');
     }
     this.deps.logger?.info({ sportLeagueId, syncKinds: change.syncKinds, providerLeagueId: request.providerLeagueId }, 'Set the provider of sport league syncs');
     return { covered: change.covered, uncovered: change.uncovered };
@@ -447,20 +456,32 @@ export class SportLeagueService {
       adminOverrideId: override.id,
       fact: override.fact,
       sportEventId: override.sportEventId,
+      sportEventName: override.sportEventName,
       gameId: override.gameId,
       sideNumber: override.sideNumber,
       outcome: syncSwitchOutcomeOf(override.kind),
     }));
-    const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides };
-    if (providerLeagueId === null || switching.length === 0) return { ...base, state: SyncProviderChangeState.READY, blockers: [], strandedRankedContests: [] };
+    // A provider's warnings are the league's, not one provider league's: they close once a provider league
+    // of it that a sync reads now is read by none after the change (another league of the same provider
+    // included, since the old one raised them; the next sync of one still read raises its own again).
+    const leaguesReadAfter = new Set(kindOrder.flatMap((kind) => (syncKinds.includes(kind) ? providerLeagueId ?? [] : syncProviderOf(sportLeague, kind)?.providerLeagueId ?? [])));
+    const providersLeft = [...new Set(kindOrder.flatMap((kind) => {
+      const now = syncProviderOf(sportLeague, kind);
+      return now === null || leaguesReadAfter.has(now.providerLeagueId) ? [] : [now.providerRowId];
+    }))];
+    const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides, providersLeft };
+    if (providerLeagueId === null || switching.length === 0) return { ...base, state: SyncProviderChangeState.READY, blockers: [], strandedRankedContests: [], remapOffered: false };
     const strandedRankedContests = switching.includes(ProviderSyncKind.EVENTS) ? await this.strandedRankedContests(sportLeague, providerLeagueId) : [];
     const remap = await this.deps.remapRuns.findLatestRemapStatus(sportLeague.id, providerLeagueId);
-    if (remap === BackgroundJobStatus.QUEUED || remap === BackgroundJobStatus.RUNNING) return { ...base, state: SyncProviderChangeState.CHECKING, blockers: [], strandedRankedContests };
+    if (remap === BackgroundJobStatus.QUEUED || remap === BackgroundJobStatus.RUNNING) return { ...base, state: SyncProviderChangeState.CHECKING, blockers: [], strandedRankedContests, remapOffered: false };
     const blockers: SyncProviderChangeBlocker[] = [];
     if (remap !== BackgroundJobStatus.SUCCEEDED) blockers.push(SyncProviderChangeBlocker.REMAP_NOT_FINISHED);
     if (openErrorFindings > 0) blockers.push(SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS);
     if (strandedRankedContests.length > 0) blockers.push(SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT);
-    return { ...base, state: blockers.length === 0 ? SyncProviderChangeState.READY : SyncProviderChangeState.BLOCKED, blockers, strandedRankedContests };
+    const readFromOne = new Set(switching.map((kind) => syncProviderOf(sportLeague, kind)?.id)).size === 1;
+    const remapOffered = blockers.includes(SyncProviderChangeBlocker.REMAP_NOT_FINISHED) && readFromOne
+      && (await this.deps.remapRuns.findMappedProviderLeagueIds(sportLeague.id)).includes(providerLeagueId);
+    return { ...base, state: blockers.length === 0 ? SyncProviderChangeState.READY : SyncProviderChangeState.BLOCKED, blockers, strandedRankedContests, remapOffered };
   }
 
   /**

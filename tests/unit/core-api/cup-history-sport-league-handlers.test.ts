@@ -241,9 +241,9 @@ describe('sport league handlers', () => {
     selectSyncProviders: jest.fn((..._args: unknown[]) => Promise.resolve({ covered: [ProviderSyncKind.EVENTS], uncovered: [ProviderSyncKind.FIELD] })),
     previewSyncProviderChange: jest.fn((..._args: unknown[]) => Promise.resolve({
       state: SyncProviderChangeState.BLOCKED, syncKinds: [ProviderSyncKind.EVENTS], switching: [ProviderSyncKind.EVENTS], covered: [ProviderSyncKind.EVENTS], uncovered: [],
-      blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0,
+      blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0, providersLeft: [], remapOffered: false,
       strandedRankedContests: [{ id: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, sportEventId: 'e1', gameId: 'g1', sideNumber: null, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE }],
+      overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, sportEventId: 'e1', sportEventName: { name: 'Opening Night', weekName: null }, gameId: 'g1', sideNumber: null, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE }],
     })),
   } satisfies Partial<SportLeagueService>;
   const overviews = new SportLeagueOverviewService({
@@ -372,9 +372,9 @@ describe('sport league handlers', () => {
     expect(deleted.statusCode).toBe(204);
   });
 
-  it('chooses the provider of the syncs asked, answering which read one, and previews a change of one sync asked by its single kind, or of every sync turned off when no provider league is named (#3288)', async () => {
+  it('chooses the provider of the syncs asked, answering which read one, and previews a change of the syncs asked, each override naming its event, or of every sync turned off when no provider league is named (#3288)', async () => {
     const selected = await callHandler(handlers.selectSyncProviders, stubRequest({ params, body: { providerLeagueId: 'pl-1', syncKinds: [ProviderSyncKind.EVENTS] } }));
-    const preview = await callHandler(handlers.previewSyncProviderChange, stubRequest({ params, query: { providerLeagueId: 'pl-1', syncKind: ProviderSyncKind.EVENTS } }));
+    const preview = await callHandler(handlers.previewSyncProviderChange, stubRequest({ params, query: { providerLeagueId: 'pl-1', syncKinds: [ProviderSyncKind.EVENTS] } }));
     await callHandler(handlers.previewSyncProviderChange, stubRequest({ params, query: {} }));
 
     expect(service.selectSyncProviders).toHaveBeenCalledWith('sl1', { providerLeagueId: 'pl-1', syncKinds: [ProviderSyncKind.EVENTS] });
@@ -384,7 +384,8 @@ describe('sport league handlers', () => {
     expect(preview.body).toMatchObject({
       state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT],
       strandedRankedContests: [{ contestId: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      overrides: [{ adminOverrideId: 'ov-1', outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE }],
+      overrides: [{ adminOverrideId: 'ov-1', sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE }],
+      remapOffered: false,
     });
   });
 

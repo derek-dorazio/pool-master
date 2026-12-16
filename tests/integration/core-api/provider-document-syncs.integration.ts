@@ -17,6 +17,7 @@ import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { linkedProviderEvent, mapEventToProvider } from '../../support/event-edition';
+import { createMatchRow } from '../../support/match-rows';
 import { rowLocksOver } from '../../support/lock-code';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import {
@@ -556,9 +557,8 @@ describe('the preview of a provider switch (#3288)', () => {
         const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
         const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
         for (let matchNumber = 1; matchNumber <= overrides; matchNumber += 1) {
-          // poolmaster-allow-computed-write: a Game as the feed's sync leaves it, which is not under test
-          const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber } });
-          const game = await prisma.sportEventRoundMatchGame.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: slot.id, gameNumber: 1 } });
+          const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: slot.id, matchNumber, teams: [null, null], isNeutralSite: true });
+          const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id, gameNumber: 1 }, select: { id: true } });
           await new PrismaAdminOverrideRepository(getAppPrisma()).open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: game.id }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'Kickoff from the league\'s site' });
         }
         return { sportLeagueId, providerLeagueId: to.id };

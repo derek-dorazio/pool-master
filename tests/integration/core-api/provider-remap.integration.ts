@@ -16,6 +16,7 @@ import {
   ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
+  ProviderSyncKind,
   Sport,
   eventDatesFromSlots,
 } from '@poolmaster/shared/domain';
@@ -192,7 +193,7 @@ describe('Provider switch (#2032)', () => {
     expect(eventsMappingOf(expectDefined(await settings.getSportLeague(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
-  it('refuses the switch with 409 while no re-map onto the new provider league has run, though no ERROR is open, and allows it once the re-map finishes, closing the old provider\'s open warnings and notices and leaving the waived ones', async () => {
+  it('refuses the switch with 409 while no re-map onto the new provider league has run, though no ERROR is open, and allows it once the re-map finishes, keeping the old provider\'s open warnings and notices while a sync the new league does not offer still reads the old one, and closing them, waived ones left, once none does', async () => {
     const league = await footballLeague();
     const provider = await balldontlie();
     const findings = new PrismaProviderSyncFindingRepository(getPrisma());
@@ -209,7 +210,14 @@ describe('Provider switch (#2032)', () => {
     await runRemapJob(league);
     await settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId });
 
-    const rows = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { providerValue: true, status: true, statusChangedByUserId: true }, orderBy: { providerValue: 'asc' } });
+    const findingRows = () => getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { providerValue: true, status: true, statusChangedByUserId: true }, orderBy: { providerValue: 'asc' } });
+    // The league maps no position and sets up no player-pick contest, so the new league offers no roster or box scores: those stay on the old one.
+    const stillOld = await getPrisma().sportLeagueSyncProvider.findMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.currentMappingId }, select: { syncKind: true } });
+    expect(stillOld.map((row) => row.syncKind).sort()).toEqual([ProviderSyncKind.BOX_SCORES, ProviderSyncKind.ROSTER]);
+    expect((await findingRows()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.WAIVED, ProviderSyncFindingStatus.OPEN, ProviderSyncFindingStatus.OPEN]);
+    await settings.selectSyncProviders(league.id, { providerLeagueId: null, syncKinds: stillOld.map((row) => row.syncKind) });
+
+    const rows = await findingRows();
     expect(rows).toEqual([
       { providerValue: 'e-1', status: ProviderSyncFindingStatus.WAIVED, statusChangedByUserId: null },
       { providerValue: 'i-1', status: ProviderSyncFindingStatus.RESOLVED, statusChangedByUserId: null },

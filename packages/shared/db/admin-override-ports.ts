@@ -5,12 +5,15 @@ import type {
   AdminOverrideRecord,
   AdminOverrideStoredValue,
   AdminOverrideSubject,
+  EventName,
   StandingAdminOverride,
 } from '../domain';
 
 /** A standing override, and the event its Game is in. */
 export interface StandingAdminOverrideOfEvent extends StandingAdminOverride {
   sportEventId: string;
+  /** The event's shown name (#2314). */
+  sportEventName: EventName;
 }
 
 /** A root admin's new entry: it opens standing, and its status is the owner's to write. */

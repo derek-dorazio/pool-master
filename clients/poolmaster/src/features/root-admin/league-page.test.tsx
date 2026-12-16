@@ -341,7 +341,7 @@ const OTHER_FEED = { providerLeagueId: '00000000-0000-4000-8000-0000000000d1', p
 function changePreview(overrides: Partial<SyncProviderChangeDto> = {}): SyncProviderChangeDto {
   return {
     state: 'READY', syncKinds: ['SCORES'], switching: ['SCORES'], covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'],
-    blockers: [], openErrorFindings: 0, strandedRankedContests: [], overrides: [], ...overrides,
+    blockers: [], openErrorFindings: 0, strandedRankedContests: [], remapOffered: false, overrides: [], ...overrides,
   };
 }
 
@@ -539,7 +539,10 @@ describe('League page', () => {
   it('changes the provider of one sync from its row: the API\'s ready preview lists the standing entries it reaches and what the first sync does to each, and Use this provider sends that one kind', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({
-      overrides: [{ adminOverrideId: '00000000-0000-4000-8000-0000000000e1', fact: 'GAME_PERIOD_SCORES', sportEventId: '00000000-0000-4000-8000-0000000000e2', gameId: '00000000-0000-4000-8000-0000000000e3', sideNumber: 1, outcome: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE' }],
+      overrides: [
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e1', fact: 'GAME_PERIOD_SCORES', sportEvent: { id: '00000000-0000-4000-8000-0000000000e2', name: 'Opening Night', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e3', sideNumber: 1, outcome: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e4', fact: 'GAME_KICKOFF', sportEvent: { id: '00000000-0000-4000-8000-0000000000e5', name: 'Christmas Day', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e6', sideNumber: null, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE' },
+      ],
     }) });
     selectSyncProvidersMock.mockResolvedValue({ data: { covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'] } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
@@ -552,14 +555,32 @@ describe('League page', () => {
 
     const overrides = await within(section).findByTestId('root-admin-league-sync-dialog-provider-overrides');
     expect(overrides).toHaveTextContent('Kept; a differing value from the new provider is held out for you');
-    expect(previewSyncProviderChangeMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, query: { providerLeagueId: OTHER_FEED.providerLeagueId, syncKind: 'SCORES' } }));
+    expect(overrides).toHaveTextContent('Opening Night');
+    expect(overrides).toHaveTextContent('side 1');
+    expect(within(overrides).getAllByRole('row').find((row) => within(row).queryByText('Christmas Day') !== null)).not.toHaveTextContent('side');
+    // The request carries syncKinds=SCORES once; the MSW harness reads a lone repeated parameter back as a string.
+    expect(previewSyncProviderChangeMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, query: { providerLeagueId: OTHER_FEED.providerLeagueId, syncKinds: 'SCORES' } }));
     await userEvent.click(within(section).getByTestId('root-admin-league-sync-dialog-provider-save'));
     await waitFor(() => expect(selectSyncProvidersMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, body: { syncKinds: ['SCORES'], providerLeagueId: OTHER_FEED.providerLeagueId } })));
   });
 
-  it('holds a blocked provider change with each blocker the API names, and runs the re-mapping of that one sync onto the provider league from the dialog', async () => {
+  it('shows the refusal of a provider change in the dialog in the words for the API\'s code', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
-    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'BLOCKED', blockers: ['REMAP_NOT_FINISHED', 'RANKED_POLL_TOO_SHORT'], strandedRankedContests: [{ contestId: '00000000-0000-4000-8000-0000000000f1', name: 'Top 25 Saturdays', rankedTopN: 25 }] }) });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview() });
+    selectSyncProvidersMock.mockResolvedValue({ error: { error: { code: 'PROVIDER_SWITCH_NOT_READY', message: 'The re-map onto NBA has not finished.' } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-dialog-provider-save'));
+
+    expect(await screen.findByTestId('root-admin-league-sync-dialog-provider-error')).toHaveTextContent('Run re-mapping onto the new provider league and let it finish');
+  });
+
+  it('holds a blocked provider change with each blocker the API names, and runs the re-mapping of that one sync onto the provider league from the dialog when the API offers it', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'BLOCKED', remapOffered: true, blockers: ['REMAP_NOT_FINISHED', 'RANKED_POLL_TOO_SHORT'], strandedRankedContests: [{ contestId: '00000000-0000-4000-8000-0000000000f1', name: 'Top 25 Saturdays', rankedTopN: 25 }] }) });
     queueProviderRemapMock.mockResolvedValue({ data: { job: { id: 'job-remap' } } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
 

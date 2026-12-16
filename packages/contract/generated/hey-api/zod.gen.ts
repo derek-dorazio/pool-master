@@ -7549,13 +7549,13 @@ export const zSyncProvidersRequest = z.object({
  */
 export const zSyncProviderChangeQuery = z.object({
     providerLeagueId: z.uuid().optional(),
-    syncKind: z.enum([
+    syncKinds: z.array(z.enum([
         'EVENTS',
         'FIELD',
         'SCORES',
         'ROSTER',
         'BOX_SCORES'
-    ]).optional()
+    ])).min(1).optional()
 });
 
 /**
@@ -7564,7 +7564,14 @@ export const zSyncProviderChangeQuery = z.object({
 export const zSyncProviderChangeOverrideDto = z.object({
     adminOverrideId: z.uuid(),
     fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES']),
-    sportEventId: z.uuid(),
+    sportEvent: z.object({
+        id: z.uuid(),
+        name: z.string().nullable(),
+        weekName: z.object({
+            league: z.string(),
+            weekNumber: z.int().gte(1).lte(9007199254740991)
+        }).nullable()
+    }),
     gameId: z.uuid(),
     sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
     outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE'])
@@ -7627,10 +7634,18 @@ export const zSyncProviderChangeDto = z.object({
         name: z.string(),
         rankedTopN: z.int().gte(1).lte(9007199254740991)
     })),
+    remapOffered: z.boolean(),
     overrides: z.array(z.object({
         adminOverrideId: z.uuid(),
         fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES']),
-        sportEventId: z.uuid(),
+        sportEvent: z.object({
+            id: z.uuid(),
+            name: z.string().nullable(),
+            weekName: z.object({
+                league: z.string(),
+                weekNumber: z.int().gte(1).lte(9007199254740991)
+            }).nullable()
+        }),
         gameId: z.uuid(),
         sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
         outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE'])

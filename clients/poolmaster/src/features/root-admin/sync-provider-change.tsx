@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncFindingSeverity, SyncProviderChangeBlocker, SyncProviderChangeState, type ProviderSyncKind } from '@poolmaster/contract';
+import { enumLabel, eventNameLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncFindingSeverity, SyncProviderChangeState, type ProviderSyncKind } from '@poolmaster/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -54,7 +54,7 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
   const [chosen, setChosen] = useState('');
   const providerLeagueId = chosen === OFF || chosen === '' ? undefined : chosen;
   const previewQuery = useQuery({
-    ...previewSyncProviderChangeOptions({ path: { sportLeagueId }, query: { ...(providerLeagueId !== undefined && { providerLeagueId }), ...(syncKind !== undefined && { syncKind }) } }),
+    ...previewSyncProviderChangeOptions({ path: { sportLeagueId }, query: { ...(providerLeagueId !== undefined && { providerLeagueId }), ...(syncKind !== undefined && { syncKinds: [syncKind] }) } }),
     enabled: chosen !== '',
     retry: false,
   });
@@ -77,8 +77,9 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
     },
   });
   const remap = useInvalidatingMutation({
-    mutationFn: async (syncProviderLeagueId: string) => {
-      const response = await queueProviderRemap({ path: { sportLeagueId }, body: { syncProviderLeagueId, ...(syncKind !== undefined && { syncKinds: [syncKind] }) } });
+    mutationFn: async ({ syncProviderLeagueId, syncKinds }: { syncProviderLeagueId: string; syncKinds: ProviderSyncKind[] }) => {
+      // The syncs the change moves, all reading one provider league now, as the preview offers it.
+      const response = await queueProviderRemap({ path: { sportLeagueId }, body: { syncProviderLeagueId, syncKinds } });
       return response.data.job;
     },
     invalidates: activityReads(),
@@ -88,8 +89,6 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
   });
 
   const providerLeagues = providerLeaguesQuery.data ?? [];
-  // poolmaster-allow-list-lookup: the provider leagues the league may sync from, a handful of rows already loaded
-  const remapTarget = providerLeagues.find((league) => league.providerLeagueId === providerLeagueId)?.remapTarget ?? false;
   const preview = previewQuery.data;
 
   return (
@@ -118,8 +117,7 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
       ) : null}
       {preview !== undefined && chosen !== '' ? (
         <ChangePreview
-          canRemap={remapTarget && preview.blockers.includes(SyncProviderChangeBlocker.REMAP_NOT_FINISHED)}
-          onRemap={() => { if (providerLeagueId !== undefined) remap.mutate(providerLeagueId); }}
+          onRemap={() => { if (providerLeagueId !== undefined) remap.mutate({ syncProviderLeagueId: providerLeagueId, syncKinds: preview.switching }); }}
           preview={preview}
           remapPending={remap.isPending}
           sportLeagueId={sportLeagueId}
@@ -143,8 +141,7 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
 }
 
 /** The API's preview of a change, in one of its three states. */
-function ChangePreview({ canRemap, onRemap, preview, remapPending, sportLeagueId, testId }: {
-  canRemap: boolean;
+function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }: {
   onRemap: () => void;
   preview: SyncProviderChangeDto;
   remapPending: boolean;
@@ -163,7 +160,7 @@ function ChangePreview({ canRemap, onRemap, preview, remapPending, sportLeagueId
       <Notice
         action={(
           <div className="flex flex-wrap gap-2">
-            {canRemap ? (
+            {preview.remapOffered ? (
               <Button data-testid={`${testId}-remap`} disabled={remapPending} onClick={onRemap} size="sm" variant="secondary">
                 {remapPending ? 'Queuing…' : 'Run re-mapping'}
               </Button>
@@ -195,6 +192,7 @@ function ChangePreview({ canRemap, onRemap, preview, remapPending, sportLeagueId
         <SimpleTable data-testid={`${testId}-overrides`} density="compact">
           <TableHead>
             <TableRow>
+              <TableHeaderCell>Event</TableHeaderCell>
               <TableHeaderCell>Your entry</TableHeaderCell>
               <TableHeaderCell>At the first sync from the new provider</TableHeaderCell>
             </TableRow>
@@ -202,7 +200,8 @@ function ChangePreview({ canRemap, onRemap, preview, remapPending, sportLeagueId
           <TableBody>
             {preview.overrides.map((override) => (
               <TableRow key={override.adminOverrideId}>
-                <TableCell>{enumLabel('AdminOverrideFact', override.fact)}</TableCell>
+                <TableCell>{eventNameLabel(override.sportEvent)}</TableCell>
+                <TableCell>{override.sideNumber === null ? enumLabel('AdminOverrideFact', override.fact) : `${enumLabel('AdminOverrideFact', override.fact)}, side ${String(override.sideNumber)}`}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchOverrideOutcome', override.outcome)}</TableCell>
               </TableRow>
             ))}
