@@ -8,4 +8,5 @@ import type { UnitOfWork } from '@poolmaster/shared/db';
 export const passThroughUnitOfWork: UnitOfWork = {
   run: (work) => work(),
   runApart: (work) => work(),
+  runOrUndo: (work) => work(),
 };

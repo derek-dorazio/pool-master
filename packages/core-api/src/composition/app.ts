@@ -144,7 +144,7 @@ import { ActivityService } from '../modules/activity/activity-service';
 import { customersModule } from '../modules/customers/routes';
 import { CustomerService } from '../modules/customers/customer-service';
 import { SyncedFieldValuationService } from '../modules/events/synced-field-valuation';
-import { SyncedFieldFollowUps } from '../modules/events/synced-field-follow-ups';
+import { EventDetailWrite } from '../modules/ingestion/persistence/event-detail-write';
 import {
   createContestEmailJobs,
   createContestExpandedNotices,
@@ -493,6 +493,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
   const ingestionPersistence = new IngestionPersistence(adapters, domainEvents, now, app.log, eventFieldCache, cdn, syncFindings);
+  const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
   const { jobLock } = edges;
   const eventLifecycleScheduler = new EventLifecycleScheduler({
     now: now,
@@ -722,9 +723,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
         startDate: detail.startDate.toISOString(),
         participantCount: detail.participants.length,
       }, 'Ingested event detail');
-      const persisted = await ingestionPersistence.persistEventDetailWithDiagnostics(detail, scope);
+      // The field and its games in one unit of work (#3061); its tiers and prices follow in a job written with it (#1952).
+      const persisted = await eventDetailWrite.write(detail, scope);
       app.log.info({ persisted: persisted.value }, 'Persisted event detail');
-      // Its games and then its tiers and prices follow in a job written with the field (#1952).
       return persisted;
     },
     async onLiveScores(result: LiveScoreResult, { providerId, providerRowId, sportEventId }) {
@@ -777,17 +778,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     logger: app.log.child({ module: 'championship.yearCheck' }),
   });
+  // A field sync's tiers and prices, in the job it writes with the field (#1822, #1952, #3061).
   const syncedFieldValuation = new SyncedFieldValuationService({
     sportEvents: adapters.sportEvents,
     tiers: sportEventServices.tiers,
-    logger: app.log.child({ module: 'events.syncedFieldValuation' }),
-  });
-  // A field sync's follow-ups, in its job: a synced league's event takes its games once its field
-  // is in (domain-model-concepts §1 *The sync owns events*, #1728), then its tiers and prices from that field (#1822, #1952).
-  const syncedFieldFollowUps = new SyncedFieldFollowUps({
-    providerGames: sportEventServices.providerGames,
-    valuation: syncedFieldValuation,
-    sportEvents: adapters.sportEvents,
     findings: syncFindings,
   });
   // Player ratings (#2028): the events sync asks them which weeks a short window still needs (#2030).
@@ -933,7 +927,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: adapters.contestLeaderboardSnapshots, jobs: backgroundJobs, rebuilder: contestService }),
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     RELEASE_SPORT_EVENT: releaseSportEventJobHandler(sportEventServices.sportEvents),
-    SYNC_EVENT_GAMES_AND_TIERS: (payload) => syncedFieldFollowUps.run(payload),
+    VALUE_SYNCED_FIELD: (payload) => syncedFieldValuation.run(payload),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
     REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),

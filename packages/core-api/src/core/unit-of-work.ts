@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { outsideQueryUsage } from './request-query-usage';
+import { readMemoMark } from './request-read-memo';
 
 /**
  * One unit of work: every write a request or a job makes commits together or not at all (#3005,
@@ -166,6 +167,12 @@ export function storeFromRead<T>(reason: string, work: () => T): T {
  * transaction, and the first one's rollback would undo the other's savepoint. One started while
  * another is open beside it (not around it) throws, so the misuse fails instead of undoing the
  * wrong write.
+ *
+ * An undone savepoint leaves the unit as it was when the step began (#3061): the `afterCommit`
+ * hooks queued inside it are dropped, since a hook never runs after a rollback, and the request's
+ * read memo forgets every read made inside it, since those reads saw rows that are gone. The
+ * `afterUnitOfWork` hooks and `keepWhateverTheOutcome` records queued inside it stay: they run
+ * whatever the outcome by their own promise. A kept step keeps everything it queued.
  */
 export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T> {
   const open = scope.getStore();
@@ -179,13 +186,17 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
     // Transaction control, like BEGIN and COMMIT, is not one of the request's queries (its budget).
     // A savepoint, which Prisma's interactive transactions cannot open: one of the few raw statements (`repository-client.ts`).
     await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
+    const hooksBefore = open.afterCommit.length;
+    const restoreReads = readMemoMark();
     try {
       const result = await savepointDepth.run(depth + 1, work);
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
       return result;
     } catch (error) {
-      // Undoes only the failed write, keeping the transaction usable.
+      // Undoes only the failed write, keeping the transaction usable, and what the step queued in memory with it.
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
+      open.afterCommit.splice(hooksBefore);
+      restoreReads();
       throw error;
     }
   } finally {

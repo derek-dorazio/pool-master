@@ -87,7 +87,7 @@ flowchart LR
   E & S --> R --> A --> RD --> CP --> C --> V[(api.balldontlie.io)]
   E & S --> L
   S -- scores --> P[publishLiveScoreUpdate] --> W[GOLF / GAME writer]
-  S -- field --> IP[IngestionPersistence] --> GT[SYNC_EVENT_GAMES_AND_TIERS job<br/>games, then tiers and prices]
+  S -- field --> IP[EventDetailWrite<br/>field, then games, one unit of work] --> GT[VALUE_SYNCED_FIELD job<br/>tiers and prices]
   W & IP --> J[REBUILD_LEADERBOARDS job]
 ```
 
@@ -705,14 +705,16 @@ in its league's next slot: the synced Season slots starting soonest after now, j
 slot's start and never by the event's status (`fieldWindowEventIds`). A test slot never is. An
 admin's **Load Participant Field** (`POST /api/v1/events/:eventId/participants/refresh`) queues
 the same job for one event, running the run it submitted: `runEventFieldSync` →
-`provider.getEventDetails(externalId)` → `IngestionPersistence.persistEventDetailWithDiagnostics(detail,
-{ sportEventId })`, which writes the field of the job's own event.
-The games and then the tiers and prices follow in one `SYNC_EVENT_GAMES_AND_TIERS` job per event,
-written with the field (the `sync-games-then-tier-field` handler of `SPORT_EVENT_FIELD_SYNCED`,
-#1952), so a task that stops after the field still runs them. The job carries the provider's
-games and bracket. A finished event queues none. Its stats and warnings below are the job's
-result in Activity, not the field sync run's; a job that changed nothing and warned of nothing
-leaves no row.
+`provider.getEventDetails(externalId)` → `EventDetailWrite.write(detail, { sportEventId })`, which
+writes the field of the job's own event (`IngestionPersistence.persistEventDetailWithDiagnostics`)
+and then the games the detail lists for it (`ProviderGameSlateService.syncGames`, *Games and
+brackets* below) in one unit of work (#3061): both commit or neither does, so the games stored are
+always the latest sync's. The tiers and prices follow in one `VALUE_SYNCED_FIELD` job per event,
+written with the field (the `value-synced-field` handler of `SPORT_EVENT_FIELD_SYNCED`, #1952), so
+a task that stops after the field still runs them. Its payload is the event's id and the Provider
+row's; it reads the stored field when it runs. A finished event queues none. Its stats and warnings
+below are the job's result in Activity, not the field sync run's; a job that changed nothing and
+warned of nothing leaves no row.
 
 ### Participants
 
@@ -747,17 +749,20 @@ for that event, and any price typed by hand freezes prices (`tiersKeptAsEdited`,
 `pricesKeptAsEdited`); later field additions then warn `FIELD_ROWS_UNTIERED` / `UNPRICED`.
 Pressing *Auto-assign* is not a hand edit. A released event's tiers and prices are locked. A
 field where nobody has odds, a seed or a rank has no order: it is not ordered by name, it is
-skipped with reason `NO_ORDER` (#2040). A failure or a skip is a `TIERS_AND_PRICES_NOT_MADE`
-warning on the job; the field is written regardless.
+skipped with reason `NO_ORDER` (#2040): a `TIERS_AND_PRICES_NOT_MADE` warning on the job and a
+`FIELD_HAS_NO_ORDER` finding on the event. A tiering or pricing that fails throws, and the job
+runner tries it again (#3061); the field and games are already written.
 
 ### Games and brackets
 
-After each field load, its job's first step, `ProviderGameSlateService.afterFieldLoad`
-(`events/provider-game-slate.ts`), turns the provider's games into the event's matches. A game is matched to a stored match by its
-two teams. Nothing loads while a team is missing from the field; a refused load is logged, raises
-a `GAMES_NOT_SYNCED` finding on the event (resolved once a later load syncs the games), and
-never fails the field sync. Spreads stay the admin's. Each round with kickoffs starts at its
-earliest one.
+In each field load's unit of work, after the field, `ProviderGameSlateService.syncGames`
+(`events/provider-game-slate.ts`) turns the provider's games into the event's matches. A game is matched to a stored match by its
+two teams. Nothing loads while a team is missing from the field. A load a domain rule refuses (a
+`SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
+`GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
+load is not refused); any other failure fails the field sync, writing neither the field nor the
+games, for the next sync to write both. Spreads stay the admin's. Each round with kickoffs starts
+at its earliest one.
 
 | Event status | Effect |
 |---|---|

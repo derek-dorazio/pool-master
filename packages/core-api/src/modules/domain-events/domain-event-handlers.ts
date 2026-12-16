@@ -38,7 +38,7 @@ import {
   timeMovedLocksGoLiveHandler,
   timeOpenedContestGoLiveHandler,
 } from '../events/event-contests-job-requests';
-import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
+import { valueSyncedFieldHandler } from '../events/value-synced-field-job';
 import { refreshBracketWrittenLocksHandler } from '../events/lock-time-job';
 import { refreshBracketWrittenSlotDatesHandler } from '../events/season-slot-dates-job';
 import { refreshBracketWrittenSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
@@ -86,7 +86,7 @@ export const DOMAIN_EVENT_HANDLERS = {
     crownContestCupsHandler,
     timeOpenedContestGoLiveHandler,
   ],
-  [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [syncGamesThenTierFieldHandler],
+  [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [valueSyncedFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
   // A postponed or moved Game voids the picks on it (#2016); its locks are derived by its writer (#3111).
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],

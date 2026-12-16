@@ -1,5 +1,5 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
   DomainEventType,
@@ -31,13 +31,11 @@ import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-ap
 import { buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
-import { reg } from '../../support/provider-places';
 import { instanceOf } from '../../support/narrow';
 import { mockFn } from '../../support/mock-fn';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
-import { timed } from '../../support/timed-starts';
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
@@ -176,7 +174,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'time-opened-contest-go-live',
       ],
       SPORT_EVENT_FIELD_SYNCED: [
-        'sync-games-then-tier-field',
+        'value-synced-field',
       ],
       PARTICIPANT_PROVIDER_MAPPED: [
         'resolve-mapped-participant-findings',
@@ -288,60 +286,22 @@ describe('SPORT_EVENT_STATUS_CHANGED handlers', () => {
 
 describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
   const [follow] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_FIELD_SYNCED;
-  const KICKOFF = new Date('2026-09-13T17:00:00.000Z');
   const fieldSynced = (status: SportEventStatus): SportEventFieldSynced => ({
     type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
     sportEvent: { id: 'sport-event-1', status },
-    providerId: 'balldontlie',
     providerRowId: PROVIDER_ROW_ID,
-    externalId: 'week-2',
-    games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(KICKOFF) }],
   });
 
-  it('queues one job per event that syncs the provider\'s games, then tiers and prices the field, with the games as their kickoffs\' instants', async () => {
+  it('queues one job per event that tiers and prices the field the sync wrote, carrying only our ids: the sync wrote the games already (#3061)', async () => {
     expect(follow.when?.(fieldSynced(SportEventStatus.DRAFT))).toBe(true);
     expect(await follow.jobs(fieldSynced(SportEventStatus.DRAFT), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([{
-      type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS,
-      payload: {
-        sportEventId: 'sport-event-1',
-        providerId: 'balldontlie',
-        providerRowId: PROVIDER_ROW_ID,
-        externalId: 'week-2',
-        games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: { at: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME } }],
-      },
+      type: BackgroundJobType.VALUE_SYNCED_FIELD,
+      payload: { sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_ID },
       sportEventId: 'sport-event-1',
       runAt: undefined,
       start: TEST_JOB_START,
-      dedupeKey: 'SYNC_EVENT_GAMES_AND_TIERS:sport-event-1',
+      dedupeKey: 'VALUE_SYNCED_FIELD:sport-event-1',
     }]);
-  });
-
-  it('carries the synced games with the job, a game with no kickoff yet as null', async () => {
-    const synced: SportEventFieldSynced = {
-      ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: null }],
-    };
-
-    const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-    expect(job.payload).toEqual({
-      sportEventId: 'sport-event-1',
-      providerId: 'balldontlie',
-      providerRowId: PROVIDER_ROW_ID,
-      externalId: 'week-2',
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: null }],
-    });
-  });
-
-  it('keeps each game\'s slot code through the job\'s payload as the runner reads it, so a coded game is still placed by its code when the job runs', async () => {
-    const synced: SportEventFieldSynced = {
-      ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotPlace: reg(2), teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(KICKOFF) }],
-    };
-
-    const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-    expect(BACKGROUND_JOB_PAYLOADS[BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS].parse(job.payload)).toMatchObject({ games: [{ slotPlace: reg(2) }] });
   });
 
   it('follows a sync of every event still to be played, and of no finished or cancelled one', () => {
@@ -955,7 +915,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_STATUS_CHANGED` | `rebuild-moved-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `crown-contest-cups` | `CROWN_DUE_CUPS` |',
       '| `CONTEST_STATUS_CHANGED` | `time-opened-contest-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
-      '| `SPORT_EVENT_FIELD_SYNCED` | `sync-games-then-tier-field` | `SYNC_EVENT_GAMES_AND_TIERS` |',
+      '| `SPORT_EVENT_FIELD_SYNCED` | `value-synced-field` | `VALUE_SYNCED_FIELD` |',
       '| `PARTICIPANT_PROVIDER_MAPPED` | `resolve-mapped-participant-findings` | `RESOLVE_MAPPED_PARTICIPANT_FINDINGS` |',
       '| `GAMES_POSTPONED_OR_MOVED` | `void-unplayed-game-picks` | `VOID_UNPLAYED_GAME_PICKS` |',
       '| `GAME_PICKS_VOIDED` | `reopen-voided-entry-weeks` | `REOPEN_VOIDED_ENTRY_WEEKS` |',

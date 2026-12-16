@@ -10,8 +10,11 @@ import type {
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
+  UnitOfWork,
 } from '@poolmaster/shared/db';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import {
+  ProviderSyncFindingKind,
   ProviderSyncKind,
   compareMatchPlaces,
   eventPlaysMatches,
@@ -48,6 +51,7 @@ import {
   sidesSetAt,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
+import { SportEventError } from './errors';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderGameTeams, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -146,7 +150,9 @@ export type ProviderGameSlateOutcome =
   | { outcome: 'LOADED'; sportEventId: string; matchCount: number }
   | { outcome: 'MATCHES_UPDATED'; sportEventId: string; matches: MatchPlace[] }
   | { outcome: 'UNCHANGED'; sportEventId: string }
-  | { outcome: 'SKIPPED'; reason: 'NO_EVENT' | 'NOT_SYNCED' | 'PLAYS_NO_GAMES' | 'FINISHED' | 'TEAMS_NOT_IN_FIELD' };
+  | { outcome: 'SKIPPED'; reason: 'NO_EVENT' | 'NOT_SYNCED' | 'PLAYS_NO_GAMES' | 'FINISHED' | 'TEAMS_NOT_IN_FIELD' }
+  /** A domain rule refused the slate (#3061): its writes were undone, and the event's GAMES_NOT_SYNCED finding is raised. */
+  | { outcome: 'REFUSED'; sportEventId: string; code: ApiErrorCode; message: string };
 
 export interface ProviderGameSlateDeps {
   /** The event, its feed scope (the Season slot each of its provider places names, #2341) and the games confirmed on its slots (#2442). */
@@ -161,13 +167,15 @@ export interface ProviderGameSlateDeps {
   rounds: Pick<SportEventRoundService, 'listRounds' | 'reschedule'>;
   /** Which Games' kickoffs a root admin entered (#3281): each Game's standing override, read once a sync. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
-  /** Where a fill the feed's kickoff replaced is flagged for a root admin. */
-  findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
+  /** Where a fill the feed's kickoff replaced is flagged for a root admin, and a refused slate is the event's GAMES_NOT_SYNCED finding. */
+  findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'checkEventOfProvider'>;
   now: Clock;
   /** What follows a series' later Game given a kickoff (#2773). */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** The slate's writes and the facts they move, in one unit of work (#3111). */
   derivations: Pick<EventDerivations, 'writeAndDerive'>;
+  /** The field sync's unit of work, whose refused slate undoes only its own writes (#3061). */
+  unitOfWork: Pick<UnitOfWork, 'runOrUndo'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -238,27 +246,29 @@ export class ProviderGameSlateService {
   constructor(private readonly deps: ProviderGameSlateDeps) {}
 
   /**
-   * After a field load: syncs the detail's games when the provider listed any. The field is
-   * written either way, so a refused slate is logged, not thrown, and the next field load tries
-   * again. Null when the provider listed no games.
+   * Syncs the games a field sync's detail lists, inside the caller's unit of work (#3061), the field sync's;
+   * it throws with none open. A slate a domain rule refuses (a bracket the seats cannot load, a pairing the event cannot take) undoes
+   * only its own writes and answers REFUSED; the field and the seats stand, and the refusal is the
+   * event's GAMES_NOT_SYNCED finding, raised with them and resolved by the next sync whose slate
+   * is not refused. Any other failure throws, so the whole sync rolls back and runs again.
    */
-  async afterFieldLoad(detail: { sportEventId: string; providerId: string; providerRowId: string; externalId: string; games?: readonly ProviderScheduledGame[] }): Promise<ProviderGameSlateOutcome | null> {
-    if (detail.games === undefined) return null;
-    try {
-      const slate = await this.syncGames({ sportEventId: detail.sportEventId, providerId: detail.providerId, providerRowId: detail.providerRowId, externalId: detail.externalId, games: detail.games });
-      this.deps.logger?.info({ providerId: detail.providerId, externalId: detail.externalId, slate }, 'Synced event games from provider');
-      return slate;
-    } catch (error) {
-      this.deps.logger?.error(
-        { providerId: detail.providerId, externalId: detail.externalId, error: error instanceof Error ? error.message : String(error) },
-        'Could not sync event games from provider',
-      );
-      return null;
-    }
-  }
-
   async syncGames(input: ProviderGameSlateInput): Promise<ProviderGameSlateOutcome> {
     const event = await this.deps.sportEvents.findById(input.sportEventId);
+    const outcome = await this.slateOf(event, input);
+    if (event !== null) {
+      await this.deps.findings.checkEventOfProvider({
+        kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED,
+        sportLeagueId: event.sportLeagueId,
+        sportEventId: event.id,
+        providerRowId: input.providerRowId,
+        found: outcome.outcome === 'REFUSED',
+      });
+    }
+    this.deps.logger?.info({ providerId: input.providerId, externalId: input.externalId, slate: outcome }, 'Synced event games from provider');
+    return outcome;
+  }
+
+  private async slateOf(event: SportEvent | null, input: ProviderGameSlateInput): Promise<ProviderGameSlateOutcome> {
     const skipped = skipReason(event);
     if (skipped !== null || event === null) {
       return { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' };
@@ -281,16 +291,21 @@ export class ProviderGameSlateService {
     // slate's unit: they stand whatever the load does, as a bracket the seats cannot load yet is
     // refused (BRACKET_INVALID) and rolls the load back.
     const seeded = event.status === SportEventStatus.DRAFT ? await this.deps.seats.seatedBracket(event, eventRounds.neutralRounds) : null;
-    // The slate's writes and what they move are one unit of work (#3111): the sync job commits each
-    // write, so a derivation that failed after its write committed would never run again.
-    const { outcome } = await this.deps.derivations.writeAndDerive(async () => {
-      const synced = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, eventRounds, kickoffs, seeded);
-      if (synced.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
-      const kicksOff = await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, eventRounds);
-      await this.recordKickoffOverrides(event, input, kickoffs);
-      return { outcome: synced, changed: kicksOff ? [{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }] : [] };
-    });
-    return outcome;
+    // The slate's writes and what they move commit with the field sync (#3111, #3061); a refusal
+    // undoes them alone, so the field and the seats stand beside its finding.
+    try {
+      const { outcome } = await this.deps.unitOfWork.runOrUndo(() => this.deps.derivations.writeAndDerive(async () => {
+        const synced = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, eventRounds, kickoffs, seeded);
+        if (synced.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
+        const kicksOff = await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, eventRounds);
+        await this.recordKickoffOverrides(event, input, kickoffs);
+        return { outcome: synced, changed: kicksOff ? [{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }] : [] };
+      }));
+      return outcome;
+    } catch (error) {
+      if (!(error instanceof SportEventError)) throw error;
+      return { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message };
+    }
   }
 
   /** The standing kickoff overrides of the event's Games: one read of its Games, one of their overrides. */
