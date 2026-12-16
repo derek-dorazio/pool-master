@@ -55,8 +55,8 @@ import { expectConstantQueries } from '../query-scaling';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
 import { makeSeasonCurrent } from '../../support/current-season';
-import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { createMatchRow, rowSideTeam } from '../../support/match-rows';
+import { HOME_SIDE } from '../../support/match-sides';
+import { rowSideTeam } from '../../support/match-rows';
 import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -448,24 +448,16 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
 async function seedBracketContest(entries: number) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(entries);
-  const { event, games: semifinals } = await seedFootballWeek({
-    games: 2, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS, played: 2, rounds: 2,
+  // The week loads as a knockout: each semifinal advancing into the final, the first's winner to
+  // its home side and the second's to its away side, so the played semifinals fill the final.
+  const { event, games: semifinals, final: loadedFinal } = await seedFootballWeek({
+    games: 2, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS, played: 2, rounds: 2, final: true,
   });
   const [first, second] = semifinals.map((game) => expectDefined(game));
+  const final = expectDefined(loadedFinal);
   await Promise.all([first, second].map((game, index) => prisma.sportEventParticipant.update({
     where: { id: expectDefined(rowSideTeam(game, HOME_SIDE)) }, data: { seedNumber: index + 1 },
   })));
-  const finalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 2 } } });
-  // The first semifinal's winner fills the final's side 2, the second's its side 1.
-  const final = await createMatchRow(prisma, {
-    sportEventId: event.id, sportEventRoundId: finalRound.id, sportEventSlotId: finalRound.sportEventSlotId, matchNumber: 3, isNeutralSite: true,
-    teams: [rowSideTeam(second, HOME_SIDE), rowSideTeam(first, HOME_SIDE)],
-  });
-  // The shared week seed writes its games with no bracket links; these are the links a bracket write stores with them.
-  // poolmaster-allow-computed-write: the week seed's games carry no bracket; the links are a bracket write's
-  await prisma.sportEventRoundMatch.update({ where: { id: first.id }, data: { advancesToMatchId: final.id, advancesToSideNumber: HOME_SIDE } });
-  // poolmaster-allow-computed-write: the week seed's games carry no bracket; the links are a bracket write's
-  await prisma.sportEventRoundMatch.update({ where: { id: second.id }, data: { advancesToMatchId: final.id, advancesToSideNumber: AWAY_SIDE } });
   const contest = await prisma.contest.create({
     data: {
       leagueId: seeded.league.id,
