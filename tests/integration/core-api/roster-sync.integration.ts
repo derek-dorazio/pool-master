@@ -59,7 +59,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   const findings = {
     raise: stored.raise.bind(stored),
     resolveOfLeague: stored.resolveOfLeague.bind(stored),
-    resolveOfSourceExceptValues: stored.resolveOfSourceExceptValues.bind(stored),
+    resolveOfProviderExceptValues: stored.resolveOfProviderExceptValues.bind(stored),
     playersHeldForMapping: stored.playersHeldForMapping.bind(stored),
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     checkRunOutcome: jest.fn(async () => undefined),

@@ -1,18 +1,21 @@
 import { expect } from '@jest/globals';
-import { MatchStatus, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { MatchStatus, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf } from '../helpers';
 import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat, toSide } from '../play-in-playoff';
 import { createSportEventRow } from '../../support/sport-event-rows';
+
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
 
 // A Season's play-in links (10h.2f.2), against real Postgres: a root admin links each play-in
 // match's winner to the main-round seat it fills, the bracket load lays the links onto the event's
 // matches, a seat a seated play-in fills stops holding release, a link can be corrected until its
 // match has a result, and every write the rule refuses answers its code.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -53,7 +56,7 @@ describe('play-in links (10h.2f.2)', () => {
     const { seats, providerGames } = integrationSportEventServices();
     await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin');
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: [] }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: fixture.event.id, matchCount: 5 });
 
     const [a, b, c, d] = fixture.playInTeams.map((each) => each.rowId);
@@ -76,7 +79,7 @@ describe('play-in links (10h.2f.2)', () => {
       toSeat(3, fixture.seedSeat[3]),
     ], 'root-admin');
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: [] }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: fixture.event.id, matchCount: 6 });
 
     const [a, b, c, d] = fixture.playInTeams.map((each) => each.rowId);
@@ -94,7 +97,7 @@ describe('play-in links (10h.2f.2)', () => {
     const fixture = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
     const releaseFacts = () => new PrismaSportEventRepository(getAppPrisma()).findReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, pairsBySeed: false, format: null });
-    await providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: [] });
+    await providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] });
     expect(await openEmptySeatWarnings(fixture.event.id)).toBe(1);
     expect((await releaseFacts()).emptySeatCount).toBe(2);
 
@@ -131,7 +134,7 @@ describe('play-in links (10h.2f.2)', () => {
     const fixture = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
     await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin');
-    await providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: [] });
+    await providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] });
     await getPrisma().sportEvent.update({ where: { id: fixture.event.id }, data: { status: SportEventStatus.SCHEDULED } });
 
     await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[3]), toSeat(2, fixture.seedSeat[4])], 'root-admin');
@@ -151,9 +154,9 @@ describe('play-in links (10h.2f.2)', () => {
     const other = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
     await seats.setPlayInLinks(other.playIn.id, [toSeat(1, other.seedSeat[4]), toSeat(2, other.seedSeat[3])], 'root-admin');
-    await providerGames.afterFieldLoad({ sportEventId: other.event.id, providerId: SYNCED_PROVIDER_ID, externalId: other.externalId, games: [] });
+    await providerGames.afterFieldLoad({ sportEventId: other.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: other.externalId, games: [] });
     await seats.setPlayInLinks(mine.playIn.id, [toSeat(1, mine.seedSeat[4]), toSeat(2, mine.seedSeat[3])], 'root-admin');
-    await providerGames.afterFieldLoad({ sportEventId: mine.event.id, providerId: SYNCED_PROVIDER_ID, externalId: mine.externalId, games: [] });
+    await providerGames.afterFieldLoad({ sportEventId: mine.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: mine.externalId, games: [] });
     const linksOf = (seasonSlotId: string) => getPrisma().sportLeagueSeasonCompetitionPlayInLink.findMany({ where: { seasonSlotId }, orderBy: { id: 'asc' } });
     const before = { links: await linksOf(other.playIn.id), bracket: await bracketOf(other.event.id) };
 

@@ -68,7 +68,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
     },
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
-      resolveLeagueKindOfProviderNotSeenSince: (input) => { resolved.push(input); return Promise.resolve(0); },
+      resolveOfLeagueOfProviderNotSeenSince: (providerRowId, input) => { resolved.push({ providerRowId, ...input }); return Promise.resolve(0); },
     },
     jobs: {
       request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, runAt: options.runAt, start: options.start ?? { trigger: JobTrigger.SCHEDULE } }),
@@ -125,9 +125,9 @@ describe('ProviderRemapService.run', () => {
       expect.objectContaining({ providerValue: null, providerSeasonPlace: { seasonType: ProviderSeasonType.POSTSEASON, place: 1 }, reason: ProviderSyncFindingReason.SLOT_NOT_AT_TARGET }),
     ]);
     expect(resolved).toEqual([
-      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, sportLeagueId: 'nfl', providerId: 'provider-old', runStartedAt: RUN_STARTED },
-      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', providerId: 'provider-old', runStartedAt: RUN_STARTED },
-      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, sportLeagueId: 'nfl', providerId: 'provider-new', runStartedAt: RUN_STARTED },
+      { providerRowId: 'provider-old', kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, sportLeagueId: 'nfl', lastSeenBefore: RUN_STARTED },
+      { providerRowId: 'provider-old', kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', lastSeenBefore: RUN_STARTED },
+      { providerRowId: 'provider-new', kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, sportLeagueId: 'nfl', lastSeenBefore: RUN_STARTED },
     ]);
   });
 

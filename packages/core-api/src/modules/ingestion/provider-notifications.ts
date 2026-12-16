@@ -71,7 +71,7 @@ export interface ProviderNotificationServiceDependencies {
   games: Pick<SportEventRoundMatchGameRepository, 'findByProviderExternalIds' | 'recordProviderNotification' | 'recordEventNotification'>;
   /** The synced leagues, to raise an unknown game's finding on the league the provider sent it for. */
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfProvider'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** How long a sync waits for the rest of a burst; PROVIDER_NOTIFICATION_COALESCE_MS by default. */
   coalesceMs?: number;
@@ -153,7 +153,9 @@ export class ProviderNotificationService {
     try {
       const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping.providerId === notification.providerId
         && league.selectedProviderMapping.providerLeagueCode === notification.providerLeagueCode);
-      await this.deps.findings.raiseOfSource(notification.providerId, leagues.map((league) => ({
+      // The leagues synced from one provider league share its Provider row, which the read joined.
+      if (leagues.length === 0) return;
+      await this.deps.findings.raiseOfProvider(leagues[0].selectedProviderMapping.providerRowId, leagues.map((league) => ({
         kind: ProviderSyncFindingKind.GAME_UNKNOWN,
         severity: ProviderSyncFindingSeverity.WARNING,
         sportLeagueId: league.id,

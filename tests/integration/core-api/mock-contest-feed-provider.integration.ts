@@ -36,8 +36,7 @@ import {
   teardownIntegrationTests,
   integrationSyncFindings,
   integrationSettlementWiring, integrationAdapters,
-  integrationEventDerivations,
-} from '../helpers';
+  integrationEventDerivations, providerRowIdOf } from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
 
@@ -61,6 +60,9 @@ import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -477,7 +479,7 @@ function fieldScore(leaderboard: ContestLeaderboardResponse, sportEventParticipa
 }
 
 beforeAll(async () => {
-  await setupIntegrationTests();
+  await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE);
   integrationSetupComplete = true;
   mockProvider = await startMockContestFeedProvider({
     routes: {
@@ -863,7 +865,7 @@ describe('mock contest feed provider event-first verification', () => {
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async (result, scope) =>
-        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() }),
+        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() }),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',

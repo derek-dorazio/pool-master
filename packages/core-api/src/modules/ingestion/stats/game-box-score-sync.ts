@@ -26,7 +26,7 @@ export interface GameBoxScoreSyncOptions {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfProvider' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>;
   /** The one scorer of players' Game points, run in the write's unit of work (#3118). */
   scores: GamePlayerStatWriterOptions['scores'];
   unitOfWork: GamePlayerStatWriterOptions['unitOfWork'];
@@ -65,7 +65,7 @@ export class GameBoxScoreSync {
 
     // Whether the plan has player stats is read with the league (#3383).
     if (!mapping.providerHasPlayerStats) {
-      await this.raisePlanHasNoStats(mapping.providerId, sportLeagueId);
+      await this.raisePlanHasNoStats(mapping.providerRowId, sportLeagueId);
       return { planHasStats: false };
     }
 
@@ -79,13 +79,13 @@ export class GameBoxScoreSync {
       lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
     } catch (error) {
       if (error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_REFUSED') {
-        await this.raisePlanHasNoStats(mapping.providerId, sportLeagueId);
+        await this.raisePlanHasNoStats(mapping.providerRowId, sportLeagueId);
         return { planHasStats: false };
       }
       throw error;
     }
-    await this.options.findings.resolveOfLeagueOfSource(mapping.providerId, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
-    const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerSourceId: mapping.providerId, games, lines, readStartedAt });
+    await this.options.findings.resolveOfLeagueOfProvider(mapping.providerRowId, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
+    const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerRowId: mapping.providerRowId, games, lines, readStartedAt });
     return { planHasStats: true, ...counts };
   }
 
@@ -98,8 +98,8 @@ export class GameBoxScoreSync {
     return eventReadId;
   }
 
-  private raisePlanHasNoStats(providerSourceId: string, sportLeagueId: string): Promise<void> {
-    return this.options.findings.raiseOfSource(providerSourceId, [{
+  private raisePlanHasNoStats(providerRowId: string, sportLeagueId: string): Promise<void> {
+    return this.options.findings.raiseOfProvider(providerRowId, [{
       kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId,

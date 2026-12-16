@@ -50,6 +50,8 @@ export interface LiveScorePublisherDeps {
   /** What the event's scoring family writes through (#3004); the publisher reads its event through `sportEvents`. */
   ports: LiveScoreWritePorts;
   providerId: string;
+  /** The Provider row the event's feed scope joined (#3406): what its findings are raised against. */
+  providerRowId: string;
   /** What follows the changes a family's writer makes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   logger?: FastifyBaseLogger;
@@ -58,7 +60,7 @@ export interface LiveScorePublisherDeps {
   /** The event fields this container read lately: an event's is forgotten once its scores are written (#1163). */
   fieldCache?: Pick<EventFieldCache, 'forget'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'resolveOfEventValuesOfSource' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfProvider' | 'resolveOfEventValuesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
   now: Clock;
   /**
@@ -225,10 +227,10 @@ export async function publishLiveScoreUpdate(
     try {
       await deps.findings.raiseUnmappedParticipants({
         sportLeagueId: sportEvent.sportLeagueId,
-        providerSourceId: deps.providerId,
+        providerRowId: deps.providerRowId,
         participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
       });
-      await deps.findings.raiseOfSource(deps.providerId, (written.gameFindings ?? []).map((finding) => ({
+      await deps.findings.raiseOfProvider(deps.providerRowId, (written.gameFindings ?? []).map((finding) => ({
         ...finding,
         severity: ProviderSyncFindingSeverity.WARNING,
         sportLeagueId: sportEvent.sportLeagueId,
@@ -237,14 +239,14 @@ export async function publishLiveScoreUpdate(
       })));
       const resolved = written.resolvedGameFindings ?? [];
       for (const kind of new Set(resolved.map((finding) => finding.kind))) {
-        await deps.findings.resolveOfEventValuesOfSource(deps.providerId, {
+        await deps.findings.resolveOfEventValuesOfProvider(deps.providerRowId, {
           kind,
           sportLeagueId: sportEvent.sportLeagueId,
           sportEventId: sportEvent.id,
           providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
         });
       }
-      await deps.findings.raiseOverrideFlags(deps.providerId, {
+      await deps.findings.raiseOverrideFlags(deps.providerRowId, {
         sportLeagueId: sportEvent.sportLeagueId,
         sportEventId: sportEvent.id,
         flags: written.overrideFlags ?? [],

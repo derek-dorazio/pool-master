@@ -204,11 +204,12 @@ describe('EventFeedSync', () => {
       registry.register(provider);
 
       const feeds = new EventFeedSync(registry, callbacks, () => new Date());
-      const job = await feeds.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', feedScope('pga', null));
+      const scope = feedScope('pga', null);
+      const job = await feeds.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', scope);
 
       expect(job.status).toBe('COMPLETED');
       expect(job.recordsProcessed).toBe(1);
-      expect(callbacks.onLiveScores).toHaveBeenCalledWith(mockResult, { sportEventId: 'sport-event-evt-1', providerId: 'mock-provider' });
+      expect(callbacks.onLiveScores).toHaveBeenCalledWith(mockResult, { sportEventId: 'sport-event-evt-1', providerRowId: scope.providerLeague.provider.id, providerId: 'mock-provider' });
     });
   });
 });

@@ -78,18 +78,18 @@ function setup(
   const recordEventNotification = jest.fn((_sportEventIds: readonly string[], _at: Date) => Promise.resolve());
   const findByProviderExternalIds = jest.fn((_code: string, _scope: GameIdScope, ids: readonly string[]) => Promise.resolve(mapped.filter((each) => each.externalId !== null && ids.includes(each.externalId))));
   const recordGameNotification = jest.fn((_gameIds: readonly string[], _at: Date) => Promise.resolve());
-  const raiseOfSource = jest.fn((_providerId: string, _raises: readonly unknown[]) => Promise.resolve());
+  const raiseOfProvider = jest.fn((_providerId: string, _raises: readonly unknown[]) => Promise.resolve());
   const service = new ProviderNotificationService({
     sportEvents: { findNotifiedEventsByProviderId, findNotifiedEventsOfGames },
     games: { findByProviderExternalIds, recordProviderNotification: recordGameNotification, recordEventNotification },
     sportLeagues: { findEventSynced: async () => SYNCED_LEAGUES },
-    findings: { raiseOfSource },
+    findings: { raiseOfProvider },
     jobs: queue,
     now: () => NOW,
     ...delays,
     logger: fakeLogger(),
   });
-  return { jobs, service, findNotifiedEventsByProviderId, findNotifiedEventsOfGames, recordEventNotification, findByProviderExternalIds, recordGameNotification, raiseOfSource };
+  return { jobs, service, findNotifiedEventsByProviderId, findNotifiedEventsOfGames, recordEventNotification, findByProviderExternalIds, recordGameNotification, raiseOfProvider };
 }
 
 describe('provider notifications (#1498)', () => {
@@ -109,8 +109,8 @@ describe('provider notifications (#1498)', () => {
     })]);
   });
 
-  it('syncs nothing for a game id no Game is mapped to, never every live event of its league, and raises a GAME_UNKNOWN finding on the league it was sent for', async () => {
-    const { jobs, service, findNotifiedEventsByProviderId, findNotifiedEventsOfGames, raiseOfSource } = setup([
+  it('syncs nothing for a game id no Game is mapped to, never every live event of its league, and raises a GAME_UNKNOWN finding on the league it was sent for, under its league mapping\'s Provider row', async () => {
+    const { jobs, service, findNotifiedEventsByProviderId, findNotifiedEventsOfGames, raiseOfProvider } = setup([
       liveEvent('nfl-2026-week-11', Sport.FOOTBALL),
       liveEvent('nfl-2026-postseason', Sport.FOOTBALL),
     ], {}, []);
@@ -120,7 +120,7 @@ describe('provider notifications (#1498)', () => {
     expect(jobs.rows).toHaveLength(0);
     expect(findNotifiedEventsOfGames).not.toHaveBeenCalled();
     expect(findNotifiedEventsByProviderId).not.toHaveBeenCalled();
-    expect(raiseOfSource).toHaveBeenCalledWith('balldontlie', [{
+    expect(raiseOfProvider).toHaveBeenCalledWith('provider-bdl', [{
       kind: ProviderSyncFindingKind.GAME_UNKNOWN,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: 'league-nfl',
@@ -131,8 +131,8 @@ describe('provider notifications (#1498)', () => {
   });
 
   it('answers an unknown game\'s notification even when its finding cannot be raised', async () => {
-    const { service, raiseOfSource } = setup([], {}, []);
-    raiseOfSource.mockRejectedValue(new Error('connection reset'));
+    const { service, raiseOfProvider } = setup([], {}, []);
+    raiseOfProvider.mockRejectedValue(new Error('connection reset'));
 
     await expect(service.receive(nflPeriodEnded)).resolves.toEqual({ events: 0, queued: 0 });
   });

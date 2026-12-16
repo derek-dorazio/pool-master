@@ -1,5 +1,4 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { whileTableRefuses } from '../refused-writes';
 import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
@@ -20,7 +19,7 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations } from '../helpers';
+import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, providerRowIdOf } from '../helpers';
 import { expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
 import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -47,13 +46,15 @@ import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
-import { providerRowsReading } from '../../support/provider-rows-reading';
+
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
 // mappings deciding which side won. A provider game is the Game its id is mapped to (#2007). No mocks.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -256,7 +257,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     {
       now: () => new Date(),
       ports: integrationAdapters(),
-      providerId: PROVIDER,
+      providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
@@ -662,10 +663,10 @@ describe('game scores from a provider', () => {
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['SELECT participant_provider_mappings', 1],
-      // The mappings' Provider rows, for their names (#2040): one read for the batch; each of the
-      // derivation's reads of the event names its provider ids' providers (#2004); and the
-      // findings' Provider read by its code when the batch closes its findings (#3383).
-      ['SELECT providers', 3],
+      // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
+      // the derivation's reads of the event names its provider ids' providers (#2004). The batch's
+      // findings close under the Provider row the sync read, with no read of their own (#3406).
+      ['SELECT providers', 2],
       ['SELECT sport_event_participants', 1],
       ['SELECT sport_event_provider_mappings', 1],
       // The event's Games with their provider ids (#2007), read once for the batch.
@@ -742,9 +743,9 @@ describe('game scores from a provider', () => {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
     await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
     const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
-    const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: providerRow.id, leagues: [] })]));
+    const findings = integrationSyncFindings(getAppPrisma());
     // The sync tick raised it (its raise is covered in sync-tick.integration.ts): the event has been in play with no word from the provider for its quiet wait.
-    await findings.raiseOfSource(PROVIDER, [{
+    await findings.raiseOfProvider(providerRow.id, [{
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
     }]);
     const scoresJob = async (games: GameScoreUpdate[]) => {
@@ -824,10 +825,10 @@ describe('game scores from a provider', () => {
       ['INSERT sport_event_participant_standings', 2],
       // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
-      // The mappings' Provider rows, for their names (#2040), in one read for the batch; each read
-      // of the event names its provider ids' providers (#2004), one more each; and the findings'
-      // Provider read by its code when the batch closes its findings (#3383).
-      ['SELECT providers', 5],
+      // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
+      // read of the event names its provider ids' providers (#2004), one more each. The batch's
+      // findings close under the Provider row the sync read, with no read of their own (#3406).
+      ['SELECT providers', 4],
       ['SELECT sport_event_participant_standings', 2],
       ['SELECT sport_event_participants', 2],
       ['SELECT sport_event_provider_mappings', 3],
@@ -1460,13 +1461,12 @@ describe('period scores from the feed (#2476)', () => {
       .filter(([, count]) => count !== 0);
     // Pinned: both Games' periods written together (their side results read once for their ids, one
     // delete, one insert), and the agreeing Games' PERIOD_SCORES_DISAGREE findings closed in one
-    // statement, after one read of the findings' Provider by its code (#3383); the batch's standing
-    // overrides, whose sides' periods a root admin holds, read once.
+    // statement, under the Provider row the sync read with no read of its own (#3406); the batch's
+    // standing overrides, whose sides' periods a root admin holds, read once.
     expect(extra).toEqual([
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['INSERT sport_event_round_match_game_side_result_period_scores', 1],
       ['SELECT admin_overrides', 1],
-      ['SELECT providers', 1],
       ['SELECT sport_event_round_match_game_side_results', 1],
       ['SELECT sport_event_round_match_sides', 1],
       ['UPDATE provider_sync_findings', 1],

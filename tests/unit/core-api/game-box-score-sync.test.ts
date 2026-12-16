@@ -61,17 +61,19 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     stats,
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
-      raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
+      raiseOfProvider: (providerRowId, raises) => { raised.push(...raises.map((raise) => ({ ...raise, providerId: providerRowId }))); return Promise.resolve(); },
       raiseUnmappedParticipants: () => Promise.resolve(),
-      resolveOfLeagueOfSource: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },
-      resolveMovedSubjectsOfSource: () => Promise.resolve(0),
-      resolveOfEventValuesOfSource: () => Promise.resolve(0),
+      resolveOfLeagueOfProvider: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },
+      resolveMovedSubjectsOfProvider: () => Promise.resolve(0),
+      resolveOfEventValuesOfProvider: () => Promise.resolve(0),
     },
   });
   return { sync, asked, raised, resolved, rows: () => rows };
 }
 
-const PLAN_HAS_NO_STATS: Omit<ProviderSyncFindingRaise, 'providerId'> = {
+/** Raised under the mapping's Provider row, as the sync read it (#3406). */
+const PLAN_HAS_NO_STATS: ProviderSyncFindingRaise = {
+  providerId: 'provider-bdl',
   kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS,
   severity: ProviderSyncFindingSeverity.ERROR,
   sportLeagueId: 'league-nfl',

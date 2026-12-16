@@ -118,11 +118,11 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
   const prisma = getPrisma();
   const findings = {
     raise: jest.fn(async (..._input: unknown[]) => undefined),
-    raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined),
+    raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined),
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
-    resolveOfLeagueOfSource: jest.fn(async (..._input: unknown[]) => 0),
-    resolveMovedSubjectsOfSource: jest.fn(async (..._input: unknown[]) => 0),
-    resolveOfEventValuesOfSource: jest.fn(async (..._input: unknown[]) => 0),
+    resolveOfLeagueOfProvider: jest.fn(async (..._input: unknown[]) => 0),
+    resolveMovedSubjectsOfProvider: jest.fn(async (..._input: unknown[]) => 0),
+    resolveOfEventValuesOfProvider: jest.fn(async (..._input: unknown[]) => 0),
   };
   const sync = new GameBoxScoreSync({
     now: () => new Date(),
@@ -157,7 +157,7 @@ describe('a Game\'s box score', () => {
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_TOUCHDOWNS, value: 3 },
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 291 },
     ]);
-    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '101', participantId: chiefs.id })]);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '101', participantId: chiefs.id })]);
   });
 
   it('rewrites a corrected stat and keeps one row per Game, player and stat', async () => {
@@ -309,7 +309,7 @@ describe('a Game\'s box score', () => {
     const rosterRow = await getPrisma().sportLeagueSeasonParticipantTeam.findFirstOrThrow({ where: { participantId: roster[0].id }, select: { sportLeagueSeasonId: true } });
     const billsSeasonTeamId = await seasonTeamIdOf(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: rosterRow.sportLeagueSeasonId, participantId: bills.id });
     await getPrisma().sportLeagueSeasonParticipantTeam.updateMany({ where: { participantId: roster[0].id }, data: { seasonTeamId: billsSeasonTeamId } });
-    findings.raiseOfSource.mockClear();
+    findings.raiseOfProvider.mockClear();
     line = { ...line, teamExternalId: TEAM_FEED_IDS[1], stats: [{ stat: SportStat.PASSING_YARDS, value: 301 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 1 }] };
 
     const result = await sync.syncGames(league.id, EVENT_ID, games.map((game) => game.id));
@@ -320,7 +320,7 @@ describe('a Game\'s box score', () => {
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 },
     ]);
     expect(chiefs.id).not.toBe(bills.id);
-    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), []);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), []);
   });
 
   it('writes a week\'s box scores in the same statements for 2 players as for 20', async () => {
@@ -418,7 +418,7 @@ describe('a box score corrected after a player-pick contest settled', () => {
     const { sync, findings } = boxScoreSync(corrected(() => yards));
     await sync.syncGames(league.id, EVENT_ID, games.map((game) => game.id));
     await playerPickContestOnWeek(sportEventId, ContestStatus.COMPLETED);
-    findings.raiseOfSource.mockClear();
+    findings.raiseOfProvider.mockClear();
 
     yards = 301;
     const result = await sync.syncGames(league.id, EVENT_ID, games.map((game) => game.id));
@@ -426,7 +426,7 @@ describe('a box score corrected after a player-pick contest settled', () => {
     expect(result).toMatchObject({ gamesChanged: 1, gamesChangedAfterSettlement: 1 });
     expect(await statRows(league.id)).toEqual([{ player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 }]);
     const { eventSlot } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
-    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({
       kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, sportLeagueId: league.id, sportEventId, seasonSlotId: eventSlot.sportLeagueSeasonCompetitionSlotId, providerValue: '7001',
     })]);
   });
@@ -439,13 +439,13 @@ describe('a box score corrected after a player-pick contest settled', () => {
     await sync.syncGames(league.id, EVENT_ID, games.map((game) => game.id));
     await playerPickContestOnWeek(sportEventId, ContestStatus.OPEN);
     await contestOnWeek([sportEventId], ContestStatus.COMPLETED, 'HAT_TRICK');
-    findings.raiseOfSource.mockClear();
+    findings.raiseOfProvider.mockClear();
 
     yards = 301;
     const result = await sync.syncGames(league.id, EVENT_ID, games.map((game) => game.id));
 
     expect(result).toMatchObject({ gamesChanged: 1, gamesChangedAfterSettlement: 0 });
-    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), []);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), []);
   });
 });
 

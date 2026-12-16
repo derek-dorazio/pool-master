@@ -56,7 +56,7 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfSourceExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfProviderExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
   /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -121,7 +121,7 @@ export class LeagueRosterSync {
     let counts: RosterSyncCounts;
     try {
       const roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
-      counts = await this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerSourceId: selected.providerId, sportLeagueProviderMappingId: selected.id }, roster);
+      counts = await this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster);
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
       this.options.logger?.error({
@@ -144,7 +144,7 @@ export class LeagueRosterSync {
 
   /** The roster's players on the Season's rows, in a fixed few reads and one write. */
   private async writeRoster(
-    league: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; providerSourceId: string; sportLeagueProviderMappingId: string },
+    league: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
     roster: readonly ProviderRosterPlayer[],
   ): Promise<RosterSyncCounts> {
     // A provider naming the same player twice is taken at its last word.
@@ -240,7 +240,7 @@ export class LeagueRosterSync {
 
     await this.options.findings.raiseUnmappedParticipants({
       sportLeagueId: league.sportLeagueId,
-      providerSourceId: league.providerSourceId,
+      providerRowId: league.providerRowId,
       participants: [...unmappedTeams].map(([externalId, name]) => ({ externalId, name })),
     });
     await this.options.findings.raise([...teamsNotInSeason].map((participantId) => ({
@@ -270,7 +270,7 @@ export class LeagueRosterSync {
       providerValueName: player.name,
     })));
     // A player the feed now lists on one team, or no longer lists, has their warning resolved.
-    await this.options.findings.resolveOfSourceExceptValues(league.providerSourceId, {
+    await this.options.findings.resolveOfProviderExceptValues(league.providerRowId, {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: teamsUnstated.map((player) => player.externalId),
