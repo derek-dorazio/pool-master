@@ -129,9 +129,9 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
   const finalId = randomUUID();
   await matches.replaceBracket(event.id, [
     // Each side's team as the sync writes it: Houston and Florida on side 1, Duke and Auburn on side 2.
-    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Houston').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: HOME_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Florida').id, entryOf('Auburn').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: AWAY_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Houston').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: HOME_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Florida').id, entryOf('Auburn').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: AWAY_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
+    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
   ]);
   // Mapped directly here; the sync maps games itself, which the auto-linking test covers.
   if (mapGames) {
@@ -1114,7 +1114,9 @@ describe('period scores from the feed (#2476)', () => {
       const overrideFindings = async () => (await getPrisma().providerSyncFinding.findMany({
         where: { sportEventId: event.id, adminOverrideId: { not: null } },
         select: { kind: true, status: true, seenCount: true, adminOverride: { select: { sideResult: { select: { side: { select: { sideNumber: true } } } } } } },
-      })).map((row) => [row.adminOverride?.sideResult?.side.sideNumber, row.kind, row.status, row.seenCount] as const).sort((left, right) => (left[0] ?? 0) - (right[0] ?? 0));
+      })).map((row) => [row.adminOverride?.sideResult?.side.sideNumber, row.kind, row.status, row.seenCount] as const)
+        // By side, then kind: two findings of one side come back in no set order.
+        .sort((left, right) => (left[0] ?? 0) - (right[0] ?? 0) || left[1].localeCompare(right[1]));
       return { event, externalId, teamId, matches, admin, live, enter, enterThreeQuarters, pointsOf, overrides, overrideFindings };
     }
     /** A stored set of period scores as its points in period order; null for none. */

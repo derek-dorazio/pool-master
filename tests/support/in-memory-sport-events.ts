@@ -155,6 +155,11 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
   seats: { findSeatsForEvent: async () => null },
 };
 
+/** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
+export const UTC_BRACKET_LOCK_RULE: Pick<SportEventBracketServiceDeps, 'seasons'> = {
+  seasons: { findEventLockRule: async () => ({ timeZone: 'UTC', profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 } }) },
+};
+
 /** The sport league of an event or participant made without one. */
 const UNPLACED_SPORT_LEAGUE_ID = 'sport-league-unplaced';
 /** The Season every league in the store is in unless a test adds another (#2003). */

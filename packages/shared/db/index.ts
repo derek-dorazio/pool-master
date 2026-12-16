@@ -226,6 +226,7 @@ export type {
   CurrentSeasonSlot,
   SyncedSlotsRecord,
   EventSlotKickoffs,
+  EventLockRule,
   EventLocks,
   EventLockSlot,
   EventLockGame,

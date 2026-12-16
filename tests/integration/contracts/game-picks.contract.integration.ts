@@ -140,7 +140,7 @@ async function postgresWorld(): Promise<PicksWorld> {
         advancesToSideNumber: null,
         loserAdvancesToMatchId: null,
         loserAdvancesToSideNumber: null,
-        seedGroupId: null,
+        seedGroupId: null, gameOneLock: null,
       })));
       const games = await matchRepo.findBySportEvent(event.id);
       return { sportEventId: event.id, game: (matchNumber) => expectDefined(games.find((match) => match.matchNumber === matchNumber)) };
