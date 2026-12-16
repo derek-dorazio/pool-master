@@ -11,7 +11,7 @@ import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/
 import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
-import { BALLDONTLIE_TEST_LEAGUES, BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -116,6 +116,18 @@ async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; cover
   return { league, seasonId, slotIdOf, sportLeagueProviderMappingId };
 }
 
+/**
+ * Switches off the provider league the sport league syncs from, as a root admin does on the
+ * Providers page while the task runs; answers what switches it back on.
+ */
+async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() => Promise<void>> {
+  const prisma = getPrisma();
+  const { selectedProviderMapping } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { selectedProviderMapping: { select: { providerLeagueId: true } } } });
+  const id = expectDefined(selectedProviderMapping?.providerLeagueId, 'the league\'s provider league');
+  await prisma.providerLeague.update({ where: { id }, data: { isEnabled: false } });
+  return async () => { await prisma.providerLeague.update({ where: { id }, data: { isEnabled: true } }); };
+}
+
 /** The league's events sync over `slate`, a list the test can change between runs. */
 function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>, now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
@@ -181,6 +193,12 @@ async function eventsWithSlots(sportLeagueId: string) {
   return events.map((event) => ({ name: event.name, startDate: event.startDate, endDate: event.endDate, slotIds: event.slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId).sort() }));
 }
 
+/** The NFL's provider league with its provider, as a feed scope's read joins the rows (#3383): each switched on, the provider with its connection. */
+const NFL_WITH_ITS_PROVIDER = {
+  league: expect.objectContaining({ code: 'nfl', sport: Sport.FOOTBALL, isEnabled: true }),
+  provider: expect.objectContaining({ code: ProviderCode.BALLDONTLIE, isEnabled: true, connection: expect.objectContaining({ baseUrl: expect.any(String), requestsPerMinute: expect.any(Number) }) }),
+};
+
 describe('The events sync matches games to Season slots by provider code (#2005)', () => {
   it('puts a week\'s games on the slot its PROVIDER_CODE mapping names, linking the event to that slot and giving the slot its games\' dates', async () => {
     const { league, slotIdOf } = await footballLeague([{ place: reg(5) }]);
@@ -199,7 +217,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotIdOf(reg(5)) }, select: { sportEventId: true } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeagueCode: 'nfl', providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
+    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
     await expect(events.findFeedScope(randomUUID(), providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toBeNull();
   });
 
@@ -667,7 +685,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const [{ id: sportEventId }] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeagueCode: 'nfl', providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
+    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
   });
 
   it('reads a fixed few statements to sync a Season\'s slate over its existing week events, however many weeks there are (#2338)', async () => {
@@ -1377,7 +1395,7 @@ class SeasonFeedProvider implements SportDataProvider {
   readonly providerCode = ProviderCode.BALLDONTLIE;
   events: SportEvent[] = [];
 
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
 
@@ -1695,9 +1713,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       const registry = new ProviderRegistry();
       registry.register(new BalldontlieAdapter({
         now: () => new Date(),
-        connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
         apiKey: 'test-api-key',
-        leagues: BALLDONTLIE_TEST_LEAGUES,
       }));
       await new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry).listSeasonEvents(sportLeagueId, '2027');
     } finally {
@@ -1727,7 +1743,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       where: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } },
       select: { id: true, providerLeague: { select: { code: true } }, sportLeague: { select: { sport: { select: { sport: true } } } } },
     });
-    const adapter = new BalldontlieAdapter({ now: () => new Date(), connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }), apiKey: 'test-api-key', leagues: BALLDONTLIE_TEST_LEAGUES });
+    const adapter = new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' });
     const requestsOf = async (mapping: (typeof mappings)[number]) => {
       const requests: string[] = [];
       const originalFetch = global.fetch;
@@ -1738,7 +1754,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       try {
         const seasonTypes = await readMappedSeasonTypes(prisma, mapping.id);
         // A read whose empty answer a league's schema refuses still asked: the asking is what is checked.
-        await adapter.getUpcomingEvents(mapping.sportLeague.sport.sport, undefined, { providerLeagueCode: mapping.providerLeague.code, providerSeasonId: '2027', seasonTypes }).catch(() => undefined);
+        await adapter.getUpcomingEvents(mapping.sportLeague.sport.sport, undefined, { providerLeague: balldontlieLeague(mapping.providerLeague.code), providerSeasonId: '2027', seasonTypes }).catch(() => undefined);
       } finally {
         global.fetch = originalFetch;
       }
@@ -1760,27 +1776,24 @@ describe('The season types a league\'s games are read by follow its slot mapping
 });
 
 describe('The events sync reads only a league its provider reads (#2005)', () => {
-  it('raises one PROVIDER_LEAGUE_UNKNOWN ERROR finding against the Provider row, and the failed run\'s SYNC_FAILED finding, reads nothing and fails the job for good, when the provider has no enabled league with the mapping\'s code', async () => {
+  it('raises one PROVIDER_LEAGUE_UNKNOWN ERROR finding against the Provider row, and the failed run\'s SYNC_FAILED finding, reads nothing and fails the job for good, when the mapping\'s provider league is switched off as the sync runs', async () => {
     const prisma = getPrisma();
     const { league } = await footballLeague([{ place: reg(5) }]);
-    // BALLDONTLIE with golf alone enabled: the league's mapping names the NFL, which it does not read.
+    // The league's mapping names BALLDONTLIE's NFL league, whose row is switched off while the sync runs: the read finds it off.
     const requests: string[] = [];
     const originalFetch = global.fetch;
     global.fetch = (input) => { requests.push(String(input instanceof Request ? input.url : input)); return Promise.reject(new Error('no request expected')); };
+    const restoreLeague = await switchOffMappedProviderLeague(league.id);
     try {
       const registry = new ProviderRegistry();
-      registry.register(new BalldontlieAdapter({
-        now: () => new Date(),
-        connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
-        apiKey: 'test-api-key',
-        leagues: BALLDONTLIE_TEST_LEAGUES.filter((row) => row.code === 'pga'),
-      }));
+      registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
       const sync = buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry));
 
       await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError', message: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') as unknown });
       await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
     } finally {
       global.fetch = originalFetch;
+      await restoreLeague();
     }
 
     const provider = await prisma.provider.findFirstOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } });
@@ -1798,13 +1811,13 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     const { league } = await footballLeague([{ place: reg(5) }]);
     const provider = await prisma.provider.findFirstOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } });
     const registry = new ProviderRegistry();
-    registry.register(new BalldontlieAdapter({
-      now: () => new Date(),
-      connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
-      apiKey: 'test-api-key',
-      leagues: BALLDONTLIE_TEST_LEAGUES.filter((row) => row.code === 'pga'),
-    }));
-    await expect(runSync(buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
+    registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
+    const restoreLeague = await switchOffMappedProviderLeague(league.id);
+    try {
+      await expect(runSync(buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
+    } finally {
+      await restoreLeague();
+    }
 
     await runSync(buildSync({ events: [] }), league.id);
 

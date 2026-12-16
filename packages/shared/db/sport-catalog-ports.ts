@@ -28,6 +28,7 @@ import type {
   PlatformPricingProfile,
   ProviderEventRef,
   ProviderEventScope,
+  SportLeagueFeedMapping,
   SportEventParticipantStatus,
   Participant,
   ParticipantType,
@@ -68,7 +69,6 @@ import type {
   CurrentSeasonCandidate,
   ProviderDateSpan,
   ProviderSeasonType,
-  SportLeagueProviderMapping,
 } from '../domain';
 
 export interface SportRepository {
@@ -145,7 +145,8 @@ export interface SportLeagueFeedSource {
   name: string;
   sport: Sport;
   participantType: ParticipantType;
-  selectedProviderMapping: SportLeagueProviderMapping | null;
+  /** With its provider league and provider rows, which the sync's provider calls work for (#3383). */
+  selectedProviderMapping: SportLeagueFeedMapping | null;
 }
 
 /** What one Season's slate is asked for by (`SportLeagueRepository.findSeasonSlateScope`). */
@@ -1346,6 +1347,8 @@ export interface SportLeagueSeasonRepository {
    * out: its dates are a root admin's. One read however many events (#3117).
    */
   findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]>;
+  /** The event's lock rule, in one statement: what a writer of new Games works their locks out by (#3376). */
+  findEventLockRule(sportEventId: string): Promise<EventLockRule>;
   /**
    * What the lock times of the events' Season slots and Games are worked out from (#3077), one entry
    * per event found: its sport league's time zone and lock profile, and each slot it plays (test
@@ -1477,12 +1480,16 @@ export interface EventSlotKickoffs {
   kickoffs: readonly (Date | null)[];
 }
 
-/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077). */
-export interface EventLocks {
-  sportEventId: string;
+/** What a lock is worked out by for an event (`findEventLockRule`): its sport league's time zone and lock profile. */
+export interface EventLockRule {
   /** The sport league's IANA time zone (never an office league's). */
   timeZone: string;
   profile: LockProfile;
+}
+
+/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077). */
+export interface EventLocks extends EventLockRule {
+  sportEventId: string;
   slots: readonly EventLockSlot[];
 }
 

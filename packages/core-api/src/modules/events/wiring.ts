@@ -10,7 +10,7 @@ import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { RootAdminPeriodEntry } from './root-admin-period-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
+import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import { TestBoxScoreService } from './test-box-score-service';
 import { TestSeriesGameService } from './test-series-game-service';
@@ -207,7 +207,7 @@ export function createRaceResultService(
 
 /** An event's bracket of matches (#698), for an event whose sport plays one. */
 export function createSportEventBracketService(
-  ports: Pick<EventPorts, 'bracketSeats' | 'contestEntryRoundMatchPredictions' | 'contests' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'bracketSeats' | 'contestEntryRoundMatchPredictions' | 'contests' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   logger?: FastifyBaseLogger,
 ): SportEventBracketService {
@@ -221,6 +221,7 @@ export function createSportEventBracketService(
     predictions: ports.contestEntryRoundMatchPredictions,
     contests: ports.contests,
     domainEvents,
+    seasons: ports.sportLeagueSeasons,
     logger,
   });
 }
@@ -375,6 +376,8 @@ export function createSportEventServices(
   derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>,
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282): a test slot is made only where it does. */
   allowsTestData: boolean,
+  /** The app's one scorer of players' Game points and its unit of work: a test box score is scored as the feed's is (#3118). */
+  boxScoreScoring: Pick<GamePlayerStatWriterOptions, 'scores' | 'unitOfWork'>,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -463,7 +466,7 @@ export function createSportEventServices(
       logger,
     }),
     sportLeagues: buildSportLeagueService(ports, logger, providers, allowsTestData),
-    testBoxScores: createTestBoxScoreService(ports, domainEvents, findings),
+    testBoxScores: createTestBoxScoreService(ports, boxScoreScoring, findings),
     testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, domainEvents, derivations }),
   };
 }
@@ -471,11 +474,11 @@ export function createSportEventServices(
 /** A test event's box scores (#2031): the feed's one box score writer, over the same repository. */
 function createTestBoxScoreService(
   ports: Pick<EventPorts, 'gamePlayerStats'>,
-  domainEvents: Pick<DomainEvents, 'collect'>,
+  scoring: Pick<GamePlayerStatWriterOptions, 'scores' | 'unitOfWork'>,
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
 ): TestBoxScoreService {
   const stats = ports.gamePlayerStats;
-  return new TestBoxScoreService({ stats, writer: new GamePlayerStatWriter({ stats, domainEvents, findings }) });
+  return new TestBoxScoreService({ stats, writer: new GamePlayerStatWriter({ stats, ...scoring, findings }) });
 }
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */

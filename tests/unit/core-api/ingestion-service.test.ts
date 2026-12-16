@@ -13,6 +13,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { reg } from '../../support/provider-places';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedScope } from '../../support/balldontlie-feed-scope';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
@@ -36,11 +38,10 @@ const EVENT_ID = '5d0b8f2e-7c1a-4e3b-9f60-2a4c8e1d7b35';
 
 describe('IngestionService manual sync submission', () => {
   describe('a root admin\'s sync of one event, by its own id (#2004)', () => {
-    function buildEventSyncService(findById: jest.Mock, findFeedScope: jest.Mock = jest.fn().mockResolvedValue(null)) {
+    function buildEventSyncService(findById: jest.Mock, findFeedScope: jest.Mock = jest.fn().mockResolvedValue(feedScope('nfl', null))) {
       const registry = registryWith(fakeSportDataProvider({
         providerId: 'balldontlie',
-        providerName: 'Mock Contest Feed Provider',
-        }));
+      }));
       const syncRuns = inMemorySyncRuns();
       const service = new IngestionService({
         now: () => new Date(),
@@ -68,7 +69,7 @@ describe('IngestionService manual sync submission', () => {
 
     it('queues a Season slate\'s event, which holds no id of its own, for its Season\'s provider id, and refuses one with no Season id to read it by with 409 EVENT_NOT_LINKED', async () => {
       const slotFound = event({ providerMappings: [] });
-      const scope = { providerLeagueCode: 'NFL', providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', slotPlaces: [{ seasonSlotId: 'slot-REG:5', place: reg(5) }] };
+      const scope = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', slotPlaces: [{ seasonSlotId: 'slot-REG:5', place: reg(5) }] };
       const withSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue(scope));
       const withoutSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue({ ...scope, providerSeasonId: null }));
 
@@ -76,6 +77,15 @@ describe('IngestionService manual sync submission', () => {
       await expect(withoutSeason.service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com'))
         .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
       expect(withoutSeason.syncRuns.rows).toEqual([]);
+    });
+
+    it('refuses an event whose provider row its feed scope read as switched off, though the adapter is built here, queuing nothing', async () => {
+      const on = balldontlieLeague('pga');
+      const scope = { providerLeague: { ...on, provider: { ...on.provider, isEnabled: false } }, providerSeasonId: null, eventGrouping: 'ONE_EVENT', slotPlaces: [] };
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event()), jest.fn().mockResolvedValue(scope));
+
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ name: 'SportProviderNotFoundError' });
+      expect(syncRuns.rows).toEqual([]);
     });
 
     it('refuses a test event, which no provider syncs, with 409 EVENT_NOT_LINKED, and an unknown one with 404 EVENT_NOT_FOUND, queuing nothing', async () => {

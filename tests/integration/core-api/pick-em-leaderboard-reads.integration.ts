@@ -129,7 +129,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     advancesToSideNumber: null,
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
-    seedGroupId: null,
+    seedGroupId: null, gameOneLock: null,
   })));
   // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
   await refreshEventLocks([event.id]);

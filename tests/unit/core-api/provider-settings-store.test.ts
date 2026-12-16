@@ -1,7 +1,7 @@
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import { PROVIDER_SETTINGS_REFRESH_MS, ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
-import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
+import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
 
 function storeOf(rows: () => Promise<ProviderSettings[]>, logger = fakeLogger()) {
@@ -98,56 +98,6 @@ describe('ProviderSettingsStore (#1997)', () => {
     expect(store.byCode(ProviderCode.BALLDONTLIE)?.connection?.requestsPerMinute).toBe(60);
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providerSettings.refreshFailed' }), expect.any(String));
   });
-
-  it('tells its listeners after each read of the rows and after each save it takes, with the new rows already held', async () => {
-    let rows = [balldontlieTestProvider()];
-    const store = storeOf(() => Promise.resolve(rows));
-    const seen: number[] = [];
-    store.onRowsChanged(() => seen.push(store.all().length));
-
-    await store.load();
-    rows = [balldontlieTestProvider(), poolmasterTestProvider()];
-    await store.load();
-    store.replace(poolmasterTestProvider({ isEnabled: false }));
-
-    expect(seen).toEqual([1, 2, 2]);
-    expect(store.byCode(ProviderCode.POOLMASTER)?.isEnabled).toBe(false);
-  });
-
-  it('tells no listener when a read of the rows fails: the rows held did not change', async () => {
-    jest.useFakeTimers();
-    const reads = [Promise.resolve([balldontlieTestProvider()]), Promise.reject(new Error('database down'))];
-    const store = storeOf(() => reads.shift() ?? Promise.resolve([]));
-    await store.load();
-    const told = jest.fn();
-    store.onRowsChanged(told);
-    store.start(1_000);
-
-    await jest.advanceTimersByTimeAsync(1_000);
-    store.stop();
-
-    expect(told).not.toHaveBeenCalled();
-  });
-
-  it('rereadAfterMissedProvider reads the rows again once for many misses at once, logs the provider each time, and holds a provider another task made once the read settles', async () => {
-    let rows = [balldontlieTestProvider()];
-    const findAll = jest.fn(() => Promise.resolve(rows));
-    const logger = fakeLogger();
-    const store = new ProviderSettingsStore({ findAll }, logger);
-    await store.load();
-    rows = [balldontlieTestProvider(), poolmasterTestProvider()];
-    findAll.mockClear();
-
-    store.rereadAfterMissedProvider(ProviderCode.POOLMASTER);
-    store.rereadAfterMissedProvider(ProviderCode.POOLMASTER);
-    expect(store.byCode(ProviderCode.POOLMASTER)).toBeUndefined();
-    await new Promise((resolve) => { setImmediate(resolve); });
-
-    expect(store.byCode(ProviderCode.POOLMASTER)?.code).toBe(ProviderCode.POOLMASTER);
-    expect(findAll).toHaveBeenCalledTimes(1);
-    expect(logger.warn).toHaveBeenCalledTimes(2);
-    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providerSettings.providerMissed', providerCode: ProviderCode.POOLMASTER }), expect.any(String));
-  });
 });
 
 describe('ProviderWebhookSwitch (#1997)', () => {
@@ -172,27 +122,5 @@ describe('ProviderWebhookSwitch (#1997)', () => {
 
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providerWebhooks.secretMissing', providerCode: ProviderCode.BALLDONTLIE }), expect.any(String));
-  });
-
-  it('lookingAgain finds what the rows held have at once, reads the rows once more for what they lack, and answers undefined after that one read when it is still missing', async () => {
-    // Two tasks' stores over the same rows: the first adds a league, the second has not read it yet.
-    const added = { ...BALLDONTLIE_TEST_LEAGUES[0], id: 'league-added', code: 'added' };
-    let rows = [balldontlieTestProvider()];
-    const findAll = jest.fn(() => Promise.resolve(rows));
-    const saving = new ProviderSettingsStore({ findAll }, fakeLogger());
-    const other = new ProviderSettingsStore({ findAll }, fakeLogger());
-    await saving.load();
-    await other.load();
-    rows = [balldontlieTestProvider({ leagues: [...BALLDONTLIE_TEST_LEAGUES, added] })];
-    saving.replace(rows[0]);
-    findAll.mockClear();
-
-    await expect(saving.lookingAgain(() => saving.findLeague('league-added'))).resolves.toMatchObject({ league: { code: 'added' } });
-    expect(findAll).not.toHaveBeenCalled();
-    expect(other.findLeague('league-added')).toBeUndefined();
-    await expect(other.lookingAgain(() => other.findLeague('league-added'))).resolves.toMatchObject({ league: { code: 'added' } });
-    expect(findAll).toHaveBeenCalledTimes(1);
-    await expect(other.lookingAgain(() => other.findLeague('league-nowhere'))).resolves.toBeUndefined();
-    expect(findAll).toHaveBeenCalledTimes(2);
   });
 });

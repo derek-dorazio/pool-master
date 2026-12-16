@@ -100,22 +100,24 @@ export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[])
   return [...bySport.entries()].map(([sport, offer]) => ({ sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered }));
 }
 
+/** A provider league with its provider, as far as choosing a sport league's sync needs them. */
+export interface SyncProviderLeagueCandidate {
+  provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>;
+  league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'>;
+}
+
 /**
- * The providers as far as a sport league's event sync needs them (#1997): a provider league by id
- * with its provider (the `ProviderSettingsStore`), and whether that provider is running here and
- * reads that league (the app's `ProviderRegistry`, by Provider code, #2073).
+ * The providers as far as a sport league's event sync needs them (#1997): provider leagues with
+ * their providers, read from their rows when the request asks (#3383), and whether this task has
+ * an adapter with a reader for a league (the app's `ProviderRegistry`, by Provider code, #2073).
  */
 export interface SportDataProviderLookup {
-  /** Every provider league, each with its provider (#2064). */
-  allLeagues(): Array<{ provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'> }>;
-  findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
-  /**
-   * The same, for a request that names a provider league to sync from: one the rows held lack is
-   * looked for once more in rows read again, so a league another task just added is found (#3282).
-   */
-  findLeagueLookingAgain(providerLeagueId: string): Promise<ReturnType<SportDataProviderLookup['findLeague']>>;
-  /** Whether the Provider's adapter is running here and reads its league with this code. */
-  readsLeague(providerCode: ProviderCode, providerLeagueCode: string): boolean;
+  /** Every provider league that is switched on, of a provider that is switched on, each with its provider (#2064). */
+  enabledLeagues(): Promise<SyncProviderLeagueCandidate[]>;
+  /** One provider league with its provider, switched on or off; null when there is none. */
+  findLeague(providerLeagueId: string): Promise<SyncProviderLeagueCandidate | null>;
+  /** Whether the Provider's adapter was built here and has a reader for its league with this code. */
+  hasReaderFor(providerCode: ProviderCode, providerLeagueCode: string): boolean;
 }
 
 /** A provider league a sport league may sync from, as its settings list it (#2064). */
@@ -399,8 +401,8 @@ export class SportLeagueService {
   ): Promise<void> {
     const providerLeagueId = updates.syncProviderLeagueId;
     if (providerLeagueId === undefined || providerLeagueId === null) return;
-    const found = await this.deps.providers.findLeagueLookingAgain(providerLeagueId);
-    if (found === undefined) {
+    const found = await this.deps.providers.findLeague(providerLeagueId);
+    if (found === null) {
       throw new SportCatalogError(`Provider league ${providerLeagueId} was not found.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
     }
     const sportRow = await this.deps.sports.findById(sportLeague.sportId);
@@ -423,15 +425,15 @@ export class SportLeagueService {
 
   /**
    * Why a provider league cannot sync the events of a league of `sport`, or null when it can: it
-   * plays that sport, and it and its provider are switched on and running here. One rule for the
+   * plays that sport, it and its provider are switched on, and its provider's adapter here reads it. One rule for the
    * write's refusal and the list a root admin picks from (#2064).
    */
   private syncRefusal(
     sport: Sport | null,
-    found: NonNullable<ReturnType<SportDataProviderLookup['findLeague']>>,
+    found: SyncProviderLeagueCandidate,
   ): 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_NOT_FOUND' | null {
     if (found.league.sport !== sport) return 'PROVIDER_SPORT_MISMATCH';
-    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.readsLeague(found.provider.code, found.league.code)) return 'PROVIDER_NOT_FOUND';
+    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.hasReaderFor(found.provider.code, found.league.code)) return 'PROVIDER_NOT_FOUND';
     return null;
   }
 
@@ -449,7 +451,7 @@ export class SportLeagueService {
     const selectedId = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
     // An unsynced league has nothing to switch from, so it re-maps onto none (PROVIDER_REMAP_NOT_A_SWITCH).
     const mapped = new Set(selectedId === null ? [] : await this.deps.remapRuns.findMappedProviderLeagueIds(sportLeague.id));
-    return this.deps.providers.allLeagues()
+    return (await this.deps.providers.enabledLeagues())
       .filter((found) => this.syncRefusal(sport, found) === null)
       .map(({ provider, league }) => ({
         providerLeagueId: league.id,

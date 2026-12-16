@@ -47,7 +47,7 @@ import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, reche
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
 import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
-import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
+import { scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
 import { sendYearInReviewHandler } from '../history/year-review-job-requests';
@@ -118,7 +118,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SEASON_SLOT_FOUND_UNPLAYED]: [],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [],
   // A Game's new box score rescores its players' composites (#2027).
-  [DomainEventType.GAME_PLAYER_STATS_CHANGED]: [scoreChangedGamePlayersHandler],
   // Scores of a completed slot's Games, and a player field built, rate the league's players again
   // (#2028); scores a running contest reads rebuild its event's boards (#2681).
   [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler, rebuildScoredGamesLeaderboardsHandler],

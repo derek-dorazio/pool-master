@@ -204,18 +204,13 @@ export class IngestionService {
   // -------------------------------------------------------------------------
 
   /**
-   * Every registered provider, with its health from its own sync runs of the last hour (#1999):
+   * Every provider that has a row, with its health from its own sync runs of the last hour (#1999):
    * no route calls a provider live.
    */
   async listProviders(): Promise<ProviderSummary[]> {
-    const providers = this.registry.all();
     const rows = this.providerSettings.all();
-    // Each provider's name, by id: its Provider row's where it has one, else its adapter's.
-    const providerNames = new Map([
-      ...providers.map((provider) => [provider.providerId, provider.providerName] as const),
-      ...rows.map((row) => [providerSourceIdOf(row.code), row.name] as const),
-    ]);
-    const providerIds = [...providerNames.keys()];
+    // Each provider by the id its feed carries.
+    const providerIds = rows.map((row) => providerSourceIdOf(row.code));
     const [eventSummaries, syncedLeagues, rateLimited, runCounts] = await Promise.all([
       this.sportEvents.summarizeByProviders(providerIds),
       this.sportLeagues.findEventSynced(),
@@ -233,24 +228,22 @@ export class IngestionService {
       }
     }
     const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
-    const rowsById = new Map(rows.map((row) => [providerSourceIdOf(row.code), row]));
-    const summaries = [...providerNames].map(([providerId, providerName]): ProviderSummary => {
-      const provider = this.registry.bySourceId(providerId);
-      const row = rowsById.get(providerId);
-      const health = providerHealthOfRuns(row === undefined ? undefined : runCountsByProvider.get(row.id));
+    const summaries = rows.map((row): ProviderSummary => {
+      const providerId = providerSourceIdOf(row.code);
+      const health = providerHealthOfRuns(runCountsByProvider.get(row.id));
       const events = eventSummaries.get(providerId);
       return {
         providerId,
-        providerName,
+        providerName: row.name,
         status: health.status,
         errorRate: health.errorRate,
         lastEventAt: events?.lastChangedAt ?? null,
         activeEventCount: events?.activeEventCount ?? 0,
-        requestsPerMinute: row?.connection?.requestsPerMinute ?? provider?.requestsPerMinute ?? null,
-        webhooksEnabled: row !== undefined && this.webhooks.isOn(row),
+        requestsPerMinute: row.connection?.requestsPerMinute ?? null,
+        webhooksEnabled: this.webhooks.isOn(row),
         syncedSportLeagueCount: syncedLeagueCounts.get(providerId) ?? 0,
         rateLimitedJobsLast24h: rateLimitedCounts.get(providerId) ?? 0,
-        settings: row === undefined ? null : { ...row, webhookSecretSet: this.webhooks.isSecretSet(row.code) },
+        settings: { ...row, webhookSecretSet: this.webhooks.isSecretSet(row.code) },
       };
     });
     return summaries.sort((a, b) => a.providerName.localeCompare(b.providerName));
@@ -304,13 +297,15 @@ export class IngestionService {
     if (!event) throw new SportEventNotSyncedError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const feedRef = requireSyncableEvent(event, kinds, this.now());
     // The provider the event's league selects (#2073), by the id its feed gives the event.
-    const provider = this.registry.bySourceId(feedRef.providerId);
+    // Its feed scope, with its provider's row as it is now (#3383): a provider switched off is not running.
+    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerId);
+    const provider = this.registry.forEvent(feedScope);
     if (provider === null) {
       this.logger?.error({ sport: event.sport, providerId: feedRef.providerId, sportEventId }, 'Manual event sync was requested without a configured provider');
       throw new SportProviderNotFoundError(event.sport, feedRef.providerId);
     }
     // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
-    const eventId = feedEventIdOf(feedRef, await this.sportEvents.findFeedScope(event.id, feedRef.providerId));
+    const eventId = feedEventIdOf(feedRef, feedScope);
     if (eventId === null) {
       throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by.`, 'EVENT_NOT_LINKED', 409);
     }

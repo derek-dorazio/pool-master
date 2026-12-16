@@ -94,7 +94,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     advancesToSideNumber: null,
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
-    seedGroupId: null,
+    seedGroupId: null, gameOneLock: null,
   }]);
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);

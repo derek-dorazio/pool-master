@@ -3,6 +3,7 @@
  * run's payload capture, and parsing each response against the schema of the fields PoolMaster
  * reads. Each request is one attempt run under the provider's call policy, which paces it to this
  * task's share of the plan's rate limit and is the only layer that retries (league model 1c).
+ * A client is one read's: it is made for the connection that read was handed (`BalldontlieCalls`).
  *
  * The API key is sent as the bare `Authorization` header value, as the vendor's OpenAPI
  * `ApiKeyAuth` scheme says (no "Bearer" prefix).
@@ -12,7 +13,7 @@ import type { Clock } from '../../../../core/clock';
 import { z } from 'zod';
 import { errorMessage } from '../../../../core/error-message';
 import type { ProviderPayloadRecorder } from '../provider-payload-recorder';
-import { JobErrorType } from '@poolmaster/shared/domain';
+import { JobErrorType, type ProviderConnection } from '@poolmaster/shared/domain';
 import { jobErrorTypeOf, jobErrorTypeOfStatus } from '../../../background-jobs/job-error-type';
 import { ProviderCallPolicy, ProviderFailureKind, type ProviderCallFailure, type ProviderRateLimitObserver } from '../../core/provider-call-policy';
 
@@ -32,19 +33,16 @@ export interface BalldontliePage<Row> {
 }
 
 /**
- * Where the client calls and how fast (#1997): the BALLDONTLIE Provider row's base URL and its
- * plan's limit (5 on the free plan, 60 on ALL-STAR, 600 on GOAT and All-Access), read for each
- * request so an edit on the Providers page takes effect without a restart.
+ * Where a read calls and how fast (#1997): the BALLDONTLIE Provider row's base URL and its plan's
+ * limit (5 on the free plan, 60 on ALL-STAR, 600 on GOAT and All-Access), as the work making the
+ * read just read the row (#3383), so an edit on the Providers page reaches the next read.
  */
-export interface BalldontlieConnection {
-  baseUrl: string;
-  requestsPerMinute: number;
-}
+export type BalldontlieConnection = Pick<ProviderConnection, 'baseUrl' | 'requestsPerMinute'>;
 
-export interface BalldontlieClientOptions {
+/** What every BALLDONTLIE call on a task shares, built once as the task starts: none of it is the Provider's row. */
+export interface BalldontlieCallsOptions {
   /** The provider's id (the adapter's `providerId`), naming it on a rate-limit refusal. */
   providerId: string;
-  connection: () => BalldontlieConnection;
   apiKey: string;
   /** The most tasks that run background work at once; this task takes an even share of the limit. 1 when unset. */
   maxTasks?: number;
@@ -114,14 +112,18 @@ export class BalldontlieRequestError extends Error implements ProviderCallFailur
 /** Statuses a later try may answer differently: the server's own failures. A 429 is rate limited. */
 const RETRYABLE_STATUSES = new Set([500, 502, 503, 504]);
 
-export class BalldontlieClient {
+/**
+ * The task's BALLDONTLIE calls (#3383): the key, the payload capture and the one call policy every
+ * read is paced by, whichever league it is for. It hands each read a client for the connection that
+ * read was given.
+ */
+export class BalldontlieCalls {
   private readonly timeoutMs: number;
   private readonly policy: ProviderCallPolicy;
 
-  constructor(private readonly options: BalldontlieClientOptions) {
+  constructor(private readonly options: BalldontlieCallsOptions) {
     this.policy = new ProviderCallPolicy({
       providerId: options.providerId,
-      requestsPerMinute: () => options.connection().requestsPerMinute,
       maxTasks: options.maxTasks ?? 1,
       now: options.now,
       ...(options.sleep && { sleep: options.sleep }),
@@ -129,6 +131,23 @@ export class BalldontlieClient {
     });
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
+
+  /** The client of one read: the task's pacing and key, with the connection the read works for. */
+  clientFor(connection: BalldontlieConnection): BalldontlieClient {
+    return new BalldontlieClient({ connection, apiKey: this.options.apiKey, payloads: this.options.payloads, policy: this.policy, timeoutMs: this.timeoutMs });
+  }
+}
+
+interface BalldontlieClientOptions {
+  connection: BalldontlieConnection;
+  apiKey: string;
+  payloads: ProviderPayloadRecorder;
+  policy: ProviderCallPolicy;
+  timeoutMs: number;
+}
+
+export class BalldontlieClient {
+  constructor(private readonly options: BalldontlieClientOptions) {}
 
   /** One GET, parsed against `schema`. */
   async get<S extends z.ZodType>(path: string, query: BalldontlieQuery, schema: S): Promise<z.infer<S>> {
@@ -179,16 +198,16 @@ export class BalldontlieClient {
   }
 
   private request(pathAndQuery: string): Promise<unknown> {
-    return this.policy.execute(() => this.attempt(pathAndQuery));
+    return this.options.policy.execute(() => this.attempt(pathAndQuery), this.options.connection.requestsPerMinute);
   }
 
   /** One try: the parsed body, or the error that says what kind of failure it was. */
   private async attempt(pathAndQuery: string): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetch(`${this.options.connection().baseUrl.replace(/\/$/, '')}${pathAndQuery}`, {
+      response = await fetch(`${this.options.connection.baseUrl.replace(/\/$/, '')}${pathAndQuery}`, {
         headers: { Authorization: this.options.apiKey, Accept: 'application/json' },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(this.options.timeoutMs),
       });
     } catch (error) {
       throw new BalldontlieRequestError(pathAndQuery, null, `no response: ${errorMessage(error)}`, { cause: error });

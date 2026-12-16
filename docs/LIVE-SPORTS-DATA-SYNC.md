@@ -96,15 +96,17 @@ flowchart LR
 Each provider is a `Provider` row with its `ProviderLeague` rows (#1997), seeded by migration and
 edited on the root admin's Providers page: base URL, request rate, webhook switch, safety-net
 poll minutes, and per league its webhook event set, `quietAfterMinutes`,
-`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values; the
-running tasks read the rows again every minute, so an edit needs no restart.
-`registerConfiguredProviders` (`ingestion/core/provider-wiring.ts`) registers each enabled row's
-adapter at startup, and reads only its enabled leagues. A sport league syncs from the provider
+`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values, and
+an edit needs no restart.
+`registerProviderAdapters` (`ingestion/core/provider-wiring.ts`) builds one adapter per Provider
+code as the task starts, from the code and the task's secrets alone, and an adapter holds no row:
+every call is handed the provider league and provider rows it works for (*Provider rows that
+change while a task runs* below). A sport league syncs from the provider
 league its selected `SportLeagueProviderMapping` names; the migration mapped the leagues it could
-match and selected the mapping of each league that was synced before. The running adapters are
+match and selected the mapping of each league that was synced before. The built adapters are
 held in `ProviderRegistry` by Provider code (#2073): `forLeague` resolves a league's provider
 through that selected mapping, and refuses a league with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
-whose provider is not running (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
+whose provider is not running, its row switched off or its adapter not built here (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
 of the sport. Providers have no priority: two leagues of one sport may sync from different
 providers. The scheduler runs its loops for the sports that have an active league whose selected
 mapping names a running provider.
@@ -183,13 +185,10 @@ Two columns on `Provider` say how a provider differs, and nothing reads a provid
 The provider of loaded documents takes new ones through the API:
 `POST /api/v1/ingestion/provider-settings/{providerId}/leagues` (`createProviderLeague`, root
 admin; 409 `PROVIDER_LEAGUE_CODE_TAKEN`, 422 `PROVIDER_LEAGUES_NOT_ADDABLE` for a called
-provider). The task that takes the request serves the league at once. Another task holds it from
-its next read of the provider rows, within a minute, and sooner when it is asked for: a load, a
-sync being turned on, or a sync job that names a provider league the task's rows lack reads the
-rows once more and looks again before it answers that the league is unknown
-(`ProviderSettingsStore.lookingAgain`). A repository read of a sport league or event joins its
-selected mapping's provider league and provider (`SYNC_PROVIDER_SELECT`), so it never depends on
-the task's rows (#3366).
+provider). Every task serves the league at once: a load, a sync being turned on and a sync job
+each read the provider league with its provider from the database when they run (#3383), and a
+repository read of a sport league or event joins its selected mapping's provider league and
+provider (`SYNC_PROVIDER_SELECT`, #3366), so none depends on rows a task read earlier.
 
 **Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
 the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:
@@ -301,16 +300,26 @@ and production do not, and the environment variable is required, so a deployed t
 does not start. Where test data is not allowed, making the row, loading a document for the
 provider and creating a test slot each answer 403 `TEST_DATA_NOT_ALLOWED` and write nothing.
 
-**Provider rows that change while a task runs.** The registry holds exactly the adapters of the
-enabled Provider rows the task holds, built in one place (`registerConfiguredProviders`): as the
-task starts, and again each time the rows change (the minute's read, a save the task took, a
-re-read after a miss). A provider made or switched on is served without a restart, and one switched
-off stops being answered. A request that names a provider or a provider league reads the rows once
-more before it answers that it is unknown (`lookingAgain`): a load, and a sync being turned on.
-The job runner does the same for a job that names a provider before its handler runs
-(`providerRowsHeld`, which reads nothing for a row the task already holds), so a job queued on one
-task for a provider just made there runs on another task that has not read the row yet. The sync
-tick reads the registry as it stands and skips a provider it does not hold until its next tick.
+**Provider rows that change while a task runs.** No request, job or adapter works from a held
+copy of a Provider or ProviderLeague row (#3383). Each piece of work reads the rows with the read
+it already makes: an event's feed scope (`findFeedScope`) and a league's feed source
+(`findFeedSource`) join the provider league and its provider, a load reads the league by its
+provider's and its own code, and turning a sync on reads the provider league by id
+(`ProviderSettingsRepository.findLeagueByCode`, `findLeagueById`, `findEnabled`, `findByCode`).
+The rows ride on every adapter call (`ProviderLeagueWithProvider`), so the base URL, the rate
+limit, a league's sport and whether it is switched on are the row's as just read.
+
+The adapters are wiring: `registerProviderAdapters` builds one per Provider code as the task
+starts and never again. A called provider whose secret is not set on the task is not built. A
+provider runs when its adapter was built here and its row, as the work read it, is switched on
+(`ProviderRegistry.running`, `forLeague`, `forEvent`), so a provider or league made, switched on
+or switched off takes hold at the next piece of work on every task, with no restart and nothing
+rebuilt. `requireEnabledProvidersBuilt` reads the enabled rows once as a deployed task starts and
+refuses the start when an enabled called provider's adapter was not built, or none was.
+
+Until the rest of #3383 lands, the sync tick's cadence facts, the webhook switch and the
+Providers list still read the task's `ProviderSettingsStore`, which reads the rows again every
+minute.
 
 ### Rate limit and retries
 
@@ -321,7 +330,7 @@ final); the policy is the only layer that retries.
 
 | What | Rule |
 |---|---|
-| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit is read for each request from the Provider row in memory, so a Providers page edit takes effect without a restart and no request waits on a database read. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
+| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit comes with each request, from the Provider row the work that makes it read (its feed scope or feed source joins it), so a Providers page edit takes effect at the next piece of work without a restart, and pacing adds no database read of its own. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
 | Retries | A 429, a 5xx or no answer is tried up to 3 more times. A 429's Retry-After (whole seconds) is honoured up to 30 s; otherwise the wait doubles from 1 s with half jitter, capped at 30 s. Any other status, or a body that breaks the contract, is not retried. |
 | Breaker | Five 429s in a row open the provider's circuit for 60 s; calls meanwhile are refused without reaching the provider. 5xx failures do not count toward it. |
 | RATE_LIMITED | A call the open circuit refuses, a 429 asking for more than 30 s, or a 429 still there after every retry throws `ProviderRateLimitedError`. The sync that made the call throws it on, and the job runner queues the job again for when the provider will answer (the circuit's reopening, or the Retry-After) without counting the try toward its attempts (`docs/BACKGROUND-JOBS.md`). A manual sync's feed it turned away is marked FAILED and the feeds still waiting run on the next try. A scheduled sweep stops at it and the next tick carries on. |
@@ -821,7 +830,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   settles only once every final Game of its covered slots has had a box score read begun after
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
-  writer names such a Game in `GAME_PLAYER_STATS_CHANGED` even when its rows did not change). Until
+  writer scores such a Game in its unit of work even when its rows did not change, #3118). Until
   then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
   for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
   or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the
@@ -859,7 +868,7 @@ provider never answers for is asked once per backfill. It runs only in a league 
 player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
 same Provider row is queued and due, it runs again one interval later without calling the
 provider, and the try does not count. The backfill rates nothing itself (#2918): the stat rows a
-run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and
+run writes go through the stat writer, which scores the Games in the same unit of work (#3118), and
 that scoring rates the league through the handler map, so the league is rated after every run that
 writes rows rather than once at the end. Such a rating still finds the Games not read yet missing
 and asks for a backfill again. The next run waiting under the league's dedupe key absorbs it. Only

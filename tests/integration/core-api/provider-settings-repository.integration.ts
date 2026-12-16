@@ -157,3 +157,86 @@ describe('PrismaProviderSettingsRepository', () => {
     }
   });
 });
+
+describe('PrismaProviderSettingsRepository reads of the rows as they are now (#3383)', () => {
+  /** A league under POOLMASTER, deleted when the test ends. */
+  async function withLeague<T>(run: (made: { providerId: string; id: string; code: string }) => Promise<T>): Promise<T> {
+    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER } });
+    const code = `read-${randomUUID().slice(0, 12)}`;
+    const made = await repository().createLeague(provider.id, { code, name: 'Read League', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    if (made === 'CODE_TAKEN') throw new Error('The test league was not made');
+    try {
+      return await run({ providerId: provider.id, id: made.id, code });
+    } finally {
+      await getPrisma().providerLeague.deleteMany({ where: { id: made.id } });
+    }
+  }
+
+  it('findByCode answers the provider with every league of its own, enabled or not, and null for a code no row has', async () => {
+    const seeded = await seededProvider();
+    const [league] = seeded.leagues;
+    await getPrisma().providerLeague.update({ where: { id: league.id }, data: { isEnabled: false } });
+
+    try {
+      const found = await repository().findByCode(ProviderCode.BALLDONTLIE);
+
+      expect(found).toEqual(await repository().findById(seeded.id));
+      expect(found?.leagues.map((each) => each.id).sort()).toEqual(seeded.leagues.map((each) => each.id).sort());
+      expect(found?.leagues.find((each) => each.id === league.id)?.isEnabled).toBe(false);
+      await expect(repository().findByCode(ProviderCode.TEST_DATA)).resolves.toBeNull();
+    } finally {
+      await getPrisma().providerLeague.update({ where: { id: league.id }, data: { isEnabled: true } });
+    }
+  });
+
+  it('findLeagueById answers a league with its provider\'s row, its sport and its expected gaps, switched on or off, and null for an id no row has', async () => {
+    await withLeague(async ({ providerId, id, code }) => {
+      await repository().updateLeague(providerId, id, { isEnabled: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }] });
+
+      const found = await repository().findLeagueById(id);
+
+      expect(found).toMatchObject({
+        provider: { id: providerId, code: ProviderCode.POOLMASTER, connection: null, syncStart: ProviderSyncStart.ON_LOAD, isEnabled: true },
+        league: { id, providerId, code, sport: Sport.GOLF, isEnabled: false, loadExpectations: [{ syncKind: 'SCORES', expectedGapMinutes: 15 }] },
+      });
+      expect(found?.provider).not.toHaveProperty('leagues');
+      await expect(repository().findLeagueById(randomUUID())).resolves.toBeNull();
+    });
+  });
+
+  it('findLeagueByCode answers the league of that code under that provider with its provider, and null under another provider or for a code it has none of', async () => {
+    await withLeague(async ({ providerId, id, code }) => {
+      await expect(repository().findLeagueByCode(ProviderCode.POOLMASTER, code)).resolves.toMatchObject({ provider: { id: providerId }, league: { id, code } });
+      await expect(repository().findLeagueByCode(ProviderCode.BALLDONTLIE, code)).resolves.toBeNull();
+      await expect(repository().findLeagueByCode(ProviderCode.POOLMASTER, `${code}-none`)).resolves.toBeNull();
+    });
+  });
+
+  it('findLeagueByCode answers a called provider\'s league with the provider\'s connection whole', async () => {
+    const seeded = await seededProvider();
+
+    const found = await repository().findLeagueByCode(ProviderCode.BALLDONTLIE, seeded.leagues[0].code);
+
+    expect(found?.provider.connection).toEqual({ baseUrl: seeded.baseUrl, requestsPerMinute: seeded.requestsPerMinute, webhookPollMinutes: seeded.webhookPollMinutes, webhookRoundPollMinutes: seeded.webhookRoundPollMinutes });
+  });
+
+  it('findEnabled answers the providers that are switched on, each with only its leagues that are switched on, and reads a row changed a moment ago as it is now', async () => {
+    await withLeague(async ({ providerId, id }) => {
+      const seeded = await seededProvider();
+      const leagueIdsOf = async (code: ProviderCode) => (await repository().findEnabled()).find((each) => each.code === code)?.leagues.map((each) => each.id);
+
+      expect((await repository().findEnabled()).map((each) => each.code).sort()).toEqual([ProviderCode.BALLDONTLIE, ProviderCode.POOLMASTER]);
+      expect(await leagueIdsOf(ProviderCode.POOLMASTER)).toContain(id);
+
+      await repository().updateLeague(providerId, id, { isEnabled: false });
+      expect(await leagueIdsOf(ProviderCode.POOLMASTER)).not.toContain(id);
+
+      await getPrisma().provider.update({ where: { id: seeded.id }, data: { isEnabled: false } });
+      try {
+        expect((await repository().findEnabled()).map((each) => each.code)).toEqual([ProviderCode.POOLMASTER]);
+      } finally {
+        await getPrisma().provider.update({ where: { id: seeded.id }, data: { isEnabled: true } });
+      }
+    });
+  });
+});

@@ -1,8 +1,9 @@
 /**
  * The job that works out one event's lock times (#3077). Every write but a root admin's bracket
- * write derives its event's locks in its own unit of work (`EventDerivations`, #3111); a bracket
- * write queues this job. Its handler is `LockTimeService.refreshEventLocks`; the dedupe key holds
- * one job waiting per event.
+ * write derives its event's locks in its own unit of work (`EventDerivations`, #3111). A bracket
+ * write gives each new Game its lock in the insert (`gameLockOf`, #3376) and queues this job for
+ * its slot locks and for Games it re-times (#2833). Its handler is
+ * `LockTimeService.refreshEventLocks`; the dedupe key holds one job waiting per event.
  */
 
 import { z } from 'zod';
@@ -14,7 +15,7 @@ export const RefreshEventLocksJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
 });
 
-/** A bracket write's loaded, timed or moved games can move its Games' and slots' locks. */
+/** A bracket write's loaded games move its slots' locks; its re-timed or moved Games move their own. */
 export const refreshBracketWrittenLocksHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_BRACKET_WRITTEN> = {
   key: 'refresh-bracket-written-locks',
   queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
