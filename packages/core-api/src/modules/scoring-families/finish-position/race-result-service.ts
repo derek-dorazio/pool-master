@@ -1,13 +1,3 @@
-import { type ProviderCode,
-  RaceResultChange,
-  RaceResultOrderError,
-  RaceResultRowError,
-  GameSideStatus,
-  MatchStatus,
-  type GameSideStatus as GameSideStatusValue,
-  type SportEvent,
-  SportEventParticipantStatus,
-  sessionRounds } from '@poolmaster/shared/domain';
 /**
  * RaceResultService — the admin's finishing order for an event of the finish-position family
  * (#622). The results-entry counterpart of the golf score corrections: an admin enters every
@@ -29,6 +19,16 @@ import { type ProviderCode,
  * the field through their provider mappings, and a race the feed reports as it is already stored
  * writes nothing.
  */
+import { type ProviderCode,
+  RaceResultChange,
+  RaceResultOrderError,
+  RaceResultRowError,
+  GameSideStatus,
+  MatchStatus,
+  type GameSideStatus as GameSideStatusValue,
+  type SportEvent,
+  SportEventParticipantStatus,
+  sessionRounds } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';

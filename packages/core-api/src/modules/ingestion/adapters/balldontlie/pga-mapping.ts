@@ -5,6 +5,7 @@
  * tour: a tournament's code is the vendor's id, and its slot comes from the league's NAME_PATTERN
  * mappings (#2011, `placeSlotsByName`).
  */
+
 import { assertNever, CompetitionFormat, GameSideStatus, ProviderCode, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';

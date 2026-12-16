@@ -1,4 +1,38 @@
-import { type ProviderCode,
+/**
+ * SportEventService — the SportEvent operation set (#236): list, read, create, update and
+ * delete one event. Before #236 this was split between `listEvents` here and eleven
+ * golf-named operations over the same rows in `GolfTournamentService`.
+ *
+ * An event is one sport league's, in one of its Seasons (#2003, #2010). Its sport comes from
+ * the sport league, never from the caller. Creation is where the sport matters: golf seeds four rounds (or the rounds its
+ * provider schedule implies) and six default tiers. Any other sport is refused with 422
+ * rather than created as if it were golf.
+ *
+ * Every event is created `DRAFT` and hidden from commissioners until an admin releases it
+ * (#431). Status changes, the release included, go through `EventLifecycleService`, the one
+ * path that also activates and settles the event's contests; `releaseEvent` here only checks
+ * the event is ready first.
+ */
+
+import { testDataSourceOf } from './test-data-source';
+import { randomUUID } from 'node:crypto';
+import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
+import type {
+  ContestConfigTemplateRepository,
+  ContestRepository,
+  SportEventCreate,
+  SportEventRoundSchedule,
+  SportEventRepository,
+  SportEventUpdate,
+  SportLeagueRepository,
+  SportLeagueSeasonRepository,
+  SportRepository,
+  SyncedSlotsRecord,
+  UnitOfWork,
+} from '@poolmaster/shared/db';
+import {
+  type ProviderCode,
   type AutoReleaseCheck,
   AutoReleaseCheckOutcome,
   eventDatesFromSlots,
@@ -54,39 +88,8 @@ import { type ProviderCode,
   areEventSeedsLocked,
   sportEventStatusStepsOfSlots,
   type EventReleaseConsequence,
-  type TestDataFactSource } from '@poolmaster/shared/domain';
-/**
- * SportEventService — the SportEvent operation set (#236): list, read, create, update and
- * delete one event. Before #236 this was split between `listEvents` here and eleven
- * golf-named operations over the same rows in `GolfTournamentService`.
- *
- * An event is one sport league's, in one of its Seasons (#2003, #2010). Its sport comes from
- * the sport league, never from the caller. Creation is where the sport matters: golf seeds four rounds (or the rounds its
- * provider schedule implies) and six default tiers. Any other sport is refused with 422
- * rather than created as if it were golf.
- *
- * Every event is created `DRAFT` and hidden from commissioners until an admin releases it
- * (#431). Status changes, the release included, go through `EventLifecycleService`, the one
- * path that also activates and settles the event's contests; `releaseEvent` here only checks
- * the event is ready first.
- */
-
-import { testDataSourceOf } from './test-data-source';
-import { randomUUID } from 'node:crypto';
-import type { FastifyBaseLogger } from 'fastify';
-import type { Clock } from '../../core/clock';
-import type {
-  ContestConfigTemplateRepository,
-  ContestRepository,
-  SportEventCreate,
-  SportEventRoundSchedule,
-  SportEventRepository,
-  SportEventUpdate,
-  SportLeagueRepository,
-  SportLeagueSeasonRepository,
-  SportRepository,
-  SyncedSlotsRecord,
-} from '@poolmaster/shared/db';
+  type TestDataFactSource,
+} from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -358,6 +361,13 @@ function isSlotConflict(error: unknown): boolean {
 
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
+  /**
+   * The events sync's unit per event (#3069). The league events sync calls a provider, so its job
+   * commits each write (`JOB_COMMITS_EACH_WRITE`) and opens no unit around this loop: each event's
+   * update is a unit of its own, so a domain rule's refusal of one event rolls that event back
+   * alone and the sync carries on with the rest.
+   */
+  unitOfWork: Pick<UnitOfWork, 'run'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
@@ -940,10 +950,12 @@ export class SportEventService {
     for (const { event, externalId, changed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        await this.applyEventUpdate(event.id, update, { membersToldRecently });
+        await this.deps.unitOfWork.run(() => this.applyEventUpdate(event.id, update, { membersToldRecently }));
         changes.push({ sportEventId: event.id, externalId, changed, membersToldRecently });
       } catch (error) {
-        // One event's refused update must not hold back the rest; the next sweep tries it again.
+        // One event's update a domain rule refuses is rolled back alone and must not hold back the
+        // rest; the next sweep tries it again. Any other failure fails the sync (#3069).
+        if (!(error instanceof SportEventError)) throw error;
         this.deps.logger?.error(
           { sportLeagueId: input.sportLeagueId, sportEventId: event.id, externalId, changed, error: error instanceof Error ? error.message : String(error) },
           'Could not keep a synced event current with its provider',

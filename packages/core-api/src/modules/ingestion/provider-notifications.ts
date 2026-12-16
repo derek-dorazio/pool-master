@@ -23,6 +23,7 @@
  * mapping (#2008), and its arrival is recorded on the event's Games in play: a golf tournament's
  * current round. An event keeps no notification time of its own.
  */
+
 import { type ProviderCode, providerRowOf, syncProviderOf, type ProviderRowRef, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type BackgroundJobRequest, type Sport } from '@poolmaster/shared/domain';
 
 import type { FastifyBaseLogger } from 'fastify';

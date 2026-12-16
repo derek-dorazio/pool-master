@@ -1,21 +1,3 @@
-import { providerRowOf, type ProviderCode, type ProviderRowRef,
-  ProviderSyncFindingKind,
-  ProviderSyncFindingSeverity,
-  ProviderSyncKind,
-  syncProviderOf,
-  syncsOnSchedule,
-  isSeasonMissing,
-  lastProviderMappedSeason,
-  seasonsToSync,
-  playsOutsideSeason,
-  ProviderSyncRunOutcomeCode,
-  type BackgroundJobRequest,
-  type ProviderSyncRunOutcome,
-  type SportLeague,
-  type SportLeagueProviderMapping,
-  findingSubjectOfPlace,
-  samePlace,
-  type ProviderPlace } from '@poolmaster/shared/domain';
 /**
  * A sport league's events sync (#1819), the EVENTS kind of the one sync framework: every trigger
  * (the schedule, an admin's Sync now) queues the same SYNC_LEAGUE_EVENTS job, and the job does the
@@ -39,6 +21,24 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
  * that stopped mid-run leaves its run IN_PROGRESS; the next try marks it FAILED as interrupted.
  */
 
+import { providerRowOf, type ProviderCode, type ProviderRowRef,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  ProviderSyncKind,
+  syncProviderOf,
+  syncsOnSchedule,
+  isSeasonMissing,
+  lastProviderMappedSeason,
+  seasonsToSync,
+  playsOutsideSeason,
+  ProviderSyncRunOutcomeCode,
+  type BackgroundJobRequest,
+  type ProviderSyncRunOutcome,
+  type SportLeague,
+  type SportLeagueProviderMapping,
+  findingSubjectOfPlace,
+  samePlace,
+  type ProviderPlace } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';

@@ -8,6 +8,7 @@
  * The API key is sent as the bare `Authorization` header value, as the vendor's OpenAPI
  * `ApiKeyAuth` scheme says (no "Bearer" prefix).
  */
+
 import { type ProviderCode, JobErrorType, type ProviderConnection } from '@poolmaster/shared/domain';
 
 import type { Clock } from '../../../../core/clock';

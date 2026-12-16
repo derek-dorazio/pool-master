@@ -1,29 +1,3 @@
-import { type ProviderCode,
-  compareMatchPlaces,
-  describeMatchPlace,
-  matchPlaceOf,
-  HomeAway,
-  MatchStatus,
-  gameNumbered,
-  gameScoreOf as storedGameScoreOf,
-  gameWinnerSideNumber,
-  homeAwayOf,
-  isMatchUnplayed,
-  shootoutScoreOf,
-  winningSide,
-  ProviderGameState,
-  ProviderSyncFindingKind,
-  seriesWinsNeeded,
-  type SportEventRoundMatch,
-  type SportEventRoundMatchGame,
-  matchIsNeutralSite,
-  sidesSetAt,
-  CompetitionFieldSource,
-  PeriodKind,
-  AdminOverrideFact,
-  AdminOverrideKind,
-  type AdminOverrideSyncEffect,
-  type GamePeriodScore } from '@poolmaster/shared/domain';
 /**
  * Writes a provider's game scores into an event's matches (#1496) and their Games (#2007). A
  * provider game is the Game its id is mapped to (`SportEventRoundMatchGameProviderMapping`); the
@@ -69,6 +43,32 @@ import { type ProviderCode,
  * A play-in game (the First Four's) is a match of the bracket's first round like any other, and
  * its winner advances into the next round's side its match feeds (#2184).
  */
+import { type ProviderCode,
+  compareMatchPlaces,
+  describeMatchPlace,
+  matchPlaceOf,
+  HomeAway,
+  MatchStatus,
+  gameNumbered,
+  gameScoreOf as storedGameScoreOf,
+  gameWinnerSideNumber,
+  homeAwayOf,
+  isMatchUnplayed,
+  shootoutScoreOf,
+  winningSide,
+  ProviderGameState,
+  ProviderSyncFindingKind,
+  seriesWinsNeeded,
+  type SportEventRoundMatch,
+  type SportEventRoundMatchGame,
+  matchIsNeutralSite,
+  sidesSetAt,
+  CompetitionFieldSource,
+  PeriodKind,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  type AdminOverrideSyncEffect,
+  type GamePeriodScore } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';

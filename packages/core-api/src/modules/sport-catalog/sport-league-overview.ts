@@ -1,3 +1,8 @@
+/**
+ * The root admin's sport league overview (#1847): one row per sport league for the Sports page,
+ * with its sync health, what needs attention, its current Season's span (#2003) and its next event. The reader gathers
+ * every league's facts in a fixed number of grouped reads; everything here is computed from them.
+ */
 import { type ProviderCode,
   compareByEnumOrder,
   ProviderSyncFindingSeverityOrder,
@@ -12,11 +17,6 @@ import { type ProviderCode,
   type SportLeagueOverview,
   type SportLeagueSyncIssueItem,
   compareEventNames } from '@poolmaster/shared/domain';
-/**
- * The root admin's sport league overview (#1847): one row per sport league for the Sports page,
- * with its sync health, what needs attention, its current Season's span (#2003) and its next event. The reader gathers
- * every league's facts in a fixed number of grouped reads; everything here is computed from them.
- */
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type {

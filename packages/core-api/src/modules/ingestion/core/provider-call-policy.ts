@@ -19,6 +19,7 @@
  * try ends RATE_LIMITED and is queued again for when the provider will answer, without counting
  * toward its attempts.
  */
+
 import { type ProviderCode, JobErrorType } from '@poolmaster/shared/domain';
 
 import {

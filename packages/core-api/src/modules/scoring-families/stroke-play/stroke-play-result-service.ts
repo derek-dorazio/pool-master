@@ -1,15 +1,3 @@
-import { type ProviderCode,
-  compareScores,
-  GameSideStatus,
-  latestParticipantRound,
-  MatchStatus,
-  isMatchDecided,
-  PARTICIPANT_SCORING_DEFINITIONS,
-  ParticipantStandingStatus,
-  rankSortedScores,
-  scoreRankOf,
-  type SportEvent,
-  type SportEventRound } from '@poolmaster/shared/domain';
 /**
  * Stroke-play results (#2008): each round of a golf event is one FIELD Match with every golfer
  * who played it as a side, and a golfer's round is their side result in its Game, with strokes,
@@ -32,6 +20,18 @@ import { type ProviderCode,
  * golfer simply has no side in the rounds after it.
  */
 
+import { type ProviderCode,
+  compareScores,
+  GameSideStatus,
+  latestParticipantRound,
+  MatchStatus,
+  isMatchDecided,
+  PARTICIPANT_SCORING_DEFINITIONS,
+  ParticipantStandingStatus,
+  rankSortedScores,
+  scoreRankOf,
+  type SportEvent,
+  type SportEventRound } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';

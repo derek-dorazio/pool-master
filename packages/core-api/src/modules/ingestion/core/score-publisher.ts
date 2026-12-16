@@ -16,7 +16,6 @@
  * ever subscribed, so #261 removed the event bus with it: the persisted rows
  * are the outcome, and callers read those.
  */
-import { providerRowOf, type ProviderCode, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 
 import type { EventChange, EventDerivations } from '../../events/event-derivations';
 import type { Clock } from '../../../core/clock';
@@ -25,6 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
+import { providerRowOf, type ProviderCode, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
@@ -222,42 +222,37 @@ export async function publishLiveScoreUpdate(
     // decided, in the batch's unit of work: a derivation that fails takes the batch back with it,
     // and the next tick writes both.
     const written = await deps.derivations.writeAndDerive(write);
-    // The scores are saved: a finding that fails to raise is logged and the write's result stands,
-    // so the sync run is not failed or retried for a side record. The next sync raises it again.
-    try {
-      await deps.findings.raiseUnmappedParticipants({
-        sportLeagueId: sportEvent.sportLeagueId,
-        provider: providerRowOf(deps),
-        participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
-      });
-      await deps.findings.raiseOfProvider(providerRowOf(deps), (written.gameFindings ?? []).map((finding) => ({
-        ...finding,
-        severity: ProviderSyncFindingSeverity.WARNING,
-        sportLeagueId: sportEvent.sportLeagueId,
-        sportEventId: sportEvent.id,
-        providerValueName: null,
-      })));
-      const resolved = written.resolvedGameFindings ?? [];
-      for (const kind of new Set(resolved.map((finding) => finding.kind))) {
-        await deps.findings.resolveOfEventValuesOfProvider(providerRowOf(deps), {
-          kind,
-          sportLeagueId: sportEvent.sportLeagueId,
-          sportEventId: sportEvent.id,
-          providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
-        });
-      }
-      await deps.findings.raiseOverrideFlags(providerRowOf(deps), {
+    // The findings the write raised or resolved are not swallowed (#3069): a finding write that
+    // fails fails the batch and its run, and the run retries. Inside a unit of work it takes the
+    // batch's scores back with it; SYNC_EVENT_SCORES still commits each write until its job has a
+    // unit (#3005), so there the scores stay and the retry writes them again unchanged.
+    await deps.findings.raiseUnmappedParticipants({
+      sportLeagueId: sportEvent.sportLeagueId,
+      provider: providerRowOf(deps),
+      participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
+    });
+    await deps.findings.raiseOfProvider(providerRowOf(deps), (written.gameFindings ?? []).map((finding) => ({
+      ...finding,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      providerValueName: null,
+    })));
+    const resolved = written.resolvedGameFindings ?? [];
+    for (const kind of new Set(resolved.map((finding) => finding.kind))) {
+      await deps.findings.resolveOfEventValuesOfProvider(providerRowOf(deps), {
+        kind,
         sportLeagueId: sportEvent.sportLeagueId,
         sportEventId: sportEvent.id,
-        flags: written.overrideFlags ?? [],
+        providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
       });
-      await deps.findings.resolveOfClosedOverrides(written.closedOverrideIds ?? []);
-    } catch (err) {
-      deps.logger?.error(
-        { action: 'ingestion.syncFinding.raiseFailed', err, sportEventId: sportEvent.id, providerCode: deps.providerCode },
-        'Raising unmapped participant findings failed; the scores were written',
-      );
     }
+    await deps.findings.raiseOverrideFlags(providerRowOf(deps), {
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      flags: written.overrideFlags ?? [],
+    });
+    await deps.findings.resolveOfClosedOverrides(written.closedOverrideIds ?? []);
     return written;
   } finally {
     deps.fieldCache?.forget(sportEvent.id);

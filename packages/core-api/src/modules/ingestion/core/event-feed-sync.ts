@@ -5,6 +5,7 @@
  * provider's webhook and a root admin's Sync now each queue an event sync job, and the job runs
  * the feed here, recorded as a sync run by the job (`EventSyncJobs`).
  */
+
 import { type ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, type IngestionJobStatus, type ProviderEventScope, type Sport } from '@poolmaster/shared/domain';
 
 import type { Clock } from '../../../core/clock';

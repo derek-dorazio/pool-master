@@ -1,7 +1,3 @@
-import { type ProviderCode,
-  ProviderSyncFindingKind,
-  ProviderSyncFindingSeverity,
-  type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 /**
  * A Season's teams (#2052, #2336), written from a team payload:
  * the league's own team list, read by each events sync (#2182, 10h.2c.3), and the teams an event's
@@ -11,6 +7,10 @@ import { type ProviderCode,
  * division codes place the team through the league's conference provider mappings.
  */
 
+import { type ProviderCode,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { BracketSeatRepository, ConferenceCodes, SeasonTeamRow } from '@poolmaster/shared/db';
 import type { ProviderParticipant } from '../core/provider-interface';
 

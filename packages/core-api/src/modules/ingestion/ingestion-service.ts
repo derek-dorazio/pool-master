@@ -1,3 +1,12 @@
+/**
+ * IngestionService — the root-admin operations over sports-data ingestion: the provider
+ * list, sync submissions and their history, competitors a provider could not match, and the
+ * provider catalog browse.
+ *
+ * Reads and writes go through ports. The live provider state (health, catalog, the
+ * competitors a provider reports) comes from the provider registry, not from storage.
+ */
+
 import { type ProviderCode,
   syncMappingsOf,
   eventFeedRef,
@@ -13,15 +22,6 @@ import { type ProviderCode,
   type ProviderSyncRunWithDetails,
   type ProviderSettings,
   providerHealthOfRuns } from '@poolmaster/shared/domain';
-/**
- * IngestionService — the root-admin operations over sports-data ingestion: the provider
- * list, sync submissions and their history, competitors a provider could not match, and the
- * provider catalog browse.
- *
- * Reads and writes go through ports. The live provider state (health, catalog, the
- * competitors a provider reports) comes from the provider registry, not from storage.
- */
-
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';

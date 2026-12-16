@@ -116,11 +116,7 @@ export class MemberJoinedNotices {
       const position = today.findIndex((join) => join.id === membership.id);
       if (position < 0 || position >= AT_ONCE_PER_DAY) return;
       const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
-      await this.sendEach(
-        [{ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }],
-        (_notice, error) => this.failedAtOnce(membership, error),
-        members,
-      );
+      await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }, members);
     } catch (error) {
       this.failedAtOnce(membership, error);
     }
@@ -150,7 +146,7 @@ export class MemberJoinedNotices {
       if (due === undefined) return DISCARD_BACKGROUND_JOB;
       const notice: JoinNotice = { league, timing: MemberJoinedTiming.NEXT_DAY, joins: due.untold, about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay(day) } };
       const members = leagueMembersOf([leagueId], memberships, await this.deps.users.findActiveByLeagues([leagueId]));
-      await this.sendEach([notice], (_notice, error) => { throw error; }, members);
+      await this.sendNotice(notice, members);
       return { changedCount: due.untold.length, result: { joins: due.untold.length } };
     } catch (error) {
       this.deps.logger?.error({
@@ -162,29 +158,18 @@ export class MemberJoinedNotices {
   }
 
   /**
-   * Each notice's email to its league's commissioners, given each league's members. Member counts
-   * and joiners' squads are read once for all of them, not once per league or joiner (#1336); a
-   * notice whose email fails goes to `failed`, and the rest still go.
+   * One notice's email to its league's commissioners, given the league's members. The member count
+   * and the joiners' squads are read once for it, not once per joiner (#1336). A send that fails
+   * throws to the caller (#3069).
    */
-  private async sendEach(
-    notices: readonly JoinNotice[],
-    failed: (notice: JoinNotice, error: unknown) => void,
-    membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>,
-  ): Promise<void> {
-    const leagueIds = notices.map(({ league }) => league.id);
+  private async sendNotice(notice: JoinNotice, membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>): Promise<void> {
+    const leagueId = notice.league.id;
     const [counts, squads] = await Promise.all([
-      this.deps.memberships.countActiveByLeagues([...new Set(leagueIds)]),
-      this.deps.squadMemberships.findByLeagueUsersWithSquadName(notices.flatMap(({ league, joins }) =>
-        joins.map((join) => ({ leagueId: league.id, userId: join.userId })))),
+      this.deps.memberships.countActiveByLeagues([leagueId]),
+      this.deps.squadMemberships.findByLeagueUsersWithSquadName(notice.joins.map((join) => ({ leagueId, userId: join.userId }))),
     ]);
     const squadNames = new Map(squads.map((squad) => [`${squad.leagueId}:${squad.userId}`, squad.squadName]));
-    for (const notice of notices) {
-      try {
-        await this.send(notice, membersByLeague.get(notice.league.id) ?? [], counts.get(notice.league.id) ?? 0, squadNames);
-      } catch (error) {
-        failed(notice, error);
-      }
-    }
+    await this.send(notice, membersByLeague.get(leagueId) ?? [], counts.get(leagueId) ?? 0, squadNames);
   }
 
   private async send(

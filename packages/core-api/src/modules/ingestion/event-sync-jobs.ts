@@ -1,11 +1,3 @@
-import { type ProviderCode,
-  eventFeedRef,
-  feedEventIdOf,
-  JobTrigger,
-  ProviderSyncKind,
-  ProviderSyncRunStatus,
-  type BackgroundJobOutcome,
-  type Sport } from '@poolmaster/shared/domain';
 /**
  * The event sync jobs (#2009): SYNC_EVENT_FIELD and SYNC_EVENT_SCORES, one event's field or its
  * scores from the provider its league selects. The sync tick queues them on its schedule, a
@@ -18,6 +10,14 @@ import { type ProviderCode,
  * holds a provider's id and no job parses one. The Provider row it reads is the job's own column (#2040).
  */
 
+import { type ProviderCode,
+  eventFeedRef,
+  feedEventIdOf,
+  JobTrigger,
+  ProviderSyncKind,
+  ProviderSyncRunStatus,
+  type BackgroundJobOutcome,
+  type Sport } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncRunRepository, SportEventRepository } from '@poolmaster/shared/db';

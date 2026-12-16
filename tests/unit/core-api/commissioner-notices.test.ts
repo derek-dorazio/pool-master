@@ -31,9 +31,10 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
 import type { ContestOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
-import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
+import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, type CommissionerNoticeJobPayload } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { CommissionerNotices, CommissionerNoticesSweep, type CommissionerNoticeDeps } from '../../../packages/core-api/src/modules/notifications';
 import { expectDefined } from '../../support/expect-defined';
@@ -113,7 +114,9 @@ describe('CommissionerNotices', () => {
       logger,
     });
     const jobRows = inMemoryBackgroundJobs();
+    const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     const deps: CommissionerNoticeDeps = {
+      jobs,
       sportEvents: world.sportEventRepo(),
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
@@ -137,9 +140,10 @@ describe('CommissionerNotices', () => {
       logger,
       ...overrides,
     };
-    const service = new CommissionerNotices(deps);
+    // Each job's handler runs in the job's own scope, as the runner runs it (#3414).
+    const service = calledVia(new CommissionerNotices(deps), viaJobHandler);
     // The sweep is built apart, from its due reads and the job starter only (#3415).
-    const sweep = calledVia(new CommissionerNoticesSweep({ ...deps, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }) }), viaSweep);
+    const sweep = calledVia(new CommissionerNoticesSweep({ ...deps, jobs }), viaSweep);
     return {
       service,
       sweep,
@@ -150,7 +154,10 @@ describe('CommissionerNotices', () => {
         await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
           unitOfWork: passThroughUnitOfWork,
           jobs: jobRows,
-          handlers: jobHandlers({ LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(service, () => now) }),
+          handlers: jobHandlers({
+            LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(service, () => now),
+            LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(service, () => now),
+          }),
           logger: fakeLogger(),
         }).drain();
       },
@@ -495,7 +502,7 @@ describe('CommissionerNotices', () => {
       expect(text).toContain('See every way to play: https://app.example.test/league/OFFICE24/admin/contest-types\nField: 40 golfers');
     });
 
-    it("sends C2's \"See every way to play\" and C1's tiles to the event's page when one offers it, and to the contest types page otherwise, reading the pages once a run", async () => {
+    it("sends C2's \"See every way to play\" and C1's tiles to the event's page when one offers it, and to the contest types page otherwise, reading the pages once in each notice's job", async () => {
       const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
       const casey = person(office.id, 'Casey');
       const masters = event({ name: 'The Masters', startDate: inDays(6) });
@@ -513,7 +520,8 @@ describe('CommissionerNotices', () => {
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/play/golf/pga/the-open'))).toHaveLength(1);
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contest-types'))).toHaveLength(1);
       expect(comingUp.some((text) => text.includes('See every way to play'))).toBe(false);
-      expect(eventPageReads).toBe(1);
+      // Three notices, each a job of its own (#3069).
+      expect(eventPageReads).toBe(3);
     });
 
     it("tells a league with favorite sports only of its favorites, coming up or ready, so a league favoring racing hears nothing of golf while one favoring golf is told", async () => {
@@ -812,7 +820,12 @@ describe('CommissionerNotices', () => {
   });
 
   describe('Each league in a job of its own (#2850)', () => {
-    it('fails a league\'s notices job for good when its email cannot be sent, logging it, with no runner retry, while another league\'s job still sends: the next sweep is the retry', async () => {
+    /** The notices a league's job queues, one job each (#3069). */
+    const noticesQueued = (answer: BackgroundJobAnswer): CommissionerNoticeJobPayload[] => (answer instanceof QueuesJobs
+      ? answer.jobs.map((job) => CommissionerNoticeJobPayloadSchema.parse(job.payload))
+      : []);
+
+    it('fails a league\'s notice job for good when its email cannot be sent, logging it, with no runner retry, while another league\'s still sends: the next sweep is the retry', async () => {
       const failing = world.addLeague({ name: 'Failing League' });
       const fine = world.addLeague({ name: 'Fine League' });
       person(failing.id, 'Nora');
@@ -832,15 +845,15 @@ describe('CommissionerNotices', () => {
       await run.queueDue(NOW);
 
       expect(sent('EVENT_COMING_UP').map(({ userId }) => userId)).toEqual([omar.id]);
-      expect(run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES).map(({ status, attempts, payload }) => ({ status, attempts, payload })))
+      expect(run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE).map(({ status, attempts, payload }) => ({ status, attempts, leagueId: CommissionerNoticeJobPayloadSchema.parse(payload).leagueId })))
         .toEqual(expect.arrayContaining([
-          { status: BackgroundJobStatus.FAILED, attempts: 1, payload: { leagueId: failing.id } },
-          { status: BackgroundJobStatus.SUCCEEDED, attempts: 1, payload: { leagueId: fine.id } },
+          { status: BackgroundJobStatus.FAILED, attempts: 1, leagueId: failing.id },
+          { status: BackgroundJobStatus.SUCCEEDED, attempts: 1, leagueId: fine.id },
         ]));
       expect(run.logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.commissionerEventNotices.failed' }), expect.any(String));
     });
 
-    it('still sends a league\'s other notices when one of them cannot be sent, then fails the job for good: one draft that keeps failing never holds back another draft\'s email', async () => {
+    it('sends each of a league\'s notices in a job of its own, so one draft that keeps failing fails its own job for good and never holds back another draft\'s email (#3069)', async () => {
       const office = world.addLeague({ name: 'Office League' });
       const casey = person(office.id, 'Casey');
       const draft = (name: string) => {
@@ -863,8 +876,17 @@ describe('CommissionerNotices', () => {
       await run.queueDue(NOW);
 
       expect(sent('CONTEST_NOT_OPEN').map(({ userId, text }) => ({ userId, aboutFine: text.includes(fine.name) }))).toEqual([{ userId: casey.id, aboutFine: true }]);
-      expect(run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES).map(({ status, attempts }) => ({ status, attempts })))
-        .toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
+      expect(run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES).map(({ status }) => status))
+        .toEqual([BackgroundJobStatus.SUCCEEDED]);
+      const noticeJobs = run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE);
+      expect(noticeJobs.map(({ status, attempts, payload }) => {
+        const notice = CommissionerNoticeJobPayloadSchema.parse(payload);
+        return { status, attempts, contestId: notice.of === CommissionerNoticeOf.CONTEST_NOT_OPEN ? notice.contestId : null };
+      })).toEqual(expect.arrayContaining([
+        { status: BackgroundJobStatus.FAILED, attempts: 1, contestId: broken.id },
+        { status: BackgroundJobStatus.SUCCEEDED, attempts: 1, contestId: fine.id },
+      ]));
+      expect(noticeJobs).toHaveLength(2);
       expect(run.logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.contestNotOpen.failed' }), expect.any(String));
       expect(JSON.stringify(run.logger.error.mock.calls)).toContain(broken.id);
     });
@@ -900,7 +922,7 @@ describe('CommissionerNotices', () => {
       expect(sent('EVENT_WEEKLY_DIGEST').map(({ userId }) => userId ?? '').sort((a, b) => a.localeCompare(b))).toEqual([casey.id, robin.id].sort((a, b) => a.localeCompare(b)));
     });
 
-    it('answers a league\'s job with no row when the league has no active commissioner to tell, rather than counting a notice no one was sent', async () => {
+    it('answers a notice\'s job with no row when the league has no active commissioner to tell, rather than counting a notice no one was sent', async () => {
       const office = world.addLeague({ name: 'Office League' });
       person(office.id, 'Morgan', LeagueRole.MEMBER);
       const sportEvent = event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(1.9) });
@@ -908,18 +930,20 @@ describe('CommissionerNotices', () => {
       event({ name: 'RBC Heritage', startDate: inDays(9), status: SportEventStatus.DRAFT });
       const { service } = notices();
 
-      await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      const queued = noticesQueued(await service.noticeLeague(office.id, NOW));
+      expect(queued).toHaveLength(2);
+      for (const notice of queued) await expect(service.sendNotice(notice, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
       expect([...sent('CONTEST_NOT_OPEN'), ...sent('EVENT_COMING_UP')]).toEqual([]);
     });
 
-    it('answers a digest league\'s Monday job with no row when nothing comes up in its two weeks, sending no empty digest', async () => {
+    it('answers a digest league\'s Monday digest job with no row when nothing comes up in its two weeks, sending no empty digest', async () => {
       const office = world.addLeague({ name: 'Office League', eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
       person(office.id, 'Casey');
       event({ name: 'The Masters', startDate: mondayPlus(20) });
       const { service } = notices();
 
-      await expect(service.noticeLeague(office.id, MONDAY)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      await expect(service.sendNotice({ of: CommissionerNoticeOf.WEEKLY_DIGEST, leagueId: office.id }, MONDAY)).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
       expect(sent('EVENT_WEEKLY_DIGEST')).toEqual([]);
     });
@@ -930,7 +954,9 @@ describe('CommissionerNotices', () => {
       event({ name: 'The Masters', startDate: inDays(9), status: SportEventStatus.DRAFT });
       const { service } = notices();
 
-      await expect(service.noticeLeague(office.id, NOW)).resolves.toMatchObject({ changedCount: 1 });
+      const [notice] = noticesQueued(await service.noticeLeague(office.id, NOW));
+      await expect(service.sendNotice(expectDefined(notice), NOW)).resolves.toMatchObject({ changedCount: 1 });
+      await expect(service.sendNotice(expectDefined(notice), NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
       await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
       office.isActive = false;
       await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
@@ -996,8 +1022,9 @@ describe('CommissionerNotices', () => {
       await run.runJobs(NOW);
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(6);
-      // One of each read per league's job, for its own two drafts.
-      expect(counts()).toEqual({ drafts: 0, leagueDrafts: 3, rules: 3, rulesOfOne: 0, leagues: 3, leagueById: 0, told: 0, toldForContest: 3, memberships: 3, users: 3 });
+      // One of each read per league's job, for its own two drafts, and again in each draft's own
+      // notice job (#3069), which alone reads the league's commissioners.
+      expect(counts()).toEqual({ drafts: 0, leagueDrafts: 9, rules: 9, rulesOfOne: 0, leagues: 9, leagueById: 0, told: 0, toldForContest: 9, memberships: 6, users: 6 });
       // Each job's read answers again with the same leagues, to see whom it read.
       const readUsers = (await Promise.all(reads.users.mock.calls.map((args) => users.findActiveByLeagues(...args)))).flat();
       expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
