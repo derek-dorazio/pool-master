@@ -2,12 +2,15 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ProviderCode, SlotProviderMatchType, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { reg } from '../../support/provider-places';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { sportRowKeys } from '../../support/sport-rows';
+import { createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 
 // The provider mapping rows of a league's definitions (#3282) against real Postgres: what the
@@ -51,25 +54,40 @@ async function leagueWithDefinitions() {
     data: { sportLeagueId: league.id, sportLeagueCompetitionId: slot.sportLeagueCompetitionId, code: 'EAST', name: 'East', description: 'The eastern bracket.', orderIndex: 1, namedPerSeason: false },
     select: { id: true, sportLeagueCompetitionId: true, code: true },
   });
-  return { league, sportLeagueProviderMappingId, slot, position, conference, division, seedGroup };
+  const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+  const sportLeagueSeasonId = await seasonOf(league.id);
+  // One event its events provider names by an id of its own, and one of a Season slate, read by its Season's id (#2338).
+  const events = new PrismaSportEventRepository(getAppPrisma());
+  const event = await createSportEventRow(events, { sportLeagueId: league.id, sportLeagueSeasonId, name: 'The Open', startDate: new Date('2027-07-15T00:00:00.000Z'), autoLifecycleEnabled: true });
+  await prisma.sportEventProviderMapping.create({ data: { sportEventId: event.id, providerId: provider.id, sportLeagueProviderMappingId, externalId: `open-${randomUUID().slice(0, 8)}` } });
+  const slateEvent = await createSportEventRow(events, { sportLeagueId: league.id, sportLeagueSeasonId, name: 'Week 1', startDate: new Date('2027-07-22T00:00:00.000Z'), autoLifecycleEnabled: true });
+  const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+  return { league, sportLeagueProviderMappingId, providerRowId: poolmaster.id, slot, position, conference, division, seedGroup, event, slateEvent };
+}
+
+/** A Season of the league, made for it. */
+async function seasonOf(sportLeagueId: string): Promise<string> {
+  const season = await getPrisma().sportLeagueSeason.create({ data: { sportLeagueId, championshipYear: 2027, name: '2027', startsAt: new Date('2027-01-01T00:00:00.000Z'), endsAt: new Date('2027-12-31T23:59:59.000Z') }, select: { id: true } });
+  return season.id;
 }
 
 type Definitions = Awaited<ReturnType<typeof leagueWithDefinitions>>;
 
 /** Each definition mapped by its own key or code, as the identity action maps them. */
-const ownKeyRows = ({ slot, position, conference, division, seedGroup }: Definitions) => ({
+const ownKeyRows = ({ slot, position, conference, division, seedGroup, event }: Definitions) => ({
   slots: [{ slotDefinitionId: slot.id, place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: slot.key } }],
   positions: [{ positionId: position.id, providerCode: position.code }],
   conferences: [{ conferenceId: conference.id, providerCode: conference.code }],
   divisions: [{ conferenceId: division.conferenceId, divisionId: division.id, providerCode: division.code }],
   seedGroups: [{ sportLeagueCompetitionId: seedGroup.sportLeagueCompetitionId, seedGroupId: seedGroup.id, providerValue: seedGroup.code }],
+  events: [{ sportEventId: event.id, externalId: event.id }],
 });
 
-const targetOf = (made: Definitions) => ({ sportLeagueId: made.league.id, sportLeagueProviderMappingId: made.sportLeagueProviderMappingId });
+const targetOf = (made: Definitions) => ({ sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, providerRowId: made.providerRowId });
 
 describe('PrismaProviderDefinitionMappingRepository', () => {
   describe('findDefinitions', () => {
-    it('[league-syncing] answers the league\'s definitions of each kind with the provider mapping it syncs from, its provider\'s name and whether it names our keys, as its row reads now', async () => {
+    it('[league-syncing] answers the league\'s definitions of each kind and the events its events provider names by an id of their own (not a Season slate\'s) with the provider mapping it syncs from, its provider\'s name and whether it names our keys, as its row reads now', async () => {
       const made = await leagueWithDefinitions();
       const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true, name: true, namesOurKeys: true } });
       const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'pga', providerId: provider.id }, select: { id: true } });
@@ -77,7 +95,8 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       expect(await repository().findDefinitions(made.league.id)).toEqual({
         sportLeagueId: made.league.id,
         sportLeagueName: made.league.name,
-        eventsMapping: { id: made.sportLeagueProviderMappingId, providerLeagueId: providerLeague.id, provider },
+        syncMappings: [{ id: made.sportLeagueProviderMappingId, providerLeagueId: providerLeague.id, provider }],
+        sportEventIds: [made.event.id],
         slots: [{ id: made.slot.id, key: made.slot.key }],
         positions: [made.position],
         conferences: [made.conference],
@@ -90,8 +109,29 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const league = await golfLeague();
 
       expect(await repository().findDefinitions(league.id)).toEqual({
-        sportLeagueId: league.id, sportLeagueName: league.name, eventsMapping: null, slots: [], positions: [], conferences: [], divisions: [], seedGroups: [],
+        sportLeagueId: league.id, sportLeagueName: league.name, syncMappings: [], sportEventIds: [], slots: [], positions: [], conferences: [], divisions: [], seedGroups: [],
       });
+    });
+
+    it('[league-split] answers each provider mapping the league\'s syncs read once, in the sync kinds\' order, when its events and scores read different providers (#3288)', async () => {
+      const prisma = getPrisma();
+      const made = await leagueWithDefinitions();
+      const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true, code: true, name: true, namesOurKeys: true } });
+      const code = `split-${randomUUID().slice(0, 8)}`;
+      const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+      if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
+      const scores = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: made.league.id, providerLeagueId: documents.id }, select: { id: true } });
+      await prisma.sportLeagueSyncProvider.update({ where: { sportLeagueId_syncKind: { sportLeagueId: made.league.id, syncKind: 'SCORES' } }, data: { sportLeagueProviderMappingId: scores.id } });
+
+      const found = await repository().findDefinitions(made.league.id);
+
+      expect(found?.syncMappings.map((mapping) => [mapping.id, mapping.provider.code, mapping.provider.namesOurKeys])).toEqual([
+        [made.sportLeagueProviderMappingId, ProviderCode.BALLDONTLIE, false],
+        [scores.id, ProviderCode.POOLMASTER, true],
+      ]);
+      await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: made.league.id } });
+      await prisma.sportLeagueProviderMapping.delete({ where: { id: scores.id } });
+      await prisma.providerLeague.delete({ where: { id: documents.id } });
     });
 
     it('[league-unknown] answers null for a league that does not exist', async () => {
@@ -104,11 +144,11 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const prisma = getPrisma();
       const made = await leagueWithDefinitions();
 
-      const first = await repository().addMissing(targetOf(made), ownKeyRows(made));
-      const second = await repository().addMissing(targetOf(made), ownKeyRows(made));
+      const first = await repository().addMissing(made.league.id, [targetOf(made)], ownKeyRows(made));
+      const second = await repository().addMissing(made.league.id, [targetOf(made)], ownKeyRows(made));
 
-      expect(first).toEqual({ slots: 1, positions: 1, conferences: 1, divisions: 1, seedGroups: 1 });
-      expect(second).toEqual({ slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0 });
+      expect(first).toEqual({ slots: 1, positions: 1, conferences: 1, divisions: 1, seedGroups: 1, events: 1 });
+      expect(second).toEqual({ slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0 });
       const at = { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId };
       expect(await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { ...at, matchType: 'PROVIDER_CODE' }, select: { sportLeagueCompetitionSlotId: true, providerValue: true } }))
         .toEqual([{ sportLeagueCompetitionSlotId: made.slot.id, providerValue: made.slot.key }]);
@@ -116,18 +156,19 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       expect(await prisma.sportLeagueConferenceProviderMapping.findMany({ where: at, select: { conferenceId: true, providerCode: true } })).toEqual([{ conferenceId: made.conference.id, providerCode: 'EAST' }]);
       expect(await prisma.sportLeagueConferenceDivisionProviderMapping.findMany({ where: at, select: { divisionId: true, providerCode: true } })).toEqual([{ divisionId: made.division.id, providerCode: 'ATLANTIC' }]);
       expect(await prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: at, select: { seedGroupId: true, providerValue: true } })).toEqual([{ seedGroupId: made.seedGroup.id, providerValue: 'EAST' }]);
+      expect(await prisma.sportEventProviderMapping.findMany({ where: { ...at, providerId: made.providerRowId }, select: { sportEventId: true, externalId: true } })).toEqual([{ sportEventId: made.event.id, externalId: made.event.id }]);
     });
 
     it('adds only the row of a definition made after an earlier write, leaving the earlier rows as they are', async () => {
       const prisma = getPrisma();
       const made = await leagueWithDefinitions();
-      await repository().addMissing(targetOf(made), ownKeyRows(made));
+      await repository().addMissing(made.league.id, [targetOf(made)], ownKeyRows(made));
       const later = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: made.league.id, code: 'RB', displayOrder: 2, isFieldEligible: true }, select: { id: true, code: true } });
       const rows = ownKeyRows(made);
 
-      const added = await repository().addMissing(targetOf(made), { ...rows, positions: [...rows.positions, { positionId: later.id, providerCode: later.code }] });
+      const added = await repository().addMissing(made.league.id, [targetOf(made)], { ...rows, positions: [...rows.positions, { positionId: later.id, providerCode: later.code }] });
 
-      expect(added).toEqual({ slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0 });
+      expect(added).toEqual({ slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0, events: 0 });
       expect((await prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId }, select: { providerCode: true }, orderBy: { providerCode: 'asc' } })).map((row) => row.providerCode))
         .toEqual(['QB', 'RB']);
     });
@@ -136,9 +177,9 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const prisma = getPrisma();
       const made = await leagueWithDefinitions();
       const other = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: made.league.id, code: 'RB', displayOrder: 2, isFieldEligible: true }, select: { id: true } });
-      await prisma.sportLeaguePositionProviderMapping.create({ data: { ...targetOf(made), sportLeaguePositionId: other.id, providerCode: 'QB' } });
+      await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: made.league.id, sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, sportLeaguePositionId: other.id, providerCode: 'QB' } });
 
-      const added = await repository().addMissing(targetOf(made), { ...ownKeyRows(made), slots: [], conferences: [], divisions: [], seedGroups: [] });
+      const added = await repository().addMissing(made.league.id, [targetOf(made)], { ...ownKeyRows(made), slots: [], conferences: [], divisions: [], seedGroups: [] });
 
       expect(added.positions).toBe(0);
       expect(await prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId }, select: { sportLeaguePositionId: true, providerCode: true } }))
@@ -159,7 +200,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       });
       const rows = ownKeyRows(made);
 
-      const added = await repository().addMissing(targetOf(made), { ...rows, seedGroups: [...rows.seedGroups, { sportLeagueCompetitionId: other.id, seedGroupId: otherGroup.id, providerValue: made.seedGroup.code }] });
+      const added = await repository().addMissing(made.league.id, [targetOf(made)], { ...rows, seedGroups: [...rows.seedGroups, { sportLeagueCompetitionId: other.id, seedGroupId: otherGroup.id, providerValue: made.seedGroup.code }] });
 
       expect(added.seedGroups).toBe(2);
       expect(await prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId }, select: { sportLeagueCompetitionId: true, seedGroupId: true, providerValue: true }, orderBy: { seedGroupId: 'asc' } }))
@@ -169,13 +210,24 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
         ].sort((left, right) => left.seedGroupId.localeCompare(right.seedGroupId)));
     });
 
+    it('leaves an event that already has an id at the provider as it is, and does not count it: an event holds one id per provider', async () => {
+      const prisma = getPrisma();
+      const made = await leagueWithDefinitions();
+      await prisma.sportEventProviderMapping.create({ data: { sportEventId: made.slateEvent.id, providerId: made.providerRowId, sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, externalId: 'its-own-id' } });
+
+      const added = await repository().addMissing(made.league.id, [targetOf(made)], { ...ownKeyRows(made), events: [{ sportEventId: made.slateEvent.id, externalId: made.slateEvent.id }] });
+
+      expect(added.events).toBe(0);
+      expect(await prisma.sportEventProviderMapping.findMany({ where: { sportEventId: made.slateEvent.id }, select: { externalId: true } })).toEqual([{ externalId: 'its-own-id' }]);
+    });
+
     it('adds a slot\'s row by the season type and place the provider puts its games in, and adds none for the same place again', async () => {
       const prisma = getPrisma();
       const made = await leagueWithDefinitions();
-      const rows = { slots: [{ slotDefinitionId: made.slot.id, place: reg(3) }], positions: [], conferences: [], divisions: [], seedGroups: [] };
+      const rows = { slots: [{ slotDefinitionId: made.slot.id, place: reg(3) }], positions: [], conferences: [], divisions: [], seedGroups: [], events: [] };
 
-      const first = await repository().addMissing(targetOf(made), rows);
-      const second = await repository().addMissing(targetOf(made), rows);
+      const first = await repository().addMissing(made.league.id, [targetOf(made)], rows);
+      const second = await repository().addMissing(made.league.id, [targetOf(made)], rows);
 
       expect([first.slots, second.slots]).toEqual([1, 0]);
       expect(await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
@@ -188,10 +240,11 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const prisma = getPrisma();
       const [mine, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
 
-      await repository().addMissing(targetOf(mine), ownKeyRows(mine));
+      await repository().addMissing(mine.league.id, [targetOf(mine)], ownKeyRows(mine));
 
       expect(await prisma.sportLeaguePositionProviderMapping.count({ where: { sportLeagueProviderMappingId: other.sportLeagueProviderMappingId } })).toBe(0);
       expect(await prisma.sportLeagueCompetitionSlotProviderMapping.count({ where: { sportLeagueProviderMappingId: other.sportLeagueProviderMappingId, matchType: 'PROVIDER_CODE' } })).toBe(0);
+      expect(await prisma.sportEventProviderMapping.count({ where: { sportEventId: other.event.id, providerId: other.providerRowId } })).toBe(0);
     });
   });
 });

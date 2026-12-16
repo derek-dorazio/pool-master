@@ -93,7 +93,7 @@ import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-re
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
-import { FEED_SYNC_PROVIDERS_SELECT, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
+import { FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeysMappingsOf, syncRowsOfKind, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
@@ -681,9 +681,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   /**
-   * The provider mapping row of each new event the sync gives a provider id (#2004), under the
-   * mapping its Season's league's events sync reads (#3288), in one read. A ref of a provider that is not that
-   * league's sync provider is a broken caller, and throws before anything is written.
+   * The provider mapping rows of each new event, in one read of their Seasons' leagues:
+   * - the row the sync gives it a provider id for (#2004), under the mapping its league's events
+   *   sync reads (#3288). A ref of a provider that is not that league's events provider is a broken
+   *   caller, and throws before anything is written;
+   * - for such an event, one under each mapping a sync of its league reads at a provider that
+   *   names our own keys (#3288 slice c), whose read id is the event's own id, so that provider's
+   *   documents can name the event the moment it exists. A provider the ref already gave an id is
+   *   left as it is. An event with no ref is one of a Season's slate, read by its Season's id at
+   *   every provider (#2338), and gets none.
    */
   private async providerMappingRows(inputs: readonly SportEventCreate[], ids: readonly string[]): Promise<Prisma.SportEventProviderMappingCreateManyInput[]> {
     const seasonIds = [...new Set(inputs.flatMap((input) => (input.providerRef === undefined ? [] : [input.sportLeagueSeasonId])))];
@@ -692,23 +698,21 @@ export class PrismaSportEventRepository implements SportEventRepository {
       where: { id: { in: seasonIds } },
       select: {
         id: true,
-        sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeague: { select: { provider: { select: { id: true, code: true } } } } }) } },
+        sportLeague: {
+          select: { syncProviders: SYNC_MAPPINGS_WITH_PROVIDER_SELECT },
+        },
       },
     });
     const leagueOf = new Map(seasons.map((row) => [row.id, row.sportLeague]));
     return inputs.flatMap((input, index) => {
-      if (input.providerRef === undefined) return [];
+      const sportEventId = ids[index] ?? '';
       const league = leagueOf.get(input.sportLeagueSeasonId);
-      const selected = league === undefined ? null : kindMappingOf(league.syncProviders);
-      if (selected === null || providerSourceIdOf(selected.providerLeague.provider.code) !== input.providerRef.providerId) {
-        throw new Error(`Season ${input.sportLeagueSeasonId}'s league is not synced from provider ${input.providerRef.providerId}.`);
-      }
-      return [{
-        sportEventId: ids[index],
-        providerId: selected.providerLeague.provider.id,
-        sportLeagueProviderMappingId: selected.id,
-        externalId: input.providerRef.externalId,
-      }];
+      const fromRef = input.providerRef === undefined ? [] : [refRowOf(input, sportEventId, league === undefined ? null : kindMappingOf(syncRowsOfKind(league.syncProviders, ProviderSyncKind.EVENTS)))];
+      // Only an event its events provider names by an id of its own: a Season slate's events are read by their Season's id (#2338).
+      const ourKeys = (league === undefined || fromRef.length === 0 ? [] : ourKeysMappingsOf(league.syncProviders))
+        .filter((mapping) => !fromRef.some((row) => row.providerId === mapping.providerRowId))
+        .map((mapping) => ({ sportEventId, providerId: mapping.providerRowId, sportLeagueProviderMappingId: mapping.sportLeagueProviderMappingId, externalId: sportEventId }));
+      return [...fromRef, ...ourKeys];
     });
   }
 
@@ -2200,4 +2204,17 @@ const FED_FIELD_ROW_SELECT = { id: true, participantId: true, status: true, rank
 
 function toFedFieldRow(row: { id: string; participantId: string; status: SportEventParticipantStatus; ranking: number | null; oddsToWin: Prisma.Decimal | null; seedNumber: number | null }): FedFieldRow {
   return { id: row.id, participantId: row.participantId, status: row.status, ranking: row.ranking, oddsToWin: row.oddsToWin === null ? null : Number(row.oddsToWin), seedNumber: row.seedNumber };
+}
+
+/** The mapping row an event's provider ref gives it, under its league's events mapping; throws for a ref of another provider. */
+function refRowOf(
+  input: SportEventCreate,
+  sportEventId: string,
+  eventsMapping: { id: string; providerLeague: { provider: { id: string; code: ProviderCode } } } | null,
+): Prisma.SportEventProviderMappingCreateManyInput {
+  const ref = input.providerRef;
+  if (ref === undefined || eventsMapping === null || providerSourceIdOf(eventsMapping.providerLeague.provider.code) !== ref.providerId) {
+    throw new Error(`Season ${input.sportLeagueSeasonId}'s league is not synced from provider ${ref?.providerId ?? 'none'}.`);
+  }
+  return { sportEventId, providerId: eventsMapping.providerLeague.provider.id, sportLeagueProviderMappingId: eventsMapping.id, externalId: ref.externalId };
 }

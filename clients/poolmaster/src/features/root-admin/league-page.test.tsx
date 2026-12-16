@@ -512,14 +512,14 @@ describe('League page', () => {
 
   it('adds the missing identity mappings from the row dialog where the API offers them, and says how many of each were added', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
-    writeSportLeagueProviderIdentityMappingsMock.mockResolvedValue({ data: { added: { slots: 3, positions: 0, conferences: 2, divisions: 0, seedGroups: 0 } } });
+    writeSportLeagueProviderIdentityMappingsMock.mockResolvedValue({ data: { added: { slots: 3, positions: 0, conferences: 2, divisions: 0, seedGroups: 0, events: 4 } } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, LOADED);
 
     await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-FIELD'));
     await userEvent.click(await screen.findByTestId('root-admin-league-sync-dialog-mappings-write'));
 
     await waitFor(() => expect(writeSportLeagueProviderIdentityMappingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } })));
-    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Added 3 slot, 0 position, 2 conference, 0 division and 0 seed group mappings');
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Added 3 slot, 0 position, 2 conference, 0 division, 0 seed group and 4 event mappings');
   });
 
   it('opens a row of a called provider with its facts and the way to the league\'s Activity only: no expected gap, no documents and no mappings', async () => {

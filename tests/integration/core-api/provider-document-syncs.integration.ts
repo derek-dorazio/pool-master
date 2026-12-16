@@ -17,10 +17,11 @@ import { vendor } from '../../support/provider-places';
 import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { linkedProviderEvent, mapEventToProvider } from '../../support/event-edition';
+import { linkedProviderEvent } from '../../support/event-edition';
+import { moveEventStatus } from '../../support/sport-event-status';
 import { createMatchRow } from '../../support/match-rows';
 import { rowLocksOver } from '../../support/lock-code';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import {
   asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
   withoutJsonBodyHeaders,
@@ -584,9 +585,8 @@ describe('a league whose syncs read different providers (#3288)', () => {
     const { sportLeagueId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     // Scores from loaded documents, the rest from the vendor: what a per-sync choice leaves.
     await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
-    const externalId = `split-${randomUUID().slice(0, 8)}`;
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Split Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId });
-    await mapEventToProvider(prisma, event.id, { providerId: 'poolmaster', externalId }, documents.code);
+    // Made by the vendor's sync while its scores read documents, the event has its id there already: its own id (#3288 slice c).
+    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `split-${randomUUID().slice(0, 8)}`, name: 'Split Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId, asTheSyncMakesIt: true });
 
     const syncNow = await post(`/api/v1/ingestion/events/${event.id}/sync`, { kinds: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }, admin.headers);
     const remap = await post(`/api/v1/ingestion/sport-leagues/${sportLeagueId}/provider-remap`, { syncProviderLeagueId: documents.id }, admin.headers);
@@ -594,6 +594,38 @@ describe('a league whose syncs read different providers (#3288)', () => {
     expect([syncNow.statusCode, zErrorEnvelope.parse(syncNow.json()).error.code]).toEqual([422, 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS']);
     expect([remap.statusCode, zErrorEnvelope.parse(remap.json()).error.code]).toEqual([422, 'PROVIDER_REMAP_KINDS_DIFFER']);
     await expect(prisma.backgroundJob.count({ where: { sportLeagueId } })).resolves.toBe(0);
+  });
+});
+
+describe('an event of a league one of whose syncs reads a provider naming our keys (#3288 slice c)', () => {
+  it('is read there by its own id from the moment it is made: a SCORES document naming it by that id is taken and runs with no mapping written by hand, while an event made before the switch is taken once the identity action maps it', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const documents = await documentLeague(admin.headers);
+    const { sportLeagueId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    const events = new PrismaSportEventRepository(getAppPrisma());
+    const startDate = new Date(Date.now() + 10 * DAY);
+    const before = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `before-${randomUUID().slice(0, 8)}`, name: 'Spring Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
+    // Scores from loaded documents, the rest from the vendor, as the switch writes it once ready.
+    await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
+    const after = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `after-${randomUUID().slice(0, 8)}`, name: 'Summer Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
+    for (const event of [before, after]) await moveEventStatus(events, event.id, SportEventStatus.SCHEDULED);
+    const scoresOf = (event: { id: string }) => ({ ...tournamentDocuments(documents.code, event.id, event.id).scores, eventReadId: event.id });
+    const idsAtDocuments = async (sportEventId: string) => (await prisma.sportEventProviderMapping.findMany({ where: { sportEventId, provider: { code: ProviderCode.POOLMASTER } }, select: { externalId: true } })).map((row) => row.externalId);
+
+    expect(await idsAtDocuments(after.id)).toEqual([after.id]);
+    expect(await idsAtDocuments(before.id)).toEqual([]);
+    await load(scoresOf(after), admin.headers);
+    const refused = await post('/api/v1/ingestion/provider-documents', scoresOf(before), admin.headers);
+    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([422, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN']);
+
+    const mapped = await getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${sportLeagueId}/provider-identity-mappings`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+
+    expect([mapped.statusCode, mapped.json<ProviderIdentityMappingsResponse>().added.events]).toEqual([200, 1]);
+    expect(await idsAtDocuments(before.id)).toEqual([before.id]);
+    await load(scoresOf(before), admin.headers);
+    const scoreRuns = await prisma.providerSyncRun.findMany({ where: { kind: 'SCORES', sportEventId: { in: [before.id, after.id] } }, select: { sportEventId: true, status: true } });
+    expect(new Map(scoreRuns.map((run) => [run.sportEventId, run.status]))).toEqual(new Map([[after.id, 'COMPLETED'], [before.id, 'COMPLETED']]));
   });
 });
 

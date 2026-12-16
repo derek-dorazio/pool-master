@@ -346,7 +346,7 @@ const SportLeagueSyncProviderDtoSchema = z.object({
   providerLeagueId: z.uuid().describe('The provider league, as `updateProviderLeague` takes it (its `loadExpectations` are the rows\' expected gaps).'),
   name: z.string().describe('The provider\'s name.'),
   loadExpectations: z.array(ProviderLoadExpectationDtoSchema).describe('Every expected gap the provider league has, the whole set `updateProviderLeague` replaces: a save of one kind\'s gap sends these with that kind changed.'),
-  offersIdentityMappings: z.boolean().describe('Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider\'s documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing.'),
+  offersIdentityMappings: z.boolean().describe('Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: a provider some sync of it reads (this one or another, #3288) names slots, positions, conferences, divisions, seed groups and events by our own keys. Run again at any time, it adds only what is missing.'),
 }).describe('The provider league that syncs a sport league.');
 
 export const SportLeagueSyncListResponseSchema = z.object({
@@ -612,7 +612,8 @@ const ProviderIdentityMappingsResponseSchema = z.object({
     conferences: z.number().int().describe('Conference mapping rows added.'),
     divisions: z.number().int().describe('Division mapping rows added.'),
     seedGroups: z.number().int().describe('Seed group mapping rows added.'),
-  }).describe('How many provider mapping rows of each kind the call added. A definition that already had its row adds none, so a second call answers zeros.'),
+    events: z.number().int().describe('Event ids added: each of the league\'s events, read by its own id at the provider (#3288).'),
+  }).describe('How many provider mapping rows of each kind the call added, over every provider naming our keys that a sync of the league reads. A definition that already had its row adds none, so a second call answers zeros.'),
 }).describe('What writing a league\'s identity mapping rows added.');
 export type ProviderIdentityMappingsResponse = z.infer<typeof ProviderIdentityMappingsResponseSchema>;
 
