@@ -966,7 +966,7 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.CANCELLED, actor: { type: 'ROOT_ADMIN' } });
 
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(expect.objectContaining({ id: 'sport-event-1', startDate: STARTED_EVENT_START }), { kind: 'CANCELLED' });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith('sport-event-1', { kind: 'CANCELLED' });
     expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toEqual([eventChangedJob('sport-event-1', 'CANCELLED')]);
   });
 
@@ -985,13 +985,12 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     const { sportEvents } = seededEvents();
     const notice = changedNotice();
     const jobs = startedJobs();
-    const previousStart = new Date('2026-04-25T20:00:00.000Z');
     const moved = { id: 'sport-event-1', startDate: STARTED_EVENT_START };
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, undefined, notice)
-      .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently: false });
+      .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, { membersToldRecently: false });
 
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved, { kind: 'RESCHEDULED', previousStart });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved.id, { kind: 'RESCHEDULED' });
     expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
     expect(jobs.queued).not.toHaveBeenCalled();
     told.queued();
@@ -1002,7 +1001,7 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     const { sportEvents } = seededEvents();
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger())
-      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, new Date('2026-04-25T20:00:00.000Z'), { membersToldRecently: false });
+      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, { membersToldRecently: false });
 
     expect(told.jobs).toEqual([]);
     told.queued();
@@ -1146,7 +1145,6 @@ describe('EventLifecycleService — leaderboard rebuild (#1466)', () => {
 });
 
 describe('EventLifecycleService — an event moved later reopens no contest (#3078)', () => {
-  const previousStart = new Date('2026-05-02T20:00:00.000Z');
   const LIVE = buildContest({ ...STARTED_CONTEST, status: ContestStatus.ACTIVE });
 
   async function rescheduled(startDate: Date, membersToldRecently = false) {
@@ -1156,7 +1154,7 @@ describe('EventLifecycleService — an event moved later reopens no contest (#30
     const store = new InMemorySportEvents();
     clockAt = new Date('2026-05-02T21:00:00.000Z');
     const jobs = await lifecycleService(deps, store.sportEventRepo(), fakeLogger(), startedJobs(), undefined, notice)
-      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently });
+      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate, status: SportEventStatus.SCHEDULED }, { membersToldRecently });
     return { notice, deps, jobs };
   }
 
@@ -1164,7 +1162,7 @@ describe('EventLifecycleService — an event moved later reopens no contest (#30
     const newStart = new Date('2026-05-09T20:00:00.000Z');
     const { notice, deps } = await rescheduled(newStart);
 
-    expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith({ id: 'sport-event-1', startDate: newStart }, { kind: 'RESCHEDULED', previousStart });
+    expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith('sport-event-1', { kind: 'RESCHEDULED' });
     expect(deps.contests.findBySportEvent).not.toHaveBeenCalled();
   });
 

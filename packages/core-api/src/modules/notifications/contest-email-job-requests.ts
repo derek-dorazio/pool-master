@@ -27,23 +27,21 @@ export type ContestSettledEmailsJobPayload = z.infer<typeof ContestSettledEmails
 const isoInstant = z.iso.datetime();
 
 /**
- * What happened to the event, as the job carries it: the change and the event's start as the
- * change left it, so the email and its outbox key say what was true when it happened even if the
- * event moves again before the job runs (that move queues a job of its own).
+ * What happened to the event, as the job carries it: ids only (#3039). The job reads the event's
+ * start, or the tiebreaker game's, when it runs, so the email tells the start as it is then; a
+ * move tells only the start it moved to, never the one it left (Derek, 2026-12-16).
  */
 export const ContestEventChangedEmailsChangeSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal(ContestEventChangeKind.RESCHEDULED), startsAt: isoInstant, previousStart: isoInstant }),
-  z.object({ kind: z.literal(ContestEventChangeKind.CANCELLED), startsAt: isoInstant }),
+  z.object({ kind: z.literal(ContestEventChangeKind.RESCHEDULED) }),
+  z.object({ kind: z.literal(ContestEventChangeKind.CANCELLED) }),
   // A slot's tiebreaker game replaced (#2016): the event's own start did not change.
   z.object({
     kind: z.literal(ContestEventChangeKind.TIEBREAKER_GAME_CHANGED),
     seasonSlotId: z.string().min(1),
     tiebreakerGameId: z.string().min(1),
-    gameStartsAt: isoInstant.nullable(),
   }),
 ]);
 
-// poolmaster-allow-job-payload-shape: the change carries a nullable game start and copied starts until the payload is reshaped (waits on #3039)
 export const ContestEventChangedEmailsJobPayloadSchema = z.object({
   contestId: z.string().min(1),
   sportEventId: z.string().min(1),
@@ -90,36 +88,31 @@ export function contestSettledEmailsJob(jobs: ContestEmailJobRequests, contestId
 }
 
 /**
- * An event change in its job's dedupe key: the change and the start it leaves, and a move both
- * starts, so a move back to an earlier new date is told again. A job key only, never parsed.
+ * An event change in its job's dedupe key. A move or a cancellation is the contest and event
+ * alone: one job waits for its first try, and it tells the start as it is when it runs, so two
+ * moves before it runs send one email. A replaced tiebreaker game is its slot and new game.
+ * A job key only, never parsed.
  */
 function sportEventChangeAbout(sportEventId: string, change: ContestEventChangedEmailsJobPayload['change']): string {
   switch (change.kind) {
     case ContestEventChangeKind.RESCHEDULED:
-      return `${sportEventId}:moved-${change.previousStart}-to-${change.startsAt}`;
     case ContestEventChangeKind.CANCELLED:
-      return `${sportEventId}:${change.kind.toLowerCase()}-${change.startsAt}`;
+      return `${sportEventId}:${change.kind.toLowerCase()}`;
     case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
       return `${sportEventId}:tiebreaker-${change.seasonSlotId}-${change.tiebreakerGameId}`;
   }
 }
 
-/**
- * C6 or C7's job for one contest on the event. Its dedupe key is the contest and the change, so
- * the same change told twice before the job runs queues one job, and a different change its own.
- */
+/** C6 or C7's job for one contest on the event, with the dedupe key above. */
 export function contestEventChangedEmailsJob(
   jobs: ContestEmailJobRequests,
   contestId: string,
-  sportEvent: { id: string; startDate: Date },
+  sportEventId: string,
   change: SportEventChange,
 ): BackgroundJobRequest {
-  const startsAt = sportEvent.startDate.toISOString();
-  const carried: ContestEventChangedEmailsJobPayload['change'] = change.kind === ContestEventChangeKind.RESCHEDULED
-    ? { kind: change.kind, startsAt, previousStart: change.previousStart.toISOString() }
-    : { kind: change.kind, startsAt };
-  return jobs.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId, sportEventId: sportEvent.id, change: carried }, {
-    dedupeKey: `${BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS}:${contestId}:${sportEventChangeAbout(sportEvent.id, carried)}`,
+  const carried: ContestEventChangedEmailsJobPayload['change'] = { kind: change.kind };
+  return jobs.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId, sportEventId, change: carried }, {
+    dedupeKey: `${BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS}:${contestId}:${sportEventChangeAbout(sportEventId, carried)}`,
   });
 }
 
@@ -138,7 +131,6 @@ export function tiebreakerGameChangedEmailsJob(
     kind: ContestEventChangeKind.TIEBREAKER_GAME_CHANGED,
     seasonSlotId: slot.seasonSlotId,
     tiebreakerGameId: slot.tiebreakerGameId,
-    gameStartsAt: slot.gameStartsAt?.toISOString() ?? null,
   };
   return jobs.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId, sportEventId, change }, {
     dedupeKey: `${BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS}:${contestId}:${sportEventChangeAbout(sportEventId, change)}`,
@@ -178,7 +170,7 @@ export const tellLeaguesEventCancelledHandler: DomainEventHandler<typeof DomainE
   key: 'tell-leagues-event-cancelled',
   queues: [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS],
   when: (event) => event.to === SportEventStatus.CANCELLED && event.from !== SportEventStatus.CANCELLED,
-  jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(event.sportEvent, { kind: ContestEventChangeKind.CANCELLED }),
+  jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(event.sportEvent.id, { kind: ContestEventChangeKind.CANCELLED }),
 };
 
 /**
@@ -198,17 +190,14 @@ export const tellTiebreakerGameChangedHandler: DomainEventHandler<typeof DomainE
 const RESCHEDULE_TOLD: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED];
 
 /**
- * C6 for a released event whose start moved: one job per contest on it, written with the new start
+ * C6 for a released event whose start moved: one job per contest on it, written with the move
  * (#1464). Not for a feed's move inside the gap after members were told of an earlier one (#1735).
  */
 export const tellLeaguesEventRescheduledHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESCHEDULED> = {
   key: 'tell-leagues-event-rescheduled',
   queues: [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS],
   when: (event) => !event.membersToldRecently && RESCHEDULE_TOLD.includes(event.sportEvent.status),
-  jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(
-    { id: event.sportEvent.id, startDate: event.sportEvent.startDate },
-    { kind: ContestEventChangeKind.RESCHEDULED, previousStart: event.previousStart },
-  ),
+  jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(event.sportEvent.id, { kind: ContestEventChangeKind.RESCHEDULED }),
 };
 
 /**

@@ -304,16 +304,16 @@ describe('Synced event creation', () => {
     const suffix = randomUUID().slice(0, 8).toUpperCase();
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `FLAP${suffix}`, name: `Flapping League ${suffix}`, iconKey: 'TROPHY' } });
     const contest = await prisma.contest.create({ data: { leagueId: league.id, ...(await contestOnEvents(prisma, [moving.id])), name: `Flapping Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
-    const noticeCalls = () => notice.sportEventChangedJobs.mock.calls.filter(([sportEvent]) => sportEvent.id === moving.id);
+    const noticeCalls = () => notice.sportEventChangedJobs.mock.calls.filter(([sportEventId]) => sportEventId === moving.id);
     const noticeJobs = () => noticeCalls().length;
     const flapping = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: synced.id, kind: ProviderSyncFindingKind.EVENT_START_FLAPPING }, select: { severity: true, status: true, sportEventId: true } });
     const startOf = async () => (await prisma.sportEvent.findUniqueOrThrow({ where: { id: moving.id } })).startDate.toISOString();
-    /** The member's email of the move to `startsAt`, from a day before, as its job records it, recorded `hoursAgo` before now. */
+    /** The member's email of the move to `startsAt`, as its job records it, recorded `hoursAgo` before now. */
     const toldMembers = async (hoursAgo: number, startsAt: string) => {
       const movedTo = new Date(startsAt);
       const { message } = await new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
         templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
-        about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, previousStart: new Date(movedTo.getTime() - 24 * 3_600_000), startsAt: movedTo },
+        about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, backgroundJobId: randomUUID(), startsAt: movedTo },
         recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
         fromName: 'Flapping League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT',
       });
@@ -331,13 +331,10 @@ describe('Synced event creation', () => {
     expect(noticeJobs()).toBe(1);
     expect(await flapping()).toEqual([{ severity: 'WARNING', status: 'OPEN', sportEventId: moving.id }]);
 
-    // The feed settles on the held start: members are told it once, from the start they were told.
+    // The feed settles on the held start: members are told it once.
     await scheduler.runSweep();
     expect(noticeJobs()).toBe(2);
-    expect(noticeCalls().at(-1)?.slice(0, 2)).toEqual([
-      { id: moving.id, startDate: new Date('2027-06-12T12:00:00.000Z') },
-      { kind: ContestEventChangeKind.RESCHEDULED, previousStart: new Date('2027-06-11T12:00:00.000Z') },
-    ]);
+    expect(noticeCalls().at(-1)?.slice(0, 2)).toEqual([moving.id, { kind: ContestEventChangeKind.RESCHEDULED }]);
     expect(await flapping()).toEqual([expect.objectContaining({ sportEventId: moving.id, status: 'RESOLVED' })]);
     await toldMembers(0, '2027-06-12T12:00:00.000Z');
     await scheduler.runSweep();
@@ -377,7 +374,7 @@ describe('Synced event creation', () => {
     /** The members' email of a move to `startsAt`, as its job records it. */
     const toldMembers = async (startsAt: Date) => new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
       templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
-      about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: event.id, previousStart: new Date(startsAt.getTime() - DAY), startsAt },
+      about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: event.id, backgroundJobId: randomUUID(), startsAt },
       recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
       fromName: 'Settled League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT',
     });

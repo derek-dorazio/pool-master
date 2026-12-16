@@ -151,7 +151,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     SPORT_EVENT_STILL_DRAFT_EMAILS: (payload) => sportEventStillDraftEmailsJobHandler(draftEventNotices, () => now)(payload),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
-    CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
+    CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),
     CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
     // The go-live job the lifecycle sweep queues per event (#2913).
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),

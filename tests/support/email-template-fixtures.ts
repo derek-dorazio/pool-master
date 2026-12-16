@@ -190,7 +190,6 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     event: { ...MASTERS_HEADER, startsAt: new Date('2027-04-15T12:00:00.000Z') },
     change: {
       kind: ContestEventChangeKind.RESCHEDULED,
-      previousStart: new Date('2027-04-08T12:00:00.000Z'),
       newStart: new Date('2027-04-15T12:00:00.000Z'),
       picksOpen: true,
     },
