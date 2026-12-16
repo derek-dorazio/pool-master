@@ -15,7 +15,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationAdminSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations } from '../helpers';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
 import { gameLocksAt } from '../event-locks';
@@ -133,7 +133,7 @@ describe('a saved result or quarter score takes no contest live; its lock does (
     const admin = await createTestUser({ displayName: 'Squares Slot Admin', isRootAdmin: true });
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
 
-    await integrationSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus: SeasonSlotStatus.COMPLETED, actorUserId: admin.user.id });
+    await integrationAdminSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus: SeasonSlotStatus.COMPLETED, actorUserId: admin.user.id });
     // The go-live job is lost: the slot's settle job runs with none waiting.
     await prisma.backgroundJob.deleteMany({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS } });
     await drainBackgroundJobs();

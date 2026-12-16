@@ -16,7 +16,7 @@ import { SportEventError } from '../../../packages/core-api/src/modules/events/e
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { SlotResettlePreview } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
-import type { SlotStatusSetResult } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import type { SlotStatusSetResult } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
 import {
   IngestionService,
   type ProviderManualSyncSubmissionResult,

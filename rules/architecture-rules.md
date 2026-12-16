@@ -324,9 +324,7 @@ holding an event as its write left it passes it in, and no step reads it again.
   Game's lock in its insert (`gameLockOf`, the owner `refreshEventLocks` also uses, #3376), but
   still dates its slots, works out its slot locks and tiebreaker games, and moves the locks of
   Games it re-times, by job (`SPORT_EVENT_BRACKET_WRITTEN`): those are writes per round, which the
-  request budget cannot hold; #2833 owns them. A root admin's slot status move
-  (`SlotStatusService.setSlotStatus`) calls the lock, tiebreaker and competition owners itself,
-  not through `afterWrite`, whose slot step would move the admin's slot back, until #3389. A sync
+  request budget cannot hold; #2833 owns them. A sync
   that still commits each write (#3005) derives in a unit of its own. No status is moved by a job:
   #3119 dropped the status refresh job types.
 
@@ -360,9 +358,12 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   event, since nothing follows it; a championship year closes by the hourly year check.
 - **`autoLifecycleEnabled` off holds the slots and the event.** The slot refresh and the event
   refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
-  (`setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`, audited with
-  `statusSetAt` and `statusSetByUserId`) moves a slot then, and the event follows that slot at
-  once, through the same lifecycle writer with the `ROOT_ADMIN` actor, and its competition with it. Switching it back on derives
+  (`AdminSlotStatusService.setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`,
+  audited with `statusSetAt` and `statusSetByUserId`) moves a slot then. It derives through
+  `afterWrite` like any writer (`EventWrite.SLOT_STATUS_SET`, naming the slot): the slot step
+  leaves that slot as set, the event follows its slots at once through the same lifecycle writer
+  with the `ROOT_ADMIN` actor, and its competition with it. A later derivation recomputes the slot
+  from its Matches as usual (`ADMIN_SLOT_STATUS_MOVES`). Switching it back on derives
   the event's statuses in the edit's own unit of work, so it catches up at once. There is no
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
 - **Season slot → contests**: a contest's window closes at its first covered slot's lock

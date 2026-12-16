@@ -103,7 +103,7 @@ import {
   integrationEventSyncJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService,
+  withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationAdminSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService,
   integrationEventFieldCache,
   integrationAdapters,
 } from '../helpers';
@@ -396,7 +396,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     cdn: new RecordingCdnInvalidator(),
     ...integrationEventsModuleServices(prisma, { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
-    slotStatuses: integrationSlotStatuses(prisma),
+    slotStatuses: integrationAdminSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
   });
   await app.ready();
