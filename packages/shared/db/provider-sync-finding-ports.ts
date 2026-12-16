@@ -170,7 +170,10 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfLeagueWithoutEventValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
    * A league's findings about no event against a Provider, but those about one of `exceptProviderValues` (10h.3a): the values a check still finds. A finding naming no subject always stays open (#2997).
-   * With `sportLeagueCompetitionId`, only that competition's (a seed load's, #3398).
+   *
+   * Cases:
+   * - whole-league: every competition's, and those naming none
+   * - one-competition: only those of `sportLeagueCompetitionId` (a seed load's, #3398): another competition's stay open
    */
   resolveOpenOfLeagueWithoutEventExceptValues(question: OfLeagueAtProvider & { sportLeagueCompetitionId?: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings against a Provider naming one of these Season slots (#2909): the slots a check now passes. */

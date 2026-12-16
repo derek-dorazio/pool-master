@@ -8,6 +8,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  LeaguePhase,
   ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -451,7 +452,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueWithoutEventVal
 });
 
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueWithoutEventExceptValues', () => {
-  it('[leaves-others] resolves the league\'s open findings about no event at the Provider but those about a value still found, leaving one on an event', async () => {
+  it('[leaves-others] [whole-league] resolves the league\'s open findings about no event at the Provider but those about a value still found, leaving one on an event', async () => {
     const league = await golfLeague();
     const provider = await providerId();
     const event = await eventIn(league);
@@ -465,6 +466,28 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueWithoutEventExc
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'on-event': OPEN });
+  });
+
+  it('[one-competition] resolves only that competition\'s open unmapped-group findings but those about a value still found, leaving another competition\'s about the same value', async () => {
+    const prisma = getPrisma();
+    const league = await golfLeague();
+    const provider = await providerId();
+    const phase = await prisma.sportLeaguePhase.create({ data: { sportLeagueId: league, phase: LeaguePhase.POSTSEASON, isSynced: true }, select: { id: true, phase: true } });
+    const competition = (code: string, orderIndex: number) => prisma.sportLeagueCompetition.create({
+      data: { sportLeagueId: league, sportLeaguePhaseId: phase.id, leaguePhase: phase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code, orderIndex },
+      select: { id: true },
+    });
+    const [east, west] = [await competition('EAST_CUP', 101), await competition('WEST_CUP', 102)];
+    const group = (label: string, sportLeagueCompetitionId: string, providerValue: string) => labelled(label, { kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league, providerId: provider, sportLeagueCompetitionId, providerValue });
+
+    const { changed, statuses } = await statusesAfter([
+      group('gone', east.id, 'group-a'),
+      group('still-found', east.id, 'group-b'),
+      group('other-competition', west.id, 'group-a'),
+    ], () => repository().resolveOpenOfLeagueWithoutEventExceptValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league, providerId: provider, sportLeagueCompetitionId: east.id, exceptProviderValues: ['group-b'] }, LATER));
+
+    expect(changed).toBe(1);
+    expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'other-competition': OPEN });
   });
 });
 
