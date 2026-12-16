@@ -1,3 +1,15 @@
+import { type ProviderCode,
+  compareScores,
+  GameSideStatus,
+  latestParticipantRound,
+  MatchStatus,
+  isMatchDecided,
+  PARTICIPANT_SCORING_DEFINITIONS,
+  ParticipantStandingStatus,
+  rankSortedScores,
+  scoreRankOf,
+  type SportEvent,
+  type SportEventRound } from '@poolmaster/shared/domain';
 /**
  * Stroke-play results (#2008): each round of a golf event is one FIELD Match with every golfer
  * who played it as a side, and a golfer's round is their side result in its Game, with strokes,
@@ -38,20 +50,6 @@ import type {
   SportEventRepository,
   SportEventRoundRepository,
 } from '@poolmaster/shared/db';
-import {
-  compareScores,
-  GameSideStatus,
-  latestParticipantRound,
-  MatchStatus,
-  isMatchDecided,
-  PARTICIPANT_SCORING_DEFINITIONS,
-  ParticipantStandingStatus,
-  rankSortedScores,
-  scoreRankOf,
-  type SportEvent,
-  type SportEventRound,
-  requireProviderCodeOfSourceId,
-} from '@poolmaster/shared/domain';
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
 import { feedIdsOfCandidates, matchAmong, resolveParticipantRow, type ParticipantRowResolution } from '../../sport-catalog/participant-row-resolver';
@@ -176,7 +174,7 @@ export class StrokePlayResultService {
   async persistRoundUpdatesForSportEvent(
     sportEventId: string,
     rounds: readonly GolfRoundUpdate[],
-    providerId: string,
+    providerCode: ProviderCode,
     /**
      * The feed calls the tournament final (#2013): its slot completes on it. Or the feed called it
      * off (18.A): its rounds not yet completed are cancelled, and the call is its final word, so a
@@ -204,7 +202,7 @@ export class StrokePlayResultService {
 
     const externalIds = [...new Set(rounds.map((round) => round.participantExternalId))];
     const participantIdByExternalId = new Map(
-      (await this.deps.mappings.findByProviderExternalIds(requireProviderCodeOfSourceId(providerId), { sportEventId }, externalIds)).map((mapping) => [mapping.externalId, mapping.participantId]),
+      (await this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, externalIds)).map((mapping) => [mapping.externalId, mapping.participantId]),
     );
     const entryIdByParticipantId = new Map(
       (await this.deps.field.findBySportEvent(sportEventId)).map((entry) => [entry.participantId, entry.id]),
@@ -233,7 +231,7 @@ export class StrokePlayResultService {
       }
       if (round.strokes === null) {
         logger?.debug(
-          { action: 'liveScore.golf.nullStrokesSkipped', data: { providerId, externalId: round.participantExternalId, round: round.round } },
+          { action: 'liveScore.golf.nullStrokesSkipped', data: { providerCode, externalId: round.participantExternalId, round: round.round } },
           'Skipping golf round update — provider does not expose per-round strokes',
         );
         skipped += 1;
@@ -272,7 +270,7 @@ export class StrokePlayResultService {
       // One line a tick, not one per golfer (#1183); each is raised as a sync finding by the
       // publisher, deduplicated, from what this returns (#1999).
       logger?.warn(
-        { action: 'liveScore.golf.unmappedExternalId', data: { providerId, sportEventId, externalIds: [...unmappedExternalIds] } },
+        { action: 'liveScore.golf.unmappedExternalId', data: { providerCode, sportEventId, externalIds: [...unmappedExternalIds] } },
         'Skipping golf round updates for provider participants with no internal mapping',
       );
     }

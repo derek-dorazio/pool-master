@@ -17,7 +17,7 @@
 import type { EventDerivations } from '../events/event-derivations';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
-import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
+import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
@@ -62,7 +62,7 @@ export interface LiveScoreWritePorts {
 
 export interface LiveScoreWriteDeps {
   ports: LiveScoreWritePorts;
-  providerId: string;
+  providerCode: ProviderCode;
   /** What follows the changes a write makes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /**

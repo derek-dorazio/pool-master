@@ -29,8 +29,8 @@ describe('provider adapters, built as the task starts (#3383)', () => {
     const registry = registryBuiltFrom(WITH_KEY);
 
     expect(registry.builtCodes()).toEqual(new Set(Object.values(ProviderCode)));
-    expect(registry.byCode(ProviderCode.BALLDONTLIE)?.providerId).toBe('balldontlie');
-    expect(registry.byCode(ProviderCode.POOLMASTER)?.providerId).toBe('poolmaster');
+    expect(registry.byCode(ProviderCode.BALLDONTLIE)?.providerCode).toBe(ProviderCode.BALLDONTLIE);
+    expect(registry.byCode(ProviderCode.POOLMASTER)?.providerCode).toBe(ProviderCode.POOLMASTER);
   });
 
   it('gives the BALLDONTLIE adapter a reader for each league it knows how to read, whichever leagues its rows switch on', () => {
@@ -110,8 +110,8 @@ describe('provider adapters, built as the task starts (#3383)', () => {
   describe('an injected provider factory', () => {
     it('registers each provider it builds by its own Provider code, none ahead of another', () => {
       const registry = new ProviderRegistry();
-      const first = fakeSportDataProvider({ providerId: 'feed-a' });
-      const second = fakeSportDataProvider({ providerId: 'feed-b', providerCode: 'OTHER_FEED' as ProviderCode });
+      const first = fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE });
+      const second = fakeSportDataProvider({ providerCode: 'OTHER_FEED' as ProviderCode });
 
       registerProviderAdapters(registry, NO_DOCUMENTS, LOCAL, undefined, () => [first, second]);
 
@@ -121,12 +121,12 @@ describe('provider adapters, built as the task starts (#3383)', () => {
 
     it('is handed the loaded documents and the environment, so a factory can add its fake beside the built adapters', () => {
       const registry = new ProviderRegistry();
-      const fake = fakeSportDataProvider({ providerId: 'feed-a', providerCode: 'OTHER_FEED' as ProviderCode });
+      const fake = fakeSportDataProvider({ providerCode: 'OTHER_FEED' as ProviderCode });
 
       registerProviderAdapters(registry, NO_DOCUMENTS, WITH_KEY, undefined, (documents, env, logger) => [fake, ...buildProviderAdapters(documents, env, logger)]);
 
       expect(registry.byCode('OTHER_FEED' as ProviderCode)).toBe(fake);
-      expect(registry.byCode(ProviderCode.BALLDONTLIE)?.providerId).toBe('balldontlie');
+      expect(registry.byCode(ProviderCode.BALLDONTLIE)?.providerCode).toBe(ProviderCode.BALLDONTLIE);
     });
   });
 });

@@ -10,8 +10,7 @@ import {
   Sport,
   SportLeagueIssueTargetType,
   SportLeagueIssueType,
-  SportLeagueSyncHealth,
-} from '@poolmaster/shared/domain';
+  SportLeagueSyncHealth, ProviderCode } from '@poolmaster/shared/domain';
 import type { SportLeagueFailedSync, SportLeagueOverviewFacts, SportLeagueOverviewLeague } from '@poolmaster/shared/db';
 import { SportLeagueOverviewDtoSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { mapSportLeagueOverviewToDto } from '../../../packages/core-api/src/mappers';
@@ -27,7 +26,7 @@ const at = (iso: string) => new Date(iso);
 
 function league(overrides: Partial<SportLeagueOverviewLeague> = {}): SportLeagueOverviewLeague {
   return {
-    id: 'mlb', sport: Sport.BASEBALL, sportUrlSegment: 'baseball', sportDisplayOrder: 3, name: 'MLB', syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE', isActive: true,
+    id: 'mlb', sport: Sport.BASEBALL, sportUrlSegment: 'baseball', sportDisplayOrder: 3, name: 'MLB', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true,
     ...overrides,
   };
 }
@@ -61,18 +60,18 @@ function only(input: SportLeagueOverviewFacts) {
 
 describe('buildSportLeagueOverviews: provider', () => {
   it('names the league\'s sync provider by name, so no reader looks it up by id, and none for a league no provider syncs', () => {
-    expect(only(facts())).toMatchObject({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' });
-    expect(only(facts({ leagues: [league({ syncProviderId: null, syncProviderName: null })] }))).toMatchObject({ providerId: null, providerName: null });
+    expect(only(facts())).toMatchObject({ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE' });
+    expect(only(facts({ leagues: [league({ syncProviderCode: null, syncProviderName: null })] }))).toMatchObject({ providerCode: null, providerName: null });
   });
 });
 
 describe('sport league sync health', () => {
   it('is OFF for a league that is off, even with a provider and failing runs', () => {
-    expect(syncHealthOf({ isActive: false, providerId: 'balldontlie', runCount: 3, failedRunCount: 2 })).toBe(SportLeagueSyncHealth.OFF);
+    expect(syncHealthOf({ isActive: false, providerCode: ProviderCode.BALLDONTLIE, runCount: 3, failedRunCount: 2 })).toBe(SportLeagueSyncHealth.OFF);
   });
 
   it('is OFF for a league on with no provider syncing it', () => {
-    expect(only(facts({ leagues: [league({ syncProviderId: null })] })).syncHealth).toBe(SportLeagueSyncHealth.OFF);
+    expect(only(facts({ leagues: [league({ syncProviderCode: null })] })).syncHealth).toBe(SportLeagueSyncHealth.OFF);
   });
 
   it('is NOT_RUN_YET for a synced league with no run of any sync', () => {

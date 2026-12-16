@@ -16,6 +16,7 @@ import {
   ProviderSyncFindingStatus,
   ProviderSyncKind,
   Sport,
+  type ProviderRowRef,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -69,8 +70,8 @@ async function competitionIn(sportLeagueId: string, code: string): Promise<strin
   return competition.id;
 }
 
-async function providerId(): Promise<string> {
-  return (await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } })).id;
+async function providerRow(): Promise<ProviderRowRef> {
+  return getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true } });
 }
 
 async function eventIn(sportLeagueId: string, championshipYear = 2027): Promise<{ id: string; sportLeagueId: string; sportLeagueSeasonId: string; startDate: Date }> {
@@ -80,15 +81,19 @@ async function eventIn(sportLeagueId: string, championshipYear = 2027): Promise<
   return { id: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, startDate: event.startDate };
 }
 
+/** A finding's subject, naming its Provider by row as the questions do. */
+type FindingSubject = Omit<Partial<ProviderSyncFindingRaise>, 'providerValueName' | 'providerId'> & { sportLeagueId: string; provider?: ProviderRowRef | null };
+
 /** A finding labelled by its provider value name, which no question reads: each test names its rows by it. */
-function labelled(label: string, subject: Omit<Partial<ProviderSyncFindingRaise>, 'providerValueName'> & { sportLeagueId: string }): ProviderSyncFindingRaise {
+function labelled(label: string, subject: FindingSubject): ProviderSyncFindingRaise {
+  const { provider, ...rest } = subject;
   return {
     kind: KIND,
     severity: ProviderSyncFindingSeverity.WARNING,
     sportEventId: null,
-    providerId: null,
     providerValue: null,
-    ...subject,
+    ...rest,
+    providerId: provider?.id ?? null,
     providerValueName: label,
   };
 }
@@ -109,12 +114,12 @@ async function statusesAfter(raises: readonly ProviderSyncFindingRaise[], act: (
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfEvent', () => {
   it('[leaves-others] resolves the event\'s open findings of the kind at any Provider or none, leaving another event\'s, another kind\'s and a resolved one alone', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const [event, other] = [await eventIn(league), await eventIn(league)];
     const at = { sportLeagueId: league, sportEventId: event.id };
 
     const { changed, statuses } = await statusesAfter([
-      labelled('at-provider', { ...at, providerId: provider }),
+      labelled('at-provider', { ...at, provider }),
       labelled('no-provider', at),
       labelled('other-event', { sportLeagueId: league, sportEventId: other.id }),
       labelled('other-kind', { ...at, kind: OTHER_KIND }),
@@ -129,9 +134,9 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEvent', () => {
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventAtProviderExceptValues', () => {
   it('[leaves-others] resolves the event\'s open findings at the Provider but those about a value still found, and none naming no Provider', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
-    const at = { sportLeagueId: league, sportEventId: event.id, providerId: provider };
+    const at = { sportLeagueId: league, sportEventId: event.id, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('gone', { ...at, providerValue: 'team-1' }),
@@ -147,9 +152,9 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventAtProviderExcept
 
   it('resolves every open finding of the kind on the event at the Provider naming a value, and keeps one naming no value open, when no value is still found', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
-    const at = { sportLeagueId: league, sportEventId: event.id, providerId: provider };
+    const at = { sportLeagueId: league, sportEventId: event.id, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('gone', { ...at, providerValue: 'team-1' }),
@@ -164,9 +169,9 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventAtProviderExcept
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventValues', () => {
   it('[leaves-others] resolves the event\'s open findings at the Provider about the values given, leaving another value\'s and another event\'s', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const [event, other] = [await eventIn(league), await eventIn(league)];
-    const at = { sportLeagueId: league, sportEventId: event.id, providerId: provider };
+    const at = { sportLeagueId: league, sportEventId: event.id, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('fixed', { ...at, providerValue: 'g1' }),
@@ -182,9 +187,9 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventValues', () => {
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfSyncRun', () => {
   it('[leaves-others] resolves the failure of the one sync named, a league\'s events sync as the one with no event, leaving another sync kind\'s and an event\'s', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
-    const failed = { kind: ProviderSyncFindingKind.SYNC_FAILED, sportLeagueId: league, providerId: provider };
+    const failed = { kind: ProviderSyncFindingKind.SYNC_FAILED, sportLeagueId: league, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('events-sync', { ...failed, syncKind: ProviderSyncKind.EVENTS }),
@@ -200,8 +205,8 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfSyncRun', () => {
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeaguesAtSyncKind', () => {
   it('[leaves-others] resolves the open findings of the kind about the sync kind in the leagues given at the Provider, leaving another sync kind\'s, another league\'s, another kind\'s and one naming no Provider', async () => {
     const [loaded, alsoLoaded, other] = [await golfLeague(), await golfLeague(), await golfLeague()];
-    const provider = await providerId();
-    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider };
+    const provider = await providerRow();
+    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('scores', { ...overdue, sportLeagueId: loaded, syncKind: ProviderSyncKind.SCORES }),
@@ -221,8 +226,8 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeaguesAtSyncKind', (
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptLeagueSyncKinds', () => {
   it('[leaves-others] resolves the Provider\'s open findings of the kind but those of a league and sync kind still held, leaving another kind\'s and one naming no Provider', async () => {
     const [held, other] = [await golfLeague(), await golfLeague()];
-    const provider = await providerId();
-    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider };
+    const provider = await providerRow();
+    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('held', { ...overdue, sportLeagueId: held, syncKind: ProviderSyncKind.SCORES }),
@@ -238,13 +243,13 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptLeagueS
 
   it('resolves every open finding of the kind at the Provider when no league and sync kind is still held', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
-    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider, sportLeagueId: league };
+    const provider = await providerRow();
+    const overdue = { kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, provider, sportLeagueId: league };
 
     const { changed, statuses } = await statusesAfter([
       labelled('scores', { ...overdue, syncKind: ProviderSyncKind.SCORES }),
       labelled('field', { ...overdue, syncKind: ProviderSyncKind.FIELD }),
-    ], () => repository().resolveOpenOfProviderExceptLeagueSyncKinds({ kind: overdue.kind, providerId: provider, except: [] }, LATER));
+    ], () => repository().resolveOpenOfProviderExceptLeagueSyncKinds({ kind: overdue.kind, provider, except: [] }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ scores: RESOLVED, field: RESOLVED });
@@ -252,11 +257,11 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptLeagueS
 
   it('keeps a finding of a kind that names no sync kind open, with no league and sync kind held', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
 
     const { changed, statuses } = await statusesAfter(
-      [labelled('no-sync-kind', { sportLeagueId: league, providerId: provider })],
-      () => repository().resolveOpenOfProviderExceptLeagueSyncKinds({ kind: KIND, providerId: provider, except: [] }, LATER),
+      [labelled('no-sync-kind', { sportLeagueId: league, provider })],
+      () => repository().resolveOpenOfProviderExceptLeagueSyncKinds({ kind: KIND, provider, except: [] }, LATER),
     );
 
     expect(changed).toBe(0);
@@ -267,14 +272,14 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptLeagueS
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviders', () => {
   it('[leaves-others] [every-league] resolves the Provider\'s open findings of the kind in every league, leaving those naming no Provider and another kind\'s', async () => {
     const [first, second] = [await golfLeague(), await golfLeague()];
-    const provider = await providerId();
+    const provider = await providerRow();
 
     const { changed, statuses } = await statusesAfter([
-      labelled('first', { sportLeagueId: first, providerId: provider }),
-      labelled('second', { sportLeagueId: second, providerId: provider }),
+      labelled('first', { sportLeagueId: first, provider }),
+      labelled('second', { sportLeagueId: second, provider }),
       labelled('no-provider', { sportLeagueId: first }),
-      labelled('other-kind', { sportLeagueId: first, providerId: provider, kind: OTHER_KIND }),
-    ], () => repository().resolveOpenOfProviders({ kind: KIND, providers: [{ providerId: provider }] }, LATER));
+      labelled('other-kind', { sportLeagueId: first, provider, kind: OTHER_KIND }),
+    ], () => repository().resolveOpenOfProviders({ kind: KIND, providers: [{ provider }] }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ first: RESOLVED, second: RESOLVED, 'no-provider': OPEN, 'other-kind': OPEN });
@@ -282,12 +287,12 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviders', () => {
 
   it('[except-leagues] resolves the Provider\'s open findings of the kind but those of the leagues it still syncs', async () => {
     const [dropped, synced] = [await golfLeague(), await golfLeague()];
-    const provider = await providerId();
+    const provider = await providerRow();
 
     const { changed, statuses } = await statusesAfter([
-      labelled('dropped', { sportLeagueId: dropped, providerId: provider }),
-      labelled('synced', { sportLeagueId: synced, providerId: provider }),
-    ], () => repository().resolveOpenOfProviders({ kind: KIND, providers: [{ providerId: provider, exceptSportLeagueIds: [synced] }] }, LATER));
+      labelled('dropped', { sportLeagueId: dropped, provider }),
+      labelled('synced', { sportLeagueId: synced, provider }),
+    ], () => repository().resolveOpenOfProviders({ kind: KIND, providers: [{ provider, exceptSportLeagueIds: [synced] }] }, LATER));
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ dropped: RESOLVED, synced: OPEN });
@@ -297,13 +302,13 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviders', () => {
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptValues', () => {
   it('[leaves-others] resolves the Provider\'s open findings of the kind in every league but those about a Game that still holds one', async () => {
     const [first, second] = [await golfLeague(), await golfLeague()];
-    const provider = await providerId();
+    const provider = await providerRow();
 
     const { changed, statuses } = await statusesAfter([
-      labelled('cleared', { sportLeagueId: first, providerId: provider, providerValue: 'game-1' }),
-      labelled('cleared-elsewhere', { sportLeagueId: second, providerId: provider, providerValue: 'game-2' }),
-      labelled('held', { sportLeagueId: first, providerId: provider, providerValue: 'game-3' }),
-    ], () => repository().resolveOpenOfProviderExceptValues({ kind: KIND, providerId: provider, exceptProviderValues: ['game-3'] }, LATER));
+      labelled('cleared', { sportLeagueId: first, provider, providerValue: 'game-1' }),
+      labelled('cleared-elsewhere', { sportLeagueId: second, provider, providerValue: 'game-2' }),
+      labelled('held', { sportLeagueId: first, provider, providerValue: 'game-3' }),
+    ], () => repository().resolveOpenOfProviderExceptValues({ kind: KIND, provider, exceptProviderValues: ['game-3'] }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ cleared: RESOLVED, 'cleared-elsewhere': RESOLVED, held: OPEN });
@@ -313,15 +318,15 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptValues'
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptSlots', () => {
   it('[leaves-others] resolves the Provider\'s open slot findings of the kind but those of the slots that still hold one', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
     const [cleared, held] = [await linkTestSlot(getPrisma(), event), await linkTestSlot(getPrisma(), event)];
-    const slotFinding = { kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, sportLeagueId: league, providerId: provider };
+    const slotFinding = { kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, sportLeagueId: league, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('cleared', { ...slotFinding, seasonSlotId: cleared }),
       labelled('held', { ...slotFinding, seasonSlotId: held }),
-    ], () => repository().resolveOpenOfProviderExceptSlots({ kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId: provider, exceptSeasonSlotIds: [held] }, LATER));
+    ], () => repository().resolveOpenOfProviderExceptSlots({ kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, provider, exceptSeasonSlotIds: [held] }, LATER));
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ cleared: RESOLVED, held: OPEN });
@@ -385,15 +390,15 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueExceptParticipa
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueAtProvider', () => {
   it('[leaves-others] [any-sighting] resolves the league\'s open findings of the kind at the Provider on any event or none, leaving another league\'s and those naming no Provider', async () => {
     const [league, other] = [await golfLeague(), await golfLeague()];
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
 
     const { changed, statuses } = await statusesAfter([
-      labelled('no-event', { sportLeagueId: league, providerId: provider }),
-      labelled('on-event', { sportLeagueId: league, sportEventId: event.id, providerId: provider }),
+      labelled('no-event', { sportLeagueId: league, provider }),
+      labelled('on-event', { sportLeagueId: league, sportEventId: event.id, provider }),
       labelled('no-provider', { sportLeagueId: league }),
-      labelled('other-league', { sportLeagueId: other, providerId: provider }),
-    ], () => repository().resolveOpenOfLeagueAtProvider({ kind: KIND, sportLeagueId: league, providerId: provider }, LATER));
+      labelled('other-league', { sportLeagueId: other, provider }),
+    ], () => repository().resolveOpenOfLeagueAtProvider({ kind: KIND, sportLeagueId: league, provider }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ 'no-event': RESOLVED, 'on-event': RESOLVED, 'no-provider': OPEN, 'other-league': OPEN });
@@ -401,8 +406,8 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueAtProvider', ()
 
   it('[seen-before] resolves only the league\'s findings the run did not raise again, keeping one raised since it started', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
-    const at = { sportLeagueId: league, providerId: provider };
+    const provider = await providerRow();
+    const at = { sportLeagueId: league, provider };
     await repository().raise([labelled('not-again', { ...at, providerValue: 'a' }), labelled('again', { ...at, providerValue: 'b' })], NOW);
     await repository().raise([labelled('again', { ...at, providerValue: 'b' })], new Date(LATER.getTime() + 60_000));
 
@@ -416,10 +421,10 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueAtProvider', ()
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueValues', () => {
   it('[leaves-others] resolves the league\'s open findings at the Provider about the values given, on any event or none, leaving another value\'s and another league\'s', async () => {
     const [league, other] = [await golfLeague(), await golfLeague()];
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
-    const at = { sportLeagueId: league, providerId: provider };
-    const question = { sportLeagueId: league, providerIds: [provider] };
+    const at = { sportLeagueId: league, provider };
+    const question = { sportLeagueId: league, providers: [provider] };
 
     const { changed, statuses } = await statusesAfter([
       labelled('no-event', { ...at, providerValue: 'p-1' }),
@@ -436,9 +441,9 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueValues', () => 
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueExceptValues', () => {
   it('[leaves-others] resolves the league\'s open findings at the Provider but those about a value still found, on any event or none', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
-    const at = { sportLeagueId: league, providerId: provider };
+    const at = { sportLeagueId: league, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('no-event', { ...at, providerValue: 'p-1' }),
@@ -454,9 +459,9 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueExceptValues', 
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueWithoutEventValues', () => {
   it('[leaves-others] resolves the league\'s open findings about no event at the Provider about the values given, leaving one on an event', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
-    const at = { sportLeagueId: league, providerId: provider };
+    const at = { sportLeagueId: league, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('no-event', { ...at, providerValue: 'AFC' }),
@@ -472,15 +477,15 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueWithoutEventVal
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfCompetitionWithoutEventExceptValues', () => {
   it('[leaves-others] resolves the competition\'s open unmapped-group findings about no event at the Provider but those about a value still found, leaving another competition\'s about the same value', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const [east, west] = [await competitionIn(league, 'EAST_CUP'), await competitionIn(league, 'WEST_CUP')];
-    const group = (label: string, sportLeagueCompetitionId: string, providerValue: string) => labelled(label, { kind: SEED_GROUP_KIND, sportLeagueId: league, providerId: provider, sportLeagueCompetitionId, providerValue });
+    const group = (label: string, sportLeagueCompetitionId: string, providerValue: string) => labelled(label, { kind: SEED_GROUP_KIND, sportLeagueId: league, provider, sportLeagueCompetitionId, providerValue });
 
     const { changed, statuses } = await statusesAfter([
       group('gone', east, 'group-a'),
       group('still-found', east, 'group-b'),
       group('other-competition', west, 'group-a'),
-    ], () => repository().resolveOpenOfCompetitionWithoutEventExceptValues({ kind: SEED_GROUP_KIND, sportLeagueId: league, providerId: provider, sportLeagueCompetitionId: east, exceptProviderValues: ['group-b'] }, LATER));
+    ], () => repository().resolveOpenOfCompetitionWithoutEventExceptValues({ kind: SEED_GROUP_KIND, sportLeagueId: league, provider, sportLeagueCompetitionId: east, exceptProviderValues: ['group-b'] }, LATER));
 
     expect(changed).toBe(1);
     expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'other-competition': OPEN });
@@ -490,15 +495,15 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfCompetitionWithoutEve
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueSlots', () => {
   it('[leaves-others] resolves the league\'s open findings at the Provider naming the slots given, leaving another slot\'s and one naming no Provider', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const event = await eventIn(league);
     const [passing, failing] = [await linkTestSlot(getPrisma(), event), await linkTestSlot(getPrisma(), event)];
-    const at = { kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, sportLeagueId: league, providerId: provider };
+    const at = { kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, sportLeagueId: league, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('passing', { ...at, seasonSlotId: passing }),
       labelled('failing', { ...at, seasonSlotId: failing }),
-      labelled('no-provider', { ...at, providerId: null, seasonSlotId: passing }),
+      labelled('no-provider', { ...at, provider: null, seasonSlotId: passing }),
     ], () => repository().resolveOpenOfLeagueSlots({ ...at, seasonSlotIds: [passing] }, LATER));
 
     expect(changed).toBe(1);
@@ -509,9 +514,9 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueSlots', () => {
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfSeasonEventsExceptValues', () => {
   it('[leaves-others] resolves the league\'s open findings at the Provider about an event of the Season but those still unlisted, leaving another Season\'s', async () => {
     const league = await golfLeague();
-    const provider = await providerId();
+    const provider = await providerRow();
     const [listed, unlisted, nextYear] = [await eventIn(league, 2027), await eventIn(league, 2027), await eventIn(league, 2028)];
-    const at = { kind: OTHER_KIND, sportLeagueId: league, providerId: provider };
+    const at = { kind: OTHER_KIND, sportLeagueId: league, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('listed', { ...at, sportEventId: listed.id, providerValue: 'listed' }),
@@ -533,16 +538,16 @@ async function statusesOf(sportLeagueId: string): Promise<Record<string, Provide
 describe('PrismaProviderSyncFindingRepository.resolveOpenBelowError', () => {
   it('[leaves-others] resolves the league\'s open WARNING and INFO findings at the Providers asked, leaving an ERROR, one naming no Provider and another league\'s open', async () => {
     const [league, otherLeague] = [await golfLeague(), await golfLeague()];
-    const provider = await providerId();
-    const at = { sportLeagueId: league, providerId: provider };
+    const provider = await providerRow();
+    const at = { sportLeagueId: league, provider };
 
     const { changed, statuses } = await statusesAfter([
       labelled('warning', at),
       labelled('info', { ...at, kind: OTHER_KIND, severity: ProviderSyncFindingSeverity.INFO }),
       labelled('error', { ...at, providerValue: 'error', severity: ProviderSyncFindingSeverity.ERROR }),
       labelled('no-provider', { sportLeagueId: league }),
-      labelled('other-league', { sportLeagueId: otherLeague, providerId: provider }),
-    ], () => repository().resolveOpenBelowError({ sportLeagueId: league, providerIds: [provider] }, LATER));
+      labelled('other-league', { sportLeagueId: otherLeague, provider }),
+    ], () => repository().resolveOpenBelowError({ sportLeagueId: league, providers: [provider] }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ warning: RESOLVED, info: RESOLVED, error: OPEN, 'no-provider': OPEN, 'other-league': OPEN });
@@ -561,18 +566,18 @@ describe('The "every subject but these" questions keep a finding naming no subje
     /** Asks the question, with `stillFound` as its subjects still found. */
     act: (stillFound: readonly string[]) => Promise<number>;
   };
-  let context: { league: string; provider: string; event: Awaited<ReturnType<typeof eventIn>> };
+  let context: { league: string; provider: ProviderRowRef; event: Awaited<ReturnType<typeof eventIn>> };
   beforeEach(async () => {
     const league = await golfLeague();
-    context = { league, provider: await providerId(), event: await eventIn(league) };
+    context = { league, provider: await providerRow(), event: await eventIn(league) };
   });
-  const atEvent = () => ({ sportLeagueId: context.league, sportEventId: context.event.id, providerId: context.provider });
-  const atLeague = () => ({ sportLeagueId: context.league, providerId: context.provider });
-  const valueRows = (subject: () => Partial<ProviderSyncFindingRaise> & { sportLeagueId: string }) => async (named: string) => ({
+  const atEvent = () => ({ sportLeagueId: context.league, sportEventId: context.event.id, provider: context.provider });
+  const atLeague = () => ({ sportLeagueId: context.league, provider: context.provider });
+  const valueRows = (subject: () => FindingSubject) => async (named: string) => ({
     named: labelled('named', { ...subject(), providerValue: named }),
     missing: labelled('missing', subject()),
   });
-  const slotRows = (subject: () => Partial<ProviderSyncFindingRaise> & { sportLeagueId: string }) => async () => ({
+  const slotRows = (subject: () => FindingSubject) => async () => ({
     named: labelled('named', { ...subject(), seasonSlotId: await linkTestSlot(getPrisma(), context.event) }),
     missing: labelled('missing', subject()),
   });
@@ -585,11 +590,11 @@ describe('The "every subject but these" questions keep a finding naming no subje
     },
     resolveOpenOfProviderExceptValues: {
       rows: valueRows(atLeague),
-      act: (stillFound) => repository().resolveOpenOfProviderExceptValues({ kind: KIND, providerId: context.provider, exceptProviderValues: stillFound }, LATER),
+      act: (stillFound) => repository().resolveOpenOfProviderExceptValues({ kind: KIND, provider: context.provider, exceptProviderValues: stillFound }, LATER),
     },
     resolveOpenOfProviderExceptSlots: {
       rows: slotRows(() => ({ ...atLeague(), kind: slotKind })),
-      act: (stillFound) => repository().resolveOpenOfProviderExceptSlots({ kind: slotKind, providerId: context.provider, exceptSeasonSlotIds: stillFound }, LATER),
+      act: (stillFound) => repository().resolveOpenOfProviderExceptSlots({ kind: slotKind, provider: context.provider, exceptSeasonSlotIds: stillFound }, LATER),
     },
     resolveOpenOfLeagueExceptParticipants: {
       rows: async () => {

@@ -33,7 +33,7 @@ export const finishPositionScoringFamily: ScoringFamilyModule = {
       return createRaceResultService(deps.ports, deps.domainEvents, deps.findings, deps.derivations, deps.logger).persistSessionUpdatesForSportEvent(
         event.id,
         result.sessions,
-        deps.providerId,
+        deps.providerCode,
       );
     },
   },

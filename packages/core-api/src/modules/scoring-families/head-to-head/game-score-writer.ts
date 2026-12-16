@@ -1,3 +1,29 @@
+import { type ProviderCode,
+  compareMatchPlaces,
+  describeMatchPlace,
+  matchPlaceOf,
+  HomeAway,
+  MatchStatus,
+  gameNumbered,
+  gameScoreOf as storedGameScoreOf,
+  gameWinnerSideNumber,
+  homeAwayOf,
+  isMatchUnplayed,
+  shootoutScoreOf,
+  winningSide,
+  ProviderGameState,
+  ProviderSyncFindingKind,
+  seriesWinsNeeded,
+  type SportEventRoundMatch,
+  type SportEventRoundMatchGame,
+  matchIsNeutralSite,
+  sidesSetAt,
+  CompetitionFieldSource,
+  PeriodKind,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  type AdminOverrideSyncEffect,
+  type GamePeriodScore } from '@poolmaster/shared/domain';
 /**
  * Writes a provider's game scores into an event's matches (#1496) and their Games (#2007). A
  * provider game is the Game its id is mapped to (`SportEventRoundMatchGameProviderMapping`); the
@@ -45,34 +71,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
-import {
-  compareMatchPlaces,
-  describeMatchPlace,
-  matchPlaceOf,
-  requireProviderCodeOfSourceId,
-  HomeAway,
-  MatchStatus,
-  gameNumbered,
-  gameScoreOf as storedGameScoreOf,
-  gameWinnerSideNumber,
-  homeAwayOf,
-  isMatchUnplayed,
-  shootoutScoreOf,
-  winningSide,
-  ProviderGameState,
-  ProviderSyncFindingKind,
-  seriesWinsNeeded,
-  type SportEventRoundMatch,
-  type SportEventRoundMatchGame,
-  matchIsNeutralSite,
-  sidesSetAt,
-  CompetitionFieldSource,
-  PeriodKind,
-  AdminOverrideFact,
-  AdminOverrideKind,
-  type AdminOverrideSyncEffect,
-  type GamePeriodScore,
-} from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -101,7 +99,7 @@ import { holdsResult, storedResultSides, type MatchResultService } from './match
 import { EventWrite } from '../../events/event-derivations';
 
 export interface GameScoreWriterDeps {
-  providerId: string;
+  providerCode: ProviderCode;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'applyStatuses'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
@@ -151,7 +149,7 @@ export async function writeGameScores(
   games: readonly GameScoreUpdate[],
 ): Promise<LiveScorePersistenceResult> {
   const sportEventId = event.id;
-  const providerCode = requireProviderCodeOfSourceId(deps.providerId);
+  const providerCode = deps.providerCode;
   const [loaded, storedGames] = await Promise.all([
     deps.matches.findBySportEvent(sportEventId),
     deps.games.findBySportEvent(sportEventId, providerCode),
@@ -260,7 +258,7 @@ export async function writeGameScores(
       continue;
     }
     const before = { winnerSideNumber: winningSide(match)?.sideNumber ?? null, sides: storedResultSides(match, result) };
-    const row = { id: match.id, entityType: 'SportEventRoundMatch', providerId: deps.providerId, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
+    const row = { id: match.id, entityType: 'SportEventRoundMatch', providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
     if (holdsResult(match, result)) {
       rows.push({ ...row, disposition: 'UNCHANGED' });
       continue;
@@ -304,7 +302,7 @@ export async function writeGameScores(
     if (statusChanges) live.push({ id: match.id, status });
     // The live score is the Game's, written with the sync's Games above.
     rows.push({
-      id: match.id, entityType: 'SportEventRoundMatch', providerId: deps.providerId, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
+      id: match.id, entityType: 'SportEventRoundMatch', providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
       before: { status: match.status }, after: { status: status ?? match.status }, disposition: statusChanges || gameScored ? 'UPDATED' : 'UNCHANGED',
     });
   }
@@ -438,7 +436,7 @@ async function gamePeriods(
       if (override !== null && outcome.flag !== null) plan.overrideFlags.push({ overrideId: override.id, flag: outcome.flag });
       if (override !== null && incoming !== null) {
         plan.overrideRows.push({
-          id: override.id, entityType: 'AdminOverride', providerId: deps.providerId, externalId: each.feed.providerGameId, internalId: each.gameId,
+          id: override.id, entityType: 'AdminOverride', providerCode: deps.providerCode, externalId: each.feed.providerGameId, internalId: each.gameId,
           before: { periodScores: PERIOD_SCORES.toStored(stored) }, after: { periodScores: PERIOD_SCORES.toStored(incoming) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
         });
       }
@@ -722,7 +720,7 @@ async function participantsOfSides(deps: GameScoreWriterDeps, matches: readonly 
 async function participantsOfTeams(deps: GameScoreWriterDeps, sportEventId: string, games: readonly GameScoreUpdate[]): Promise<Map<string, string>> {
   const ids = [...new Set(games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]))];
   if (ids.length === 0) return new Map();
-  const mappings = await deps.mappings.findByProviderExternalIds(requireProviderCodeOfSourceId(deps.providerId), { sportEventId }, ids);
+  const mappings = await deps.mappings.findByProviderExternalIds(deps.providerCode, { sportEventId }, ids);
   return new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
 }
 

@@ -126,7 +126,7 @@ function overview(overrides: Partial<SportLeagueOverviewDto>): SportLeagueOvervi
     sportUrlSegment: 'basketball',
     sportDisplayOrder: 1,
     name: 'NBA',
-    providerId: 'balldontlie',
+    providerCode: 'BALLDONTLIE',
     providerName: 'BALLDONTLIE',
     isActive: true,
     syncHealth: 'OK',
@@ -141,7 +141,7 @@ function overview(overrides: Partial<SportLeagueOverviewDto>): SportLeagueOvervi
 
 const OVERVIEWS = [
   overview({}),
-  overview({ id: 'summer', name: 'Summer League', providerId: null, providerName: null, syncHealth: 'OFF' }),
+  overview({ id: 'summer', name: 'Summer League', providerCode: null, providerName: null, syncHealth: 'OFF' }),
 ];
 
 function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDto> = {}): SportLeagueSeasonDto {
@@ -155,7 +155,7 @@ function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDt
 const SEASONS = [
   season('s2027', 2027, {
     isCurrent: true,
-    providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nba', providerLeagueCode: 'nba', providerSeasonId: '2026' }],
+    providerMappings: [{ id: 'm1', providerId: '6f1e9a52-0000-4000-8000-000000000001', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nba', providerLeagueCode: 'nba', providerSeasonId: '2026' }],
     phases: [{
       id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', competitions: [{
         id: 'sc-reg', sportLeagueCompetitionId: 'c-reg', code: 'REGULAR', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, championName: null, slotsNeedingDates: 0,
@@ -348,7 +348,7 @@ function changePreview(overrides: Partial<SyncProviderChangeDto> = {}): SyncProv
 function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED) {
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [NBA, SUMMER] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: OVERVIEWS } });
-  listProvidersMock.mockResolvedValue({ data: { providers: [{ providerId: 'balldontlie', providerName: 'BALLDONTLIE' }] } });
+  listProvidersMock.mockResolvedValue({ data: { providers: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE' }] } });
   listSportLeagueSyncsMock.mockResolvedValue({ data: syncs });
   listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [OTHER_FEED] } });
   listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons } });

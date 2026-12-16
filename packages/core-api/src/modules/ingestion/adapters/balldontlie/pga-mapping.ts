@@ -5,8 +5,7 @@
  * tour: a tournament's code is the vendor's id, and its slot comes from the league's NAME_PATTERN
  * mappings (#2011, `placeSlotsByName`).
  */
-
-import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { assertNever, CompetitionFormat, GameSideStatus, ProviderCode, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -22,7 +21,6 @@ import {
   type PgaTournamentResult,
 } from './pga-contract';
 
-export const BALLDONTLIE_PROVIDER_ID = 'balldontlie';
 
 /** Whether the feed calls the tournament final: every round is in, and its slot completes (#2013). */
 export function isTournamentFinal(tournament: PgaTournament): boolean {
@@ -59,7 +57,7 @@ export function toSportEvent(tournament: PgaTournament, sport: Sport, path: stri
   return {
     externalId: String(tournament.id),
     idKind: ProviderEventIdKind.EVENT,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: tournament.name,
     venue: tournament.course_name ?? undefined,
@@ -131,7 +129,7 @@ function toGolfer(
 ): ProviderParticipant {
   return {
     externalId: String(player.id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: player.display_name,
     firstName: player.first_name ?? undefined,

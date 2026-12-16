@@ -1,4 +1,4 @@
-import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague } from '../../../packages/shared/domain';
+import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague, ProviderCode } from '../../../packages/shared/domain';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
@@ -128,7 +128,7 @@ describe('EventBoxScoreSync', () => {
     let refusals = 1;
     const { run, created, updates, checked } = harness({
       result: () => (refusals-- > 0
-        ? Promise.reject(new ProviderRateLimitedError('balldontlie', new Date(NOW.getTime() + 60_000), 'its circuit is open'))
+        ? Promise.reject(new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(NOW.getTime() + 60_000), 'its circuit is open'))
         : Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 })),
     });
 

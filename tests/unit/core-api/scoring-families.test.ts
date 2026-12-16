@@ -11,8 +11,7 @@ import {
   ScoringDefinition,
   assertNever,
   type ContestScoringSettings,
-  type SportLeagueEvent,
-} from '@poolmaster/shared/domain';
+  type SportLeagueEvent, ProviderCode } from '@poolmaster/shared/domain';
 import {
   getScoringFamilyModule,
   scoringFamilyForEvent,
@@ -80,7 +79,7 @@ describe('head to head', () => {
     const findGames = jest.fn().mockResolvedValue([]);
 
     const result = await writer.persist(
-      { ports: portsOver(asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
+      { ports: portsOver(asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
     );
@@ -106,7 +105,7 @@ describe('finish position', () => {
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     const result = await writer.persist(
-      { ports: portsOver(asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } })), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
+      { ports: portsOver(asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );

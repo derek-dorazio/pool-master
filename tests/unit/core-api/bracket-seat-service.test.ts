@@ -12,7 +12,9 @@ import {
   MatchStatus,
   PlayInLinkTargetKind,
   PlayInOutcome,
+  ProviderCode,
   ProviderPlayoffSeeds,
+  type ProviderRowRef,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   SlotKind,
@@ -69,7 +71,7 @@ function season(
   event: SeasonSlotBracketSeats['event'],
   provider: Pick<SeasonSlotBracketSeats, 'providerSeeds' | 'providerSeasonId'> = { providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: '2025' },
 ): SeasonSlotBracketSeats {
-  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), providerId: 'provider', providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(), ...provider };
+  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(), ...provider };
 }
 
 const SENT = { providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025' };
@@ -104,7 +106,7 @@ function harness(options: {
   const groupWrites: SeasonSeatGroup[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string }[] = [];
-  const valuesResolved: { kind: string; sportLeagueId: string; providerId: string; exceptProviderValues: readonly string[] }[] = [];
+  const valuesResolved: { kind: string; sportLeagueId: string; provider: ProviderRowRef; exceptProviderValues: readonly string[] }[] = [];
   /** Each time the field was set to the seats: the event and the teams seated, in order. */
   const followed: [string, string[], string[] | null][] = [];
   /** The field reads and field follows, in the order they ran. */
@@ -486,7 +488,7 @@ describe('BracketSeatService', () => {
 
       await service.loadProviderSeeds('SF', 'admin-1');
 
-      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', sportLeagueCompetitionId: 'competition', exceptProviderValues: ['M'] }]);
+      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, sportLeagueCompetitionId: 'competition', exceptProviderValues: ['M'] }]);
 
       expect(written).toEqual([[{ seatId: 'SF-A-1', participantId: 'a', teamSetAt: expect.any(Date) }, { seatId: 'SF-A-2', participantId: 'b', teamSetAt: expect.any(Date) }]]);
       expect(raised).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE_ID, sportEventId: null, providerId: 'provider', providerValue: 'M', providerValueName: null, sportLeagueCompetitionId: 'competition' }]);
@@ -499,7 +501,7 @@ describe('BracketSeatService', () => {
       await service.loadProviderSeeds('SF', 'admin-1');
 
       expect(raised).toEqual([]);
-      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', sportLeagueCompetitionId: 'competition', exceptProviderValues: [] }]);
+      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, sportLeagueCompetitionId: 'competition', exceptProviderValues: [] }]);
     });
   });
 

@@ -1,45 +1,7 @@
-import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
+import { type ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
 import type { ProviderLeagueWithProvider } from './provider-settings';
-
-/**
- * Each provider adapter's own id, by its Provider code (#1997): the key the provider registry and
- * the sync's provider refs use until the registry is keyed by Provider (#2073). Every stored row
- * holds a Provider foreign key instead (#2040, #2004).
- */
-/** A provider id as its events carry it (`balldontlie`): an id, not a display word. */
-type ProviderSourceId = string;
-
-const PROVIDER_SOURCE_IDS: Readonly<Record<ProviderCode, ProviderSourceId>> = {
-  [ProviderCode.BALLDONTLIE]: 'balldontlie',
-  [ProviderCode.POOLMASTER]: 'poolmaster',
-  [ProviderCode.TEST_DATA]: 'test-data',
-};
-
-/** The `providerId` a provider's events and participants carry, from its Provider code. */
-export function providerSourceIdOf(code: ProviderCode): string {
-  return PROVIDER_SOURCE_IDS[code];
-}
-
-/**
- * The Provider code of the adapter with this id, or undefined for an id no Provider carries,
- * which syncs nothing.
- */
-export function providerCodeOfSourceId(providerId: string): ProviderCode | undefined {
-  return (Object.keys(PROVIDER_SOURCE_IDS) as ProviderCode[]).find((code) => PROVIDER_SOURCE_IDS[code] === providerId);
-}
-
-/**
- * The Provider code of the adapter whose feed carries `providerId` (#2040): every participant
- * mapping, sync run and sync job is keyed to a Provider row, so an adapter with none can write
- * none of them. Throws for one.
- */
-export function requireProviderCodeOfSourceId(providerId: string): ProviderCode {
-  const code = providerCodeOfSourceId(providerId);
-  if (code === undefined) throw new Error(`Provider ${providerId} has no Provider row.`);
-  return code;
-}
 
 /**
  * The provider's id for an event (#2004): the sync writes one when it creates the event from its
@@ -117,9 +79,9 @@ export interface ProviderDateSpan {
   endsAt: Date;
 }
 
-/** An event's id at a provider, as the provider adapters key it: the adapter's id and the event's. */
+/** An event's id at a provider, as the provider adapters key it: the provider's code and the event's id. */
 export interface ProviderEventRef {
-  providerId: string;
+  providerCode: ProviderCode;
   externalId: string;
 }
 
@@ -129,7 +91,7 @@ export interface ProviderEventRef {
  * has none: it is read by its Season's provider id and its slots' codes (`ProviderEventScope`).
  */
 export interface EventFeedRef {
-  providerId: string;
+  providerCode: ProviderCode;
   externalId: string | null;
 }
 
@@ -142,12 +104,12 @@ export interface EventFeedRef {
  */
 export function eventFeedRef(event: {
   providerMappings: readonly SportEventProviderMapping[];
-  kindSyncProviders: readonly { syncKind: ProviderSyncKind; providerId: string }[];
+  kindSyncProviders: readonly { syncKind: ProviderSyncKind; providerCode: ProviderCode }[];
 }, kind: ProviderSyncKind): EventFeedRef | undefined {
-  const providerId = event.kindSyncProviders.find((each) => each.syncKind === kind)?.providerId;
-  if (providerId === undefined) return undefined;
-  const mapping = event.providerMappings.find((each) => providerSourceIdOf(each.providerCode) === providerId);
-  return { providerId, externalId: mapping?.externalId ?? null };
+  const providerCode = event.kindSyncProviders.find((each) => each.syncKind === kind)?.providerCode;
+  if (providerCode === undefined) return undefined;
+  const mapping = event.providerMappings.find((each) => each.providerCode === providerCode);
+  return { providerCode, externalId: mapping?.externalId ?? null };
 }
 
 /**
@@ -201,7 +163,7 @@ export function eventTakesScores(event: {
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
   endDate?: Date;
-  syncProviderId?: string;
+  syncProviderCode?: ProviderCode;
   syncCorrectionHours?: number;
 }, now: Date): EventSyncKind[] {
   if (!isProviderSyncedEvent(event)) return [];
@@ -220,21 +182,21 @@ function withinCorrectionWindow(event: { endDate?: Date; syncCorrectionHours?: n
 
 /**
  * Whether an event's details come from its provider's sync (domain-model-concepts §1 *The sync owns events*): it is not a test event and
- * its sport league is synced by a provider (`syncProviderId`, set only then, #2338), whether the
+ * its sport league is synced by a provider (`syncProviderCode`, set only then, #2338), whether the
  * provider names the event by an id of its own or it is found by its Season slots. The provider
  * wins over an admin's edit to such an event's name, venue and dates (`rules/architecture-rules.md`
  * §4 *A live provider sync is the source of its league's events*), so the admin pages show them
  * read-only.
  */
-export function isProviderSyncedEvent(event: { syncProviderId?: string }): boolean {
-  return event.syncProviderId !== undefined;
+export function isProviderSyncedEvent(event: { syncProviderCode?: ProviderCode }): boolean {
+  return event.syncProviderCode !== undefined;
 }
 
 /**
  * The name of the provider an event is synced from (#1999): its sport league's sync provider, for
  * an event that provider syncs (`isProviderSyncedEvent`); null for a test event.
  */
-export function eventProviderNameOf(event: { syncProviderId?: string; syncProviderName?: string }): string | null {
+export function eventProviderNameOf(event: { syncProviderCode?: ProviderCode; syncProviderName?: string }): string | null {
   return isProviderSyncedEvent(event) ? event.syncProviderName ?? null : null;
 }
 

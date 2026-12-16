@@ -1,3 +1,17 @@
+import { type ProviderCode,
+  compareByEnumOrder,
+  ProviderSyncFindingSeverityOrder,
+  ProviderSyncKindOrder,
+  SportLeagueIssueTargetType,
+  SportLeagueIssueType,
+  SportLeagueSyncHealth,
+  SportLeagueSyncOffReason,
+  type ProviderSyncKind,
+  type SportLeagueFindingsIssueItem,
+  type SportLeagueIssue,
+  type SportLeagueOverview,
+  type SportLeagueSyncIssueItem,
+  compareEventNames } from '@poolmaster/shared/domain';
 /**
  * The root admin's sport league overview (#1847): one row per sport league for the Sports page,
  * with its sync health, what needs attention, its current Season's span (#2003) and its next event. The reader gathers
@@ -12,21 +26,6 @@ import type {
   SportLeagueOverviewFacts,
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
-import {
-  compareByEnumOrder,
-  ProviderSyncFindingSeverityOrder,
-  ProviderSyncKindOrder,
-  SportLeagueIssueTargetType,
-  SportLeagueIssueType,
-  SportLeagueSyncHealth,
-  SportLeagueSyncOffReason,
-  type ProviderSyncKind,
-  type SportLeagueFindingsIssueItem,
-  type SportLeagueIssue,
-  type SportLeagueOverview,
-  type SportLeagueSyncIssueItem,
-  compareEventNames,
-} from '@poolmaster/shared/domain';
 
 export class SportLeagueOverviewService {
   constructor(private readonly deps: {
@@ -51,7 +50,7 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needi
   const findingsByLeague = groupBy(facts.openFindings, (count) => count.sportLeagueId);
 
   const overviews = facts.leagues.map((league): SportLeagueOverview => {
-    const providerId = league.syncProviderId;
+    const providerCode = league.syncProviderCode;
     const failed = failedByLeague.get(league.id) ?? [];
     return {
       id: league.id,
@@ -59,12 +58,12 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needi
       sportUrlSegment: league.sportUrlSegment,
       sportDisplayOrder: league.sportDisplayOrder,
       name: league.name,
-      providerId,
+      providerCode,
       providerName: league.syncProviderName,
       isActive: league.isActive,
       syncHealth: syncHealthOf({
         isActive: league.isActive,
-        providerId,
+        providerCode,
         runCount: facts.leaguesWithSyncRuns.has(league.id) ? 1 : 0,
         failedRunCount: failed.length,
       }),
@@ -86,7 +85,7 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needi
  * has not completed since, NOT_RUN_YET before any sync has run, and OK otherwise. A run still under
  * way counts as not failed: it is the sync trying again.
  */
-export function syncHealthOf(input: { isActive: boolean; providerId: string | null; runCount: number; failedRunCount: number }): SportLeagueSyncHealth {
+export function syncHealthOf(input: { isActive: boolean; providerCode: ProviderCode | null; runCount: number; failedRunCount: number }): SportLeagueSyncHealth {
   if (syncOffReasonOf(input) !== null) return SportLeagueSyncHealth.OFF;
   if (input.failedRunCount > 0) return SportLeagueSyncHealth.ERROR;
   if (input.runCount === 0) return SportLeagueSyncHealth.NOT_RUN_YET;
@@ -94,9 +93,9 @@ export function syncHealthOf(input: { isActive: boolean; providerId: string | nu
 }
 
 /** Why the league's syncs are off: the league is off, else no provider syncs it; null while they run. */
-export function syncOffReasonOf(input: { isActive: boolean; providerId: string | null }): SportLeagueSyncOffReason | null {
+export function syncOffReasonOf(input: { isActive: boolean; providerCode: ProviderCode | null }): SportLeagueSyncOffReason | null {
   if (!input.isActive) return SportLeagueSyncOffReason.LEAGUE_OFF;
-  if (input.providerId === null) return SportLeagueSyncOffReason.NO_PROVIDER;
+  if (input.providerCode === null) return SportLeagueSyncOffReason.NO_PROVIDER;
   return null;
 }
 

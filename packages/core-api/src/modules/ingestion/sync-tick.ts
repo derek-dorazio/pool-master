@@ -47,6 +47,7 @@ import {
   syncSeasonStateOf,
   syncProviderOf,
   type BackgroundJobRequest,
+  type ProviderCode,
   type SyncSeasonState,
 } from '@poolmaster/shared/domain';
 import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
@@ -75,8 +76,8 @@ export interface NotifiedProviderPace {
   roundPollIntervalMs: number;
 }
 
-/** Each provider sending notifications, by the id its feeds carry, with its own pace from its row. */
-export type NotifiedProviderCadence = ReadonlyMap<string, NotifiedProviderPace>;
+/** Each provider sending notifications, by its code, with its own pace from its row. */
+export type NotifiedProviderCadence = ReadonlyMap<ProviderCode, NotifiedProviderPace>;
 
 const LOCK_KEY = 'sync-tick';
 /** One hour, for the stat correction window's hours. */
@@ -303,7 +304,7 @@ export class SyncTick {
     return live.flatMap((event) => {
       const league = leaguesById.get(event.sportLeagueId);
       if (league === undefined) return [];
-      const pace = league.sendsNotifications ? cadence.get(league.providerId) : undefined;
+      const pace = league.sendsNotifications ? cadence.get(league.providerCode) : undefined;
       if (pace !== undefined) this.warnIfQuiet(event, league, now);
       const eventIntervalMs = pace === undefined
         ? intervalMs(league)
@@ -332,7 +333,7 @@ export class SyncTick {
       action: 'ingestion.providerNotifications.quiet',
       data: {
         sportEventId: event.sportEventId,
-        providerId: league.providerId,
+        providerCode: league.providerCode,
         playUnderwaySince: since.toISOString(),
         lastProviderNotificationAt: event.lastHeardAt?.toISOString() ?? null,
         quietMinutes: Math.floor((now.getTime() - heardFrom) / 60_000),

@@ -36,7 +36,7 @@ describe('providerLookupOf', () => {
   });
 
   it('says a league has a reader when the Provider\'s adapter is built here and reads that league, and not otherwise', () => {
-    const built = fakeSportDataProvider({ providerId: 'balldontlie', hasReaderFor: (code) => code === 'nfl' });
+    const built = fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE, hasReaderFor: (code) => code === 'nfl' });
     const lookup = providerLookupOf(NO_ROWS, registryWith(built));
     const nothingBuilt = providerLookupOf(NO_ROWS, registryWith(null));
 

@@ -267,7 +267,7 @@ export interface SportEventProviderSummary {
  * which the lifecycle sweep has yet to move.
  */
 interface ProviderNotifiedEventScope {
-  providerId: string;
+  providerCode: ProviderCode;
   sport: Sport;
   startedBy?: Date;
 }
@@ -283,7 +283,7 @@ export interface ProviderNotifiedEvent {
   /** PoolMaster's own id for the event (#1819). */
   sportEventId: string;
   sport: Sport;
-  providerId: string;
+  providerCode: ProviderCode;
   /** The provider's own id for the event; null for an event it finds by its Season slots, which has none (#2338). */
   externalId: string | null;
 }
@@ -342,15 +342,15 @@ export interface SportEventAutoReleaseCandidate {
   id: string;
   /** When its next slot still to start starts (`nextSlotToStart`, #2049). */
   nextSlotStart: Date;
-  syncProviderId: string;
+  syncProviderCode: ProviderCode;
   autoReleaseDaysBeforeStart: number;
 }
 
 /**
  * An event's identity and what names it, read without the rest of the row: `providerId` is the
- * adapter id of its league's sync provider when that provider has an id for it, else null (#2004).
+ * code of its league's sync provider when that provider has an id for it, else null (#2004).
  */
-export type SportEventLink = { id: string; name: string | null; weekName: EventWeekName | null; sportLeagueId: string; providerId: string | null };
+export type SportEventLink = { id: string; name: string | null; weekName: EventWeekName | null; sportLeagueId: string; providerCode: ProviderCode | null };
 
 /**
  * One of a Season's events an OPEN or ACTIVE contest covers, by the id the league's selected
@@ -389,13 +389,13 @@ export interface SportEventRepository {
    * identity can name several events, one per competition its games reach (#2154); another league
    * mapped to the same provider league never shares them (#2182).
    */
-  findByProviderRefs(providerId: string, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
+  findByProviderRefs(providerCode: ProviderCode, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
   /**
    * Deletes these events' ids at a provider, in one write (#2338): an event a Season slate reaches by
    * its slots is found by Season and slot, so any id it still holds there (an older slate's, a week's)
    * names nothing.
    */
-  deleteProviderRefs(providerId: string, sportEventIds: readonly string[]): Promise<void>;
+  deleteProviderRefs(providerCode: ProviderCode, sportEventIds: readonly string[]): Promise<void>;
   /**
    * The Season's events that hold an id at this provider mapping and play a Season slot an OPEN or
    * ACTIVE contest covers, neither test events nor completed nor cancelled (#2431), in one
@@ -406,19 +406,19 @@ export interface SportEventRepository {
    * Each event's active field as the provider's feed ids for its teams in the sport league, by
    * event id, in one read (#2012): what a date window places by. An event with no field is left out.
    */
-  findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
+  findFieldFeedIds(providerCode: ProviderCode, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
   /**
    * Where the event is in its provider's schedule (#2182), through its provider id's league mapping:
    * the provider league's code, the event's Season's id there, and the provider codes of its Season
    * slots, in one read. Null for an event the provider has no id for.
    */
-  findFeedScope(sportEventId: string, providerId: string, kind: ProviderSyncKind): Promise<ProviderEventScope | null>;
+  findFeedScope(sportEventId: string, providerCode: ProviderCode, kind: ProviderSyncKind): Promise<ProviderEventScope | null>;
   /**
    * The games a root admin confirmed on the event's Season slots through the league mapping the
    * event is linked to at the provider (#2349), each with its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
    * for an event the provider does not sync, or one with no confirmed game.
    */
-  findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
+  findPlacedGames(sportEventId: string, providerCode: ProviderCode): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
   /**
    * A sport's events (its sport leagues' sport, #2042) a contest can be made on now
    * (`OFFERABLE_SPORT_EVENT_STATUSES`), soonest first then by name: what Create contest offers a
@@ -555,7 +555,7 @@ export interface SportEventRepository {
    * Per provider asked about: its `SCHEDULED` or `IN_PROGRESS` events, and when any of its
    * events last changed (null where it has none).
    */
-  summarizeByProviders(providerIds: readonly string[]): Promise<Map<string, SportEventProviderSummary>>;
+  summarizeByProviders(providerCodes: readonly ProviderCode[]): Promise<Map<ProviderCode, SportEventProviderSummary>>;
   /**
    * The event an event's own notification is about (#1498): the one the provider knows by
    * `externalId` (#2004), when it is in play. Unordered.
@@ -941,7 +941,7 @@ export interface SportLeagueOverviewLeague {
   /** Its sport's display order (#2042). */
   sportDisplayOrder: number;
   name: string;
-  syncProviderId: string | null;
+  syncProviderCode: ProviderCode | null;
   /** That provider's name (#1999). */
   syncProviderName: string | null;
   isActive: boolean;

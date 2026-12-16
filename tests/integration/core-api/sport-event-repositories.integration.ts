@@ -157,12 +157,11 @@ describe('SportEventRepository — writes', () => {
     const { events } = repos();
     const event = await createEvent();
     const externalId = `repo-${randomUUID()}`;
-    await mapEventToProvider(getPrisma(), event.id, { providerId: 'balldontlie', externalId });
+    await mapEventToProvider(getPrisma(), event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId });
 
-    await expect(events.findByProviderRefs('balldontlie', event.sportLeagueId, [externalId])).resolves.toMatchObject([{ id: event.id, providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId }] }]);
-    await expect(events.findByProviderRefs('balldontlie', randomUUID(), [externalId])).resolves.toEqual([]);
-    await expect(events.findByProviderRefs('balldontlie', event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
-    await expect(events.findByProviderRefs('no-such-provider', event.sportLeagueId, [externalId])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, [externalId])).resolves.toMatchObject([{ id: event.id, providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId }] }]);
+    await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, randomUUID(), [externalId])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
 
     const updated = await events.update(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
 
@@ -411,8 +410,8 @@ describe('SportEventParticipantRepository — the field', () => {
     const { result: links, statements } = await recordStatements(() => events.findLinks([week1.id, week2.id, randomUUID()]));
 
     expect([...links].sort((left, right) => String(left.name).localeCompare(String(right.name)))).toEqual([
-      { id: week1.id, name: 'Week 1', weekName: null, sportLeagueId: week1.sportLeagueId, providerId: null },
-      { id: week2.id, name: 'Week 2', weekName: null, sportLeagueId: week2.sportLeagueId, providerId: null },
+      { id: week1.id, name: 'Week 1', weekName: null, sportLeagueId: week1.sportLeagueId, providerCode: null },
+      { id: week2.id, name: 'Week 2', weekName: null, sportLeagueId: week2.sportLeagueId, providerCode: null },
     ]);
     expect(statements).toHaveLength(5);
     expect(await events.findLinks([])).toEqual([]);
@@ -952,7 +951,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const event = await createSportEventRow(repos().events, {
       sportLeagueId,
       sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), sportLeagueId, 2026),
-      ...(linked && { providerRef: { providerId: 'balldontlie', externalId: `auto-${randomUUID()}` } }),
+      ...(linked && { providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: `auto-${randomUUID()}` } }),
       name: 'Auto Release Open',
       startDate: new Date(NOW.getTime() + daysAhead * DAY_MS),
       status,
@@ -989,9 +988,9 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const { result, statements } = await recordStatements(() => repos().events.findAutoReleaseCandidates(NOW, new Date(NOW.getTime() + 30 * DAY_MS)));
 
     expect(result).toEqual(byId([
-      { id: soon.id, nextSlotStart: soon.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
-      { id: unlinked.id, nextSlotStart: unlinked.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
-      { id: later.id, nextSlotStart: later.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
+      { id: soon.id, nextSlotStart: soon.startDate, syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 },
+      { id: unlinked.id, nextSlotStart: unlinked.startDate, syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 },
+      { id: later.id, nextSlotStart: later.startDate, syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 },
     ]));
     // The events (test events left out in the same read), then their slots and those slots' timing
     // (#2049), Seasons, leagues, each league's events sync row (#3288), its mapping, the provider leagues
@@ -1011,7 +1010,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     const result = await repos().events.findAutoReleaseCandidates(NOW, new Date(NOW.getTime() + 30 * DAY_MS));
 
-    const candidate = (id: string) => ({ id, nextSlotStart: new Date(NOW.getTime() + 4 * DAY_MS), syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 });
+    const candidate = (id: string) => ({ id, nextSlotStart: new Date(NOW.getTime() + 4 * DAY_MS), syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 });
     expect(result).toEqual([lateRelease.id, earlyFeed.id].sort().map(candidate));
   });
 
@@ -1249,11 +1248,11 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     const ids = newEventIds(2);
 
     const made = await repos().events.createMany([
-      { sportLeagueId: split.league.id, sportLeagueSeasonId, providerRef: { providerId: 'balldontlie', externalId: vendorRef }, name: 'Fed Open', startDate: new Date('2026-06-04T12:00:00.000Z'), autoLifecycleEnabled: true },
+      { sportLeagueId: split.league.id, sportLeagueSeasonId, providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: vendorRef }, name: 'Fed Open', startDate: new Date('2026-06-04T12:00:00.000Z'), autoLifecycleEnabled: true },
       { sportLeagueId: split.league.id, sportLeagueSeasonId, name: 'Slate Week', startDate: new Date('2026-06-11T12:00:00.000Z'), autoLifecycleEnabled: true },
     ], ids);
     const plainRef = `vendor-${randomUUID()}`;
-    const plain = await createSportEventRow(repos().events, { sportLeagueId: vendorOnly.league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, vendorOnly.league.id, 2026), providerRef: { providerId: 'balldontlie', externalId: plainRef }, name: 'Vendor Open', startDate: new Date('2026-06-18T12:00:00.000Z'), autoLifecycleEnabled: true });
+    const plain = await createSportEventRow(repos().events, { sportLeagueId: vendorOnly.league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, vendorOnly.league.id, 2026), providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: plainRef }, name: 'Vendor Open', startDate: new Date('2026-06-18T12:00:00.000Z'), autoLifecycleEnabled: true });
 
     const idsOf = async (sportEventId: string) => (await prisma.sportEventProviderMapping.findMany({ where: { sportEventId }, select: { externalId: true, sportLeagueProviderMappingId: true, provider: { select: { code: true } } }, orderBy: { providerId: 'asc' } }))
       .map((row) => [row.provider.code, row.externalId, row.sportLeagueProviderMappingId === split.scoresMappingId]);
@@ -1273,7 +1272,7 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     await syncLeagueTo(prisma, league.id, code, ProviderCode.POOLMASTER);
 
     const event = await createSportEventRow(repos().events, {
-      sportLeagueId: league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, league.id, 2026), providerRef: { providerId: 'poolmaster', externalId: 'the-documents-own-id' },
+      sportLeagueId: league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, league.id, 2026), providerRef: { providerCode: ProviderCode.POOLMASTER, externalId: 'the-documents-own-id' },
       name: 'Document Open', startDate: new Date('2026-06-04T12:00:00.000Z'), autoLifecycleEnabled: true,
     });
 

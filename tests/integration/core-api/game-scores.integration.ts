@@ -62,7 +62,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const PROVIDER = 'balldontlie';
+const PROVIDER = ProviderCode.BALLDONTLIE;
 
 /**
  * An in-progress four-team bracket on the provider, its two semifinals linked to games g1 and
@@ -101,7 +101,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     orderBy: { createdAt: 'asc' },
     select: { providerLeague: { select: { code: true } } },
   });
-  await mapEventToProvider(prisma, event.id, { providerId: PROVIDER, externalId }, selected?.providerLeague.code ?? (sportOf === Sport.SOCCER ? 'worldcup' : 'ncaab'));
+  await mapEventToProvider(prisma, event.id, { providerCode: PROVIDER, externalId }, selected?.providerLeague.code ?? (sportOf === Sport.SOCCER ? 'worldcup' : 'ncaab'));
   const schedule = [
     { roundNumber: 1, scheduledDate: new Date('2027-04-03T22:00:00.000Z') },
     { roundNumber: 2, scheduledDate: new Date('2027-04-05T01:00:00.000Z') },
@@ -240,7 +240,7 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
 async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
-  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }), derivations);
+  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerCode: PROVIDER, externalId }), derivations);
 }
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
@@ -258,7 +258,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     {
       now: () => new Date(),
       ports: integrationAdapters(),
-      providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID,
+      providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
@@ -715,7 +715,7 @@ describe('game scores from a provider', () => {
     await selectSyncProvider(getPrisma(), event.sportLeagueId, mapping.id);
     const scheduledGame = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: null, awayScore: null };
     const scoresJob = async (getLiveScores: SportDataProvider['getLiveScores']) => {
-      const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(getLiveScores) });
+      const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(getLiveScores) });
       const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
@@ -747,11 +747,11 @@ describe('game scores from a provider', () => {
     const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     const findings = integrationSyncFindings(getAppPrisma());
     // The sync tick raised it (its raise is covered in sync-tick.integration.ts): the event has been in play with no word from the provider for its quiet wait.
-    await findings.raiseOfProvider(providerRow.id, [{
+    await findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
     }]);
     const scoresJob = async (games: GameScoreUpdate[]) => {
-      const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+      const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
       const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
@@ -783,10 +783,10 @@ describe('game scores from a provider', () => {
       autoLifecycleEnabled: false,
     });
     await prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: event.id } });
-    await mapEventToProvider(prisma, other.id, { providerId: PROVIDER, externalId }, mapping.providerLeague.code);
-    await mapEventToProvider(prisma, event.id, { providerId: PROVIDER, externalId }, mapping.providerLeague.code);
+    await mapEventToProvider(prisma, other.id, { providerCode: PROVIDER, externalId }, mapping.providerLeague.code);
+    await mapEventToProvider(prisma, event.id, { providerCode: PROVIDER, externalId }, mapping.providerLeague.code);
     const provider = fakeSportDataProvider({
-      providerId: PROVIDER,
+      providerCode: PROVIDER,
       getLiveScores: jest.fn(async () => ({
         category: 'GAME' as const,
         externalEventId: externalId,
@@ -1244,7 +1244,7 @@ describe('period scores from the feed (#2476)', () => {
       const scoresOf = (value: OverrideAnswer['value']) => (value?.fact === AdminOverrideFact.GAME_PERIOD_SCORES ? value.periods.map((period) => period.score) : null);
       /** Turns the event's league's sync on, as its settings Save does, with its provider running here: a removed correction queues that sync. */
       const syncItsLeague = async (sportLeagueId: string) => {
-        getProviderRegistry().register(fakeSportDataProvider({ providerId: PROVIDER }));
+        getProviderRegistry().register(fakeSportDataProvider({ providerCode: PROVIDER }));
         const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } });
         await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
       };
@@ -1589,7 +1589,7 @@ describe('SYNC_EVENT_SCORES job', () => {
       { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.IN_PROGRESS, homeScore: 40, awayScore: 38 },
     ];
-    const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),

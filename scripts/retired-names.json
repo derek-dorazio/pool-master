@@ -513,7 +513,15 @@
     "picksCloseInRound": "epic #3074: #3079: the contest's locksAt from the API; each game's locksAt",
     "laterBracketFirstRound": "epic #3074: #3079: the contest's locksAt from the API",
     "entriesCloseAtFirstGame": "epic #3074: #3079: the contest's locksAt, or word.opensOnceGameTimeSet while it has none",
-    "entryTheEventStart": "epic #3074: #3079: the contest's or week's lock from the API"
+    "entryTheEventStart": "epic #3074: #3079: the contest's or week's lock from the API",
+    "PROVIDER_SOURCE_IDS": "epic #3004: #3421: ProviderCode names the provider; Provider.id names its row",
+    "providerSourceIdOf": "epic #3004: #3421: ProviderCode names the provider; Provider.id names its row",
+    "providerCodeOfSourceId": "epic #3004: #3421: ProviderCode names the provider; Provider.id names its row",
+    "requireProviderCodeOfSourceId": "epic #3004: #3421: ProviderCode names the provider; Provider.id names its row",
+    "BALLDONTLIE_PROVIDER_ID": "epic #3004: #3421: ProviderCode.BALLDONTLIE",
+    "syncProviderIdOf": "epic #3004: #3421: syncProviderCodeOf",
+    "findSyncProviderId": "epic #3004: #3421: ParticipantProviderMappingRepository.findSyncProvider (a ProviderRowRef)",
+    "checkEventOfProvider": "epic #3004: #3421: ProviderSyncFindingService.checkEvent, which takes a ProviderRowRef"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1027,5 +1035,13 @@
   "picksCloseInRound": 0,
   "laterBracketFirstRound": 0,
   "entriesCloseAtFirstGame": 0,
-  "entryTheEventStart": 0
+  "entryTheEventStart": 0,
+  "PROVIDER_SOURCE_IDS": 0,
+  "providerSourceIdOf": 0,
+  "providerCodeOfSourceId": 0,
+  "requireProviderCodeOfSourceId": 0,
+  "BALLDONTLIE_PROVIDER_ID": 0,
+  "syncProviderIdOf": 0,
+  "findSyncProviderId": 0,
+  "checkEventOfProvider": 0
 }

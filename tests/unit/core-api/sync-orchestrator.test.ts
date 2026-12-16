@@ -1,4 +1,4 @@
-import { Sport } from '@poolmaster/shared/domain';
+import { Sport, ProviderCode } from '@poolmaster/shared/domain';
 import { EventSyncKindSchema } from '@poolmaster/shared/dto/common.dto';
 import { EventSyncRequestSchema } from '@poolmaster/shared/dto/ingestion.dto';
 import * as ingestionDtos from '@poolmaster/shared/dto/ingestion.dto';
@@ -28,7 +28,7 @@ describe('SyncOrchestrator request model', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'mock-provider',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: '  golf-open-championship-2026  ',
         kinds: ['FIELD', 'SCORES', 'FIELD'],
       },
@@ -40,7 +40,7 @@ describe('SyncOrchestrator request model', () => {
     expect(normalized.scope).toEqual({
       type: 'EVENT',
       sport: Sport.GOLF,
-      providerId: 'mock-provider',
+      providerCode: ProviderCode.BALLDONTLIE,
       eventId: 'golf-open-championship-2026',
       kinds: ['FIELD', 'SCORES'],
     });
@@ -56,7 +56,7 @@ describe('SyncOrchestrator request model', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'mock-provider',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'golf-masters-2026',
         kinds: ['SCORES'],
       },
@@ -68,7 +68,7 @@ describe('SyncOrchestrator request model', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'mock-provider',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'golf-masters-2026',
         kinds: ['SCORES'],
       },
@@ -83,7 +83,7 @@ describe('SyncOrchestrator request model', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'mock-provider',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'golf-masters-2026',
         kinds: ['SCORES'],
       },
@@ -95,7 +95,7 @@ describe('SyncOrchestrator request model', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'mock-provider',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'golf-masters-2026',
         kinds: ['SCORES'],
       },
@@ -106,7 +106,7 @@ describe('SyncOrchestrator request model', () => {
     const webhookScope = {
       type: 'EVENT' as const,
       sport: Sport.GOLF,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       eventId: '1133',
       kinds: ['SCORES' as const],
     };
@@ -126,7 +126,7 @@ describe('SyncOrchestrator request model', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'mock-provider',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'golf-open-championship-2026',
         kinds: [],
       },
@@ -159,7 +159,7 @@ describe('SyncOrchestrator request model', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'mock-provider',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: '   ',
         kinds: ['SCORES'],
       },

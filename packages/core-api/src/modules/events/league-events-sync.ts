@@ -1,3 +1,21 @@
+import { providerRowOf, type ProviderCode, type ProviderRowRef,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  ProviderSyncKind,
+  syncProviderOf,
+  syncsOnSchedule,
+  isSeasonMissing,
+  lastProviderMappedSeason,
+  seasonsToSync,
+  playsOutsideSeason,
+  ProviderSyncRunOutcomeCode,
+  type BackgroundJobRequest,
+  type ProviderSyncRunOutcome,
+  type SportLeague,
+  type SportLeagueProviderMapping,
+  findingSubjectOfPlace,
+  samePlace,
+  type ProviderPlace } from '@poolmaster/shared/domain';
 /**
  * A sport league's events sync (#1819), the EVENTS kind of the one sync framework: every trigger
  * (the schedule, an admin's Sync now) queues the same SYNC_LEAGUE_EVENTS job, and the job does the
@@ -24,25 +42,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import {
-  ProviderSyncFindingKind,
-  ProviderSyncFindingSeverity,
-  ProviderSyncKind,
-  syncProviderOf,
-  syncsOnSchedule,
-  isSeasonMissing,
-  lastProviderMappedSeason,
-  seasonsToSync,
-  playsOutsideSeason,
-  ProviderSyncRunOutcomeCode,
-  type BackgroundJobRequest,
-  type ProviderSyncRunOutcome,
-  type SportLeague,
-  type SportLeagueProviderMapping,
-  findingSubjectOfPlace,
-  samePlace,
-  type ProviderPlace,
-} from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -163,11 +162,11 @@ export class LeagueEventsSync {
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name}'s events any more`);
     const leagueSeasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
     const seasons = this.seasonsToRead(sportLeague, leagueSeasons, payload.of === SyncLeagueEventsOf.SEASON ? payload.sportLeagueSeasonId : undefined);
-    await this.checkSeasonMissing(sportLeague, selected.providerRowId, leagueSeasons);
+    await this.checkSeasonMissing(sportLeague, providerRowOf(selected), leagueSeasons);
 
     // A try whose job another task has claimed stops before it records a run of its own.
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
-    const providerId = selected.providerId;
+    const providerCode = selected.providerCode;
     const { run, startedAt } = await this.options.runLedger.startRunOfJob({
       providerCode: selected.providerCode,
       kind: ProviderSyncKind.EVENTS,
@@ -196,7 +195,7 @@ export class LeagueEventsSync {
         // fresh lease; a try whose job another task has claimed stops here.
         if (index > 0 && !await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
         const seasonRatingWeek = ratingWeek?.sportLeagueSeasonId === season.id ? ratingWeek : undefined;
-        synced.push(await this.syncSeason(sportLeague.id, { providerId, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, season, season.id === sportLeague.currentSeasonId ? teams : [], seasonRatingWeek));
+        synced.push(await this.syncSeason(sportLeague.id, { providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, season, season.id === sportLeague.currentSeasonId ? teams : [], seasonRatingWeek));
         await this.options.runLedger.recordProgress(run, progressOutcome(synced, seasons.length));
       }
       // A week of a Season the run reads no slate of (the previous one): that week's games alone.
@@ -204,7 +203,7 @@ export class LeagueEventsSync {
         ? undefined
         : leagueSeasons.find((season) => season.id === ratingWeek.sportLeagueSeasonId);
       if (ratingWeek !== undefined && ratingSeason?.providerSeasonId != null) {
-        synced.push(await this.syncRatingWeek(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId }, ratingWeek));
+        synced.push(await this.syncRatingWeek(sportLeague.id, { providerCode, sportLeagueProviderMappingId: selected.id }, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId }, ratingWeek));
       }
       // Only a provider the clock starts has the app queue its syncs: one that starts on load syncs a
       // week's field and scores when their documents are loaded (#3393).
@@ -217,10 +216,10 @@ export class LeagueEventsSync {
       });
       this.options.logger?.error({
         action: 'events.leagueSync.failed',
-        data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, syncRunId: run.id, error: errorMessage(error) },
+        data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerCode, syncRunId: run.id, error: errorMessage(error) },
       }, 'A sport league\'s events sync failed');
       if (error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_UNKNOWN') {
-        await this.raiseProviderLeagueUnknown(sportLeague, selected.providerRowId, selected);
+        await this.raiseProviderLeagueUnknown(sportLeague, providerRowOf(selected), selected);
       }
       if (error instanceof ProviderSeasonScheduleError && PERMANENT_SOURCE_ERRORS.has(error.code)) {
         throw new PermanentBackgroundJobError(`${error.code}: ${error.message}`, { cause: error });
@@ -229,16 +228,16 @@ export class LeagueEventsSync {
     }
 
     // The league's provider league code is read again: an earlier unknown-code finding resolves.
-    await this.options.findings.resolveOfLeagueOfProvider(selected.providerRowId, { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: sportLeague.id });
+    await this.options.findings.resolveOfLeagueOfProvider(providerRowOf(selected), { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: sportLeague.id });
     // A completed run of every Season it syncs raised again each place still outside its Season
     // (#2537): the rest resolve, those about a past Season it no longer reads too. A run of one named
     // Season resolves none, since another Season may still hold the place.
     if (payload.of === SyncLeagueEventsOf.ALL_SEASONS) {
-      await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(selected.providerRowId, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+      await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
       // Each event whose start this run did not move again within the gap stops flapping (#1735).
-      await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(selected.providerRowId, { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+      await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
       // A tournament no Season's slate sends with an unscored format any more (#2683).
-      await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(selected.providerRowId, { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+      await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
     await this.options.runLedger.completeRun(run, startedAt, {
@@ -252,7 +251,7 @@ export class LeagueEventsSync {
     });
     this.options.logger?.info({
       action: 'events.leagueSync.completed',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, syncRunId: run.id, trigger: context.trigger, seasons: seasons.map((season) => season.id), ...counts },
+      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerCode, syncRunId: run.id, trigger: context.trigger, seasons: seasons.map((season) => season.id), ...counts },
     }, 'A sport league\'s events sync finished');
     // The run's own work spread into jobs, written with its outcome (#3152): each rating window week's
     // next sync, and each event whose held-back start settled, told in a job of its own (#3150). The
@@ -285,8 +284,8 @@ export class LeagueEventsSync {
    * names a provider league code the Provider does not read (#2005): nothing was read, and the
    * job fails for good until the mapping or the league row is fixed.
    */
-  private async raiseProviderLeagueUnknown(sportLeague: SportLeague, providerRowId: string, mapping: SportLeagueProviderMapping): Promise<void> {
-    await this.options.findings.raiseOfProvider(providerRowId, [{
+  private async raiseProviderLeagueUnknown(sportLeague: SportLeague, providerRow: ProviderRowRef, mapping: SportLeagueProviderMapping): Promise<void> {
+    await this.options.findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId: sportLeague.id,
@@ -301,16 +300,16 @@ export class LeagueEventsSync {
    * an id for has ended: nothing of the next Season syncs until a root admin adds it (#1995) or a
    * migration does. Once a mapped Season runs past now again, the league's open one resolves.
    */
-  private async checkSeasonMissing(sportLeague: SportLeague, providerRowId: string, seasons: readonly SyncableSportLeagueSeason[]): Promise<void> {
+  private async checkSeasonMissing(sportLeague: SportLeague, providerRow: ProviderRowRef, seasons: readonly SyncableSportLeagueSeason[]): Promise<void> {
     if (!isSeasonMissing(seasons, this.now())) {
-      await this.options.findings.resolveOfLeagueOfProvider(providerRowId, { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: sportLeague.id });
+      await this.options.findings.resolveOfLeagueOfProvider(providerRow, { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: sportLeague.id });
       return;
     }
     this.options.logger?.warn({
       action: 'events.leagueSync.seasonMissing',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerRowId, lastMappedSeasonId: lastProviderMappedSeason(seasons)?.id ?? null },
+      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerRowId: providerRow.id, lastMappedSeasonId: lastProviderMappedSeason(seasons)?.id ?? null },
     }, 'A sport league has no Season left to sync from its provider');
-    await this.options.findings.raiseOfProvider(providerRowId, [{
+    await this.options.findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.SEASON_MISSING,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId: sportLeague.id,
@@ -332,12 +331,13 @@ export class LeagueEventsSync {
    */
   private async syncSeason(
     sportLeagueId: string,
-    provider: { providerId: string; providerRowId: string; sportLeagueProviderMappingId: string },
+    provider: { providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     teams: readonly ProviderParticipant[],
     ratingWeek: RatingWeekSlot | undefined,
   ): Promise<SeasonSync> {
-    const { providerId, providerRowId, sportLeagueProviderMappingId } = provider;
+    const { providerCode, providerRowId, sportLeagueProviderMappingId } = provider;
+    const providerRow = providerRowOf(provider);
     const [slate, weekPlays] = await Promise.all([
       this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId),
       this.ratingWeekPlays(sportLeagueId, season.providerSeasonId, ratingWeek),
@@ -345,16 +345,16 @@ export class LeagueEventsSync {
     const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
     // The Season's teams before its events: its seats are set from them and its conference slots
     // place by them. Only the listed teams its games name get a row (#2907).
-    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerRowId, season, teams, [
+    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerRow, season, teams, [
       ...slate.map((event) => ({ teams: event.teams ?? [] })),
       ...weekPlays.map((play) => ({ teams: play.teams ?? [] })),
     ]);
-    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerId, providerRowId, playing });
+    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
-      sportLeagueId, sportLeagueSeasonId: season.id, providerId, sportLeagueProviderMappingId, providerEvents,
+      sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
     });
-    if (imported.unmatched.length > 0) await this.options.findings.raiseOfProvider(providerRowId, imported.unmatched.map((value) => ({
+    if (imported.unmatched.length > 0) await this.options.findings.raiseOfProvider(providerRow, imported.unmatched.map((value) => ({
       kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
       severity: ProviderSyncFindingSeverity.INFO,
       sportLeagueId,
@@ -363,7 +363,7 @@ export class LeagueEventsSync {
       providerValueName: value.eventName,
     })));
     // A tournament its name places nowhere (#2011): one finding per league, Provider and normalized name.
-    if (imported.unplacedNames.length > 0) await this.options.findings.raiseOfProvider(providerRowId, imported.unplacedNames.map((value) => ({
+    if (imported.unplacedNames.length > 0) await this.options.findings.raiseOfProvider(providerRow, imported.unplacedNames.map((value) => ({
       kind: UNPLACED_NAME_KIND[value.reason],
       severity: value.reason === 'UNMATCHED' ? ProviderSyncFindingSeverity.INFO : ProviderSyncFindingSeverity.ERROR,
       sportLeagueId,
@@ -371,11 +371,11 @@ export class LeagueEventsSync {
       providerValue: value.normalizedName,
       providerValueName: value.name,
     })));
-    await this.raiseSlotsOutsideSeason(sportLeagueId, providerRowId, season, imported.placed);
-    await this.raiseGamesUnplaced(sportLeagueId, providerRowId, season, imported.unplaced);
+    await this.raiseSlotsOutsideSeason(sportLeagueId, providerRow, season, imported.placed);
+    await this.raiseGamesUnplaced(sportLeagueId, providerRow, season, imported.unplaced);
     // A confirmed game a seat would also take stays where it was confirmed (#2349): one finding a game.
     const conflictedGames = imported.conflicted.flatMap((game) => (game.gameIds ?? []).map((gameId) => ({ gameId, eventName: game.eventName })));
-    if (conflictedGames.length > 0) await this.options.findings.raiseOfProvider(providerRowId, conflictedGames.map(({ gameId, eventName }) => ({
+    if (conflictedGames.length > 0) await this.options.findings.raiseOfProvider(providerRow, conflictedGames.map(({ gameId, eventName }) => ({
       kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
@@ -398,17 +398,17 @@ export class LeagueEventsSync {
       providerValueName: null,
       seasonSlotId,
     })));
-    await this.checkRoundsListed(sportLeagueId, providerRowId, providerEvents, imported.skipped);
-    await this.checkEventsNamed(sportLeagueId, providerRowId, season, imported.unnamedSlots);
+    await this.checkRoundsListed(sportLeagueId, providerRow, providerEvents, imported.skipped);
+    await this.checkEventsNamed(sportLeagueId, providerRow, season, imported.unnamedSlots);
     // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
-    await this.checkFormatsScored(sportLeagueId, providerRowId, providerEvents, imported.unscoredFormats);
-    await this.checkSlotDates(sportLeagueId, providerRowId, season, imported.slotsNeedingDates);
-    await this.checkConferenceTeams(sportLeagueId, providerRowId, season, imported.slotsWithoutConferenceTeams);
-    const { changes: updated, settledStartEventIds } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    await this.checkFormatsScored(sportLeagueId, providerRow, providerEvents, imported.unscoredFormats);
+    await this.checkSlotDates(sportLeagueId, providerRow, season, imported.slotsNeedingDates);
+    await this.checkConferenceTeams(sportLeagueId, providerRow, season, imported.slotsWithoutConferenceTeams);
+    const { changes: updated, settledStartEventIds } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerCode, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
     // A start the feed moved again so soon after members were told that it sent no email (#1735):
     // the root admin sees the feed keep moving it. A full run that moves it no more resolves it.
     const flapping = updated.filter((change) => change.membersToldRecently);
-    if (flapping.length > 0) await this.options.findings.raiseOfProvider(providerRowId, flapping.map((change) => ({
+    if (flapping.length > 0) await this.options.findings.raiseOfProvider(providerRow, flapping.map((change) => ({
       kind: ProviderSyncFindingKind.EVENT_START_FLAPPING,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
@@ -416,7 +416,7 @@ export class LeagueEventsSync {
       providerValue: change.externalId,
       providerValueName: null,
     })));
-    await this.checkCoveredEventsListed(sportLeagueId, providerRowId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
+    await this.checkCoveredEventsListed(sportLeagueId, providerRow, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated, settledStartEventIds };
   }
 
@@ -432,7 +432,7 @@ export class LeagueEventsSync {
    */
   private async seasonTeamsPlaying(
     sportLeagueId: string,
-    providerRowId: string,
+    providerRow: ProviderRowRef,
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     teams: readonly ProviderParticipant[],
     games: ReadonlyArray<{ teams: readonly string[] }>,
@@ -443,17 +443,17 @@ export class LeagueEventsSync {
     const hasRows = await this.options.seasonTeams.hasSeasonTeams(season.id);
     const unresolved = { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId, providerValues: [season.providerSeasonId] };
     if (namesListed() || (hasRows && this.now() >= season.startsAt)) {
-      await this.options.findings.resolveValuesOfProvider(providerRowId, unresolved);
+      await this.options.findings.resolveValuesOfProvider(providerRow, unresolved);
       return playing;
     }
     const regularSeason = await this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, season.providerSeasonId, { startsAt: season.startsAt, endsAt: season.endsAt });
     this.options.logger?.info({
       action: 'events.leagueSync.seasonTeamsRead',
-      data: { sportLeagueId, providerRowId, sportLeagueSeasonId: season.id, games: regularSeason.length },
+      data: { sportLeagueId, providerRowId: providerRow.id, sportLeagueSeasonId: season.id, games: regularSeason.length },
     }, 'Read a Season\'s regular-season games for its teams');
     for (const team of seasonTeamIdsOfGames(regularSeason)) playing.add(team);
     if (hasRows || namesListed()) {
-      await this.options.findings.resolveValuesOfProvider(providerRowId, unresolved);
+      await this.options.findings.resolveValuesOfProvider(providerRow, unresolved);
       return playing;
     }
     // Before the Season starts its schedule may not be posted yet: that is expected, so it is
@@ -461,11 +461,11 @@ export class LeagueEventsSync {
     if (this.now() < season.startsAt) {
       this.options.logger?.info({
         action: 'events.leagueSync.seasonTeamsNotYetSourced',
-        data: { sportLeagueId, providerRowId, sportLeagueSeasonId: season.id },
+        data: { sportLeagueId, providerRowId: providerRow.id, sportLeagueSeasonId: season.id },
       }, 'No game names a team of a Season that has not started yet');
       return playing;
     }
-    await this.options.findings.raiseOfProvider(providerRowId, [{
+    await this.options.findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
@@ -515,7 +515,7 @@ export class LeagueEventsSync {
    */
   private async syncRatingWeek(
     sportLeagueId: string,
-    provider: { providerId: string; sportLeagueProviderMappingId: string },
+    provider: { providerCode: ProviderCode; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     ratingWeek: RatingWeekSlot,
   ): Promise<SeasonSync> {
@@ -534,12 +534,12 @@ export class LeagueEventsSync {
    */
   private async checkRoundsListed(
     sportLeagueId: string,
-    providerRowId: string,
+    providerRow: ProviderRowRef,
     providerEvents: ReadonlyArray<{ externalId: string }>,
     skipped: ProviderSeasonImport['skipped'],
   ): Promise<void> {
     const waiting = skipped.filter((row) => row.reason === 'NO_ROUNDS_LISTED');
-    if (waiting.length > 0) await this.options.findings.raiseOfProvider(providerRowId, waiting.map((row) => ({
+    if (waiting.length > 0) await this.options.findings.raiseOfProvider(providerRow, waiting.map((row) => ({
       kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED,
       severity: ProviderSyncFindingSeverity.INFO,
       sportLeagueId,
@@ -552,9 +552,9 @@ export class LeagueEventsSync {
       ...providerEvents.map((event) => event.externalId).filter((externalId) => !skippedIds.has(externalId)),
       ...skipped.filter((row) => row.reason === 'ALREADY_LINKED').map((row) => row.externalId),
     ];
-    if (made.length > 0) await this.options.findings.resolveValuesOfProvider(providerRowId, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerValues: made });
+    if (made.length > 0) await this.options.findings.resolveValuesOfProvider(providerRow, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerValues: made });
     const missed = skipped.filter((row) => row.reason === 'ALREADY_STARTED').map((row) => row.externalId);
-    if (missed.length > 0) await this.options.findings.escalateOfProvider(providerRowId, {
+    if (missed.length > 0) await this.options.findings.escalateOfProvider(providerRow, {
       kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED,
       sportLeagueId,
       providerValues: missed,
@@ -569,11 +569,11 @@ export class LeagueEventsSync {
    */
   private async checkEventsNamed(
     sportLeagueId: string,
-    providerRowId: string,
+    providerRow: ProviderRowRef,
     season: { providerSeasonId: string },
     unnamed: ProviderSeasonImport['unnamedSlots'],
   ): Promise<void> {
-    if (unnamed.length > 0) await this.options.findings.raiseOfProvider(providerRowId, unnamed.map(({ seasonSlotId, externalId }) => ({
+    if (unnamed.length > 0) await this.options.findings.raiseOfProvider(providerRow, unnamed.map(({ seasonSlotId, externalId }) => ({
       kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
@@ -582,7 +582,7 @@ export class LeagueEventsSync {
       providerValueName: null,
       seasonSlotId,
     })));
-    await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRowId, {
+    await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRow, {
       kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
       sportLeagueId,
       providerValue: season.providerSeasonId,
@@ -601,8 +601,8 @@ export class LeagueEventsSync {
    * the event and the format it was sent with, so an admin tells a team event from one the
    * provider sends with no format or one we do not read (both `OTHER`).
    */
-  private async checkFormatsScored(sportLeagueId: string, providerRowId: string, slate: readonly { externalId: string }[], unscored: ProviderSeasonImport['unscoredFormats']): Promise<void> {
-    if (unscored.length > 0) await this.options.findings.raiseOfProvider(providerRowId, unscored.map((row) => ({
+  private async checkFormatsScored(sportLeagueId: string, providerRow: ProviderRowRef, slate: readonly { externalId: string }[], unscored: ProviderSeasonImport['unscoredFormats']): Promise<void> {
+    if (unscored.length > 0) await this.options.findings.raiseOfProvider(providerRow, unscored.map((row) => ({
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
       // One of our events already (it may be released, with contests on it) is a root admin's to act on now.
       severity: row.linked ? ProviderSyncFindingSeverity.ERROR : ProviderSyncFindingSeverity.INFO,
@@ -612,7 +612,7 @@ export class LeagueEventsSync {
       providerValueName: row.name === null ? enumLabel('CompetitionFormat', row.format) : `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
     })));
     const unscoredIds = new Set(unscored.map((row) => row.externalId));
-    await this.options.findings.resolveValuesOfProvider(providerRowId, {
+    await this.options.findings.resolveValuesOfProvider(providerRow, {
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
       sportLeagueId,
       providerValues: slate.flatMap((event) => (unscoredIds.has(event.externalId) ? [] : [event.externalId])),
@@ -630,7 +630,7 @@ export class LeagueEventsSync {
    */
   private async checkCoveredEventsListed(
     sportLeagueId: string,
-    providerRowId: string,
+    providerRow: ProviderRowRef,
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     feedListsNothing: boolean,
     unlisted: readonly CoveredEventUnlisted[],
@@ -638,7 +638,7 @@ export class LeagueEventsSync {
     const unstarted = unlisted.filter((event) => !event.started);
     const seasonDropped = feedListsNothing && unstarted.length > 0;
     if (seasonDropped) {
-      await this.options.findings.raiseOfProvider(providerRowId, [{
+      await this.options.findings.raiseOfProvider(providerRow, [{
         kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
         severity: ProviderSyncFindingSeverity.ERROR,
         sportLeagueId,
@@ -647,7 +647,7 @@ export class LeagueEventsSync {
         providerValueName: null,
       }]);
     } else {
-      if (unstarted.length > 0) await this.options.findings.raiseOfProvider(providerRowId, unstarted.map((event) => ({
+      if (unstarted.length > 0) await this.options.findings.raiseOfProvider(providerRow, unstarted.map((event) => ({
         kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
         severity: ProviderSyncFindingSeverity.ERROR,
         sportLeagueId,
@@ -656,13 +656,13 @@ export class LeagueEventsSync {
         // The event is named through its own row, never copied here (it would go stale on a rename).
         providerValueName: null,
       })));
-      await this.options.findings.resolveValuesWithoutEventOfProvider(providerRowId, {
+      await this.options.findings.resolveValuesWithoutEventOfProvider(providerRow, {
         kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
         sportLeagueId,
         providerValues: [season.providerSeasonId],
       });
     }
-    await this.options.findings.resolveSeasonEventsOfProviderExceptValues(providerRowId, {
+    await this.options.findings.resolveSeasonEventsOfProviderExceptValues(providerRow, {
       kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED,
       sportLeagueId,
       sportLeagueSeasonId: season.id,
@@ -678,7 +678,7 @@ export class LeagueEventsSync {
    */
   private async raiseSlotsOutsideSeason(
     sportLeagueId: string,
-    providerRowId: string,
+    providerRow: ProviderRowRef,
     season: { startsAt: Date; endsAt: Date },
     placed: ProviderSeasonImport['placed'],
   ): Promise<void> {
@@ -688,7 +688,7 @@ export class LeagueEventsSync {
       if (!seen) outside.push({ place: play.place, eventName: play.eventName });
     }
     if (outside.length === 0) return;
-    await this.options.findings.raiseOfProvider(providerRowId, outside.map(({ place, eventName }) => ({
+    await this.options.findings.raiseOfProvider(providerRow, outside.map(({ place, eventName }) => ({
       kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
@@ -708,17 +708,17 @@ export class LeagueEventsSync {
    */
   private async raiseGamesUnplaced(
     sportLeagueId: string,
-    providerRowId: string,
+    providerRow: ProviderRowRef,
     season: { startsAt: Date; endsAt: Date; providerSeasonId: string },
     unplaced: ProviderSeasonImport['unplaced'],
   ): Promise<void> {
     const outside = new Set(playsOutsideSeason(unplaced, season));
     const inSeason = unplaced.filter((game) => !outside.has(game));
     if (inSeason.length === 0) {
-      await this.options.findings.resolveValuesOfProvider(providerRowId, { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId, providerValues: [season.providerSeasonId] });
+      await this.options.findings.resolveValuesOfProvider(providerRow, { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId, providerValues: [season.providerSeasonId] });
       return;
     }
-    await this.options.findings.raiseOfProvider(providerRowId, [{
+    await this.options.findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.GAMES_UNPLACED,
       severity: ProviderSyncFindingSeverity.INFO,
       sportLeagueId,
@@ -735,8 +735,8 @@ export class LeagueEventsSync {
    * resolves once its window is confirmed. A Season with no slot placed by date window has nothing
    * to check. The Seasons the sync reads are the open and upcoming ones, so an ended Season raises none.
    */
-  private async checkSlotDates(sportLeagueId: string, providerRowId: string, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
-    await this.checkSlots(ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerRowId, season, slots);
+  private async checkSlotDates(sportLeagueId: string, providerRow: ProviderRowRef, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerRow, season, slots);
   }
 
   /**
@@ -745,22 +745,22 @@ export class LeagueEventsSync {
    * slot's finding resolves once its conference has teams. A Season with no conference slot has
    * nothing to check.
    */
-  private async checkConferenceTeams(sportLeagueId: string, providerRowId: string, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
-    await this.checkSlots(ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerRowId, season, slots);
+  private async checkConferenceTeams(sportLeagueId: string, providerRow: ProviderRowRef, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerRow, season, slots);
   }
 
   /** A per-slot check's findings: each failing slot's raised, each passing slot's resolved. */
   private async checkSlots(
     kind: typeof ProviderSyncFindingKind.SLOT_DATES_NEEDED | typeof ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
     sportLeagueId: string,
-    providerRowId: string,
+    providerRow: ProviderRowRef,
     season: { providerSeasonId: string },
     slots: readonly SlotCheck[] | null,
   ): Promise<void> {
     if (slots === null) return;
     const failing = slots.filter((slot) => slot.failing);
     if (failing.length > 0) {
-      await this.options.findings.raiseOfProvider(providerRowId, failing.map((slot) => ({
+      await this.options.findings.raiseOfProvider(providerRow, failing.map((slot) => ({
         kind,
         severity: ProviderSyncFindingSeverity.WARNING,
         sportLeagueId,
@@ -771,10 +771,10 @@ export class LeagueEventsSync {
       })));
     }
     const passing = slots.filter((slot) => !slot.failing).map((slot) => slot.seasonSlotId);
-    if (passing.length > 0) await this.options.findings.resolveSlotsOfProvider(providerRowId, { kind, sportLeagueId, seasonSlotIds: passing });
+    if (passing.length > 0) await this.options.findings.resolveSlotsOfProvider(providerRow, { kind, sportLeagueId, seasonSlotIds: passing });
     // A finding of the kind's earlier shape, one per Season naming no slot, resolves on the Season's first sync since (#2909).
     // It matches nothing once every synced Season has synced since #2909 landed, or after the next QA rebuild's history squash: remove it then.
-    await this.options.findings.resolveValuesOfProvider(providerRowId, { kind, sportLeagueId, providerValues: [season.providerSeasonId] });
+    await this.options.findings.resolveValuesOfProvider(providerRow, { kind, sportLeagueId, providerValues: [season.providerSeasonId] });
   }
 }
 

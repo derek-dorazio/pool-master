@@ -14,7 +14,7 @@
  */
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderSyncFindingSeverity, type ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingSeverity, providerRowOf, type ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
 import type { EventSyncedLeague, ProviderSettingsRepository } from '@poolmaster/shared/db';
 import { errorMessage } from '../../../core/error-message';
 import type { ProviderRateLimitObserver } from '../core/provider-call-policy';
@@ -109,7 +109,7 @@ export class ProviderRateLimitWatch {
     this.queue(code, streak, async () => {
       const providerId = (await this.deps.providers.findIdsByCodes([code])).get(code);
       if (providerId === undefined) return;
-      const resolved = await this.deps.findings.resolveProviderRateLimited(providerId);
+      const resolved = await this.deps.findings.resolveProviderRateLimited({ id: providerId, code });
       if (resolved > 0) {
         this.deps.logger?.info(
           { action: 'ingestion.syncFinding.providerRateLimitEnded', providerId, resolved },
@@ -126,21 +126,21 @@ export class ProviderRateLimitWatch {
    */
   private async raise(code: ProviderCode, streak: Streak, since: number, elapsedMs: number): Promise<void> {
     if (streak.since !== since) return;
-    let providerId: string | null = null;
+    let provider: ProviderRowRef | null = null;
     const changed: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }[] = [];
     for (const league of await this.deps.syncedLeagues()) {
       const mapping = league.eventsMapping;
       const pace = league.providerLeaguePace;
       if (mapping.providerCode !== code || !mapping.providerIsEnabled || !pace.isEnabled) continue;
-      providerId = mapping.providerRowId;
+      provider = providerRowOf(mapping);
       const severity = severityAfter(elapsedMs, pace.quietAfterMinutes);
       if (severity === null || streak.raised.get(league.id) === severity) continue;
       changed.push({ sportLeagueId: league.id, severity });
     }
-    if (providerId === null || changed.length === 0) return;
+    if (provider === null || changed.length === 0) return;
     // The streak ended while the leagues were read: its answer resolves, and nothing is raised.
     if (streak.since !== since) return;
-    await this.deps.findings.raiseProviderRateLimited({ providerId, leagues: changed });
+    await this.deps.findings.raiseProviderRateLimited({ provider, leagues: changed });
     // An answer during the write queues its resolve after this; the next streak starts from nothing.
     if (streak.since !== since) return;
     for (const league of changed) streak.raised.set(league.sportLeagueId, league.severity);

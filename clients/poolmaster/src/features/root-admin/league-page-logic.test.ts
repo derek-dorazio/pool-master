@@ -48,8 +48,8 @@ describe('failedJobCount', () => {
 
 describe('isSyncedLeague', () => {
   it('takes the overview\'s provider once read, and the league\'s own setting before', () => {
-    expect(isSyncedLeague({ syncProviders: [] }, { providerId: 'balldontlie' })).toBe(true);
-    expect(isSyncedLeague({ syncProviders: syncProvidersFixture() }, { providerId: null })).toBe(false);
+    expect(isSyncedLeague({ syncProviders: [] }, { providerCode: 'BALLDONTLIE' })).toBe(true);
+    expect(isSyncedLeague({ syncProviders: syncProvidersFixture() }, { providerCode: null })).toBe(false);
     expect(isSyncedLeague({ syncProviders: syncProvidersFixture() }, undefined)).toBe(true);
     expect(isSyncedLeague({ syncProviders: [] }, undefined)).toBe(false);
   });

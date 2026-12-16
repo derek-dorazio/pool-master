@@ -19,6 +19,7 @@
  * try ends RATE_LIMITED and is queued again for when the provider will answer, without counting
  * toward its attempts.
  */
+import { type ProviderCode, JobErrorType } from '@poolmaster/shared/domain';
 
 import {
   BrokenCircuitError,
@@ -33,7 +34,6 @@ import {
   type IRetryBackoffContext,
 } from 'cockatiel';
 import type { Clock } from '../../../core/clock';
-import { JobErrorType } from '@poolmaster/shared/domain';
 import type { ClassifiedJobError, DeferredJobError } from '../../background-jobs/job-error-type';
 
 /** What a failed attempt says about trying again. */
@@ -73,19 +73,19 @@ export class ProviderRateLimitedError extends Error implements ClassifiedJobErro
   readonly jobErrorType = JobErrorType.RATE_LIMITED;
 
   constructor(
-    readonly providerId: string,
+    readonly providerCode: ProviderCode,
     readonly deferUntil: Date,
     reason: string,
     options?: { cause?: unknown },
   ) {
-    super(`${providerId} is rate limiting PoolMaster (${reason}); try again after ${deferUntil.toISOString()}`, options);
+    super(`${providerCode} is rate limiting PoolMaster (${reason}); try again after ${deferUntil.toISOString()}`, options);
     this.name = 'ProviderRateLimitedError';
   }
 }
 
 export interface ProviderCallPolicyOptions {
   /** The provider, for the refusal's message. */
-  providerId: string;
+  providerCode: ProviderCode;
   /** The most tasks that run background work at once (config), each taking an even share. */
   maxTasks: number;
   /** The clock the pacing and the breaker's deferrals read (#3082); the wait, injectable so it is testable without real time. */
@@ -192,7 +192,7 @@ export class ProviderCallPolicy {
    */
   intervalMs(requestsPerMinute: number): number {
     if (!Number.isInteger(requestsPerMinute) || requestsPerMinute < 1) {
-      throw new Error(`${this.options.providerId} requestsPerMinute must be a whole number of at least 1, not ${String(requestsPerMinute)}.`);
+      throw new Error(`${this.options.providerCode} requestsPerMinute must be a whole number of at least 1, not ${String(requestsPerMinute)}.`);
     }
     return Math.ceil((60_000 * this.options.maxTasks) / requestsPerMinute);
   }
@@ -221,16 +221,16 @@ export class ProviderCallPolicy {
 
   /** The rate-limited endings, as the error that defers the job; anything else stays as it was. */
   private refusalOf(error: unknown): ProviderRateLimitedError | null {
-    const { providerId } = this.options;
+    const { providerCode } = this.options;
     if (error instanceof BrokenCircuitError) {
-      return new ProviderRateLimitedError(providerId, new Date(this.openedAt + PROVIDER_BREAKER_OPEN_MS), 'its circuit is open after repeated 429s', { cause: error });
+      return new ProviderRateLimitedError(providerCode, new Date(this.openedAt + PROVIDER_BREAKER_OPEN_MS), 'its circuit is open after repeated 429s', { cause: error });
     }
     if (!isRateLimited(error)) return null;
     if (waitsTooLong(error)) {
-      return new ProviderRateLimitedError(providerId, new Date(this.now() + (error.retryAfterMs ?? 0)), 'a 429 asked for a longer wait than one call makes', { cause: error });
+      return new ProviderRateLimitedError(providerCode, new Date(this.now() + (error.retryAfterMs ?? 0)), 'a 429 asked for a longer wait than one call makes', { cause: error });
     }
     return new ProviderRateLimitedError(
-      providerId,
+      providerCode,
       new Date(this.now() + (error.retryAfterMs ?? PROVIDER_BREAKER_OPEN_MS)),
       'still 429 after every retry',
       { cause: error },

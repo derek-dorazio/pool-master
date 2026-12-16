@@ -10,7 +10,7 @@ import {
   PROVIDER_POLL_MINUTES_RANGE,
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
 } from '../../../packages/shared/domain';
-import { ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
 import { createIngestionHandlers } from '../../../packages/core-api/src/modules/ingestion/handler';
 import {
   ProviderSyncRunNotFoundError,
@@ -35,7 +35,7 @@ const run = buildProviderSyncRun({
 function service(overrides: Partial<IngestionService> = {}) {
   const defaults = {
     listProviders: jest.fn((..._args: unknown[]) => Promise.resolve<ProviderSummary[]>([{
-      providerId: 'feed', providerName: 'Feed', status: null, errorRate: null, lastEventAt: null, activeEventCount: 0, requestsPerMinute: null,
+      providerCode: ProviderCode.BALLDONTLIE, providerName: 'Feed', status: null, errorRate: null, lastEventAt: null, activeEventCount: 0, requestsPerMinute: null,
       webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...balldontlieTestProvider(), webhookSecretSet: false },
     }])),
     getSyncRun: jest.fn((..._args: unknown[]) => Promise.resolve({ ...run, details: null })),
@@ -60,7 +60,7 @@ describe('ingestion provider and run handlers', () => {
     const reply = await callHandler(handlersOver(service()).listProviders, stubRequest({}));
 
     expect(reply.body).toMatchObject({
-      providers: [{ providerId: 'feed', lastEventAt: null }],
+      providers: [{ providerCode: ProviderCode.BALLDONTLIE, lastEventAt: null }],
       settingRanges: {
         requestsPerMinute: PROVIDER_REQUESTS_PER_MINUTE_RANGE,
         pollMinutes: PROVIDER_POLL_MINUTES_RANGE,

@@ -4,6 +4,7 @@ import { expect } from '@jest/globals';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { fakeParticipantProviderMappingRepo, fakeParticipantRepo } from '../../support/repo-fakes';
 import { fakeLogger } from '../../support/fake-logger';
+import { ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
 
 // ParticipantService's reads, its update, and how it reports a store failure on a write.
 
@@ -113,9 +114,11 @@ describe('ParticipantService create in a provider-synced sport league (#2096)', 
   const SYNC_PROVIDER_ROW_ID = 'provider-row-balldontlie';
   const NEW_PLAYER = { sportLeagueId: 'league-1', name: 'Avery Hart', participantType: 'INDIVIDUAL' as const };
 
-  function syncedService(syncProviderId: string | null = SYNC_PROVIDER_ROW_ID) {
+  const SYNC_PROVIDER = { id: SYNC_PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE };
+
+  function syncedService(syncProvider: ProviderRowRef | null = SYNC_PROVIDER) {
     const participants = fakeParticipantRepo();
-    const mappings = fakeParticipantProviderMappingRepo({ findSyncProviderId: jest.fn().mockResolvedValue(syncProviderId) });
+    const mappings = fakeParticipantProviderMappingRepo({ findSyncProvider: jest.fn().mockResolvedValue(syncProvider) });
     return { service: calledVia(new ParticipantService(participants, mappings, testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES), participants };
   }
 
@@ -136,7 +139,7 @@ describe('ParticipantService create in a provider-synced sport league (#2096)', 
     expect(participants.createWithProviderMapping).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Avery Hart', isTestData: false }),
       { providerId: SYNC_PROVIDER_ROW_ID, externalId: 'player-41' },
-      [expect.objectContaining({ type: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS', payload: { sportLeagueId: 'league-1', providerId: SYNC_PROVIDER_ROW_ID, externalIds: ['player-41'] } })],
+      [expect.objectContaining({ type: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS', payload: { sportLeagueId: 'league-1', provider: SYNC_PROVIDER, externalIds: ['player-41'] } })],
     );
   });
 
@@ -174,7 +177,7 @@ describe('ParticipantService create in a provider-synced sport league (#2096)', 
   });
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND for a sport league that does not exist', async () => {
-    const mappings = fakeParticipantProviderMappingRepo({ findSyncProviderId: jest.fn().mockResolvedValue(undefined) });
+    const mappings = fakeParticipantProviderMappingRepo({ findSyncProvider: jest.fn().mockResolvedValue(undefined) });
     const service = calledVia(new ParticipantService(fakeParticipantRepo(), mappings, testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.create(NEW_PLAYER)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });

@@ -108,7 +108,7 @@ describe('SyncRunDialog', () => {
         raw: [{ path: '/vendor/events/future-open-2026/field', raw: { records: [{ id: 'vendor-player-1' }] } }],
       },
     }));
-    renderDialog(syncRun({ providerId: 'future-feed' }));
+    renderDialog(syncRun({ providerId: '6f1e9a52-0000-4000-8000-000000000002' }));
 
     expect(
       await screen.findByText('No Primetime Commissioner rows changed in this sync. Open the provider payload below to see what the provider sent.'),
@@ -122,10 +122,10 @@ describe('SyncRunDialog', () => {
         summary: { total: 2, unchanged: 0, created: 1, updated: 1, deleted: 0 },
         rows: [
           {
-            id: 'sport-event-participant:mock-contest-feed:masters-2026:golfer-1',
+            id: 'sport-event-participant:TEST_DATA:masters-2026:golfer-1',
             entityType: 'SportEventParticipant',
             disposition: 'UPDATED',
-            providerId: 'mock-contest-feed',
+            providerCode: 'TEST_DATA',
             externalId: 'masters-2026',
             participantExternalId: 'golfer-1',
             internalId: 'event-participant-1',
@@ -134,10 +134,10 @@ describe('SyncRunDialog', () => {
             after: { seedNumber: 3, oddsToWin: 12, ranking: 3 },
           },
           {
-            id: 'sport-event-participant:mock-contest-feed:masters-2026:golfer-2',
+            id: 'sport-event-participant:TEST_DATA:masters-2026:golfer-2',
             entityType: 'SportEventParticipant',
             disposition: 'CREATED',
-            providerId: 'mock-contest-feed',
+            providerCode: 'TEST_DATA',
             externalId: 'masters-2026',
             participantExternalId: 'golfer-2',
             internalId: 'event-participant-2',

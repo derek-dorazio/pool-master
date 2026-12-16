@@ -88,7 +88,7 @@ export const ProviderSettingsDtoSchema = z.object({
 export type ProviderSettingsDto = z.infer<typeof ProviderSettingsDtoSchema>;
 
 export const ProviderSummaryDtoSchema = z.object({
-  providerId: z.string().describe('The id the provider\'s events carry as their providerId.'),
+  providerCode: z.enum(ProviderCode).describe('The provider.'),
   providerName: z.string().describe('Provider display name.'),
   status: ProviderHealthStatusSchema.nullable().describe('Health from the provider\'s sync runs submitted in the last hour (#1999): HEALTHY when none failed, DOWN when all did, DEGRADED when some did; null when none finished. No route calls the provider live.'),
   errorRate: z.number().nullable().describe('The share of the provider\'s sync runs of the last hour that failed, 0 to 1; null when none finished.'),
@@ -197,7 +197,7 @@ export type IngestionErrorLogEntryDto = z.infer<typeof IngestionErrorLogEntryDto
 
 export const ProviderSyncJobPayloadDtoSchema = z.object({
   jobType: z.string().describe('Internal ingestion job type that executed this sync feed.'),
-  providerId: z.string().describe('Provider that executed the ingestion job.'),
+  providerCode: z.enum(ProviderCode).describe('Provider that executed the ingestion job.'),
   sport: SportDtoSchema,
   eventExternalId: z.string().optional().describe('External event id for event-scoped jobs, when applicable.'),
   status: z.enum(IngestionJobStatus).describe('Internal ingestion job status.'),
@@ -216,7 +216,7 @@ export const ProviderSyncWriteDetailRowDtoSchema = z.object({
   id: z.string().describe('Stable row id for this normalized write diagnostic row.'),
   entityType: z.string().describe('Normalized PoolMaster entity type represented by this row.'),
   disposition: ProviderSyncWriteDispositionSchema.describe('Write effect for the normalized row.'),
-  providerId: z.string().optional().describe('Provider id associated with this row, when applicable.'),
+  providerCode: z.enum(ProviderCode).optional().describe('Provider associated with this row, when applicable.'),
   externalId: z.string().optional().describe('Provider external id associated with this row, when applicable.'),
   participantExternalId: z.string().optional().describe('Provider participant id associated with this row, when applicable.'),
   internalId: z.string().optional().describe('PoolMaster internal id associated with this row, when known.'),

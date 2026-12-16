@@ -76,7 +76,7 @@ const settingRanges = {
   loadGapMinutes: { min: 1, max: 43200 },
 };
 
-function seed({ providers = [provider(), provider({ providerId: 'mock', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...providerSettingsFixture({ webhooksEnabled: false }), id: 'provider-mock', name: 'Mock feed', connection: null, leagues: [] } })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
+function seed({ providers = [provider(), provider({ providerCode: 'TEST_DATA', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...providerSettingsFixture({ webhooksEnabled: false }), id: 'provider-mock', name: 'Mock feed', connection: null, leagues: [] } })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
   mocks.listProviders.mockResolvedValue({ data: { providers, settingRanges } });
   mocks.getSettingsGroup.mockResolvedValue({ data: group });
   mocks.getIngestionSchedule.mockResolvedValue({ data: schedule });
@@ -117,7 +117,7 @@ describe('RootAdminProvidersPage', () => {
     seed();
     renderPage();
 
-    const balldontlie = within(await screen.findByTestId('root-admin-provider-balldontlie'));
+    const balldontlie = within(await screen.findByTestId('root-admin-provider-BALLDONTLIE'));
     expect(balldontlie.getByText('BALLDONTLIE')).toBeInTheDocument();
     expect(balldontlie.getByText('Up')).toBeInTheDocument();
     expect(balldontlie.getByText('5')).toBeInTheDocument();
@@ -125,30 +125,30 @@ describe('RootAdminProvidersPage', () => {
     expect(balldontlie.getByText('0.4%')).toBeInTheDocument();
     expect(balldontlie.getByText('7')).toBeInTheDocument();
     expect(screen.queryByText(/Latency/)).not.toBeInTheDocument();
-    const mock = within(screen.getByTestId('root-admin-provider-mock'));
+    const mock = within(screen.getByTestId('root-admin-provider-TEST_DATA'));
     expect(mock.getByText('Down')).toBeInTheDocument();
     expect(mock.getByText('Not paced')).toBeInTheDocument();
   });
 
   it('sorts Status by its own order, Up then Partly failing then Down, not by the words A to Z', async () => {
     seed({ providers: [
-      provider({ providerId: 'down', providerName: 'Down feed', status: 'DOWN' }),
-      provider({ providerId: 'up', providerName: 'Up feed', status: 'HEALTHY' }),
-      provider({ providerId: 'slow', providerName: 'Slow feed', status: 'DEGRADED' }),
+      provider({ providerCode: 'TEST_DATA', providerName: 'Down feed', status: 'DOWN' }),
+      provider({ providerCode: 'BALLDONTLIE', providerName: 'Up feed', status: 'HEALTHY' }),
+      provider({ providerCode: 'POOLMASTER', providerName: 'Slow feed', status: 'DEGRADED' }),
     ] });
     renderPage();
 
-    await screen.findByTestId('root-admin-provider-down');
+    await screen.findByTestId('root-admin-provider-TEST_DATA');
     await userEvent.click(screen.getByTestId('data-grid-sort-status'));
-    const shown = screen.getAllByTestId(/^root-admin-provider-(up|slow|down)$/).map((row) => row.getAttribute('data-testid'));
-    expect(shown).toEqual(['root-admin-provider-up', 'root-admin-provider-slow', 'root-admin-provider-down']);
+    const shown = screen.getAllByTestId(/^root-admin-provider-(BALLDONTLIE|POOLMASTER|TEST_DATA)$/).map((row) => row.getAttribute('data-testid'));
+    expect(shown).toEqual(['root-admin-provider-BALLDONTLIE', 'root-admin-provider-POOLMASTER', 'root-admin-provider-TEST_DATA']);
   });
 
   it('opens a provider with its health from its runs and its settings, Close and Check now, and Check now checks the providers again', async () => {
     seed();
     renderPage();
 
-    await userEvent.click(await screen.findByTestId('root-admin-provider-balldontlie'));
+    await userEvent.click(await screen.findByTestId('root-admin-provider-BALLDONTLIE'));
     const dialog = within(await screen.findByTestId('root-admin-provider-dialog'));
     expect(dialog.getByTestId('root-admin-provider-dialog-webhooks')).toHaveTextContent('On');
     expect(dialog.getByText('0.4%')).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('RootAdminProvidersPage', () => {
     mocks.updateProviderSettings.mockResolvedValue({ data: { provider: providerSettingsFixture({ connection: { baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600, webhookPollMinutes: 15, webhookRoundPollMinutes: 2 } }) } });
     renderPage();
 
-    await userEvent.click(await screen.findByTestId('root-admin-provider-balldontlie'));
+    await userEvent.click(await screen.findByTestId('root-admin-provider-BALLDONTLIE'));
     await userEvent.click(await screen.findByTestId('root-admin-provider-dialog-edit'));
     const rate = screen.getByTestId('root-admin-provider-dialog-rate-input');
     await userEvent.clear(rate);
@@ -191,7 +191,7 @@ describe('RootAdminProvidersPage', () => {
     seed();
     renderPage();
 
-    await userEvent.click(await screen.findByTestId('root-admin-provider-balldontlie'));
+    await userEvent.click(await screen.findByTestId('root-admin-provider-BALLDONTLIE'));
     await userEvent.click(await screen.findByTestId('root-admin-provider-dialog-edit'));
     const rate = screen.getByTestId('root-admin-provider-dialog-rate-input');
     await userEvent.clear(rate);
@@ -210,7 +210,7 @@ describe('RootAdminProvidersPage', () => {
     });
     renderPage();
 
-    await userEvent.click(await screen.findByTestId('root-admin-provider-balldontlie'));
+    await userEvent.click(await screen.findByTestId('root-admin-provider-BALLDONTLIE'));
     expect(await screen.findByTestId('root-admin-provider-dialog-webhooks')).toHaveTextContent('Off');
     await userEvent.click(screen.getByTestId('root-admin-provider-dialog-edit'));
     await userEvent.selectOptions(screen.getByTestId('root-admin-provider-dialog-webhooks-input'), 'on');
@@ -225,9 +225,9 @@ describe('RootAdminProvidersPage', () => {
     seed({ providers: [provider({ status: null, errorRate: null, webhooksEnabled: false, settings: providerSettingsFixture({ webhookSecretSet: false }) })] });
     renderPage();
 
-    const row = within(await screen.findByTestId('root-admin-provider-balldontlie'));
+    const row = within(await screen.findByTestId('root-admin-provider-BALLDONTLIE'));
     expect(row.getAllByText('No runs').length).toBe(2);
-    await userEvent.click(screen.getByTestId('root-admin-provider-balldontlie'));
+    await userEvent.click(screen.getByTestId('root-admin-provider-BALLDONTLIE'));
     expect(await screen.findByTestId('root-admin-provider-dialog-webhooks')).toHaveTextContent('Off: switched on, but its signing secret is not set');
   });
 

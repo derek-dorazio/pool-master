@@ -8,7 +8,7 @@
  */
 import { systemClock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { isConnectedProvider, ProviderCode, providerSourceIdOf, type ProviderSettings } from '@poolmaster/shared/domain';
+import { isConnectedProvider, ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import type { SportDataProvider } from './provider-interface';
 import type { ProviderRegistry } from './provider-registry';
@@ -34,7 +34,6 @@ type AdapterFactory = (code: ProviderCode, documents: ProviderDocuments, env: No
 /** A provider whose reads return loaded documents (#3282): it needs no secret and calls nothing. */
 const storedDocuments: AdapterFactory = (code, documents) => new StoredDocumentProvider({
   providerCode: code,
-  providerId: providerSourceIdOf(code),
   documents,
 });
 
@@ -86,7 +85,7 @@ export function registerProviderAdapters(
   for (const provider of buildProviders(documents, env, logger, rateLimits)) {
     registry.register(provider);
     logger?.info(
-      { action: 'ingestion.providers.registered', providerId: provider.providerId, providerCode: provider.providerCode },
+      { action: 'ingestion.providers.registered', providerCode: provider.providerCode },
       'Registered a sport data provider\'s adapter.',
     );
   }

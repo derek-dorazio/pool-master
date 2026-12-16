@@ -1,4 +1,4 @@
-import { SportEventStatus, TierSpread, type BudgetPricingProfile, type SportEvent } from '@poolmaster/shared/domain';
+import { SportEventStatus, TierSpread, type BudgetPricingProfile, type SportEvent, ProviderCode } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 
@@ -13,9 +13,10 @@ import { expectDefined } from '../../support/expect-defined';
 // (#3061), against an in-memory store:
 // what a draft gets, what a released event and an admin's hand edits keep, and what the run reports.
 
-const SYNCED = { providerId: 'balldontlie', externalId: 'game-week-12' };
+const SYNCED = { providerCode: ProviderCode.BALLDONTLIE, externalId: 'game-week-12' };
 /** The Provider row (`providers.id`) the sync read, as the job's finding is raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
+const PROVIDER_ROW = { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE };
 
 function tierDefinitions(count: number) {
   return Array.from({ length: count }, (_, index) => ({ tierKey: `tier-${index + 1}`, tierNumber: index + 1 }));
@@ -42,7 +43,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     platformPricingProfiles: store.platformPricingProfileRepo(),
     ratings: store.ratingRepo(),
   });
-  const findings = { checkEventOfProvider: jest.fn(async (_check: unknown) => undefined) };
+  const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined) };
   const valuation = calledVia(new SyncedFieldValuationService({ sportEvents: store.sportEventRepo(), tiers, findings }), viaJobHandler);
   return { store, event, tiers, valuation, league, findings };
 }
@@ -210,7 +211,7 @@ describe('SyncedFieldValuationService — what a field sync leaves alone', () =>
     });
     store.addToField(event.id, 'p-late', { oddsToWin: 2 });
 
-    const answer = await valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID });
+    const answer = await valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW });
 
     expect(answer).toMatchObject({ result: { stats: { tiersKeptAsEdited: 1, pricesKeptAsEdited: 1 }, warnings: [{ code: 'FIELD_ROWS_UNTIERED' }, { code: 'FIELD_ROWS_UNPRICED' }] } });
     expect(tierOf(store, 'p-late')).toBeNull();
@@ -252,7 +253,7 @@ describe('SyncedFieldValuationService — what a field sync leaves alone', () =>
     const { store, event, valuation } = await setup();
     Object.assign(expectDefined(store.platformPricingProfiles[0]), { floorSharePercent: 90 });
 
-    await expect(valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID })).rejects.toThrow('share');
+    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).rejects.toThrow('share');
     // The pricing values are checked first, so a bad profile leaves the tiers unmade too.
     expect(store.valuationRows).toEqual([]);
   });
@@ -262,7 +263,7 @@ describe('SyncedFieldValuationService.run — the VALUE_SYNCED_FIELD job', () =>
   it('reports the tiers and prices it made, with the run\'s stats, as the job\'s result', async () => {
     const { event, valuation } = await setup();
 
-    await expect(valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID })).resolves.toEqual({
+    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).resolves.toEqual({
       changedCount: 2 + 4,
       result: { stats: { tiersMadeFromODDS: 2, pricesMadeFromODDS: 4 }, warnings: [] },
     });
@@ -270,36 +271,36 @@ describe('SyncedFieldValuationService.run — the VALUE_SYNCED_FIELD job', () =>
 
   it('leaves no Activity row for a run that changed nothing and has nothing to report, as most repeat syncs are', async () => {
     const { event, valuation } = await setup();
-    await valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID });
+    await valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW });
 
-    await expect(valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
 
   it('raises a FIELD_HAS_NO_ORDER finding on the event when no source its league\'s profiles list orders the field, and keeps the run with its warning', async () => {
     const { store, event, valuation, findings } = await setup();
     for (const row of store.field) Object.assign(row, { oddsToWin: null });
 
-    await expect(valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID })).resolves.toMatchObject({ changedCount: 0, result: { warnings: [expect.objectContaining({ code: 'TIERS_AND_PRICES_NOT_MADE' })] } });
-    expect(findings.checkEventOfProvider).toHaveBeenCalledWith({
-      kind: 'FIELD_HAS_NO_ORDER', sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerRowId: PROVIDER_ROW_ID, found: true,
+    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).resolves.toMatchObject({ changedCount: 0, result: { warnings: [expect.objectContaining({ code: 'TIERS_AND_PRICES_NOT_MADE' })] } });
+    expect(findings.checkEvent).toHaveBeenCalledWith({
+      kind: 'FIELD_HAS_NO_ORDER', sportLeagueId: event.sportLeagueId, sportEventId: event.id, provider: PROVIDER_ROW, found: true,
     });
   });
 
   it('resolves the event\'s FIELD_HAS_NO_ORDER finding once a valuation orders the field', async () => {
     const { event, valuation, findings } = await setup();
 
-    await valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID });
+    await valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW });
 
-    expect(findings.checkEventOfProvider).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
+    expect(findings.checkEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
   });
 
   it('leaves the FIELD_HAS_NO_ORDER finding alone when the event is locked or gone, since neither says whether the field has an order', async () => {
     const { event, valuation, findings } = await setup({ status: SportEventStatus.SCHEDULED });
 
-    await valuation.run({ sportEventId: event.id, providerRowId: PROVIDER_ROW_ID });
-    await valuation.run({ sportEventId: 'an-event-not-in-the-store', providerRowId: PROVIDER_ROW_ID });
+    await valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW });
+    await valuation.run({ sportEventId: 'an-event-not-in-the-store', provider: PROVIDER_ROW });
 
-    expect(findings.checkEventOfProvider).not.toHaveBeenCalled();
+    expect(findings.checkEvent).not.toHaveBeenCalled();
   });
 });
 
@@ -309,9 +310,9 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
     const service = calledVia(new SyncedFieldValuationService({
       sportEvents: { findById: async (id: string) => (id === 'e' ? { id, sportLeagueId: 'league' } as SportEvent : null) },
       tiers: { valueSyncedField: async () => outcome as SyncedFieldValuation },
-      findings: { checkEventOfProvider: async () => undefined },
+      findings: { checkEvent: async () => undefined },
     }), viaJobHandler);
-    return service.run({ sportEventId: 'e', providerRowId: PROVIDER_ROW_ID });
+    return service.run({ sportEventId: 'e', provider: PROVIDER_ROW });
   }
 
   it('reports tiers made from odds as the tier count and prices made as the count priced, each keyed by its basis code and never by its display label', async () => {

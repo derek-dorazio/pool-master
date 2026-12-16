@@ -250,7 +250,7 @@ describe('sport league handlers', () => {
     findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) },
     reader: {
       readFacts: async () => ({
-        leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE', isActive: true }],
+        leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true }],
         leaguesWithSyncRuns: new Set(),
         failedSyncs: [],
         heldEvents: [],
@@ -322,7 +322,7 @@ describe('sport league handlers', () => {
 
     expect(listed.body).toEqual({
       sportLeagues: [{
-        id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', providerId: 'balldontlie', providerName: 'BALLDONTLIE', isActive: true,
+        id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', isActive: true,
         syncHealth: 'NOT_RUN_YET', issues: [], issueCount: 0, season: null, nextEventStartsAt: null, eventCount: 2,
       }],
     });

@@ -259,13 +259,13 @@ export class BracketSeatService {
     const sportLeagueCompetitionId = data.sportLeagueCompetitionId;
     if (unmapped.length > 0) {
       await this.deps.findings.raise(unmapped.map((value) => ({
-        kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: data.sportLeagueId, sportEventId: null, providerId: data.providerId, providerValue: value, providerValueName: null, sportLeagueCompetitionId,
+        kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: data.sportLeagueId, sportEventId: null, providerId: data.provider?.id ?? null, providerValue: value, providerValueName: null, sportLeagueCompetitionId,
       })));
     }
     // This competition's findings for a value some competition has since mapped resolve; another
     // competition's stay for its own load.
-    if (data.providerId !== null) {
-      await this.deps.findings.resolveCompetitionValuesExceptOfProvider({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: data.sportLeagueId, providerId: data.providerId, sportLeagueCompetitionId, exceptProviderValues: unmapped });
+    if (data.provider !== null) {
+      await this.deps.findings.resolveCompetitionValuesExceptOfProvider({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: data.sportLeagueId, provider: data.provider, sportLeagueCompetitionId, exceptProviderValues: unmapped });
     }
     const seeds = fed.flatMap((seed): ProviderSeed[] => {
       if (seed.groupValue === null) return [{ externalId: seed.externalId, seed: seed.seed, seedGroupId: null }];

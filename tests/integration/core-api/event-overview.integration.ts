@@ -15,8 +15,7 @@ import {
   SportEventReleaseMode,
   SportEventStatus,
   SportLeagueIssueType,
-  SportLeagueSyncHealth,
-} from '@poolmaster/shared/domain';
+  SportLeagueSyncHealth, ProviderCode } from '@poolmaster/shared/domain';
 import { SportEventOverviewResponseSchema } from '@poolmaster/shared/dto';
 import { syncLeagueTo } from '../../support/league-sync';
 import { mapEventToProvider, putEventInSlot, keyedSlotDefinitionId } from '../../support/event-edition';
@@ -55,7 +54,7 @@ async function seedSyncedEvent(golfers: number) {
   const { sportLeagueId } = event;
   await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { autoReleaseDaysBeforeStart: 7 } });
   await syncLeagueTo(prisma, sportLeagueId, 'pga');
-  await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `overview-${event.id}` });
+  await mapEventToProvider(prisma, event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId: `overview-${event.id}` });
   // On a slot the sync keeps, starting with it: its planned release counts from its next slot (#2049).
   await linkTestSlot(prisma, event, false);
   const seenAt = new Date(Date.now() - 60 * 60 * 1000);

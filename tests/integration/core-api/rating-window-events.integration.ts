@@ -11,7 +11,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
-import { calendarWeek, JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncKind, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
+import { calendarWeek, JobTrigger, ProviderCode, ProviderSyncKind, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -234,7 +234,7 @@ describe('the events sync\'s rating-window events', () => {
     await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, gamesOf(week)).sync, league.id);
     const made = (await eventOnSlot(seasonSlotId)).event;
 
-    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(made?.id ?? '', providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS);
+    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(made?.id ?? '', ProviderCode.BALLDONTLIE, ProviderSyncKind.EVENTS);
     const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, current);
 
     expect(scope).toMatchObject({ providerSeasonId: '2026', slotPlaces: [], weeks: [{ seasonSlotId, week }] });
@@ -262,7 +262,7 @@ describe('the events sync\'s rating-window events', () => {
     const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], teams: { homeExternalId: game.teams[0], awayExternalId: game.teams[1] }, scheduledAt: timed(game.startsAt) }));
     const { providerGames } = integrationSportEventServices(getAppPrisma());
 
-    await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slate }))
+    await expect(providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slate }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId, matchCount: 2 });
 
     const loaded = await getPrisma().sportEventRoundMatchGame.findMany({
@@ -294,10 +294,10 @@ describe('the events sync\'s rating-window events', () => {
     const { league, sportEventId, seasonSlotId } = await busyWeekEvent(games);
     const { providerGames } = integrationSportEventServices(getAppPrisma());
 
-    await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) }))
+    await expect(providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId, matchCount: 3 });
     // Synced again, the week is as the feed lists it: nothing reloads, nothing is added.
-    await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) }))
+    await expect(providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) }))
       .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId });
 
     expect(await getPrisma().sportEventRoundMatch.count({ where: { sportEventId } })).toBe(3);
@@ -315,7 +315,7 @@ describe('the events sync\'s rating-window events', () => {
     const [first, second, third] = busyWeekOf(week);
     const { sportEventId } = await busyWeekEvent([first, second, third]);
     const { providerGames } = integrationSportEventServices(getAppPrisma());
-    const sync = (games: readonly ProviderRegularSeasonGame[]) => providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
+    const sync = (games: readonly ProviderRegularSeasonGame[]) => providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
     await sync([first, second]);
     await playGames(sportEventId, [{ providerGameId: first.providerGameId, scores: [99, 101] }, { providerGameId: second.providerGameId, scores: [90, 88] }]);
 

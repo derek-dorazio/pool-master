@@ -59,7 +59,7 @@ function slotData(overrides: Partial<SeasonSlotBracketSeats> = {}): SeasonSlotBr
     providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     providerSeasonId: null,
     seasonGroupSeatIds: new Set(),
-    providerId: null,
+    provider: null,
     providerGroupValues: new Map(),
     providerGroupValuesOfOtherCompetitions: new Set(),
     ...overrides,

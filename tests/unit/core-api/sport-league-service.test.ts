@@ -71,7 +71,7 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
 /** A league mapped to BALLDONTLIE's PGA TOUR and syncing from it. */
 const SYNCED_TO_PGA = {
   id: 'mapping-pga', providerLeagueId: 'pl-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 72, providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 72,
 };
 
 function participant(id: string, name: string): Participant {
@@ -478,7 +478,7 @@ describe('SportLeagueService — event sync', () => {
     const clear = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: offeredOnly })) } });
     await clear.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(clear.deps.sportLeagues.setSyncProviders).toHaveBeenCalledWith('sl-pga', { syncKinds: [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES].sort((a, b) => EVERY_KIND.indexOf(a) - EVERY_KIND.indexOf(b)), providerLeagueId: 'pl-pga' });
-    expect(clear.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providerIds: ['provider-bdl'] }, expect.any(Date));
+    expect(clear.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providers: [{ id: 'provider-bdl', code: ProviderCode.BALLDONTLIE }] }, expect.any(Date));
     expect(blocked.deps.findings.resolveOpenBelowError).not.toHaveBeenCalled();
   });
 
@@ -541,7 +541,7 @@ describe('SportLeagueService — event sync', () => {
     const sameVendor = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: everySync });
     await sameVendor.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(sameVendor.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
-    expect(sameVendor.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providerIds: ['provider-balldontlie'] }, expect.any(Date));
+    expect(sameVendor.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providers: [{ id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE }] }, expect.any(Date));
   });
 
   it('switches a sync other than events whatever the poll, since only the events sync reads the poll', async () => {
