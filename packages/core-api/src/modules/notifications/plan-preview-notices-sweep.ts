@@ -36,14 +36,13 @@ export class PlanPreviewNoticesSweep implements DueNotifications {
    * and the MOVE_ENDED_PLANS_TO_FREE job while any league's preview has ended, in one insert.
    */
   async queueDue(now: Date): Promise<void> {
-    const jobs: BackgroundJobRequest[] = [];
-    try {
-      jobs.push(...await this.reminders(now));
-    } finally {
-      // The move to Free never waits on the reminders: a reminder read that fails still queues it.
-      jobs.push(...await this.ended(now));
-      if (jobs.length > 0) await this.deps.jobs.enqueueAll(jobs);
-    }
+    // Neither part waits on the other: a read that fails still queues what the other found, and
+    // the first failure is thrown once the jobs found are queued.
+    const parts = await Promise.allSettled([this.reminders(now), this.ended(now)]);
+    const jobs = parts.flatMap((part) => (part.status === 'fulfilled' ? part.value : []));
+    if (jobs.length > 0) await this.deps.jobs.enqueueAll(jobs);
+    const failed = parts.find((part): part is PromiseRejectedResult => part.status === 'rejected');
+    if (failed !== undefined) throw failed.reason;
   }
 
   /** The reminder job of each league due one today and not yet told. */

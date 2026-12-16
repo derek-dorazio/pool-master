@@ -119,7 +119,8 @@ export class RowLocks {
 
   /**
    * The rows, in id order, of the leagues on a paid plan that renewed at or before `now`; answers
-   * each with its plan. The lock re-checks each row, so one extended meanwhile is left out.
+   * each with its plan. The lock re-checks each row, so one extended meanwhile is left out. The
+   * same predicate as `PrismaLeagueRepository.hasEndedPlans`, which the sweep reads to queue the move.
    */
   async leaguesWithEndedPlans(now: Date): Promise<Array<{ id: string; plan: LeaguePlan }>> {
     return this.held().$queryRaw<Array<{ id: string; plan: LeaguePlan }>>`

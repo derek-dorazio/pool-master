@@ -176,6 +176,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return rows.map(mapToLeague);
   }
 
+  /** Ended means what `RowLocks.leaguesWithEndedPlans` locks: a paid plan renewed at or before `now`. */
   async hasEndedPlans(now: Date): Promise<boolean> {
     const ended = await this.prisma.league.findFirst({ where: { plan: { not: 'FREE' }, planRenewsAt: { lte: now } }, select: { id: true } });
     return ended !== null;
@@ -191,7 +192,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
       }
       await tx.league.updateMany({ where: { id: { in: ended.map((league) => league.id) } }, data: { plan: 'FREE' } });
       await tx.leaguePlanChange.createMany({
-        // Stamped with the sweep's own time, the one the leagues were picked by.
+        // Stamped with the job's own time, the one the leagues were picked by.
         data: ended.map((league) => ({ leagueId: league.id, fromPlan: league.plan, toPlan: 'FREE' as const, changeReason: LeaguePlanChangeReason.PREVIEW_ENDED, changedById: null, changedAt: now })),
       });
       return ended.map((league) => ({ leagueId: league.id, fromPlan: league.plan }));

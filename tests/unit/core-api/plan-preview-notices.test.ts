@@ -42,13 +42,15 @@ describe('PlanPreviewNotices', () => {
     world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   });
 
-  function notices(overrides: { findPlansEndingFails?: boolean; commissionerReadFails?: boolean } = {}) {
+  function notices(overrides: { findPlansEndingFails?: boolean; hasEndedFails?: boolean; commissionerReadFails?: boolean } = {}) {
     const logger = fakeLogger();
     const planEntitlements = new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) });
     const jobRows = inMemoryBackgroundJobs();
-    const leagues = overrides.findPlansEndingFails
-      ? { ...world.leagues, findPlansEndingBetween: async () => { throw new Error('connection reset'); } }
-      : world.leagues;
+    const leagues = {
+      ...world.leagues,
+      ...(overrides.findPlansEndingFails ? { findPlansEndingBetween: async () => { throw new Error('connection reset'); } } : {}),
+      ...(overrides.hasEndedFails ? { hasEndedPlans: async () => { throw new Error('ended read failed'); } } : {}),
+    };
     const email = emailServiceInto(outbox);
     const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const service = new PlanPreviewNotices({
@@ -293,5 +295,13 @@ describe('PlanPreviewNotices', () => {
     await runJobs(ENDS_AT);
 
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.FREE);
+  });
+
+  it('still sends the day\'s reminders when the ended-plans read fails, and the sweep reports that failure', async () => {
+    const { sweepPart, runJobs } = notices({ hasEndedFails: true });
+    await expect(sweepPart.queueDue(overnight('03-25'))).rejects.toThrow('ended read failed');
+    await runJobs(overnight('03-25'));
+
+    expect(reminders()).toHaveLength(1);
   });
 });
