@@ -50,10 +50,9 @@ import {
 } from '@poolmaster/shared/domain';
 import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import type { JobLock } from '../../core/job-lock';
-import { SCHEDULE_START } from '../../core/job-start';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../events/league-events-sync-job';
 import { syncLeagueRosterJob } from './roster/league-roster-sync-job';
 import { syncEventBoxScoresJob } from './stats/event-box-score-sync-job';
@@ -85,7 +84,7 @@ export interface SyncTickOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
   dueWork: SyncDueWorkReader;
   jobHistory: Pick<BackgroundJobRepository, 'findLatestRunAt'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** Read each tick, so a change to a Provider row takes effect (#1997); undefined while no provider sends webhooks. */
@@ -188,7 +187,7 @@ export class SyncTick {
       config.BOX_SCORES.enabled ? this.boxScoreJobs(leagues, intervalFor(config.BOX_SCORES), now) : [],
     ]);
     const findings = this.findingsJobs(everyLeague);
-    // poolmaster-allow-direct-job: the sync tick queues every due provider sync and each provider's findings check
+    // The sync tick queues every due provider sync and each provider's findings check (a sweep holds the job starter, #3152).
     const queued = await this.options.jobs.enqueueAll([...events, ...field, ...scores, ...rosters, ...boxScores, ...findings]);
     this.options.logger?.info({
       action: 'ingestion.syncTick.queued',
@@ -223,7 +222,7 @@ export class SyncTick {
    */
   private findingsJobs(leagues: readonly TickLeague[]): BackgroundJobRequest[] {
     const providerCodes = new Set(leagues.map((league) => league.providerCode));
-    return [...providerCodes].map((providerCode) => checkProviderFindingsJob(this.options.jobs, { providerCode }, { start: SCHEDULE_START, providerCode }));
+    return [...providerCodes].map((providerCode) => checkProviderFindingsJob(this.options.jobs, { providerCode }, { providerCode }));
   }
 
   private async eventsJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
@@ -235,7 +234,7 @@ export class SyncTick {
     });
     return leagues
       .filter((league) => isSyncDue(lastRunAt.get(league.sportLeagueId), intervalMs(league), now))
-      .map((league) => syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START, providerCode: league.providerCode }));
+      .map((league) => syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.sportLeagueId }, { providerCode: league.providerCode }));
   }
 
   /** Each league with a roster whose roster sync is due: the leagues are read for positions once. */
@@ -251,7 +250,7 @@ export class SyncTick {
     });
     return withRosters
       .filter((league) => isSyncDue(lastRunAt.get(league.sportLeagueId), intervalMs(league), now))
-      .map((league) => syncLeagueRosterJob(this.options.jobs, { sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START, providerCode: league.providerCode }));
+      .map((league) => syncLeagueRosterJob(this.options.jobs, { sportLeagueId: league.sportLeagueId }, { providerCode: league.providerCode }));
   }
 
   /**
@@ -284,7 +283,7 @@ export class SyncTick {
     return [...gameIdsByEvent].flatMap(([sportEventId, event]) => {
       const league = leaguesById.get(event.sportLeagueId);
       if (league === undefined || !isSyncDue(lastRunAt.get(sportEventId), intervalMs(league), now)) return [];
-      return [syncEventBoxScoresJob(this.options.jobs, { sportLeagueId: league.sportLeagueId, sportEventId, sportEventRoundMatchGameIds: event.gameIds }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [syncEventBoxScoresJob(this.options.jobs, { sportLeagueId: league.sportLeagueId, sportEventId, sportEventRoundMatchGameIds: event.gameIds }, { providerCode: league.providerCode })];
     });
   }
 
@@ -297,7 +296,7 @@ export class SyncTick {
     return eventIds.flatMap((sportEventId) => {
       const league = leaguesById.get(leagueOfEvent.get(sportEventId) ?? '');
       if (league === undefined || !isSyncDue(lastRunAt.get(sportEventId), intervalMs(league), now)) return [];
-      return [eventSyncJob(this.options.jobs, ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [eventSyncJob(this.options.jobs, ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { providerCode: league.providerCode })];
     });
   }
 
@@ -315,7 +314,7 @@ export class SyncTick {
         ? intervalMs(league)
         : event.games.some((game) => game.playedAsField) ? cadence.roundPollIntervalMs : cadence.pollIntervalMs;
       if (!isSyncDue(lastRunAt.get(event.sportEventId), eventIntervalMs, now)) return [];
-      return [eventSyncJob(this.options.jobs, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [eventSyncJob(this.options.jobs, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, { providerCode: league.providerCode })];
     });
   }
 

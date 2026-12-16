@@ -1,9 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJob, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -17,7 +17,8 @@ export interface ProviderRemapServiceDeps {
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueKindOfProviderNotSeenSince'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueRequestReturning'>;
+  /** Builds a root admin's re-map, which its route starts (#3152). */
+  jobs: JobRequests;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -57,12 +58,12 @@ export class ProviderRemapService {
   constructor(private readonly deps: ProviderRemapServiceDeps) {}
 
   /**
-   * A root admin's Run re-mapping (#2032): queues the league's re-map onto one of its other
-   * provider leagues and answers the job, or the one already waiting for it. 404
+   * A root admin's Run re-mapping (#2032): the league's re-map onto one of its other provider
+   * leagues, checked, for its route to start (#3152). 404
    * SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not
    * mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from none, or from that one.
    */
-  async queue(input: { sportLeagueId: string; syncProviderLeagueId: string; requestedByUserId: string }): Promise<BackgroundJob> {
+  async remapJob(input: { sportLeagueId: string; syncProviderLeagueId: string }): Promise<BackgroundJobRequest> {
     const league = await this.deps.sportLeagues.findById(input.sportLeagueId);
     if (league === null) throw new ProviderRemapError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
@@ -70,11 +71,8 @@ export class ProviderRemapService {
     if (!isRemapTarget({ selectedProviderLeagueId: league.selectedProviderMapping?.providerLeagueId ?? null, providerLeagueId: to.providerLeagueId, mapped: true })) {
       throw new ProviderRemapError(`${league.name} does not sync from another provider league than ${to.providerLeagueName}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
     }
-    // poolmaster-allow-direct-job: a root admin's Run re-mapping starts the league's re-map
-    return this.deps.jobs.enqueueRequestReturning(remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id }, {
-      start: { trigger: JobTrigger.ADMIN, startedByUserId: input.requestedByUserId },
-      providerCode: to.providerCode,
-    }));
+    // Its start is the request's: ADMIN, with the root admin who asked.
+    return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id }, { providerCode: to.providerCode });
   }
 
   async run(payload: RemapProviderJobPayload): Promise<ProviderRemapResult> {

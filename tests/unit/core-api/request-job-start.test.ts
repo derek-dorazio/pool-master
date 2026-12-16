@@ -2,7 +2,7 @@ import { type FastifyRequest } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { BackgroundJobType, JobTrigger, LeagueRole } from '@poolmaster/shared/domain';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
-import { currentJobStart, JobStartMissingError } from '../../../packages/core-api/src/core/job-start';
+import { JobStartMissingError, JobStarts } from '../../../packages/core-api/src/core/job-start';
 import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { actsAs, requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
@@ -18,10 +18,10 @@ import { enqueueOne } from '../../support/enqueue-one';
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
 
-// What a job queued inside a request records (#1861): the role its route requires, as its
-// permission gates set it, with the signed-in person, read through the production queue with
-// the production `currentJobStart`. A route behind no role gate records SYSTEM: a member's own
-// request queues no job of its own, only upkeep.
+// What a job queued inside a request records (#1861, #3152): the role its route requires, as its
+// permission gates set it, with the signed-in person, read through the production queue from the
+// scope the production plugin opens. A route behind no role gate records SYSTEM: a member's own
+// request queues no job of its own, only upkeep. A provider's signed delivery records WEBHOOK.
 
 const LEAGUE_ID = '00000000-0000-4000-8000-000000000010';
 
@@ -32,7 +32,9 @@ function bearer(userId: string, isRootAdmin: boolean): Record<string, string> {
 
 async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   const jobs = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: currentJobStart });
+  // The app's one scope: the plugin opens it per request and the queue reads it.
+  const starts = new JobStarts();
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => starts.current() });
   const memberships = fakeLeagueMembershipRepo({
     findByLeagueAndUser: jest.fn((leagueId: string, userId: string) => Promise.resolve(buildMembership({ leagueId, userId, role }))),
   });
@@ -45,11 +47,13 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   // What a request's handler threw, so a test can tell which failure answered it.
   const errors: Error[] = [];
   app.addHook('onError', async (_request, _reply, error) => { errors.push(error); });
-  await app.register(requestJobStart);
+  await app.register(requestJobStart, { starts });
   await app.register(authGuard);
   const league = leagueScope(memberships, leagueFromPath);
   app.post('/admin/things', { access: { roles: [AccessRole.ROOT_ADMIN] } }, queueOne);
   app.post('/leagues/:id/tools', { access: { roles: [AccessRole.COMMISSIONER], scope: league } }, queueOne);
+  // A provider's signed delivery: no one signed in, the route's verify admits it.
+  app.post('/webhooks/provider', { access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: { verify: () => Promise.resolve() } } }, queueOne);
   app.post('/leagues/:id/picks', { access: { roles: [AccessRole.LEAGUE_MEMBER], scope: league } }, queueOne);
   // A public route (no one signed in), here only to show what queueing a job from one does.
   app.get('/api/v1/contest-config-templates', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } }, queueOne);
@@ -87,6 +91,10 @@ describe('request job start', () => {
   it('records SYSTEM with no person for upkeep a member\'s own request queues', async () => {
     await expect(startOf(`/leagues/${LEAGUE_ID}/picks`, bearer('member-1', false), LeagueRole.MEMBER))
       .resolves.toEqual({ trigger: JobTrigger.SYSTEM, startedByUserId: undefined });
+  });
+
+  it('records WEBHOOK with no person for a job a provider\'s signed delivery queues', async () => {
+    await expect(startOf('/webhooks/provider', {})).resolves.toEqual({ trigger: JobTrigger.WEBHOOK, startedByUserId: undefined });
   });
 
   it('refuses to queue a job from a request with no one signed in, since nothing says what started it, and writes no job', async () => {

@@ -6,7 +6,7 @@
 
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
-import { currentJobStart, JobStartMissingError } from '../../packages/core-api/src/core/job-start';
+import { JobStartMissingError, JobStarts } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
 export interface InMemoryBackgroundJobs extends BackgroundJobRepository {
@@ -149,15 +149,31 @@ export function jobHandlers(handlers: Partial<BackgroundJobHandlers>): Backgroun
 export const TEST_JOB_START: JobStart = { trigger: JobTrigger.SCHEDULE };
 
 /**
+ * The tests' one job start scope (#3152), as the app has one: the test app's request plugin, the
+ * sweeps a test runs (`runnableSweep`) and the job runners a test builds open it, and the test
+ * queues read it through `testCurrentJobStart`.
+ */
+export const testJobStarts = new JobStarts();
+
+/**
  * A test queue's `currentStart` (#1861): what the entry point under way says, as in the app (a
  * request through the test app, a sweep, the runner's handler), or else `TEST_JOB_START`, so a
  * test that calls a service directly may queue a job.
  */
 export function testCurrentJobStart(): JobStart {
   try {
-    return currentJobStart();
+    return testJobStarts.current();
   } catch (error) {
     if (error instanceof JobStartMissingError) return TEST_JOB_START;
     throw error;
   }
+}
+
+/**
+ * Runs `work` as if an entry point that records `start` were under way (#3152), for a test that
+ * calls a service directly and checks what its job records. The app has no such call: its starts
+ * come only from the request plugin, the sweeps and the runner.
+ */
+export function withTestJobStart<T>(start: JobStart, work: () => T): T {
+  return testJobStarts.runRequest(() => start, work);
 }

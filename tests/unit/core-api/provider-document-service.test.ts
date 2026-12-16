@@ -28,6 +28,7 @@ import {
   rosterDocumentWire,
   scoresDocumentWire,
 } from '../../support/provider-documents';
+import { testCurrentJobStart, withTestJobStart } from '../../support/in-memory-background-jobs';
 
 // Loading a provider document (#3282): stored as the newest of its scope with the syncs of its
 // kind, in one write, or refused naming what the document names that is not there.
@@ -84,7 +85,7 @@ function setup({
   const wake = jest.fn();
   const queue = new BackgroundJobQueue({
     jobs: { enqueueAll: jest.fn(), enqueueReturning: jest.fn(), requeueFailed: jest.fn() },
-    currentStart: () => ({ trigger: JobTrigger.SCHEDULE }),
+    currentStart: testCurrentJobStart,
     now: () => NOW,
     providerIdOf: (code) => providers.find((provider) => provider.code === code)?.id,
   });
@@ -146,7 +147,8 @@ describe('ProviderDocumentService.load', () => {
   it('starts every sync as the admin who loaded the document, keyed to the document\'s provider', async () => {
     const { load, stored } = setup({ seasons: [{ sportLeagueId: randomUUID(), sportLeagueSeasonId: randomUUID() }] });
 
-    await load(eventsDocumentWire());
+    // Inside the root admin route's scope, which the job's start comes from (#3152).
+    await withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: ADMIN }, () => load(eventsDocumentWire()));
 
     expect(stored[0].jobs[0]).toMatchObject({ start: { trigger: JobTrigger.ADMIN, startedByUserId: ADMIN }, providerId: POOLMASTER_TEST_PROVIDER_ID });
   });

@@ -237,8 +237,11 @@ describe('rating a league\'s players', () => {
     const finding = expectDefined((await historyFindings(league.id)).at(0), 'finding');
     const ratingJobs = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: league.id }, select: { payload: true } });
 
-    await integrationSyncFindings().rerunRatings(finding.id, { userId: randomUUID() });
-    await integrationSyncFindings().rerunRatings(finding.id, { userId: randomUUID() });
+    // As the admin route does twice: the service answers the job and the route queues it.
+    const queue = integrationBackgroundJobs().queue;
+    for (let press = 0; press < 2; press += 1) {
+      await queue.enqueueAll([(await integrationSyncFindings().rerunRatingsJob(finding.id, { userId: randomUUID() })).job]);
+    }
 
     expect((await ratingJobs()).map((job) => job.payload)).toEqual([{ sportLeagueId: league.id }]);
   });

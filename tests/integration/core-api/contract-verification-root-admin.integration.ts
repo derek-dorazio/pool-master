@@ -359,7 +359,6 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
     jobs: new PrismaBackgroundJobRepository(prisma, dueRowClaimsOver(prisma)),
-    retries: backgroundJobs.queue,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -376,6 +375,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       documents: new PrismaProviderDocumentRepository(prisma),
     }),
     leagueEventsSync,
+    jobs: backgroundJobs.queue,
     providerRemap: new ProviderRemapService({
       now: () => new Date(),
       remap: new PrismaProviderRemapRepository(getAppPrisma()),
@@ -387,7 +387,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     activity,
     providerSettings: providerRows.settingsService,
   });
-  await app.register(activityModule, { prefix: '/api/v1/activity', activity });
+  await app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs.queue });
   await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, testDomainEvents({ queue: backgroundJobs.queue })), eventFieldCache: integrationEventFieldCache });
   await app.register(eventsModule, {
     prefix: '/api/v1/events',
@@ -398,6 +398,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
+    jobs: backgroundJobs.queue,
   });
   await app.ready();
 

@@ -206,7 +206,8 @@ import type { FastifyInstance } from 'fastify';
 import type { Clock } from '../core/clock';
 import type { JobLock } from '../core/job-lock';
 import type { CdnInvalidator } from '../core/cdn-invalidator';
-import type { JobStart, ProviderCode } from '@poolmaster/shared/domain';
+import type { ProviderCode } from '@poolmaster/shared/domain';
+import type { JobStarts } from '../core/job-start';
 import type { TaskRolePlan } from '../core/task-role';
 import type { EventFieldCache } from '../modules/events/event-field-cache';
 import type { EmailEventsModuleOptions } from '../modules/email/email-events-routes';
@@ -246,8 +247,12 @@ export interface AppEdges {
   readonly prisma: PrismaClient;
   readonly now: Clock;
   readonly env: NodeJS.ProcessEnv;
-  /** What a queued job records as having started it: the request, sweep or job under way. */
-  readonly currentJobStart: () => JobStart;
+  /**
+   * The app's one job start scope (#1861, #3152): what a queued job records as having started it.
+   * Only the entry points open it here (the request plugin, the sweeps), the runner beside it,
+   * and the job queue reads it; no service is given it.
+   */
+  readonly jobStarts: JobStarts;
   /** Whether this task runs the background work, and its email sender's tick. */
   readonly role: TaskRolePlan;
   /** The sport data providers' adapters, registered by the caller once their rows are read. */
@@ -302,7 +307,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // Work a request hands off rather than waits for (#1439): queued here, run by the runner below.
   // Each job records what started it: the request, sweep or job's handler under way (#1861).
   // A sync job is keyed to its Provider row from the settings the task holds (#2040).
-  const backgroundJobs = buildBackgroundJobQueue(adapters, { now, currentStart: edges.currentJobStart, providerIdOf: (code) => providerSettings.byCode(code)?.id });
+  // Every sweep's run opens the job start scope as SCHEDULE (#3152).
+  const sweeps = lockedSweeps(edges.jobStarts);
+  const backgroundJobs = buildBackgroundJobQueue(adapters, { now, currentStart: () => edges.jobStarts.current(), providerIdOf: (code) => providerSettings.byCode(code)?.id });
   // The app's one tier service (#3004): contests, selections, notices and the event admin read tiers through it.
   const tiers = buildSportEventTierService(adapters, {
     now,
@@ -312,7 +319,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboard rebuild job.
-  const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache });
+  const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache, leaderboardRebuildJobs: backgroundJobs });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
@@ -489,7 +496,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     jobs: backgroundJobs,
     jobLock,
-    sweeps: lockedSweeps,
+    sweeps,
     logger: app.log,
   });
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
@@ -506,7 +513,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     squares: adapters.squares,
     jobs: backgroundJobs,
     jobLock,
-    sweeps: lockedSweeps,
+    sweeps,
     logger: app.log,
   });
   // A Sweepstakes nobody has drawn is dealt five minutes before its cutoff (#2700), in a job of its own.
@@ -527,7 +534,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     contests: adapters.contests,
     jobs: backgroundJobs,
     jobLock,
-    sweeps: lockedSweeps,
+    sweeps,
     logger: app.log,
   });
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
@@ -554,7 +561,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
-  ], { jobLock, sweeps: lockedSweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now });
+  ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now });
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
     steps: [
@@ -672,7 +679,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // the error handler log on the request's context logger, which has no fallback (#3313).
   app.register(requestLoggingContext);
   app.register(requestReadMemo);
-  app.register(requestJobStart);
+  app.register(requestJobStart, { starts: edges.jobStarts });
   app.register(requestQueryUsage);
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
@@ -746,7 +753,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     jobs: backgroundJobs,
     jobLock,
-    sweeps: lockedSweeps,
+    sweeps,
     logger: app.log,
   });
   // Each championship year settles once past its settle date (#2666): the hourly check queues one
@@ -757,7 +764,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     years: adapters.championshipYears,
     jobs: backgroundJobs,
     jobLock,
-    sweeps: lockedSweeps,
+    sweeps,
     logger: app.log,
   });
   const championshipYearCheck = new ChampionshipYearCheck({
@@ -853,7 +860,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     providerHasPlayerStats,
     providerSyncsOnSchedule,
     jobLock,
-    sweeps: lockedSweeps,
+    sweeps,
     logger: app.log,
   });
   // Each provider's clock-driven sync findings, one job per provider the tick queues (#2921).
@@ -1089,6 +1096,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     slotTiebreakers,
     slotStatuses,
     slotResettles,
+    jobs: backgroundJobs,
   });
   app.register(sportsModule, { prefix: '/api/v1/sports', sports: adapters.sports, sportListCache: new ReadCache<SportListResponse>(publicReadTtlMs) });
   app.register(sportLeaguesModule, {
@@ -1121,7 +1129,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
   const activity = new ActivityService({ now: now,
     jobs: adapters.backgroundJobs,
-    retries: backgroundJobs,
     syncRuns: adapters.providerSyncRuns,
     sportEvents: adapters.sportEvents,
     sportLeagues: adapters.sportLeagues,
@@ -1132,12 +1139,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     providerRegistry: registry,
     leagueEventsSync,
     providerRemap,
+    jobs: backgroundJobs,
     activity,
     providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
     providerDocuments: buildProviderDocumentService(adapters, { jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
     newestProviderDocuments: new NewestProviderDocumentReader({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments }),
   });
-  app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
+  app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings, jobs: backgroundJobs });
   app.register(adminOverridesModule, {
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({
@@ -1150,7 +1158,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     }),
   });
   app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, overrides: adapters.adminOverrides, now: now }) });
-  app.register(activityModule, { prefix: '/api/v1/activity', activity });
+  app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
     customers: new CustomerService({ now: now, reader: adapters.customers, logger: app.log }),
@@ -1170,6 +1178,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     }),
     webhooks: providerWebhooks,
     providerSettings,
+    jobs: backgroundJobs,
   });
   app.register(emailEventsModule, {
     prefix: '/api/v1/email',

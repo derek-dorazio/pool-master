@@ -10,7 +10,6 @@ import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSyncKind, type Fie
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
-import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
@@ -305,7 +304,7 @@ describe('SyncTick', () => {
     const live = liveEvent(nfl.id);
     const { tick, queue, queued } = tickOf({ leagues: [nfl], live: [live] });
     await queue.enqueueAll([eventSyncJob(queue, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.sportEventId }, {
-      start: SCHEDULE_START, providerCode: ProviderCode.BALLDONTLIE, runAt: at(minutes(10)), wait: EventSyncWait.RECONCILE,
+      providerCode: ProviderCode.BALLDONTLIE, runAt: at(minutes(10)), wait: EventSyncWait.RECONCILE,
     })]);
 
     await tick.tick();

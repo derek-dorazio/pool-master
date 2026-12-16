@@ -9,6 +9,7 @@ import {
   ContestStatus,
   ContestType,
   PickEmMode,
+  JobTrigger,
   ParticipantType,
   ProviderCode,
   ProviderSyncFindingKind,
@@ -42,6 +43,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
 import { rowLocksOver } from '../../support/lock-code';
@@ -140,7 +142,8 @@ async function runRemapJob(league: { id: string; nextProviderLeagueId: string },
   });
   const runner = jobs.runWith({ REMAP_PROVIDER: (payload) => service.run(payload) });
   const admin = await createTestUser({ isRootAdmin: true });
-  await service.queue({ sportLeagueId: league.id, syncProviderLeagueId: league.nextProviderLeagueId, requestedByUserId: admin.user.id });
+  // As the admin route does: the service answers the job, the route queues it under the admin's start.
+  await withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: admin.user.id }, async () => jobs.queue.enqueueRequestReturning(await service.remapJob({ sportLeagueId: league.id, syncProviderLeagueId: league.nextProviderLeagueId })));
   await runner.drain();
 }
 

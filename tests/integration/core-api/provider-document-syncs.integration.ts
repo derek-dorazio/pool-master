@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -295,7 +295,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     /** The findings check of the provider, as the sync tick queues it. */
     const check = () => runningEveryBackgroundJob(() => asWriteRoute(() => {
       const { queue } = integrationBackgroundJobs();
-      return queue.enqueueAll([checkProviderFindingsJob(queue, { providerCode: ProviderCode.POOLMASTER }, { start: { trigger: JobTrigger.SCHEDULE } })]);
+      return queue.enqueueAll([checkProviderFindingsJob(queue, { providerCode: ProviderCode.POOLMASTER }, {})]);
     }));
     const { scores } = documents.scores;
     /** The scores with every golfer still out on the course, so the tournament's Game stays in play. */
@@ -505,5 +505,23 @@ describe('a provider and a provider league written after the app started (#3383)
     expect(left.events.map((event) => [event.name, event.providerMappings])).toEqual([['The Open', [{ externalId }]]]);
     expect(left.runs.map((run) => [run.kind, run.status])).toEqual([['EVENTS', 'COMPLETED']]);
     expect(left.jobs.filter((job) => !job.endsWith('SUCCEEDED'))).toEqual([]);
+  });
+});
+
+describe('what started the jobs a root admin\'s request queues (#3152)', () => {
+  it('records ADMIN and the signed-in root admin on the sync a Sync now queues and on those a document load queues, from the route\'s scope and not from the service', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const fromVendor = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    const fromDocuments = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const startsOf = (sportLeagueId: string) => prisma.backgroundJob.findMany({ where: { type: 'SYNC_LEAGUE_EVENTS', sportLeagueId }, select: { trigger: true, startedByUserId: true } });
+
+    const syncNow = await post(`/api/v1/ingestion/sport-leagues/${fromVendor.sportLeagueId}/events-sync`, {}, admin.headers);
+    const loaded = await post('/api/v1/ingestion/provider-documents', tournamentDocuments(providerLeague.code, `open-${randomUUID().slice(0, 8)}`, 'open').events, admin.headers);
+
+    expect([syncNow.statusCode, loaded.statusCode]).toEqual([202, 202]);
+    expect(await startsOf(fromVendor.sportLeagueId)).toEqual([{ trigger: 'ADMIN', startedByUserId: admin.user.id }]);
+    expect(await startsOf(fromDocuments.sportLeagueId)).toEqual([{ trigger: 'ADMIN', startedByUserId: admin.user.id }]);
   });
 });

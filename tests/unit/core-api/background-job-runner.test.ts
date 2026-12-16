@@ -16,7 +16,7 @@ import {
 } from '../../../packages/core-api/src/modules/background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
-import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne } from '../../support/enqueue-one';
@@ -56,7 +56,7 @@ function setup(options: {
   const handler = jest.fn(options.handler ?? (() => Promise.resolve({ changedCount: 0 })));
   const handlers: BackgroundJobHandlers = jobHandlers({ SYNC_EVENT_FIELD: handler });
   const failRunsOfJob = jest.fn(options.failRunsOfJob ?? (() => Promise.resolve(1)));
-  const runner = new BackgroundJobRunner({
+  const runner = new BackgroundJobRunner({ starts: testJobStarts,
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers,
@@ -171,7 +171,7 @@ describe('background job runner (#1440)', () => {
     it('queues the jobs with the outcome, each started by the job, and tells the answer how many were written', async () => {
       const ends: number[] = [];
       const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs(answered(queue), (queued) => { ends.push(queued); return { changedCount: queued }; }) });
-      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(), { start: TEST_JOB_START });
+      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
       await runner.drain();
 

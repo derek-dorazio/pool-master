@@ -18,7 +18,7 @@ import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packa
 import { createContestService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
-import { cleanupTestData, ensureSeasonCupDefinition, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationTiers, integrationEventFieldCache } from '../helpers';
+import { cleanupTestData, ensureSeasonCupDefinition, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationTiers, integrationEventFieldCache, integrationBackgroundJobs } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectConstantQueries } from '../query-scaling';
@@ -296,7 +296,7 @@ describe('live positions read together (#1315)', () => {
     const contestIds: string[] = [];
     for (const [index, seed] of seeds.entries()) contestIds.push((await seed(seeded, index)).contestId);
     const [leader, trailer] = seeded.squads.map((squad) => squad.id);
-    const contests = createContestService(integrationAdapters(getPrisma()), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const contests = createContestService(integrationAdapters(getPrisma()), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs(getPrisma()).queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const batched = await contests.livePositionsOfMany(contestIds);
     const each = [];

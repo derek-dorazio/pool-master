@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
-  JobTrigger, LeaguePhase, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
+  LeaguePhase, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -573,7 +573,7 @@ describe('PrismaProviderDocumentRepository', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
-    const job = syncLeagueEventsJob(integrationBackgroundJobs().queue, { of: SyncLeagueEventsOf.SEASON, ...league }, { start: { trigger: JobTrigger.ADMIN, startedByUserId: admin.user.id } });
+    const job = syncLeagueEventsJob(integrationBackgroundJobs().queue, { of: SyncLeagueEventsOf.SEASON, ...league }, {});
     const now = new Date('2026-07-01T00:00:00.000Z');
 
     await asWriteRoute(() => repository().store(write(providerLeague.id, admin.user.id, now, 'with a job'), [job]));

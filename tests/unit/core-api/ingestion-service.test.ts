@@ -5,12 +5,12 @@ import {
   type IngestionServiceDependencies,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
-import { BackgroundJobType, Sport } from '../../../packages/shared/domain';
+import { BackgroundJobType, JobTrigger, Sport } from '../../../packages/shared/domain';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, withTestJobStart } from '../../support/in-memory-background-jobs';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { reg } from '../../support/provider-places';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
@@ -112,7 +112,8 @@ describe('IngestionService manual sync submission', () => {
     it('submits one run per distinct kind asked for, each with the job that runs it naming the event and the run, and calls no provider', async () => {
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event({ status: 'IN_PROGRESS' })));
 
-      const result = await service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES', 'SCORES'], 'admin-1', 'admin@example.com');
+      // Inside the root admin route's scope, which the job's start comes from (#3152).
+      const result = await withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, () => service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES', 'SCORES'], 'admin-1', 'admin@example.com'));
 
       expect(result.requestedKinds).toEqual(['FIELD', 'SCORES']);
       expect(syncRuns.rows).toEqual([

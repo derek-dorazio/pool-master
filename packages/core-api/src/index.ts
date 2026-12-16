@@ -11,7 +11,7 @@ import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from './plugins/serializer-cache';
 import { createFastifyLoggerOptions } from './core/logger';
 import { readListenPort, readTrustProxy } from './core/config';
-import { currentJobStart } from './core/job-start';
+import { JobStarts } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
 import { createCdnInvalidator } from './core/cdn-invalidator';
@@ -75,6 +75,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   const balldontlieWebhookSecret = readBalldontlieWebhookSecret(process.env);
   const registry = new ProviderRegistry();
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
+  // The one job start scope (#3152): only the entry points open it, and the job queue reads it.
+  const jobStarts = new JobStarts();
   // Every service, job handler, scheduler and route, assembled in one place the tests share (#3004).
   const {
     appSettings, providerSettings, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
@@ -83,7 +85,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     prisma,
     now: systemClock,
     env: process.env,
-    currentJobStart,
+    jobStarts,
     role,
     providerRegistry: registry,
     providerWebhookSecrets: {
@@ -101,6 +103,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
   const backgroundJobRunner = new BackgroundJobRunner({ now: systemClock,
+    starts: jobStarts,
     jobs: adapters.backgroundJobs,
     unitOfWork: jobUnitOfWork,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).

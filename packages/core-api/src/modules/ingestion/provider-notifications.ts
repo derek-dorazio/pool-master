@@ -27,10 +27,9 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ProviderNotifiedEvent, SportEventRepository, SportEventRoundMatchGameRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, requireProviderCodeOfSourceId, type Sport } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, requireProviderCodeOfSourceId, type BackgroundJobRequest, type Sport } from '@poolmaster/shared/domain';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
-import { WEBHOOK_START } from '../../core/job-start';
 import { eventSyncJob, EventSyncOf, EventSyncWait } from './event-sync-job-requests';
 
 /** Where in play a notification falls: play starting, under way, or ended. */
@@ -62,8 +61,11 @@ export const PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS = 10 * 60_000;
 export interface ProviderNotificationOutcome {
   /** The linked events the notification is about. */
   events: number;
-  /** The syncs it queued, reconciling ones included: fewer where one was already waiting. */
-  queued: number;
+  /**
+   * The syncs it asks for, reconciling ones included, for the webhook route to start (#3152): the
+   * route writes them in one write, and fewer are written where one was already waiting.
+   */
+  jobs: BackgroundJobRequest[];
 }
 
 export interface ProviderNotificationServiceDependencies {
@@ -72,7 +74,8 @@ export interface ProviderNotificationServiceDependencies {
   /** The synced leagues, to raise an unknown game's finding on the league the provider sent it for. */
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfSource'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  /** Builds the syncs a notification asks for; the webhook route starts them (#3152). */
+  jobs: JobRequests;
   /** How long a sync waits for the rest of a burst; PROVIDER_NOTIFICATION_COALESCE_MS by default. */
   coalesceMs?: number;
   /** PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS by default. */
@@ -91,9 +94,9 @@ export class ProviderNotificationService {
   }
 
   /**
-   * Queues one sync for each linked, in-progress event the notification is about: an event's own
+   * One sync for each linked, in-progress event the notification is about: an event's own
    * notification syncs that event, and a game's the event of the Game its id is mapped to. A
-   * notification about nothing linked queues nothing.
+   * notification about nothing linked asks for nothing. Their start is the delivery's, WEBHOOK.
    */
   async receive(notification: ProviderNotification): Promise<ProviderNotificationOutcome> {
     const now = this.deps.now();
@@ -103,12 +106,10 @@ export class ProviderNotificationService {
       this.deps.jobs,
       ProviderSyncKind.SCORES,
       { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId },
-      { runAt, wait, start: WEBHOOK_START, providerCode: requireProviderCodeOfSourceId(event.providerId) },
+      { runAt, wait, providerCode: requireProviderCodeOfSourceId(event.providerId) },
     );
     const syncs = events.map((event) => scoresJob(event, after(this.coalesceMs), EventSyncWait.SYNC));
     const reconciles = notification.phase !== 'END' ? [] : events.map((event) => scoresJob(event, after(this.reconcileDelayMs), EventSyncWait.RECONCILE));
-    // poolmaster-allow-direct-job: the webhook's syncs, in one write
-    const queued = await this.deps.jobs.enqueueAll([...syncs, ...reconciles]);
     this.deps.logger?.debug({
       action: 'ingestion.providerNotification.received',
       data: {
@@ -117,12 +118,12 @@ export class ProviderNotificationService {
         phase: notification.phase,
         subject: notification.subject,
         events: events.map((event) => event.sportEventId),
-        queued,
+        syncs: syncs.length + reconciles.length,
       },
     }, events.length === 0
       ? 'A provider notification is about no linked event in play; nothing to sync'
-      : 'Queued syncs for the events a provider notification is about');
-    return { events: events.length, queued };
+      : 'Asked for syncs of the events a provider notification is about');
+    return { events: events.length, jobs: [...syncs, ...reconciles] };
   }
 
   private async notifiedEvents(notification: ProviderNotification, now: Date): Promise<ProviderNotifiedEvent[]> {

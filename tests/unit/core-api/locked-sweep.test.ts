@@ -5,7 +5,7 @@
  */
 import { lockedSweeps, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
 import { memoizedRead, ReadMemoKey } from '../../../packages/core-api/src/core/request-read-memo';
-import { currentJobStart } from '../../../packages/core-api/src/core/job-start';
+import { JobStarts } from '../../../packages/core-api/src/core/job-start';
 import { JobTrigger, type JobStart } from '@poolmaster/shared/domain';
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
@@ -14,8 +14,11 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const INTERVAL_MS = 60 * 1000;
 
+/** The scope the sweeps under test open, as the app's composition root hands it to `lockedSweeps`. */
+const starts = new JobStarts();
+
 function lockedSweep(work: () => Promise<void>, options: Partial<LockedSweepOptions> = {}) {
-  return lockedSweeps({
+  return lockedSweeps(starts)({
     unitOfWork: passThroughUnitOfWork,
     lockKey: 'test-sweep',
     jobLock: heldHere(),
@@ -30,7 +33,7 @@ describe('LockedSweep', () => {
   it('runs its work as SCHEDULE, so every job the sweep queues records the schedule (#1861)', async () => {
     let start: JobStart | undefined;
 
-    await lockedSweep(async () => { start = currentJobStart(); }).run();
+    await lockedSweep(async () => { start = starts.current(); }).run();
 
     expect(start).toEqual({ trigger: JobTrigger.SCHEDULE });
   });

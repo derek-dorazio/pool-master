@@ -5,11 +5,12 @@
  * for the test, since production code has no run method of its own.
  */
 import { lockedSweeps, type Sweep, type SweepFactory } from '../../packages/core-api/src/core/locked-sweep';
+import { testJobStarts } from './in-memory-background-jobs';
 
 export function runnableSweep<Scheduler extends object>(make: (sweeps: SweepFactory) => Scheduler): Scheduler & { runSweep(): Promise<void> } {
   let made: Sweep | undefined;
   const scheduler = make((options, work) => {
-    made = lockedSweeps(options, work);
+    made = lockedSweeps(testJobStarts)(options, work);
     return made;
   });
   return Object.assign(scheduler, {

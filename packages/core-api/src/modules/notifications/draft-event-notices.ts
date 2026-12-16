@@ -18,7 +18,7 @@ import { EmailSubjectKind, nextSlotToStart, SportEventStatus, type SportEvent } 
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventService } from '../events/service';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { errorMessage } from '../../core/error-message';
 import { sportEventStillDraftEmailsJob } from './draft-event-notices-job';
@@ -40,7 +40,7 @@ export interface DraftEventNoticeDeps {
   users: Pick<UserRepository, 'findActiveRootAdmins'>;
   email: Pick<EmailService, 'sendMany' | 'toldAbout'>;
   /** Where the sweep queues each draft's warning (#2917). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }
@@ -61,7 +61,7 @@ export class DraftEventNotices implements DueNotifications {
     const drafts = due.filter((_draft, index) => !told[index]);
     if (drafts.length === 0) return;
     const day = now.toISOString().slice(0, 10);
-    // poolmaster-allow-direct-job: the draft event notices sweep's timer starts each draft's warning
+    // The draft event notices sweep's timer starts each draft's warning (a sweep holds the job starter, #3152).
     const queuedCount = await this.deps.jobs.enqueueAll(drafts.map(({ sportEvent }) => sportEventStillDraftEmailsJob(this.deps.jobs, sportEvent.id, day)));
     this.deps.logger?.debug({ action: 'email.eventStillDraft.swept', data: { dueCount: drafts.length, queuedCount } }, 'Draft event notices sweep queued its drafts');
   }

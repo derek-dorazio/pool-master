@@ -13,7 +13,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from './error-message';
 import type { JobLock } from './job-lock';
-import { runWithJobStart, SCHEDULE_START } from './job-start';
+import type { JobStarts } from './job-start';
 import { runWithReadMemo } from './request-read-memo';
 import { SCHEDULE_RECHECK_MS } from './schedule-policy-delay';
 
@@ -55,8 +55,10 @@ export interface Sweep {
  */
 export type SweepFactory = (options: LockedSweepOptions, work: () => Promise<void>) => Sweep;
 
-/** The app's sweeps: each a `LockedSweep`. */
-export const lockedSweeps: SweepFactory = (options, work) => new LockedSweep(options, work);
+/** The app's sweeps, each a `LockedSweep` whose runs open the app's job start scope as SCHEDULE. */
+export function lockedSweeps(starts: Pick<JobStarts, 'runSweep'>): SweepFactory {
+  return (options, work) => new LockedSweep(options, work, starts);
+}
 
 class LockedSweep implements Sweep {
   private timer?: ReturnType<typeof setTimeout>;
@@ -67,6 +69,7 @@ class LockedSweep implements Sweep {
   constructor(
     private readonly options: LockedSweepOptions,
     private readonly work: () => Promise<void>,
+    private readonly starts: Pick<JobStarts, 'runSweep'>,
   ) {}
 
   start(): void {
@@ -105,7 +108,7 @@ class LockedSweep implements Sweep {
     }
     this.running = true;
     try {
-      const ran = await jobLock.runExclusive(lockKey, () => runWithJobStart(SCHEDULE_START, () => runWithReadMemo(() => unitOfWork.run(this.work))));
+      const ran = await jobLock.runExclusive(lockKey, () => this.starts.runSweep(() => runWithReadMemo(() => unitOfWork.run(this.work))));
       if (!ran) {
         logger?.debug({ action: 'lockedSweep.heldElsewhere', data: { lockKey } }, `Skipped the ${label} because another server task runs it`);
       }
