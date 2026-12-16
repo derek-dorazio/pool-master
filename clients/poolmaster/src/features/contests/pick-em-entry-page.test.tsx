@@ -160,6 +160,28 @@ describe('Pick\'em contest entry page', () => {
     expect(getSelectionStateMock).not.toHaveBeenCalled();
   });
 
+  it('shows on each game still open when its pick locks, the lock the API sends rather than its kickoff, and no lock time on a game already locked', async () => {
+    primeMocks({ week: pickEmWeekFixture({ games: week1Games({ 1: { locksAt: '2099-09-15T00:10:00.000Z' }, 3: { locked: true } }) }) });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-game-1-1-locks')).toHaveTextContent('Locks 9/15/2099, 12:10 AM UTC');
+    expect(screen.getByTestId('pick-em-game-1-1-kickoff')).toHaveTextContent('9/15/2099, 12:15 AM UTC');
+    expect(screen.queryByTestId('pick-em-game-1-3-locks')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pick-em-game-1-3-locked')).toHaveTextContent('Locked');
+  });
+
+  it('offers no submit-by time and no lock time on a week whose games have no lock yet, never working one out from a kickoff', async () => {
+    getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ coveredSlots: pickEmContestFixture().coveredSlots.map((slot) => ({ ...slot, closesAt: null })) }) } });
+    getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: week1Games({ 1: { locksAt: null, locked: true }, 2: { locksAt: null, locked: true }, 3: { locksAt: null, locked: true } }), canEdit: false }) });
+    getContestEntryMock.mockImplementation(({ path }: { path: { entryId: string } }) => Promise.resolve({ data: pickEmEntryFixture(path.entryId) }));
+    getLeagueMock.mockResolvedValue({ data: bracketLeagueContextFixture() });
+    renderPickEmEntry();
+
+    await screen.findByTestId('pick-em-games');
+    expect(screen.queryByTestId('pick-em-game-1-1-locks')).not.toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-status-line')).not.toHaveTextContent(/submit by/);
+  });
+
   it('says under the name that a draft week is not submitted and when to submit by, with no warning notice, and on the card what is left before it can be', async () => {
     primeMocks();
     renderPickEmEntry();
@@ -227,7 +249,7 @@ describe('Pick\'em contest entry page', () => {
     saveGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 51, status: 'SUBMITTED' }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('✓ Submitted · each pick locks at its kickoff');
+    expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('✓ Submitted · each pick locks at the time on its game');
     expect(screen.queryByTestId('pick-em-save')).not.toBeInTheDocument();
     fireEvent.change(screen.getByTestId('pick-em-tiebreaker-input'), { target: { value: '51' } });
     fireEvent.click(screen.getByTestId('pick-em-save'));
@@ -342,8 +364,8 @@ describe('Pick\'em contest entry page', () => {
     expect(team(1, 2, NFL_TEAMS.chiefs.sportEventParticipantId)).toHaveAttribute('data-picked', 'true');
     expect(within(screen.getByTestId('pick-em-game-1-1')).getAllByRole('button').length).toBeGreaterThan(0);
     expect(screen.getByTestId('pick-em-points')).toHaveTextContent('1 pt');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Submitted · each pick locks at its kickoff');
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('✓ Submitted · each pick locks at its kickoff');
+    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Submitted · each pick locks at the time on its game');
+    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('✓ Submitted · each pick locks at the time on its game');
     expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
   });
 

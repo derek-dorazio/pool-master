@@ -25,10 +25,9 @@ import {
 import { TiebreakerField } from './contest-entry-selection';
 import { ContestEntryFrame } from './contest-header';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestEventStart, contestRosterParticipantNoun } from './contest-sport';
+import { contestRosterParticipantNoun } from './contest-sport';
 import { entryTiebreakerUi } from './contest-tiebreaker';
 import { contestEntryReads, entryWriteReads, useContestEntryQuery } from './use-contest-entries';
-import { contestSchedule } from './use-contest-schedule';
 import { ContestEventSwitcher } from './contest-event-switcher';
 import { entryEventStatus, entrySlotIdOfEvent } from './contest-events';
 import { RosterContestEntryLineupSection, type PickChange } from './roster-contest-entry-lineup-section';
@@ -71,9 +70,6 @@ export function RosterContestEntryPage() {
 
   // The league is the URL's: every contest page lives under its league (#1393).
   const leagueCode = useContestLeagueCode();
-  // The event's start is the entry cutoff (#431); the contest's status follows the event's own
-  // move to in progress, which can lag the start, and the server refuses picks from the start on.
-  const schedule = contestSchedule(contestQuery.data);
   const savedDetails = selectionStateQuery.data;
   const selectableGroups = useMemo(
     () => selectionStateQuery.data?.selectionGroups ?? [],
@@ -468,8 +464,8 @@ export function RosterContestEntryPage() {
     }
   }
 
-  // When picks close, in the words the status line and the card use.
-  const closes = schedule?.startsAt ? formatDateTimeDisplay(schedule.startsAt, displayPreferences) : displayString('page.contests.entryTheEventStart', { eventStart: contestEventStart(contest.sport) });
+  // When picks close: the contest's lock, as the API gives it (#3079), in the words the status line and the card use.
+  const closes = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
   const drawnAt = contest.drawnAt ?? selectionState.drawnAt ?? null;
   const drawnAtText = drawnAt ? formatDateTimeDisplay(drawnAt, displayPreferences) : null;
   const statusLine = isRandomDraw

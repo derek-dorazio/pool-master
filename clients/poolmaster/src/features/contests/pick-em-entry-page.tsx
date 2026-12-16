@@ -26,7 +26,6 @@ import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestSco
 import { PickEmGames } from './pick-em-games';
 import {
   confidencePicks,
-  firstKickoff,
   isEliminated,
   isPlayoffSurvivor,
   isSurvivorWeek,
@@ -127,7 +126,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   // Whether the week can still change is the API's answer (#2633).
   const canChange = gamePicks.canEdit;
   const isSubmitted = gamePicks.status === ContestEntryStatus.SUBMITTED;
-  const kickoff = firstKickoff(gamePicks.games);
   const isSurvivor = isSurvivorWeek(gamePicks);
   const isOut = isEliminated(gamePicks);
   // Every week goes by the name the API gives it, keyed by its covered slot (#2634), never by its
@@ -160,10 +158,10 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   // A save with no picks is the tiebreaker's, from the Name and submit card.
   const pickError = saveMutation.variables?.picks.length === 0 ? null : errorMessage(saveMutation.error, displayString('page.contests.entrySaveFailed'));
 
-  // Each pick locks at its own game's kickoff, so a submitted week says that rather than one time.
+  // Each pick locks at its own game's lock, so a submitted week says that rather than one time.
   const locks = isSurvivor ? displayString('page.contests.pickEmYourPickLocks') : displayString('page.contests.pickEmEachPickLocks');
-  // When the week's picks close, in the words the status line and the card use.
-  const closes = kickoff ? formatDateTimeDisplay(kickoff, displayPreferences) : displayString('page.contests.entryTheEventStart', { eventStart });
+  // When the week's picks close: the shown week's lock, as the API gives it (#3079), in the words the status line and the card use.
+  const closes = shownSlot?.closesAt ? formatDateTimeDisplay(shownSlot.closesAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
   const statusLine = !gamePicks.ownEntry
     ? entryStatusLine({ closes, isOpen: false, status: gamePicks.status })
     : isOut

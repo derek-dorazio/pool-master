@@ -384,6 +384,19 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(screen.queryByTestId('manage-contest-danger-zone')).not.toBeInTheDocument();
   });
 
+  it('tells the commissioner entries close at the contest\'s lock the API sends, never its first game\'s start', async () => {
+    primeMocks({
+      contest: buildContest({ status: 'OPEN', startsAt: '2099-04-09T12:40:00.000Z', locksAt: '2099-04-08T12:00:00.000Z' }),
+      managedContest: buildManagedContest({ status: 'OPEN' }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    fireEvent.click(await screen.findByTestId('contest-status-card-help'));
+    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('Entries close 4/8/2099, 8:00 AM EDT');
+    expect(screen.getByTestId('contest-status-card-help-callout')).not.toHaveTextContent('8:40');
+  });
+
   it('says members can enter now, with no entry stats, for an open contest whose read carries no entry counts', async () => {
     primeMocks({
       contest: buildContest({ status: 'OPEN', entryCount: undefined, enteredSquadCount: undefined }),
@@ -1129,7 +1142,7 @@ describe('Commissioner tools › Contests › one bracket contest', () => {
     await waitFor(() => expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('Fill in the whole bracket before the first game'));
     expect(screen.getByTestId('contest-readiness-can-open')).toHaveAttribute('data-met', 'true');
     fireEvent.click(screen.getByTestId('contest-status-card-help'));
-    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until the opening tip-off');
+    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until entries close, just before the opening tip-off');
   });
 });
 

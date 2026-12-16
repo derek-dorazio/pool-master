@@ -42,7 +42,7 @@ describe('toContestListResponse', () => {
   it('gives each listed contest its entry count and its event\'s id, sequence, name, start and status', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'contest-1', sportEventIds: ['event-1'] })],
-      { allEntryCounts: new Map(), entryCaps: new Map([['contest-1', 50]]), entryCounts: new Map([['contest-1', 3]]), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map(), entryCaps: new Map([['contest-1', 50]]), entryCounts: new Map([['contest-1', 3]]), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map([['event-1', masters]]),
     );
 
@@ -61,7 +61,7 @@ describe('toContestListResponse', () => {
   it('says whether each listed contest takes entries now, as the service read it (#2881)', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }), buildContest({ id: 'contest-2', sportEventIds: ['event-1'] })],
-      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set(['contest-2']) },
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set(['contest-2']) },
       new Map([['event-1', masters]]),
     );
 
@@ -71,7 +71,7 @@ describe('toContestListResponse', () => {
   it('says whether each contest\'s members choose their picks: not in a random draw, whose draw deals them (#2698)', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'draw', contestType: ContestType.RANDOM_DRAW, sportEventIds: ['event-1'] }), buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })],
-      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map([['event-1', masters]]),
     );
 
@@ -81,7 +81,7 @@ describe('toContestListResponse', () => {
   it('carries each event\'s scheduled end, and null for an event with none, so a contest\'s schedule needs no event read (#1198)', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'majors', sportEventIds: ['event-1', 'event-2'] })],
-      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map<string, ContestSportEventRow>([['event-1', { ...masters, endDate: new Date('2026-04-12T23:00:00.000Z') }], ['event-2', pga]]),
     );
 
@@ -93,7 +93,7 @@ describe('toContestListResponse', () => {
     const week15 = buildCoveredSlot({ seasonSlotId: 'slot-15', contestSeasonSlotId: 'contest-slot-slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, competitionName: 'Regular season' });
     const response = toContestListResponse(
       [buildContest({ id: 'pickem', sportEventIds: ['event-1'], coveredSlots: [week14, week15] })],
-      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map([['event-1', masters]]),
     );
 
@@ -106,7 +106,7 @@ describe('toContestListResponse', () => {
   it('gives each listed contest every entry it holds, drafts included, so a list knows when its cap is reached (#1781)', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'contest-1', sportEventIds: ['event-1'] })],
-      { allEntryCounts: new Map([['contest-1', 10]]), entryCaps: new Map([['contest-1', 10]]), entryCounts: new Map([['contest-1', 4]]), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map([['contest-1', 10]]), entryCaps: new Map([['contest-1', 10]]), entryCounts: new Map([['contest-1', 4]]), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map([['event-1', masters]]),
     );
 
@@ -120,7 +120,7 @@ describe('toContestListResponse', () => {
         buildContest({ id: 'room', sportEventIds: ['event-1'] }),
         buildContest({ id: 'no-cap', sportEventIds: ['event-1'] }),
       ],
-      { allEntryCounts: new Map([['full', 10], ['room', 9], ['no-cap', 500]]), entryCaps: new Map([['full', 10], ['room', 10]]), entryCounts: new Map([['full', 1]]), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map([['full', 10], ['room', 9], ['no-cap', 500]]), entryCaps: new Map([['full', 10], ['room', 10]]), entryCounts: new Map([['full', 1]]), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map([['event-1', masters]]),
     );
 
@@ -130,7 +130,7 @@ describe('toContestListResponse', () => {
   it('gives a live contest its progress and every other contest null (#1782)', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'live', sportEventIds: ['event-1'] }), buildContest({ id: 'open', sportEventIds: ['event-1'] })],
-      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map([['live', { played: 9, total: 14, unit: 'GAMES' as const }]]), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map([['live', { played: 9, total: 14, unit: 'GAMES' as const }]]), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map([['event-1', masters]]),
     );
 
@@ -140,7 +140,7 @@ describe('toContestListResponse', () => {
   it('leaves an event that was not found out of the contest\'s events rather than inventing one', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'lost-event', sportEventIds: ['event-gone'] })],
-      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
       new Map([['event-1', masters]]),
     );
 
@@ -150,7 +150,7 @@ describe('toContestListResponse', () => {
 
 describe('toContestResponse events', () => {
   it('gives a single-contest read its events too, so a page reads each event\'s name and status from it', () => {
-    expect(toContestResponse(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }), new Map([['event-1', masters()]]), { entriesPerContest: 20, currentSlotId: null, startsAt: null }).contest.sportEvents)
+    expect(toContestResponse(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }), new Map([['event-1', masters()]]), { entriesPerContest: 20, currentSlotId: null, times: null }).contest.sportEvents)
       .toEqual([expect.objectContaining({ sportEventId: 'event-1', name: 'The Masters' })]);
   });
 
@@ -159,16 +159,24 @@ describe('toContestResponse events', () => {
       id: 'event-1', name: 'World Series', weekName: null, startDate: new Date('2026-10-23T00:08:00.000Z'), status: SportEventStatus.SCHEDULED,
       participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
     };
-    const [golfEvent] = toContestResponse(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }), new Map([['event-1', masters()]]), { entriesPerContest: 20, currentSlotId: null, startsAt: null }).contest.sportEvents;
-    const [bracketEvent] = toContestResponse(buildContest({ id: 'contest-2', sportEventIds: ['event-1'] }), new Map([['event-1', worldSeries]]), { entriesPerContest: 20, currentSlotId: null, startsAt: null }).contest.sportEvents;
+    const [golfEvent] = toContestResponse(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }), new Map([['event-1', masters()]]), { entriesPerContest: 20, currentSlotId: null, times: null }).contest.sportEvents;
+    const [bracketEvent] = toContestResponse(buildContest({ id: 'contest-2', sportEventIds: ['event-1'] }), new Map([['event-1', worldSeries]]), { entriesPerContest: 20, currentSlotId: null, times: null }).contest.sportEvents;
 
     expect([golfEvent.participantType, golfEvent.scoringFamily]).toEqual([ParticipantType.INDIVIDUAL, ScoringFamily.STROKE_PLAY]);
     expect([bracketEvent.participantType, bracketEvent.scoringFamily]).toEqual([ParticipantType.TEAM, ScoringFamily.HEAD_TO_HEAD]);
   });
 
+  it('sends the contest\'s lock as when entries close and its first game\'s start apart from it, and neither while the service has none (#3079)', () => {
+    const times = { locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') };
+    expect(toContestResponse(buildContest({ id: 'contest-1' }), new Map(), { entriesPerContest: null, currentSlotId: null, times }).contest)
+      .toMatchObject({ locksAt: '2026-04-09T12:35:00.000Z', startsAt: '2026-04-09T12:40:00.000Z' });
+    expect(toContestResponse(buildContest({ id: 'contest-1' }), new Map(), { entriesPerContest: null, currentSlotId: null, times: null }).contest)
+      .toMatchObject({ locksAt: null, startsAt: null });
+  });
+
   it('gives a single-contest read its entry cap, and a contest with no cap none', () => {
-    expect(toContestResponse(buildContest({ id: 'contest-1' }), new Map(), { entriesPerContest: 200, currentSlotId: null, startsAt: null }).contest.entriesPerContest).toBe(200);
-    expect(toContestResponse(buildContest({ id: 'contest-1' }), new Map(), { entriesPerContest: null, currentSlotId: null, startsAt: null }).contest.entriesPerContest).toBeNull();
+    expect(toContestResponse(buildContest({ id: 'contest-1' }), new Map(), { entriesPerContest: 200, currentSlotId: null, times: null }).contest.entriesPerContest).toBe(200);
+    expect(toContestResponse(buildContest({ id: 'contest-1' }), new Map(), { entriesPerContest: null, currentSlotId: null, times: null }).contest.entriesPerContest).toBeNull();
   });
 
   function masters() {

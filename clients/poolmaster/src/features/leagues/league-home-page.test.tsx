@@ -203,7 +203,7 @@ function primeMocks({
         ...sportEvent,
         startDate: eventStarts[sportEvent.sportEventId] ?? sportEvent.startDate,
       }));
-      return { ...listed, sportEvents, startsAt: sportEvents.at(0)?.startDate ?? null };
+      return { ...listed, sportEvents, startsAt: sportEvents.at(0)?.startDate ?? null, locksAt: sportEvents.at(0)?.startDate ?? null };
     }),
   }));
   getLeagueSquadMock.mockImplementation(getLeagueSquadFrom(

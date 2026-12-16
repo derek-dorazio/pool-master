@@ -23127,7 +23127,7 @@ export interface components {
             competitionCode: string;
             /**
              * Format: date-time
-             * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+             * @description When the slot's picks close and are revealed (#2016, #3079): the slot's lock, or a squares grid's own Game's lock, never the game's start. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null while it has no lock yet, and while no event plays the slot. Present on the one-contest read only.
              */
             closesAt?: string | null;
             /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
@@ -23286,7 +23286,7 @@ export interface components {
                 competitionCode: string;
                 /**
                  * Format: date-time
-                 * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                 * @description When the slot's picks close and are revealed (#2016, #3079): the slot's lock, or a squares grid's own Game's lock, never the game's start. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null while it has no lock yet, and while no event plays the slot. Present on the one-contest read only.
                  */
                 closesAt?: string | null;
                 /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
@@ -23348,7 +23348,12 @@ export interface components {
             entriesPerContest: number | null;
             /**
              * Format: date-time
-             * @description When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+             * @description When the contest's entries close and it goes live (#3079): its lock, the earliest lock of the slots it covers on its first event, or a squares grid's own Game's lock. Poolmaster's own time, seeded from the first game's start and frozen once it passes (epic #3074), so it is the deadline every screen and reminder shows ("Entries close …", "Entries closed …"). Null while no covered slot has a lock yet: then no entries or picks are taken, and a screen says it opens once the game time is set. Present on the list, single-contest and create reads.
+             */
+            locksAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the contest's first covered game really starts, as the feed has it (#3079): the earliest start of the slots it covers on its first event, or a squares grid's own Game's kickoff. Shown as "First game …" beside `locksAt`; it decides nothing (the lock does). Null until that game is placed.
              */
             startsAt?: string | null;
             /** Format: date-time */
@@ -24233,7 +24238,7 @@ export interface components {
                     competitionCode: string;
                     /**
                      * Format: date-time
-                     * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                     * @description When the slot's picks close and are revealed (#2016, #3079): the slot's lock, or a squares grid's own Game's lock, never the game's start. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null while it has no lock yet, and while no event plays the slot. Present on the one-contest read only.
                      */
                     closesAt?: string | null;
                     /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
@@ -24295,7 +24300,12 @@ export interface components {
                 entriesPerContest: number | null;
                 /**
                  * Format: date-time
-                 * @description When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+                 * @description When the contest's entries close and it goes live (#3079): its lock, the earliest lock of the slots it covers on its first event, or a squares grid's own Game's lock. Poolmaster's own time, seeded from the first game's start and frozen once it passes (epic #3074), so it is the deadline every screen and reminder shows ("Entries close …", "Entries closed …"). Null while no covered slot has a lock yet: then no entries or picks are taken, and a screen says it opens once the game time is set. Present on the list, single-contest and create reads.
+                 */
+                locksAt?: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the contest's first covered game really starts, as the feed has it (#3079): the earliest start of the slots it covers on its first event, or a squares grid's own Game's kickoff. Shown as "First game …" beside `locksAt`; it decides nothing (the lock does). Null until that game is placed.
                  */
                 startsAt?: string | null;
                 /** Format: date-time */
@@ -24430,7 +24440,7 @@ export interface components {
                     competitionCode: string;
                     /**
                      * Format: date-time
-                     * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                     * @description When the slot's picks close and are revealed (#2016, #3079): the slot's lock, or a squares grid's own Game's lock, never the game's start. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null while it has no lock yet, and while no event plays the slot. Present on the one-contest read only.
                      */
                     closesAt?: string | null;
                     /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
@@ -24492,7 +24502,12 @@ export interface components {
                 entriesPerContest: number | null;
                 /**
                  * Format: date-time
-                 * @description When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+                 * @description When the contest's entries close and it goes live (#3079): its lock, the earliest lock of the slots it covers on its first event, or a squares grid's own Game's lock. Poolmaster's own time, seeded from the first game's start and frozen once it passes (epic #3074), so it is the deadline every screen and reminder shows ("Entries close …", "Entries closed …"). Null while no covered slot has a lock yet: then no entries or picks are taken, and a screen says it opens once the game time is set. Present on the list, single-contest and create reads.
+                 */
+                locksAt?: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the contest's first covered game really starts, as the feed has it (#3079): the earliest start of the slots it covers on its first event, or a squares grid's own Game's kickoff. Shown as "First game …" beside `locksAt`; it decides nothing (the lock does). Null until that game is placed.
                  */
                 startsAt?: string | null;
                 /** Format: date-time */
@@ -25497,8 +25512,6 @@ export interface components {
              * @enum {string}
              */
             status: "DRAFT" | "SUBMITTED";
-            /** @description A bracket that starts after the event's opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round's games are in `games`. Null for a bracket that starts with the event, whose picks close at the event's start, and in a pick'em or survivor pool (#3076). A client words the close from this and works out no round of its own. */
-            picksCloseInRound: number | null;
             /** @description Whether the caller is on the entry's team, and so sees every pick on it. */
             ownEntry: boolean;
             /** @description Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts. */
@@ -25575,11 +25588,16 @@ export interface components {
                 isFinal: boolean;
                 /**
                  * Format: date-time
-                 * @description When the game starts: its scheduled time, else its event's start. Its pick locks then.
+                 * @description When the game starts: its scheduled time, else its event's start. Shown as the game's time; its pick locks at `locksAt`, not here.
                  */
                 kickoff: string;
                 /** @description Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set. */
                 kickoffScheduled: boolean;
+                /**
+                 * Format: date-time
+                 * @description When the game's pick locks (#3079), by the rule `locked` applies: the contest's lock where it is picked all at once (a bracket), else the game's own lock (pick'em, survivor), Poolmaster's own time apart from the kickoff. Shown as "Locks …" on the game's row. Null while it has no lock yet: it takes no pick until its time is set.
+                 */
+                locksAt: string | null;
                 /** @enum {string} */
                 status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "POSTPONED";
                 isNeutralSite: boolean;
@@ -25666,7 +25684,7 @@ export interface components {
                     /** @description In a ranked pick'em (#2165), the side's team's rank in its week's stored poll; null when it is unranked, while the poll is awaited, and in every other pool. */
                     pollRank: number | null;
                 }[];
-                /** @description Whether the game's pick can no longer change: it has kicked off, or the contest no longer takes picks. */
+                /** @description Whether the game's pick can no longer change: its lock (`locksAt`) has passed or it has none yet, or the contest no longer takes picks. */
                 locked: boolean;
                 /** @description Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing. */
                 inSlate: boolean;
@@ -25993,11 +26011,16 @@ export interface components {
                 isFinal: boolean;
                 /**
                  * Format: date-time
-                 * @description When the game starts: its scheduled time, else its event's start. Its pick locks then.
+                 * @description When the game starts: its scheduled time, else its event's start. Shown as the game's time; its pick locks at `locksAt`, not here.
                  */
                 kickoff: string;
                 /** @description Whether `kickoff` is the game's own scheduled time (#3140); false while it has none and the event's start stands in, so a screen can say its time is still to be set. */
                 kickoffScheduled: boolean;
+                /**
+                 * Format: date-time
+                 * @description When the game's pick locks (#3079), by the rule `locked` applies: the contest's lock where it is picked all at once (a bracket), else the game's own lock (pick'em, survivor), Poolmaster's own time apart from the kickoff. Shown as "Locks …" on the game's row. Null while it has no lock yet: it takes no pick until its time is set.
+                 */
+                locksAt: string | null;
                 /** @enum {string} */
                 status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "POSTPONED";
                 isNeutralSite: boolean;
@@ -26084,7 +26107,7 @@ export interface components {
                     /** @description In a ranked pick'em (#2165), the side's team's rank in its week's stored poll; null when it is unranked, while the poll is awaited, and in every other pool. */
                     pollRank: number | null;
                 }[];
-                /** @description Whether the game's pick would already be closed once the contest opens: it has kicked off, or in a bracket the event has started. */
+                /** @description Whether the game's pick would already be closed once the contest opens: its lock (`locksAt`) has passed or it has none yet. */
                 locked: boolean;
                 /** @description Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing. */
                 inSlate: boolean;
@@ -34084,7 +34107,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+             * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
              */
             closesAt: string;
             /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
@@ -34620,7 +34643,7 @@ export interface components {
                 };
                 /**
                  * Format: date-time
-                 * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+                 * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
                  */
                 closesAt: string;
                 /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
@@ -35159,7 +35182,7 @@ export interface components {
                     };
                     /**
                      * Format: date-time
-                     * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
                      */
                     closesAt: string;
                     /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
@@ -35696,7 +35719,7 @@ export interface components {
                     };
                     /**
                      * Format: date-time
-                     * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
                      */
                     closesAt: string;
                     /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
@@ -36249,7 +36272,7 @@ export interface components {
                     };
                     /**
                      * Format: date-time
-                     * @description When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
+                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
                      */
                     closesAt: string;
                     /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */

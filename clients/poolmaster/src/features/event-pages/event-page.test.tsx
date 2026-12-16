@@ -75,7 +75,7 @@ describe('Event page', () => {
 
     expect(await screen.findByTestId('event-page-name')).toHaveTextContent('Championship Weekend');
     expect(screen.getByTestId('event-page-hook')).toHaveTextContent('Four teams, two games, one Sunday.');
-    expect(screen.getByTestId('event-page-when')).toHaveTextContent('Picks close at the first kickoff');
+    expect(screen.getByTestId('event-page-when')).toHaveTextContent('Entries close 1/9/2027, 6:00 PM UTC');
     expect(getEventPageMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } }));
 
     expect(screen.getByTestId('event-page-offer-nfl-bracket-doubling')).toHaveTextContent('Bracket');
