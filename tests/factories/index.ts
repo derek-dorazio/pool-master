@@ -24,7 +24,7 @@ import type {
   User,
 } from '@poolmaster/shared/domain/types';
 import type { CupContest, EventSyncedLeague, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
-import type { ContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
+import type { LeagueContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
   BracketLeaderboardResponse,
@@ -657,7 +657,8 @@ export function buildSportEventTierGroup(overrides: Partial<SportEventTierGroup>
  * A tiered template's offering on one golf slot as the contest pickers list it: open, no teams,
  * scored by its template's default.
  */
-export function buildContestOffering(overrides: Partial<ContestOffering> = {}): ContestOffering {
+/** An offering as one league sees it, running no contest of it unless overridden (#3460). */
+export function buildContestOffering(overrides: Partial<LeagueContestOffering> = {}): LeagueContestOffering {
   return {
     templateId: 'template-1',
     contestType: ContestType.TIERED,
@@ -673,6 +674,7 @@ export function buildContestOffering(overrides: Partial<ContestOffering> = {}): 
     opening: ContestOpening.OPEN,
     openingReason: null,
     teams: [],
+    existingContestId: null,
     ...overrides,
   };
 }

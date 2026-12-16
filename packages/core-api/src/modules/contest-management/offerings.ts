@@ -66,6 +66,14 @@ export interface ContestOffering {
   teams: SeasonSlotTeam[];
 }
 
+/**
+ * An offering as one league sees it: with the league's unfinished contest already running it
+ * (`alreadyRunningContest`, #3460), which a second contest of it would duplicate; null when none is.
+ */
+export interface LeagueContestOffering extends ContestOffering {
+  existingContestId: string | null;
+}
+
 /** An event an offering is made on, as its card reads it (#2020). */
 export interface OfferingEvent {
   sportEventId: string;

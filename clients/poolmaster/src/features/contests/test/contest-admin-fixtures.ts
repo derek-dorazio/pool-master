@@ -333,6 +333,8 @@ export function offeringFixture(
     endsAt: event.endDate ?? null,
     opening,
     teams: [],
+    // The league runs no contest of it unless a test says so.
+    existingContestId: null,
   };
 }
 
