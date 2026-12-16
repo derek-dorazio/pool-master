@@ -1017,7 +1017,7 @@ export const enUS = {
       REBUILD_LEADERBOARDS: 'Rebuild leaderboards',
       SYNC_LEAGUE_EVENTS: 'Event list',
       RELEASE_SPORT_EVENT: 'Release check',
-      SYNC_EVENT_GAMES_AND_TIERS: 'Games, tiers and prices',
+      VALUE_SYNCED_FIELD: 'Tiers and prices',
       ACTIVATE_EVENT_CONTESTS: 'Contests go live',
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'Mapped participant findings',
       REFRESH_SLOT_TIEBREAKERS: 'Tiebreaker games',

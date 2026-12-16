@@ -928,6 +928,16 @@ when it answers and roll back together when it throws, so no failure leaves half
   runs in `mayFailOnConstraint`, a savepoint, because Postgres aborts the whole transaction on a
   failed statement. Never run two at once within one unit of work (a `Promise.all` over such
   writes): one started beside another open one throws.
+- **A step a domain rule may refuse after it began writing** runs in `UnitOfWork.runOrUndo`, the
+  one savepoint a service reaches through a port (#3061; a field sync's games, refused, beside the
+  field it keeps). A refusal undoes that step only, and the unit carries on to record it. The
+  caller catches only the typed domain refusal (a `SportEventError`) and re-throws everything
+  else; no provider call or other network wait happens inside the step; never two at once. An
+  undone step leaves the unit as it was when the step began: its `afterCommit` hooks are dropped
+  and the request's read memo forgets the reads made inside it (`afterUnitOfWork` hooks and kept
+  records stay, by their own promise). With no unit open it throws: a write route or job always
+  has one. A catch-and-continue loop that keeps the items that pass (#3069) uses it too, and adds
+  no second savepoint entry.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.
