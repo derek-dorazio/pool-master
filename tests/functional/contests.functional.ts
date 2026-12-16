@@ -205,10 +205,9 @@ afterAll(async () => {
 });
 
 
-/** A one-kickoff slot's dates as the sync writes them, its kickoff a minute ago: it starts and ends there. */
+/** A slot's dates as the sync writes them, its play under way: it began a minute ago and runs three hours. */
 function kickedOffAMinuteAgo() {
-  const at = new Date(Date.now() - 60_000);
-  return { startsAt: at, endsAt: at };
+  return { startsAt: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 3 * 60 * 60_000) };
 }
 describe('SDK Functional: Contests and Entries', () => {
   it('creates a template-first managed contest as a draft that becomes entry-ready once the commissioner opens it', async () => {
