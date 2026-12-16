@@ -7,11 +7,14 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
-import { moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
+import { createGames, createMatches, moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
+import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
+import { FEED_SOURCE } from '../../support/fed-facts';
+import { adaptersOver } from '../../support/adapters-over';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
@@ -130,15 +133,26 @@ async function linkedEventStarting(league: SyncedLeagueRef, startsAt: Date, ends
   return { ...event, sportEventSlotId: slot.id };
 }
 
-/** A Game of the event's first round, in the status and at the start given. */
+/**
+ * A Game of the event's first round, in the status and at the start given: its Match and Game
+ * created as the feed's Game sync creates them (unplayed), then moved to the status and last
+ * heard from as the score sync records them.
+ */
 async function gameOf(event: { id: string; sportEventSlotId: string }, game: { status: MatchStatus; scheduledDate: Date | null; lastProviderNotificationAt?: Date | null }) {
   const prisma = getPrisma();
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
-  // poolmaster-allow-computed-write: a Game in the status the tick reads, without the feed's Game sync, which is not under test
-  const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1 } });
-  return prisma.sportEventRoundMatchGame.create({
-    data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, ...game, scheduledDatePrecision: timedPrecisionOf(game.scheduledDate) },
-  });
+  const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
+  const matchId = randomUUID();
+  const gameId = randomUUID();
+  await createMatches(getAppPrisma(), [{ id: matchId, sportEventId: event.id, sportEventRoundId: round.id, matchNumber, status: MATCH_INITIAL_STATUS }]);
+  await createGames(getAppPrisma(), [{
+    id: gameId, sportEventId: event.id, sportEventRoundMatchId: matchId, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, status: MATCH_INITIAL_STATUS,
+    scheduledDate: game.scheduledDate, scheduledDatePrecision: timedPrecisionOf(game.scheduledDate),
+  }]);
+  const feedGame = { id: gameId, sportEventId: event.id, sportEventRoundMatchId: matchId };
+  if (game.status !== MATCH_INITIAL_STATUS) await syncGameStatus(prisma, feedGame, game.status);
+  if (game.lastProviderNotificationAt) await adaptersOver(prisma).sportEventRoundMatchGames.recordProviderNotification([gameId], game.lastProviderNotificationAt);
+  return prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId } });
 }
 
 describe("whether each synced league is in season", () => {
@@ -190,8 +204,8 @@ describe('the slots each synced league plays next', () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const cancelled = await linkedEventStarting(league, at(2 * HOUR));
-    // poolmaster-allow-computed-write: the feed or a root admin calls a slot off; the test plays that call
-    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: cancelled.id } }, data: { status: SeasonSlotStatus.CANCELLED } });
+    // A root admin calls the slot off.
+    await setSlotStatusByHand(prisma, [await seasonSlotOf(cancelled)], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
     const next = await linkedEventStarting(league, at(24 * HOUR));
 
     const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
@@ -203,8 +217,8 @@ describe('the slots each synced league plays next', () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const feedEarly = await linkedEventStarting(league, at(2 * HOUR));
-    // poolmaster-allow-computed-write: the feed calls the slot under way early; the reader must go by its posted start
-    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: feedEarly.id } }, data: { status: SeasonSlotStatus.IN_PROGRESS } });
+    // The slot is called under way early (here by a root admin's move); the reader must go by its posted start.
+    await setSlotStatusByHand(prisma, [await seasonSlotOf(feedEarly)], SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
     await linkedEventStarting(league, at(24 * HOUR));
 
     const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
@@ -838,7 +852,6 @@ describe('the Games that may be overdue (#2013)', () => {
 
   it('raises GAME_KICKOFF_MISSING under the provider\'s game id on a covered Game with no kickoff in a slot starting within the horizon, and resolves it once the feed sends a kickoff', async () => {
     const league = await syncedLeague();
-    const prisma = getPrisma();
     const soon = await linkedEventStarting(league, at(10 * HOUR));
     await contestOver([soon.id]);
     const game = await gameOf(soon, { status: MatchStatus.SCHEDULED, scheduledDate: null });
@@ -851,8 +864,7 @@ describe('the Games that may be overdue (#2013)', () => {
     ]);
 
     // Game 1's kickoff is its Match's (`gameKickoffOf`).
-    // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-    await prisma.sportEventRoundMatch.update({ where: { id: game.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await kickoffOf(game, at(10 * HOUR));
     advance(60_000);
     await syncTick.tick();
     expect(await findingsOf(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
@@ -889,8 +901,8 @@ describe('the Games that may be overdue (#2013)', () => {
       { status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, sportEventId: event.id, providerId: provider.id, providerValue: 'bdl-late' },
     ]);
 
-    // poolmaster-allow-computed-write: the status the feed's scores sync would write
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: late.id }, data: { status: MatchStatus.IN_PROGRESS } });
+    // The feed's scores sync calls the late Game under way.
+    await syncGameStatus(getPrisma(), late, MatchStatus.IN_PROGRESS);
     advance(60_000);
     await syncTick.tick();
     // A minute on, the on-time Game is 30 minutes past its kickoff, so it is late now too.
@@ -1160,8 +1172,7 @@ describe('the covered Season slots with no posted start (#3064)', () => {
 
 /** Sets a Game 1's kickoff, which is its Match's (`gameKickoffOf`), as the feed's Game sync would, with how precise the feed sent it. */
 async function kickoffOf(game: { sportEventRoundMatchId: string }, kickoff: Date, precision: StartPrecision = StartPrecision.DATE_TIME): Promise<void> {
-  // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-  await getPrisma().sportEventRoundMatch.update({ where: { id: game.sportEventRoundMatchId }, data: { scheduledDate: kickoff, scheduledDatePrecision: precision } });
+  await adaptersOver(getPrisma()).sportEventRoundMatches.update(game.sportEventRoundMatchId, { kickoff: { scheduled: { scheduledDate: kickoff, scheduledDatePrecision: precision }, source: FEED_SOURCE } }, NOW);
 }
 
 describe('the covered Games with no kickoff (#3064)', () => {
@@ -1189,8 +1200,7 @@ describe('the covered Games with no kickoff (#3064)', () => {
     await mapGame(undated.id, 'undated-1');
     const dated = await gameOf(soon, { status: MatchStatus.SCHEDULED, scheduledDate: at(10 * HOUR) });
     // Game 1's kickoff is its Match's (`gameKickoffOf`).
-    // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-    await getPrisma().sportEventRoundMatch.update({ where: { id: dated.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await kickoffOf(dated, at(10 * HOUR));
     const far = await linkedEventStarting(league, at(72 * HOUR));
     await contestOver([far.id]);
     await gameOf(far, { status: MatchStatus.SCHEDULED, scheduledDate: null });
@@ -1199,8 +1209,8 @@ describe('the covered Games with no kickoff (#3064)', () => {
     await gameOf(soon, { status: MatchStatus.CANCELLED, scheduledDate: null });
     const moved = await gameOf(soon, { status: MatchStatus.SCHEDULED, scheduledDate: null });
     const movedTo = await gameOf(far, { status: MatchStatus.SCHEDULED, scheduledDate: at(80 * HOUR) });
-    // poolmaster-allow-computed-write: the sync's own record of a Game the provider moved to another week
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: moved.id }, data: { movedToGameId: movedTo.id } });
+    // The sync records that the provider moved this Game to another week.
+    await syncGameMoved(getPrisma(), moved, movedTo.id);
     const testEvent = await linkedEventStarting(league, at(10 * HOUR));
     await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: await seasonSlotOf(testEvent) }, data: { isTestData: true, label: 'a test slot' } });
     await contestOver([testEvent.id]);
@@ -1258,8 +1268,8 @@ describe('the Games past a timed kickoff (#3068)', () => {
     await kickoffOf(await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: null }), at(-10 * MINUTE));
     const moved = await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: null });
     await kickoffOf(moved, at(-HOUR));
-    // poolmaster-allow-computed-write: the sync's own record of a Game the provider moved to another week
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: moved.id }, data: { movedToGameId: late.id } });
+    // The sync records that the provider moved this Game to another week.
+    await syncGameMoved(getPrisma(), moved, late.id);
 
     const { result: games, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findGamesPastKickoff({ leagues: [league], from: at(-12 * HOUR), to: at(-30 * MINUTE) }));
 
