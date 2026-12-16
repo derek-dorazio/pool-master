@@ -13,7 +13,6 @@
  */
 import guardedStatusWrites from './guarded-status-writes.mjs';
 import noCatchAllUpdates from './no-catch-all-updates.mjs';
-import jobPayloadShape from './job-payload-shape.mjs';
 import noAdHocMoreInfo from './no-ad-hoc-more-info.mjs';
 import noBareEnumLiterals from './no-bare-enum-literals.mjs';
 import noBareUiControls from './no-bare-ui-controls.mjs';
@@ -50,7 +49,6 @@ import noUnawaitedSendError from './no-unawaited-send-error.mjs';
 export default {
   meta: { name: 'poolmaster-local', version: '1.0.0' },
   rules: {
-    'job-payload-shape': jobPayloadShape,
     'no-ad-hoc-more-info': noAdHocMoreInfo,
     'no-bare-enum-literals': noBareEnumLiterals,
     'no-bare-ui-controls': noBareUiControls,

@@ -46,6 +46,7 @@ import {
   SyncProviderChangeBlocker,
   SyncProviderChangeState,
   SyncSwitchOverrideOutcome,
+  SyncSwitchNewProviderValue,
   AdminOverrideFact,
   FieldOrderBasis,
   ReleaseCheckKey, ScoringFamily
@@ -188,6 +189,7 @@ const SyncProviderChangeOverrideDtoSchema = z.object({
   gameId: z.uuid().describe('The Game it is on, or is on a side of.'),
   sideNumber: z.number().int().nullable().describe('The side of the Game it is about; null for the Game itself.'),
   outcome: z.enum(SyncSwitchOverrideOutcome).describe('What the first sync from the new provider does to it, by the override\'s kind: a fill gives way to its first full value, a correction is kept and a differing value held out.'),
+  newProviderValue: z.enum(SyncSwitchNewProviderValue).describe('Whether the new provider\'s value agrees with it, as the league\'s newest finished re-map onto the new provider league compared them: a kickoff on a Game the re-map matched there is AGREES or DIFFERS; a side\'s period scores, which no re-map reads, and anything before a re-map finished are NOT_READ.'),
 }).describe('A standing admin override a provider change reaches: the first sync from the new provider meets it as any sync does.');
 export type SyncProviderChangeOverrideDto = z.infer<typeof SyncProviderChangeOverrideDtoSchema>;
 

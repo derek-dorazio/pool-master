@@ -12084,6 +12084,11 @@ export interface components {
              * @enum {string}
              */
             outcome: "FILL_GIVES_WAY_TO_FULL_FEED_VALUE" | "CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE";
+            /**
+             * @description Whether the new provider's value agrees with it, as the league's newest finished re-map onto the new provider league compared them: a kickoff on a Game the re-map matched there is AGREES or DIFFERS; a side's period scores, which no re-map reads, and anything before a re-map finished are NOT_READ.
+             * @enum {string}
+             */
+            newProviderValue: "AGREES" | "DIFFERS" | "NOT_READ";
         };
         /** @description A ranked pick'em contest not yet final that a provider change would leave waiting for a poll that never comes. */
         SyncProviderChangeRankedContestDto: {
@@ -12171,6 +12176,11 @@ export interface components {
                  * @enum {string}
                  */
                 outcome: "FILL_GIVES_WAY_TO_FULL_FEED_VALUE" | "CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE";
+                /**
+                 * @description Whether the new provider's value agrees with it, as the league's newest finished re-map onto the new provider league compared them: a kickoff on a Game the re-map matched there is AGREES or DIFFERS; a side's period scores, which no re-map reads, and anything before a re-map finished are NOT_READ.
+                 * @enum {string}
+                 */
+                newProviderValue: "AGREES" | "DIFFERS" | "NOT_READ";
             }[];
         };
         /** @description Which of the sport league's syncs read a provider after the change. */

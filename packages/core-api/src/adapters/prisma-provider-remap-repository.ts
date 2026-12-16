@@ -3,8 +3,8 @@
  * sport league's provider-keyed rows.
  */
 import type { Prisma } from '@prisma/client';
-import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { BackgroundJobType, ParticipantType, ProviderSyncFindingReason, type BackgroundJobStatus, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import type { LatestRemap, ProviderRemapRepository, RemapConfirmedSlotGame, RemapKickoffOverride, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
+import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, ParticipantType, ProviderSyncFindingReason, RemapProviderJobKickoffsSchema, STANDING_ADMIN_OVERRIDE_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, gameKickoffOf, gameKickoffWithPrecisionOf } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { FEED_MAPPING_SELECT, toFeedMapping } from './prisma-sync-provider';
 import type { RepositoryClient } from '../core/repository-client';
@@ -31,15 +31,44 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     return rows.map((row) => row.providerLeagueId);
   }
 
-  async findLatestRemapStatus(sportLeagueId: string, providerLeagueId: string): Promise<BackgroundJobStatus | null> {
+  async findLatestRemap(sportLeagueId: string, providerLeagueId: string): Promise<LatestRemap | null> {
     const mapping = await this.prisma.sportLeagueProviderMapping.findUnique({ where: { sportLeagueId_providerLeagueId: { sportLeagueId, providerLeagueId } }, select: { id: true } });
     if (mapping === null) return null;
     const job = await this.prisma.backgroundJob.findFirst({
       where: { sportLeagueId, type: BackgroundJobType.REMAP_PROVIDER, payload: { path: ['sportLeagueProviderMappingId'], equals: mapping.id } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: { status: true },
+      select: { status: true, result: true },
     });
-    return job?.status ?? null;
+    if (job === null) return null;
+    // The answer is read through its codec: a re-map from before #3288 compared no kickoff, so it has none.
+    const answer = job.status === BackgroundJobStatus.SUCCEEDED ? RemapProviderJobKickoffsSchema.safeParse(job.result) : null;
+    return { status: job.status, kickoffOverrides: answer?.success === true ? answer.data.kickoffOverrides : [] };
+  }
+
+  async findKickoffOverridesAt(to: RemapProviderMapping): Promise<RemapKickoffOverride[]> {
+    const atTarget = { where: { sportLeagueProviderMappingId: to.id } } as const;
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { status: { in: [...STANDING_ADMIN_OVERRIDE_STATUSES] }, fact: AdminOverrideFact.GAME_KICKOFF, game: { match: { sportEvent: { sportLeagueId: to.sportLeagueId } } } },
+      select: {
+        id: true,
+        game: {
+          select: {
+            gameNumber: true,
+            scheduledDate: true,
+            scheduledDatePrecision: true,
+            providerMappings: { ...atTarget, select: { externalId: true } },
+            match: { select: { scheduledDate: true, scheduledDatePrecision: true, sportEvent: { select: { sportLeagueSeason: { select: { providerMappings: { ...atTarget, select: { providerSeasonId: true } } } } } } } },
+          },
+        },
+      },
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.flatMap((row) => (row.game === null ? [] : [{
+      adminOverrideId: row.id,
+      kickoff: gameKickoffWithPrecisionOf(row.game, row.game.match),
+      externalIdAtTarget: row.game.providerMappings[0]?.externalId ?? null,
+      providerSeasonIdAtTarget: row.game.match.sportEvent.sportLeagueSeason.providerMappings[0]?.providerSeasonId ?? null,
+    }]));
   }
 
   private async findMappingWhere(where: Prisma.SportLeagueProviderMappingWhereInput): Promise<RemapProviderMapping | null> {
@@ -110,10 +139,12 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
         select: {
           id: true,
           sportEventId: true,
+          gameNumber: true,
           scheduledDate: true,
           providerMappings: { where: { sportLeagueProviderMappingId: from.id }, select: { externalId: true } },
           match: {
             select: {
+              scheduledDate: true,
               sportEvent: { select: { sportLeagueSeasonId: true, providerMappings: { where: { providerId: to.providerRowId }, select: { externalId: true } } } },
               sides: {
                 orderBy: { sideNumber: 'asc' },
@@ -138,7 +169,8 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
         sportEventRoundMatchGameId: game.id,
         sportEventId: game.sportEventId,
         currentExternalId: game.providerMappings[0].externalId,
-        scheduledDate: game.scheduledDate,
+        // Game 1's kickoff is its match's (#2689).
+        scheduledDate: gameKickoffOf(game, game.match),
         teamExternalIds,
         eventExternalIdAtTarget: game.match.sportEvent.providerMappings[0]?.externalId ?? null,
       });
