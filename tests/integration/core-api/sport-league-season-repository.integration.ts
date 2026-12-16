@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { eventDatesFromSlots, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
+import { eventDatesFromSlots, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import type { NextSeasonCreate } from '@poolmaster/shared/db';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -45,7 +45,7 @@ async function seasonedLeague() {
 async function eventIn(sportLeagueId: string, seasonId: string, synced: boolean) {
   const prisma = getPrisma();
   const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeagueId, sportLeagueSeasonId: seasonId, name: `Season event ${randomUUID()}`, slots: [{ startsAt: new Date('2026-03-01T00:00:00.000Z') }] });
-  if (synced) await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `season-${event.id}` }, 'nba');
+  if (synced) await mapEventToProvider(prisma, event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId: `season-${event.id}` }, 'nba');
 }
 
 describe('PrismaSportLeagueSeasonRepository', () => {

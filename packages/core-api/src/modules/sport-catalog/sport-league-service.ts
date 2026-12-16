@@ -50,6 +50,8 @@ import {
   type SportConfig,
   type SportLeague,
   type SportLeagueSeasonSlot,
+  providerRowOf,
+  type ProviderRowRef,
 } from '@poolmaster/shared/domain';
 import { SportCatalogError } from './errors';
 import { requireSport } from './sport-row';
@@ -215,8 +217,8 @@ export interface SyncProviderChange {
    * league is mapped to the new one.
    */
   remapOffered: boolean;
-  /** The providers (Provider row ids) with a provider league a sync reads now and none reads after the change: their open warnings and notices close on it. */
-  providersLeft: string[];
+  /** The Provider rows with a provider league a sync reads now and none reads after the change: their open warnings and notices close on it. */
+  providersLeft: ProviderRowRef[];
 }
 
 /** The stranded ranked contests a refusal names, each with its top N. */
@@ -391,8 +393,8 @@ export class SportLeagueService {
     }
     await this.deps.sportLeagues.setSyncProviders(sportLeague.id, { syncKinds: change.syncKinds, providerLeagueId: request.providerLeagueId });
     if (change.providersLeft.length > 0) {
-      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerIds: change.providersLeft }, this.deps.now());
-      this.deps.logger?.info({ sportLeagueId, providerIds: change.providersLeft, closedFindings: closed }, 'A sport league no longer syncs from a provider');
+      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providers: change.providersLeft }, this.deps.now());
+      this.deps.logger?.info({ sportLeagueId, providerIds: change.providersLeft.map((provider) => provider.id), closedFindings: closed }, 'A sport league no longer syncs from a provider');
     }
     this.deps.logger?.info({ sportLeagueId, syncKinds: change.syncKinds, providerLeagueId: request.providerLeagueId }, 'Set the provider of sport league syncs');
     return { covered: change.covered, uncovered: change.uncovered };
@@ -476,10 +478,10 @@ export class SportLeagueService {
     // of it that a sync reads now is read by none after the change (another league of the same provider
     // included, since the old one raised them; the next sync of one still read raises its own again).
     const leaguesReadAfter = new Set(kindOrder.flatMap((kind) => (syncKinds.includes(kind) ? providerLeagueId ?? [] : syncProviderOf(sportLeague, kind)?.providerLeagueId ?? [])));
-    const providersLeft = [...new Set(kindOrder.flatMap((kind) => {
+    const providersLeft = [...new Map(kindOrder.flatMap((kind) => {
       const now = syncProviderOf(sportLeague, kind);
-      return now === null || leaguesReadAfter.has(now.providerLeagueId) ? [] : [now.providerRowId];
-    }))];
+      return now === null || leaguesReadAfter.has(now.providerLeagueId) ? [] : [[now.providerRowId, providerRowOf(now)] as const];
+    })).values()];
     const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides, providersLeft };
     if (providerLeagueId === null || switching.length === 0) return { ...base, state: SyncProviderChangeState.READY, blockers: [], strandedRankedContests: [], remapOffered: false };
     const strandedRankedContests = switching.includes(ProviderSyncKind.EVENTS) ? await this.strandedRankedContests(sportLeague, providerLeagueId) : [];

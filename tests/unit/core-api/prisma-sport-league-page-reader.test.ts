@@ -20,8 +20,7 @@ import {
   ReleaseCheckKey,
   Sport,
   SportEventStatus,
-  ProviderSeasonType,
-} from '@poolmaster/shared/domain';
+  ProviderSeasonType } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { asPrismaClient } from '../../support/prisma-double';
 import { selectedMappingRow, syncedBy, syncProviderRowsOf } from '../../support/selected-mapping';
@@ -80,7 +79,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
 
     const mapping = {
       id: 'mapping-provider-league-pga', providerLeagueId: 'provider-league-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: 'SCHEDULED', providerLeagueStatCorrectionHours: 120, providerId: 'balldontlie',
+      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: 'SCHEDULED', providerLeagueStatCorrectionHours: 120,
       syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
       syncProviderSwitch: { code: 'BALLDONTLIE', isEnabled: true, webhooksEnabled: false },
     };

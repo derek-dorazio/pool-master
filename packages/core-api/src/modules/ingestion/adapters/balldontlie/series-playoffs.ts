@@ -17,11 +17,10 @@
  * league and kind of participant.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 
 /** A team as a league's normalizer reads it. */
@@ -158,7 +157,7 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
   return {
     externalId: providerSeasonId,
     idKind: ProviderEventIdKind.SEASON_SLATE,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
@@ -212,7 +211,7 @@ export function toTeamlessGames({ series, playIn }: PostseasonGames['teamless'])
 export function toPlayoffsTeamParticipant(sport: Sport, team: PlayoffTeam): ProviderParticipant {
   return {
     externalId: participantFeedId(team.id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: team.name,
     ...(team.abbreviation === undefined ? {} : { abbreviation: team.abbreviation }),

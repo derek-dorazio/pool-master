@@ -1,4 +1,4 @@
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
 import {
   BACKGROUND_JOB_LEASE_MS,
   BackgroundJobQueue,
@@ -314,7 +314,7 @@ describe('background job runner (#1440)', () => {
         calls += 1;
         if (calls <= 5) {
           const deferUntil = new Date(now().getTime() + 2 * MINUTE);
-          return Promise.reject(new Error('feed failed', { cause: new ProviderRateLimitedError('test-provider', deferUntil, 'its circuit is open') }));
+          return Promise.reject(new Error('feed failed', { cause: new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, deferUntil, 'its circuit is open') }));
         }
         return Promise.resolve({ changedCount: 1 });
       },
@@ -325,7 +325,7 @@ describe('background job runner (#1440)', () => {
     await runner.drain();
 
     expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.QUEUED, runAt: new Date(START + 2 * MINUTE), attempts: 0, errorType: JobErrorType.RATE_LIMITED });
-    expect(only(jobs).lastError).toContain('test-provider is rate limiting PoolMaster');
+    expect(only(jobs).lastError).toContain('BALLDONTLIE is rate limiting PoolMaster');
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.deferred' }), expect.any(String));
 
     // Turned away more times than the job's attempts allow, it still runs once the provider answers.
@@ -398,7 +398,7 @@ describe('background job runner (#1440)', () => {
   });
 
   it('fails a permanent failure for good even when its cause was a rate limit, so a refused league is never deferred forever', async () => {
-    const cause = new ProviderRateLimitedError('test-provider', new Date(START + MINUTE), 'still 429 after every retry');
+    const cause = new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(START + MINUTE), 'still 429 after every retry');
     const { jobs, runner, seed } = setup({ handler: () => Promise.reject(new PermanentBackgroundJobError('gone', { cause })) });
     await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
@@ -411,7 +411,7 @@ describe('background job runner (#1440)', () => {
     const { jobs, runner, logger, seed } = setup({
       handler: () => {
         jobs.rows[0].attempts += 1;
-        return Promise.reject(new ProviderRateLimitedError('test-provider', new Date(START + MINUTE), 'its circuit is open'));
+        return Promise.reject(new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(START + MINUTE), 'its circuit is open'));
       },
     });
     await enqueueOne(seed, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());

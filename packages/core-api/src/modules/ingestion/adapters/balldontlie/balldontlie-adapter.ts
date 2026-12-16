@@ -80,7 +80,6 @@ import { NflReader } from './nfl-reader';
 import { NcaafReader } from './ncaaf-reader';
 import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient } from './balldontlie-client';
 import type { ProviderRateLimitObserver } from '../../core/provider-call-policy';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { PgaReader } from './pga-reader';
 import { F1Reader } from './f1-reader';
 import { BOX_SCORE_ENDPOINTS } from './box-score-contract';
@@ -348,7 +347,6 @@ function leagueReaders(client: BalldontlieClient, now: () => number): LeagueRead
 }
 
 export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDiagnostics {
-  readonly providerId = BALLDONTLIE_PROVIDER_ID;
   readonly providerCode = ProviderCode.BALLDONTLIE;
   /** The vendor's own name, for the errors its reads throw. */
   private readonly providerName = 'BALLDONTLIE';
@@ -359,7 +357,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
 
   constructor(options: BalldontlieAdapterOptions) {
     this.payloads = new ProviderPayloadRecorder('balldontlie.request', options.now);
-    this.calls = new BalldontlieCalls({ ...options, providerId: this.providerId, payloads: this.payloads });
+    this.calls = new BalldontlieCalls({ ...options, providerCode: this.providerCode, payloads: this.payloads });
     this.now = () => options.now().getTime();
     this.logger = options.logger;
   }

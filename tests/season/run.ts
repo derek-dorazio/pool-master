@@ -9,6 +9,7 @@ import type { FakeRoute } from '../support/balldontlie-fake-api';
 import type { SmtpSinkServer } from '../support/smtp-sink';
 import { FAKE_VENDOR_API_KEY, freshDatabase, makeCertificate, must, ROOT_ADMIN, signIn, startMailSink, startSeasonServer, type SeasonServer, type TestCertificate } from './harness';
 import { startFakeVendor, type FakeVendor } from './fake-vendor';
+import { unitDurations } from './unit-durations';
 
 /** How long after a game ends its stats may still be corrected: the shortest the API takes. */
 const STAT_CORRECTION_HOURS = 1;
@@ -91,5 +92,7 @@ export class SeasonRun {
     await this.server.stop();
     await this.vendor.close();
     await this.mail.close();
+    // Report only (#3071): the longest unit per job type, and the units a lock timed out.
+    process.stdout.write(`\n${unitDurations.report()}\n`);
   }
 }

@@ -20,7 +20,6 @@ import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/
  */
 export function fakeSportDataProvider(overrides: Partial<SportDataProvider> = {}): SportDataProvider {
   return {
-    providerId: 'mock-provider',
     providerCode: ProviderCode.BALLDONTLIE,
     hasReaderFor: jest.fn().mockReturnValue(true),
     getUpcomingEvents: jest.fn().mockResolvedValue([]),

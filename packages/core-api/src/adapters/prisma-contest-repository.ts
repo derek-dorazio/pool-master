@@ -5,8 +5,10 @@
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import type { Prisma } from '@prisma/client';
 import type {
+  ContestAlreadyRunning,
   ContestCreate,
   ContestCreateResult,
+  CoveredSlotsReplaceResult,
   ContestHead,
   ContestRepository,
   ContestSquadYetToEnter,
@@ -18,7 +20,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { alreadyRunningContest, type ContestLikeTarget, compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockingWithinWhere } from './prisma-lock';
@@ -216,12 +218,7 @@ export class PrismaContestRepository implements ContestRepository {
 
   async findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]> {
     const rows = await this.prisma.contest.findMany({
-      where: {
-        leagueId,
-        status: { in: [...UNFINISHED_CONTEST_STATUSES] },
-        // A draft that can never open is left out (`neverOpeningDraft`).
-        NOT: neverOpeningDraft(now, leagueId),
-      },
+      where: currentOfLeagueWhere(leagueId, now),
       orderBy: { createdAt: 'desc' },
       include: CONTEST_INCLUDE,
     });
@@ -274,11 +271,20 @@ export class PrismaContestRepository implements ContestRepository {
     return byYear;
   }
 
-  async create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult> {
+  async create(contest: ContestCreate, limits: ContestYearLimits, now: Date): Promise<ContestCreateResult> {
     const { configuration } = contest;
     return forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
-      const full = await yearWithoutRoom(tx, this.locks, contest.leagueId, contest.championshipYear, limits);
+      // The league's row lock stops any other contest of the league being made or moved until this
+      // one is (#947, #3460), so neither check below can be raced.
+      await this.locks.league(contest.leagueId);
+      const full = await yearWithoutRoom(tx, contest.leagueId, contest.championshipYear, limits);
       if (full) return full;
+      const running = await runningAlready(tx, contest.leagueId, {
+        contestType: contest.contestType,
+        seasonSlotIds: contest.seasonSlotIds,
+        ...(contest.squaresGameId !== undefined && { sportEventRoundMatchGameId: contest.squaresGameId }),
+      }, now);
+      if (running) return running;
       const row = await tx.contest.create({
         data: {
           leagueId: contest.leagueId,
@@ -533,24 +539,32 @@ export class PrismaContestRepository implements ContestRepository {
     return forgettingReads(ReadMemoKey.contest, () => (jobs ? this.prisma.$transaction(write) : write(this.prisma)));
   }
 
-  async replaceCoveredSlots(id: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][]): Promise<boolean> {
-    // The contest row lock comes first, as every entry write and the draw take it (#644), so an
-    // entry created meanwhile is either seen here or created after with the new events, and the
-    // status read under it is the one the change is made in.
+  async replaceCoveredSlots(id: string, leagueId: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][], now: Date): Promise<CoveredSlotsReplaceResult> {
+    // The league's row lock comes first, as create takes it (#3460), so no contest of the league is
+    // made or moved onto the same slots meanwhile. Then the contest row lock, as every entry write and
+    // the draw take it (#644), so an entry created meanwhile is either seen here or created after with
+    // the new events, and the status read under it is the one the change is made in.
     return forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
+      await this.locks.league(leagueId);
       await this.locks.contest(id);
-      const contest = await tx.contest.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, status: true, contestType: true } });
-      if (!whileIn.includes(contest.status)) return false;
-      const current = await tx.contestSeasonSlot.findMany({
-        where: { contestId: id },
-        select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { eventSlot: { select: { sportEventId: true } } } } },
-      });
+      // One read under both locks: the contest itself, and the league's other current contests on
+      // any of the new slots, which `alreadyRunningContest` judges against its contest type.
+      const read = (await tx.contest.findMany({
+        where: { OR: [{ id, leagueId }, { AND: [currentOfLeagueWhere(leagueId, now), { id: { not: id }, seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } } }] }] },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        include: CONTEST_INCLUDE,
+      })).map(mapToContest);
+      const contest = read.find((row) => row.id === id);
+      if (contest === undefined) throw new Error(`Contest ${id} is not one of league ${leagueId}'s.`);
+      if (!whileIn.includes(contest.status)) return { status: 'notInStatus' as const };
+      const running = alreadyRunningContest(read.filter((row) => row.id !== id), { contestType: contest.contestType, seasonSlotIds });
+      if (running) return { status: 'alreadyRunning' as const, contest: running };
       const next = seasonSlotIds.length === 0 ? [] : await tx.sportEventSlot.findMany({
         where: { sportLeagueSeasonId: contest.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } },
         select: { sportEventId: true },
       });
       const sportEventIds = [...new Set(next.map((slot) => slot.sportEventId))];
-      const removed = [...new Set(current.flatMap((row) => (row.seasonSlot.eventSlot ? [row.seasonSlot.eventSlot.sportEventId] : [])))]
+      const removed = [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))]
         .filter((eventId) => !sportEventIds.includes(eventId));
       if (removed.length > 0) {
         await tx.contestEntryPick.deleteMany({
@@ -566,7 +580,7 @@ export class PrismaContestRepository implements ContestRepository {
       await tx.contestSeasonSlot.deleteMany({
         where: { contestId: id, sportLeagueSeasonCompetitionSlotId: { notIn: [...kept] } },
       });
-      const had = new Set(current.map((row) => row.sportLeagueSeasonCompetitionSlotId));
+      const had = new Set(contest.coveredSeasonSlotIds);
       await tx.contestSeasonSlot.createMany({
         data: seasonSlotIds.filter((slotId) => !had.has(slotId)).map((sportLeagueSeasonCompetitionSlotId) => ({
           contestId: id,
@@ -587,7 +601,7 @@ export class PrismaContestRepository implements ContestRepository {
       const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
       // A contest still in Set up has no entries, so nothing to write.
       if (rows.length > 0) await createEntrySlots(tx, rows);
-      return true;
+      return { status: 'replaced' as const };
     }));
   }
 
@@ -772,26 +786,60 @@ async function sportLeagueIdsByYear(
   return rows.map((row) => row.sportLeagueId);
 }
 
-/**
- * Null when the championship year has room for a contest in `limits.sportLeagueId`, else the cap and how
- * many sports leagues it already uses. Takes the league's row lock first, so contests made or moved into the
- * year meanwhile are counted, and two racing for its last sports league cannot both get it.
- */
+/** A championship year without room for the contest's sports league, read under the league's row lock. */
 async function yearWithoutRoom(
   tx: RepositoryTransactionClient,
-  locks: RowLocks,
   leagueId: string,
   championshipYear: number,
   limits: ContestYearLimits,
 ): Promise<ContestYearFull | null> {
   if (limits.sportLeaguesPerYear === null) return null;
-  await locks.league(leagueId);
   const used = await sportLeagueIdsByYear(tx, leagueId, championshipYear);
   return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, limits.sportLeagueId)
     ? { status: 'sportsLeagueLimitReached', sportLeaguesPerYear: limits.sportLeaguesPerYear, sportLeagueCount: used.length }
     : null;
 }
 
+
+/**
+ * The league's current contests (#2693): unfinished, leaving out a draft that can never open
+ * (`neverOpeningDraft`). What `findCurrentByLeague` reads, and what a duplicate is looked for in.
+ */
+function currentOfLeagueWhere(leagueId: string, now: Date): Prisma.ContestWhereInput {
+  return {
+    leagueId,
+    status: { in: [...UNFINISHED_CONTEST_STATUSES] },
+    NOT: neverOpeningDraft(now, leagueId),
+  };
+}
+
+/**
+ * The league's current contest a new contest `target` would duplicate (#3460, `alreadyRunningContest`);
+ * null when there is none. Read under the league's row lock. Only the league's current contests of
+ * its type on one of its slots are read, and the rule picks the one on exactly them.
+ *
+ * Due: a draft stops counting as running once its covered slot's lock time passes, which no status
+ * records, so the read compares that time with `now`, as `findCurrentByLeague` does.
+ */
+async function runningAlready(
+  tx: RepositoryTransactionClient,
+  leagueId: string,
+  target: ContestLikeTarget,
+  now: Date,
+): Promise<ContestAlreadyRunning | null> {
+  const rows = await tx.contest.findMany({
+    where: {
+      AND: [currentOfLeagueWhere(leagueId, now), {
+        contestType: target.contestType,
+        seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: { in: [...target.seasonSlotIds] } } },
+      }],
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    include: CONTEST_INCLUDE,
+  });
+  const contest = alreadyRunningContest(rows.map(mapToContest), target);
+  return contest === null ? null : { status: 'alreadyRunning', contest };
+}
 
 /**
  * Writes one contest's columns other than its status, which moves only through `moveStatus`

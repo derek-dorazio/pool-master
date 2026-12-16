@@ -10,7 +10,7 @@ import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/mod
 import { cleanupTestData, getAppPrisma, integrationAdapters, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { SYNCED_PROVIDER_ID, syncLeagueTo, syncMappingIdOf, syncSeasonsTo } from '../../support/league-sync';
+import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncMappingIdOf, syncSeasonsTo } from '../../support/league-sync';
 import { post, reg } from '../../support/provider-places';
 import { syncSlotsFor } from '../../support/sync-slots';
 import { sportPlay } from '../../support/sport-play';
@@ -31,7 +31,7 @@ const games = [{ providerGameId: 'g-1', startsAt: new Date('2026-10-02T00:00:00Z
 const roster = [{ externalId: 'p-1', name: 'A Player', teamExternalId: 't-1', teamName: 'A Team', positionCode: 'G' }];
 const boxScores = [{ providerGameId: 'g-1', playerExternalId: 'p-1', playerName: 'A Player' }];
 const provider = fakeSportDataProvider({
-  providerId: SYNCED_PROVIDER_ID,
+  providerCode: SYNCED_PROVIDER_CODE,
   getPlayoffSeeds: jest.fn().mockResolvedValue(seeds),
   getRegularSeasonGames: jest.fn().mockResolvedValue(games),
   getRoster: jest.fn().mockResolvedValue(roster),
@@ -105,7 +105,7 @@ describe('SportLeagueRepository', () => {
         name,
         sport: Sport.BASKETBALL,
         participantType: ParticipantType.TEAM,
-        syncProviders: expect.arrayContaining([{ syncKind: ProviderSyncKind.EVENTS, mapping: expect.objectContaining({ providerLeagueCode: 'nba', providerId: SYNCED_PROVIDER_ID }) as unknown }]) as unknown,
+        syncProviders: expect.arrayContaining([{ syncKind: ProviderSyncKind.EVENTS, mapping: expect.objectContaining({ providerLeagueCode: 'nba', providerCode: SYNCED_PROVIDER_CODE }) as unknown }]) as unknown,
       });
       await expect(sportLeagues().findFeedSource(randomUUID())).resolves.toBeNull();
     });

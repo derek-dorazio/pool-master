@@ -19,14 +19,13 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderGameTeams, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import type { NcaaBracketGame, NcaaBracketTeam, NcaaGame, NcaaTeam, NcaaTournamentLeague } from './ncaa-tournament-contract';
 import { feedPeriodScores } from './period-scores';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { slotPlaysOf } from './provider-slot-places';
@@ -58,7 +57,7 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
   return {
     externalId: providerSeasonId,
     idKind: ProviderEventIdKind.SEASON_SLATE,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
@@ -137,7 +136,7 @@ export function toNcaaTeamParticipant(league: NcaaTournamentLeague, sport: Sport
   const id = required(team.id, path, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: required(team.full_name, path, `team ${String(id)}`, 'full_name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
@@ -165,7 +164,7 @@ export function toNcaaFieldParticipants(league: NcaaTournamentLeague, sport: Spo
       const seed = team.seed ? Number.parseInt(team.seed, 10) : Number.NaN;
       teams.set(externalId, {
         externalId,
-        providerId: BALLDONTLIE_PROVIDER_ID,
+        providerCode: ProviderCode.BALLDONTLIE,
         sport,
         name: team.full_name ?? required(team.name, league.paths.bracket, `a team of ${gameName(game)}`, 'name'),
         ...(Number.isInteger(seed) && { seed }),

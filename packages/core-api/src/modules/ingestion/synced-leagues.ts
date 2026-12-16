@@ -11,8 +11,6 @@ import type { ProviderCode, SportLeague } from '@poolmaster/shared/domain';
 /** A synced league, with the provider its selected mapping names. */
 export interface SyncedLeagueMapping extends SyncedLeagueRef {
   providerCode: ProviderCode;
-  /** The feed's id for its provider, as the league's mapping carries it. */
-  providerId: string;
   /** The Provider row (`providers.id`) the mapping joined, as the league's findings are raised under it (#3406). */
   providerRowId: string;
   /** The provider's league (`providerLeagues.id`). */
@@ -35,7 +33,6 @@ export function syncedLeagueMappings(leagues: readonly EventSyncedLeague[], buil
       sportLeagueId: league.id,
       sportLeagueProviderMappingId: mapping.id,
       providerCode: mapping.providerCode,
-      providerId: mapping.providerId,
       providerRowId: mapping.providerRowId,
       providerLeagueId: mapping.providerLeagueId,
       pace: league.providerLeaguePace,

@@ -149,12 +149,22 @@ describe('SDK Functional: Super Bowl squares', () => {
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
-    // Rules sent as the configuration, as Create contest sends them, are taken as they are: the
-    // request's rules union must not strip the box limit while it tries the other contest types.
-    const configured = await createContest({
+    // A league runs one squares contest on a Game (#3460): a second on the Super Bowl is refused.
+    const again = await createContest({
       throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
+      body: { name: `Super Bowl Squares Again ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, contestType: ContestType.SQUARES, templateId: preset.id },
+    });
+    expect([again.response?.status, again.error?.error.code]).toEqual([409, 'CONTEST_ALREADY_RUNNING']);
+    // Rules sent as the configuration, as Create contest sends them, are taken as they are: the
+    // request's rules union must not strip the box limit while it tries the other contest types.
+    // Another league's, since this one already runs squares on the Game.
+    const elsewhere = await buildLeagueWithCommissioner({ displayName: 'Squares Second Commissioner', leagueName: `Squares Elsewhere ${RUN}` });
+    const configured = await createContest({
+      throwOnError: false,
+      client: elsewhere.commissioner.client,
+      path: { id: elsewhere.league.id },
       body: {
         name: `Configured Squares ${RUN}`,
         sportEventIds: [event.id],

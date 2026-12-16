@@ -161,7 +161,7 @@ async function main(): Promise<void> {
     // The fake answers as BALLDONTLIE (#2040), so it stands in for the adapter that row would build.
     buildSportDataProviders: (documents, env, logger) => {
       const fake = new MockContestFeedAdapter(mockProviderBaseUrl, pinnedMockFeedStates);
-      return [fake, ...buildProviderAdapters(documents, env, logger).filter((provider) => provider.providerId !== fake.providerId)];
+      return [fake, ...buildProviderAdapters(documents, env, logger).filter((provider) => provider.providerCode !== fake.providerCode)];
     },
   });
   observeQueryBudget(app, queryBudgetRecorder);

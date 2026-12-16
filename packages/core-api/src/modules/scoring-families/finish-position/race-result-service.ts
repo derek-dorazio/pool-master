@@ -19,6 +19,16 @@
  * the field through their provider mappings, and a race the feed reports as it is already stored
  * writes nothing.
  */
+import { type ProviderCode,
+  RaceResultChange,
+  RaceResultOrderError,
+  RaceResultRowError,
+  GameSideStatus,
+  MatchStatus,
+  type GameSideStatus as GameSideStatusValue,
+  type SportEvent,
+  SportEventParticipantStatus,
+  sessionRounds } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
@@ -35,18 +45,6 @@ import type {
   SportLeagueSeasonRepository,
   ParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
-import {
-  RaceResultChange,
-  RaceResultOrderError,
-  RaceResultRowError,
-  GameSideStatus,
-  MatchStatus,
-  type GameSideStatus as GameSideStatusValue,
-  type SportEvent,
-  SportEventParticipantStatus,
-  requireProviderCodeOfSourceId,
-  sessionRounds,
-} from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import {
@@ -327,7 +325,7 @@ export class RaceResultService {
   async persistSessionUpdatesForSportEvent(
     sportEventId: string,
     sessions: readonly RaceSessionUpdate[],
-    providerId: string,
+    providerCode: ProviderCode,
   ): Promise<RaceSessionPersistenceResult> {
     const playedSessionTypes = new Set(await this.deps.sessionTypes.findEventSessionTypes(sportEventId));
     const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessionTypes);
@@ -338,7 +336,7 @@ export class RaceResultService {
     const externalIds = [...new Set(played.flatMap(({ session }) => session.runners.map((runner) => runner.participantExternalId)))];
     const [eventRounds, mappings, field, stored] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
-      this.deps.mappings.findByProviderExternalIds(requireProviderCodeOfSourceId(providerId), { sportEventId }, externalIds),
+      this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, externalIds),
       this.deps.field.findBySportEvent(sportEventId),
       this.deps.fieldGames.findResults(sportEventId),
     ]);
@@ -405,7 +403,7 @@ export class RaceResultService {
     }
     if (unmapped.size > 0 || offField.size > 0) {
       this.deps.logger?.warn(
-        { action: 'liveScore.race.runnersSkipped', data: { providerId, sportEventId, unmapped: [...unmapped], notOnField: [...offField] } },
+        { action: 'liveScore.race.runnersSkipped', data: { providerCode, sportEventId, unmapped: [...unmapped], notOnField: [...offField] } },
         'Skipping race results for runners with no mapping, or not on the event\'s field',
       );
     }

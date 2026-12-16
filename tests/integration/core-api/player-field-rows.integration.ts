@@ -8,7 +8,7 @@
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
 import { SportEventPlayerFieldListResponseSchema } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -238,7 +238,7 @@ describe('the player rows write', () => {
 describe('a draft\'s field sync writes its players', () => {
   /** A team as the feed sends it. */
   const feedTeam = (externalId: string): ProviderParticipant => ({
-    externalId, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Feed Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE,
+    externalId, providerCode: ProviderCode.BALLDONTLIE, sport: Sport.FOOTBALL, name: `Feed Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE,
   });
 
   it('writes the rostered players of the feed\'s teams after their team rows, and only for a draft', async () => {
@@ -246,11 +246,11 @@ describe('a draft\'s field sync writes its players', () => {
     const { sportLeagueId, positions } = await playerLeague();
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
-      externalId: `clutch-event-${suffix}`, idKind: ProviderEventIdKind.EVENT, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Clutch Week ${suffix}`,
+      externalId: `clutch-event-${suffix}`, idKind: ProviderEventIdKind.EVENT, providerCode: ProviderCode.BALLDONTLIE, sport: Sport.FOOTBALL, name: `Clutch Week ${suffix}`,
       startDate: new Date('2027-01-10T17:00:00.000Z'), providerSlots: [],
       participants: [feedTeam(`${suffix}-1`), feedTeam(`${suffix}-2`)],
     };
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.DRAFT } });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0) };
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);

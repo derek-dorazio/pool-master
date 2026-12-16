@@ -1,0 +1,251 @@
+/**
+ * The lock and connection limits of a unit of work (#3071): a unit waits at most its
+ * `lockTimeoutMs` for a row lock another connection holds, set as its first statement and for its
+ * own transaction alone. A route whose lock read or connection wait runs out answers 503
+ * `BUSY_TRY_AGAIN` with `Retry-After`; a job's attempt fails and is tried again. Each test holds a
+ * real lock on a second connection.
+ */
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { PrismaClient } from '@prisma/client';
+import { BackgroundJobStatus, EmailSuppressionReason } from '@poolmaster/shared/domain';
+import { buildTestFastify } from '../../support/test-fastify';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import {
+  JOB_UNIT_OF_WORK,
+  ROUTE_UNIT_OF_WORK,
+  unitOfWork,
+  unitOfWorkClient,
+  type UnitOfWorkLimits,
+} from '../../../packages/core-api/src/core/unit-of-work';
+import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
+import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
+import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
+import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
+import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { asTestLaidJob, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { fakeLogger } from '../../support/fake-logger';
+import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(() => teardownIntegrationTests());
+
+const DOMAIN = '@lock-limits.integration.test';
+/** A short lock wait, passed through the limits as the app passes its own. */
+const SHORT_LOCK_MS = 300;
+const SHORT_ROUTE: UnitOfWorkLimits = { ...ROUTE_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS };
+let refusing: PrismaClient;
+
+beforeAll(() => {
+  refusing = unitOfWorkClient(getPrisma(), 'refuse');
+});
+
+afterEach(async () => {
+  await getPrisma().emailSuppression.deleteMany({ where: { email: { endsWith: DOMAIN } } });
+});
+
+function addressOf(label: string): string {
+  return `${label}-${randomUUID()}${DOMAIN}`;
+}
+
+async function suppressed(email: string): Promise<boolean> {
+  return (await getPrisma().emailSuppression.findUnique({ where: { email } })) !== null;
+}
+
+/**
+ * Holds `lockSql` (a `FOR UPDATE` read) on a connection of its own until the returned release is
+ * called, as a job holding the row's lock to its commit would.
+ */
+async function holdingLock(holder: PrismaClient, lockSql: string, ...values: unknown[]): Promise<() => Promise<void>> {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  let locked: () => void = () => undefined;
+  const isLocked = new Promise<void>((resolve) => { locked = resolve; });
+  const held = holder.$transaction(async (tx) => {
+    await tx.$queryRawUnsafe(lockSql, ...values);
+    locked();
+    await released;
+  }, { timeout: 20_000 });
+  await isLocked;
+  return async () => {
+    release();
+    await held;
+  };
+}
+
+async function appWithRoutes(limits: UnitOfWorkLimits, register: (app: FastifyInstance) => void): Promise<FastifyInstance> {
+  const app = buildTestFastify();
+  app.setErrorHandler(globalErrorHandler);
+  await app.register(unitOfWorkRoutes, { prisma: refusing, limits });
+  register(app);
+  await app.ready();
+  return app;
+}
+
+describe('unit of work lock and connection limits (#3071)', () => {
+  let holder: PrismaClient;
+
+  beforeAll(() => {
+    holder = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
+  });
+  afterAll(async () => {
+    await holder.$disconnect();
+  });
+
+  it('answers a route whose lock read waits past its limit with 503 BUSY_TRY_AGAIN and Retry-After, and keeps none of its writes', async () => {
+    const user = await createTestUser({ displayName: 'Locked Member' });
+    const email = addressOf('busy-route');
+    const locks = rowLocksOver(refusing);
+    const app = await appWithRoutes(SHORT_ROUTE, (routes) => {
+      routes.post('/writes-then-locks', async () => {
+        await refusing.emailSuppression.create({ data: { email, suppressionReason: EmailSuppressionReason.BOUNCE } });
+        await locks.member(user.user.id);
+        return { ok: true };
+      });
+    });
+    const release = await holdingLock(holder, 'SELECT id FROM "users" WHERE id = $1::uuid FOR UPDATE', user.user.id);
+
+    try {
+      const startedAt = Date.now();
+      const response = await app.inject({ method: 'POST', url: '/writes-then-locks' });
+
+      expect(response.statusCode).toBe(503);
+      expect(response.headers['retry-after']).toBe('2');
+      expect(response.json()).toMatchObject({ error: { code: 'BUSY_TRY_AGAIN' } });
+      // The published error envelope, as a generated client reads it.
+      expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
+      // It gave up at its own limit, not the unit's 30 s.
+      expect(Date.now() - startedAt).toBeLessThan(5_000);
+    } finally {
+      await release();
+      await app.close();
+    }
+    expect(await suppressed(email)).toBe(false);
+  });
+
+  it('until the client reports the Postgres code, answers a route whose model write waits past its lock limit with a 500, and keeps none of its writes', async () => {
+    // Pinned as it is now (#3071 ruling): Prisma 6 reports a model call's lock timeout with no
+    // code, so it is not mapped by text. With driver adapters (#1308), flip this to 503 BUSY_TRY_AGAIN.
+    const email = addressOf('busy-model');
+    const other = addressOf('first-write');
+    await getPrisma().emailSuppression.create({ data: { email, suppressionReason: EmailSuppressionReason.BOUNCE } });
+    const app = await appWithRoutes(SHORT_ROUTE, (routes) => {
+      routes.post('/model-write', async () => {
+        await refusing.emailSuppression.create({ data: { email: other, suppressionReason: EmailSuppressionReason.BOUNCE } });
+        await refusing.emailSuppression.update({ where: { email }, data: { suppressionReason: EmailSuppressionReason.COMPLAINT } });
+        return { ok: true };
+      });
+    });
+    const release = await holdingLock(holder, 'SELECT email FROM "email_suppressions" WHERE email = $1 FOR UPDATE', email);
+
+    try {
+      const startedAt = Date.now();
+      const response = await app.inject({ method: 'POST', url: '/model-write' });
+
+      expect(response.statusCode).toBe(500);
+      expect(response.headers['retry-after']).toBeUndefined();
+      expect(Date.now() - startedAt).toBeLessThan(5_000);
+    } finally {
+      await release();
+      await app.close();
+    }
+    expect(await suppressed(other)).toBe(false);
+    await expect(getPrisma().emailSuppression.findUniqueOrThrow({ where: { email } })).resolves.toMatchObject({ suppressionReason: EmailSuppressionReason.BOUNCE });
+  });
+
+  it('answers a route that cannot get a pooled connection within its wait with 503 BUSY_TRY_AGAIN', async () => {
+    // A pool of one, taken by another unit for the whole request.
+    const single = new PrismaClient({ datasourceUrl: `${process.env.DATABASE_URL}${process.env.DATABASE_URL?.includes('?') ? '&' : '?'}connection_limit=1` });
+    const client = unitOfWorkClient(single, 'refuse');
+    const app = buildTestFastify();
+    app.setErrorHandler(globalErrorHandler);
+    await app.register(unitOfWorkRoutes, { prisma: client, limits: { ...ROUTE_UNIT_OF_WORK, maxWaitMs: 300 } });
+    app.post('/needs-a-connection', async () => ({ ok: true }));
+    await app.ready();
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let holding: () => void = () => undefined;
+    const isHolding = new Promise<void>((resolve) => { holding = resolve; });
+    const busy = unitOfWork(client, async () => { holding(); await released; }, ROUTE_UNIT_OF_WORK);
+    await isHolding;
+
+    try {
+      const response = await app.inject({ method: 'POST', url: '/needs-a-connection' });
+
+      expect(response.statusCode).toBe(503);
+      expect(response.headers['retry-after']).toBe('2');
+      expect(response.json()).toMatchObject({ error: { code: 'BUSY_TRY_AGAIN' } });
+    } finally {
+      release();
+      await busy;
+      await app.close();
+      await single.$disconnect();
+    }
+  });
+
+  it('answers a route whose unit runs past its own time limit with a 500, not 503 BUSY_TRY_AGAIN, and keeps none of its writes', async () => {
+    // Prisma's P2028 also reports a transaction that expired, not only a connection wait.
+    const email = addressOf('outlasts-its-unit');
+    const app = await appWithRoutes({ ...ROUTE_UNIT_OF_WORK, timeoutMs: 300 }, (routes) => {
+      routes.post('/outlasts-its-unit', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await refusing.emailSuppression.create({ data: { email, suppressionReason: EmailSuppressionReason.BOUNCE } });
+        return { ok: true };
+      });
+    });
+
+    try {
+      const response = await app.inject({ method: 'POST', url: '/outlasts-its-unit' });
+
+      expect(response.statusCode).toBe(500);
+      expect(response.headers['retry-after']).toBeUndefined();
+      expect(await suppressed(email)).toBe(false);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('fails a job attempt whose lock read waits past its limit and queues the job again for its retry', async () => {
+    const user = await createTestUser({ displayName: 'Locked Job Member' });
+    const sportEventId = randomUUID();
+    const locks = rowLocksOver(refusing);
+    const jobs = new PrismaBackgroundJobRepository(refusing, dueRowClaimsOver(refusing));
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+      unitOfWork: new PrismaUnitOfWork(refusing, { ...JOB_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS }),
+      jobs,
+      logger: fakeLogger(),
+      handlers: jobHandlers({
+        RELEASE_SPORT_EVENT: async () => {
+          await locks.member(user.user.id);
+          return { changedCount: 1 };
+        },
+      }),
+      abandonedRuns: { failRunsOfJob: async () => 0 },
+    });
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    const release = await holdingLock(holder, 'SELECT id FROM "users" WHERE id = $1::uuid FOR UPDATE', user.user.id);
+
+    try {
+      await runner.drain();
+    } finally {
+      await release();
+    }
+
+    const job = await getPrisma().backgroundJob.findFirstOrThrow({ where: { sportEventId }, select: { status: true, attempts: true, lastError: true } });
+    expect(job).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1 });
+    expect(job.lastError).toContain('busy');
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
+
+  it('sets the lock limit for its own transaction alone, so the connection is back on the server default once the unit ends', async () => {
+    const inUnit = await unitOfWork(refusing, async () => refusing.$queryRaw<Array<{ value: string }>>`SELECT current_setting('lock_timeout') AS value`, SHORT_ROUTE);
+    expect(inUnit).toEqual([{ value: `${SHORT_LOCK_MS}ms` }]);
+
+    // Every connection the pool hands out afterwards reads the default.
+    const after = await Promise.all(Array.from({ length: 5 }, () => getPrisma().$queryRaw<Array<{ value: string }>>`SELECT current_setting('lock_timeout') AS value`));
+    expect(after.flat().map(({ value }) => value)).toEqual(Array.from({ length: 5 }, () => '0'));
+  });
+});

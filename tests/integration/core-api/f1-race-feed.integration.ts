@@ -11,7 +11,7 @@ import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { testDomainEvents } from '../../support/domain-events';
-import { syncLeagueTo, syncSeasonsTo, SYNCED_PROVIDER_ID } from '../../support/league-sync';
+import { syncLeagueTo, syncSeasonsTo, SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -193,7 +193,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const outcome = await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).persistSessionUpdatesForSportEvent(event.id, [
       session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2027-05-28T11:30:00.000Z', runners: [runner('33', 1), runner('31', 2)] }),
       session({ runners: [runner('31', 1), runner('32', 2), runner('33', null, GameSideStatus.DID_NOT_FINISH)] }),
-    ], SYNCED_PROVIDER_ID);
+    ], SYNCED_PROVIDER_CODE);
 
     const sides = await prisma.sportEventRoundMatchGameSideResult.findMany({
       where: { game: { match: { sportEventRound: { sportEventId: event.id } } } },
@@ -217,7 +217,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
 
     const outcome = await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).persistSessionUpdatesForSportEvent(event.id, [
       session({ runners: [runner('31', 1), runner('32', 2)] }),
-    ], SYNCED_PROVIDER_ID);
+    ], SYNCED_PROVIDER_CODE);
 
     expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
     // What the score publisher runs once the batch is written.

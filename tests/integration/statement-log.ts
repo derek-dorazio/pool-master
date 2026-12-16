@@ -29,6 +29,9 @@ export function statementShape(sql: string): string {
   return sql.replace(/\$\d+/g, '$?').replace(/IN \((?:\$\?,)*\$\?\)/g, 'IN ($?...)');
 }
 
+/** The lock limit every unit of work sets as its first statement after `BEGIN`, as its shape. */
+export const LOCK_LIMIT = "SELECT set_config('lock_timeout', $?, true)";
+
 /** The pool's liveness check when it opens a connection: when it runs depends on the pool, not on the call. */
 const CONNECTION_CHECK = 'SELECT 1';
 
@@ -105,8 +108,11 @@ const STATEMENT_TARGETS: ReadonlyArray<readonly [StatementVerb, RegExp]> = [
   [StatementVerb.DELETE, /^DELETE FROM (?:"public"\.)?"(\w+)"/],
 ];
 
-/** A transaction's control statements, which act on no table. */
-const TRANSACTION_CONTROL = /^(?:BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
+/**
+ * A transaction's control statements, which act on no table: with them, the lock limit every unit
+ * of work sets as its first statement (#3071).
+ */
+const TRANSACTION_CONTROL = /^(?:(?:BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b|SELECT set_config\('lock_timeout')/i;
 
 /**
  * The verb and table of a statement, as `SELECT sport_events`, or null for transaction control.

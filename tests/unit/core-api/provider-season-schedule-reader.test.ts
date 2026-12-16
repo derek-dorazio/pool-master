@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { StartPrecision, type ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import {
   ProviderSeasonScheduleError,
   ProviderSeasonScheduleReader,
@@ -25,14 +25,14 @@ function buildProviderEvent(overrides: Record<string, unknown> = {}) {
 
 function buildProvider(overrides: Partial<SportDataProvider> = {}): SportDataProvider {
   return fakeSportDataProvider({
-    providerId: 'mock-golf',
+    providerCode: ProviderCode.BALLDONTLIE,
     getUpcomingEvents: jest.fn().mockResolvedValue([buildProviderEvent()]),
     ...overrides,
   });
 }
 
-/** BALLDONTLIE's id: a league's selected mapping names its provider by its row (#1997). */
-const SYNCED_PROVIDER = 'balldontlie';
+/** BALLDONTLIE's code: a league's selected mapping names its provider by its row (#1997). */
+const SYNCED_PROVIDER = ProviderCode.BALLDONTLIE;
 
 /** A sport league as the reader reads it, with its selected provider mapping; null code: not synced. */
 function leagueRow(providerLeagueCode: string | null, extra: Record<string, unknown> = {}) {
@@ -55,7 +55,7 @@ function prismaOf(league: SportLeagueFeedSource | null, scope: Partial<SeasonSla
 
 describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   const pgaLeague = leagueRow('pga');
-  const syncedProvider = (overrides: Partial<SportDataProvider> = {}) => buildProvider({ providerId: SYNCED_PROVIDER, ...overrides });
+  const syncedProvider = (overrides: Partial<SportDataProvider> = {}) => buildProvider({ providerCode: SYNCED_PROVIDER, ...overrides });
 
   it('returns only events of the league\'s provider league, by their code, so the PGA TOUR does not pick up the LPGA', async () => {
     const provider = syncedProvider({
@@ -168,7 +168,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
   it('reads the provider the league\'s selected mapping names, never another running provider of its sport', async () => {
     const selected = syncedProvider();
-    const other = buildProvider({ providerId: 'other-feed', providerCode: 'OTHER_FEED' as ProviderCode });
+    const other = buildProvider({ providerCode: 'OTHER_FEED' as ProviderCode });
     const prisma = prismaOf(pgaLeague);
 
     await new ProviderSeasonScheduleReader(prisma, registryWith(other, selected)).listSeasonEvents('pga', '2027');
@@ -180,7 +180,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   it('404s SPORT_LEAGUE_NOT_FOUND for an unknown league and PROVIDER_NOT_FOUND when the league\'s provider is not running here', async () => {
     const missing = prismaOf(null);
     const prisma = prismaOf(pgaLeague);
-    const other = buildProvider({ providerId: 'other-feed', providerCode: 'OTHER_FEED' as ProviderCode });
+    const other = buildProvider({ providerCode: 'OTHER_FEED' as ProviderCode });
 
     await expect(new ProviderSeasonScheduleReader(missing, registryWith(syncedProvider())).listSeasonEvents('nope', '2027'))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
@@ -226,7 +226,7 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
 
   it('asks the league\'s provider for the roster of its provider league by the provider\'s own Season id', async () => {
     const getRoster = jest.fn().mockResolvedValue([PLAYER]);
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getRoster });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getRoster });
 
     const roster = await new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listSeasonRoster('nfl', '2026');
 
@@ -235,13 +235,13 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
   });
 
   it('reads no roster from a provider that has no roster read', async () => {
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getRoster: undefined });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getRoster: undefined });
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listSeasonRoster('nfl', '2026')).resolves.toEqual([]);
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the league, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
-    const refused = buildProvider({ providerId: SYNCED_PROVIDER, getRoster: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getRoster: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
     const missing = prismaOf(null);
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listSeasonRoster('nfl', '2026'))
@@ -254,11 +254,11 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
 describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: 'FOOTBALL', participantType: 'TEAM' });
   const prisma = (row: SportLeagueFeedSource | null = nflLeague) => (prismaOf(row));
-  const TEAM = { externalId: '17', providerId: SYNCED_PROVIDER, sport: 'FOOTBALL', name: 'Kansas City Chiefs', status: 'ACTIVE', conference: { providerCode: 'AFC', divisionProviderCode: 'WEST' } };
+  const TEAM = { externalId: '17', providerCode: SYNCED_PROVIDER, sport: 'FOOTBALL', name: 'Kansas City Chiefs', status: 'ACTIVE', conference: { providerCode: 'AFC', divisionProviderCode: 'WEST' } };
 
   it('asks the league\'s provider for the teams of its provider league, naming the Season', async () => {
     const getLeagueParticipants = jest.fn().mockResolvedValue([TEAM]);
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants });
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listLeagueTeams('nfl', '2026')).resolves.toEqual([TEAM]);
     expect(getLeagueParticipants).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
@@ -268,13 +268,13 @@ describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
     const getLeagueParticipants = jest.fn().mockResolvedValue([TEAM]);
     const golf = leagueRow('pga', { participantType: 'INDIVIDUAL' });
 
-    await expect(new ProviderSeasonScheduleReader(prisma(golf), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants }))).listLeagueTeams('pga', '2026')).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(prisma(golf), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants }))).listLeagueTeams('pga', '2026')).resolves.toEqual([]);
     expect(getLeagueParticipants).not.toHaveBeenCalled();
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants: undefined }))).listLeagueTeams('nfl', '2026')).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants: undefined }))).listLeagueTeams('nfl', '2026')).resolves.toEqual([]);
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the league, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
-    const refused = buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listLeagueTeams('nfl', '2026'))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
@@ -290,15 +290,15 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
 
   it('asks the league\'s provider for its provider league\'s seeds for the Season, by the provider\'s own id for it', async () => {
     const getPlayoffSeeds = jest.fn().mockResolvedValue([SEED]);
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getPlayoffSeeds });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getPlayoffSeeds });
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listPlayoffSeeds('nfl', '2026')).resolves.toEqual([SEED]);
     expect(getPlayoffSeeds).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
   });
 
   it('reads no seeds from a provider with no seed read, refuses with 422 PROVIDER_LEAGUE_REFUSED when the plan refuses them, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getPlayoffSeeds: undefined }))).listPlayoffSeeds('nfl', '2026')).resolves.toEqual([]);
-    const refused = buildProvider({ providerId: SYNCED_PROVIDER, getPlayoffSeeds: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getPlayoffSeeds: undefined }))).listPlayoffSeeds('nfl', '2026')).resolves.toEqual([]);
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getPlayoffSeeds: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listPlayoffSeeds('nfl', '2026'))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
     await expect(new ProviderSeasonScheduleReader(prisma(null), registryWith(refused)).listPlayoffSeeds('nope', '2026'))
@@ -313,7 +313,7 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
 
   it('asks the league\'s provider for the box scores of its provider league\'s games by the provider\'s own game ids and the id their event is read by', async () => {
     const getBoxScores = jest.fn().mockResolvedValue([LINE]);
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getBoxScores });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getBoxScores });
 
     const lines = await new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listBoxScores('nfl', '2026', ['7001']);
 
@@ -322,13 +322,13 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
   });
 
   it('reads no box scores from a provider that has no box score read', async () => {
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getBoxScores: undefined });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getBoxScores: undefined });
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listBoxScores('nfl', '2026', ['7001'])).resolves.toEqual([]);
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the stats, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
-    const refused = buildProvider({ providerId: SYNCED_PROVIDER, getBoxScores: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getBoxScores: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
     const missing = prismaOf(null);
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listBoxScores('nfl', '2026', ['7001']))
@@ -348,7 +348,7 @@ describe('ProviderSeasonScheduleReader at a provider league the league will swit
   it('asks the mapping\'s provider for that provider league\'s Season games and roster by the provider\'s own Season id, not the league\'s selected one', async () => {
     const getSeasonGames = jest.fn().mockResolvedValue([GAME]);
     const getRoster = jest.fn().mockResolvedValue([PLAYER]);
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getSeasonGames, getRoster });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonGames, getRoster });
 
     await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).resolves.toEqual([GAME]);
     await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).resolves.toEqual([PLAYER]);
@@ -357,7 +357,7 @@ describe('ProviderSeasonScheduleReader at a provider league the league will swit
   });
 
   it('reads no games and no roster from a provider with neither read, so a re-map onto it matches nothing', async () => {
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getSeasonGames: undefined, getRoster: undefined });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonGames: undefined, getRoster: undefined });
 
     await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).resolves.toEqual([]);
     await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).resolves.toEqual([]);
@@ -365,7 +365,7 @@ describe('ProviderSeasonScheduleReader at a provider league the league will swit
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the provider league\'s games or roster', async () => {
     const refusal = () => jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NCAAF', 401));
-    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getSeasonGames: refusal(), getRoster: refusal() });
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonGames: refusal(), getRoster: refusal() });
 
     await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
     await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });

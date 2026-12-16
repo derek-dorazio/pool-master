@@ -7,6 +7,7 @@ import type {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatusChange,
   ProviderSyncKind,
+  ProviderRowRef,
 } from '../domain';
 
 /**
@@ -20,13 +21,13 @@ interface OpenOfKind {
 /** A league's findings against one Provider. */
 interface OfLeagueAtProvider extends OpenOfKind {
   sportLeagueId: string;
-  providerId: string;
+  provider: ProviderRowRef;
 }
 
 /** A league's findings against any of these Providers (the identity action maps at every provider that names our keys, #3288). */
 interface OfLeagueAtProviders extends OpenOfKind {
   sportLeagueId: string;
-  providerIds: readonly string[];
+  providers: readonly ProviderRowRef[];
 }
 
 /** One event's findings in its league. */
@@ -36,7 +37,7 @@ interface OfEvent extends OpenOfKind {
 }
 
 /** One event's findings against one Provider. */
-type OfEventAtProvider = OfEvent & { providerId: string };
+type OfEventAtProvider = OfEvent & { provider: ProviderRowRef };
 
 /** A subject raised now about an event and provider value, naming this participant (none counting as one). */
 export interface ProviderSyncFindingMovedSubject {
@@ -86,9 +87,9 @@ export interface ProviderSyncFindingRepository {
    * kind (#2032): the switch away from it, after which nothing syncs that feed for the league.
    * One statement; returns how many.
    */
-  resolveOpenBelowError(filter: { sportLeagueId: string; providerIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  resolveOpenBelowError(filter: { sportLeagueId: string; providers: readonly ProviderRowRef[] }, resolvedAt: Date): Promise<number>;
   /** The provider values of a league's OPEN findings of the kind against a Provider, among those given (#2032). One read. */
-  findOpenLeagueValues(filter: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
+  findOpenLeagueValues(filter: { kind: ProviderSyncFindingKind; sportLeagueId: string; provider: ProviderRowRef; providerValues: readonly string[] }): Promise<Set<string>>;
   // Each question below resolves, as the sync, the OPEN findings of one kind about one subject, in
   // one statement, and returns how many it resolved (#2979: one method per question, never a filter).
 
@@ -105,15 +106,15 @@ export interface ProviderSyncFindingRepository {
   /** An event's findings naming a Provider about one of these provider values (#2476): the subjects a sync found fixed. */
   resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */
-  resolveOpenOfSyncRun(question: OpenOfKind & { sportLeagueId: string; sportEventId: string | null; providerId: string; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfSyncRun(question: OpenOfKind & { sportLeagueId: string; sportEventId: string | null; provider: ProviderRowRef; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
   /** A Provider's findings about one sync kind in these leagues (#3282): the leagues a load of the kind is for. */
-  resolveOpenOfLeaguesAtSyncKind(question: OpenOfKind & { providerId: string; sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfLeaguesAtSyncKind(question: OpenOfKind & { provider: ProviderRowRef; sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
   /**
    * A Provider's findings about a sync kind in every league, but those about a league and sync
    * kind in `except` (#3282): the loads still overdue. A finding naming no sync kind always stays
    * open, the list empty or not: missing data never resolves a finding (#2997).
    */
-  resolveOpenOfProviderExceptLeagueSyncKinds(question: OpenOfKind & { providerId: string; except: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[] }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfProviderExceptLeagueSyncKinds(question: OpenOfKind & { provider: ProviderRowRef; except: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[] }, resolvedAt: Date): Promise<number>;
   /**
    * Providers' findings in every league, in one statement however many Providers are named (#3150).
    *
@@ -121,11 +122,11 @@ export interface ProviderSyncFindingRepository {
    * - every-league: every league's (a Provider that answers again, a secret now set)
    * - except-leagues: every league's but those of the Provider's `exceptSportLeagueIds` (#2070): the leagues it still syncs
    */
-  resolveOpenOfProviders(question: OpenOfKind & { providers: readonly { providerId: string; exceptSportLeagueIds?: readonly string[] }[] }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfProviders(question: OpenOfKind & { providers: readonly { provider: ProviderRowRef; exceptSportLeagueIds?: readonly string[] }[] }, resolvedAt: Date): Promise<number>;
   /** A Provider's findings in every league but those about one of `exceptProviderValues` (#2013): the Games that still hold one. A finding naming no subject always stays open (#2997). */
-  resolveOpenOfProviderExceptValues(question: OpenOfKind & { providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfProviderExceptValues(question: OpenOfKind & { provider: ProviderRowRef; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A Provider's findings in every league but those naming one of `exceptSeasonSlotIds` (#2383): the slots that still hold one. A finding naming no subject always stays open (#2997). */
-  resolveOpenOfProviderExceptSlots(question: OpenOfKind & { providerId: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfProviderExceptSlots(question: OpenOfKind & { provider: ProviderRowRef; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
    * The findings naming any of these Season slots, whatever league or Provider they name.
    *

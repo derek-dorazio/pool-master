@@ -122,7 +122,7 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
         403: schemaRef('ErrorEnvelope'),
         409: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league\'s contests of the new contest\'s season already use its plan\'s sports leagues a year, and this event is in another sports league (#947). Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event\'s golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap.',
+          description: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league\'s contests of the new contest\'s season already use its plan\'s sports leagues a year, and this event is in another sports league (#947). CONTEST_ALREADY_RUNNING — the league already runs a contest of the same contest type on exactly the slots this one would cover (a squares contest, on the same Game), checked under the league\'s row lock (#3460): a league runs one contest per format on them, and a second is run in another league. The league\'s offering names it (ContestOfferingDto.existingContestId). Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event\'s golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap.',
         },
         422: {
           ...schemaRef('ErrorEnvelope'),

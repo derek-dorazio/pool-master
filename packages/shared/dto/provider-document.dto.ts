@@ -112,7 +112,7 @@ export type ProviderParticipantOdds = z.output<typeof ProviderParticipantOddsSch
 /** A participant as a provider's adapter returns it: the document's participant, with whose it is. */
 const ProviderParticipantSchema = z.object({
   externalId: ProviderIdSchema.describe('The provider\'s own id for the participant.'),
-  providerId: z.string().min(1).describe('The adapter\'s id, as its events and sync runs name it.'),
+  providerCode: z.enum(ProviderCode).describe('The adapter\'s id, as its events and sync runs name it.'),
   sport: z.enum(Sport),
   name: z.string().min(1),
   firstName: z.string().optional(),
@@ -130,7 +130,7 @@ const ProviderParticipantSchema = z.object({
 export type ProviderParticipant = z.output<typeof ProviderParticipantSchema>;
 
 /** What a document states of a participant: the provider and the sport are its provider league's. */
-const DocumentParticipantSchema = ProviderParticipantSchema.omit({ providerId: true, sport: true })
+const DocumentParticipantSchema = ProviderParticipantSchema.omit({ providerCode: true, sport: true })
   .describe('One participant (a team, a golfer, a driver) as the provider states it.');
 
 // --- Events ---
@@ -162,7 +162,7 @@ export type ProviderScheduledGame = z.output<typeof ProviderScheduledGameSchema>
 
 const SportEventCommonSchema = z.object({
   externalId: ProviderIdSchema.describe('The provider\'s own id for the event.'),
-  providerId: z.string().min(1).describe('The adapter\'s id, as its events and sync runs name it.'),
+  providerCode: z.enum(ProviderCode).describe('The adapter\'s id, as its events and sync runs name it.'),
   sport: z.enum(Sport),
   venue: z.string().optional(),
   location: z.string().optional(),
@@ -210,7 +210,7 @@ const SportEventDetailPartsSchema = z.object({
 export type ProviderEventDetail = ProviderEvent & z.output<typeof SportEventDetailPartsSchema>;
 
 /** What a document's event leaves out: the provider, the sport and the league code are its provider league's, which the document names once. */
-const NOT_STATED_IN_A_DOCUMENT = { providerId: true, sport: true, providerLeagueCode: true } as const;
+const NOT_STATED_IN_A_DOCUMENT = { providerCode: true, sport: true, providerLeagueCode: true } as const;
 
 const DocumentEventSchema = z.discriminatedUnion('idKind', [
   ProviderOwnEventSchema.omit(NOT_STATED_IN_A_DOCUMENT),

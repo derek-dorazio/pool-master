@@ -1,5 +1,6 @@
 /** What a sync write changed, counted for the run ledger and the Activity grid. */
 
+import type { ProviderCode } from '@poolmaster/shared/domain';
 import { AutoWriteDecision } from '../../admin-overrides/decide-auto-write';
 
 /**
@@ -24,7 +25,7 @@ export interface SyncWriteDetailRow {
   id: string;
   entityType: string;
   disposition: SyncWriteDisposition;
-  providerId?: string;
+  providerCode?: ProviderCode;
   externalId?: string;
   participantExternalId?: string;
   internalId?: string;

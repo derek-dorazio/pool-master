@@ -23,8 +23,6 @@ import { JobErrorType } from '@poolmaster/shared/domain';
 // --- Provider Interface ---
 
 export interface SportDataProvider {
-  /** The adapter's id, as its feed's events and sync runs name it (`balldontlie`). */
-  providerId: string;
   /** The Provider row it runs for (#2073): the registry's key. */
   readonly providerCode: ProviderCode;
 

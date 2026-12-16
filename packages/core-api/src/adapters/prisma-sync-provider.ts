@@ -4,10 +4,10 @@
  * when the kind is not synced. The read joins each mapping's provider league and its provider
  * (#3366), so a provider league added after the task started reads the same as one a migration added.
  */
+import { type ProviderCode, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 import type { Prisma } from '@prisma/client';
 import { ProviderSyncKind, type ParticipantType } from '@poolmaster/contract';
 import type { RepositoryTransactionClient } from '../core/repository-client';
-import { providerSourceIdOf, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 
 /** A sport league's provider mapping with its provider league and that league's provider. */
 export const SELECTED_MAPPING_SELECT = {
@@ -35,7 +35,6 @@ export function toSelectedProviderMapping(mapping: SelectedMappingRow): SportLea
     providerSyncStart: league.provider.syncStart,
     providerHasPlayerStats: league.provider.hasPlayerStats,
     providerLeagueStatCorrectionHours: league.statCorrectionHours,
-    providerId: providerSourceIdOf(league.provider.code),
   };
 }
 
@@ -111,7 +110,6 @@ export function toFeedMapping(mapping: FeedMappingRow): SportLeagueFeedMapping {
     providerSyncStart: provider.syncStart,
     providerHasPlayerStats: provider.hasPlayerStats,
     providerLeagueStatCorrectionHours: league.statCorrectionHours,
-    providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };
 }
@@ -159,16 +157,16 @@ function syncProviderLeagueOf(row: SyncProviderRow, kind: ProviderSyncKind): Sel
 }
 
 /** The provider id a kind's synced facts carry; null when that kind is not synced. */
-export function syncProviderIdOf(row: SyncProviderRow, kind: ProviderSyncKind): string | null {
+export function syncProviderCodeOf(row: SyncProviderRow, kind: ProviderSyncKind): ProviderCode | null {
   const synced = syncProviderLeagueOf(row, kind);
-  return synced === null ? null : providerSourceIdOf(synced.provider.code);
+  return synced === null ? null : synced.provider.code;
 }
 
-/** The provider each synced kind reads, by its adapter id (#3288): an event's `kindSyncProviders`. */
-export function kindSyncProvidersOf(row: SyncProviderRow): { syncKind: ProviderSyncKind; providerId: string }[] {
+/** The provider each synced kind reads, by its code (#3288): an event's `kindSyncProviders`. */
+export function kindSyncProvidersOf(row: SyncProviderRow): { syncKind: ProviderSyncKind; providerCode: ProviderCode }[] {
   return Object.values(ProviderSyncKind).flatMap((syncKind) => {
-    const providerId = syncProviderIdOf(row, syncKind);
-    return providerId === null ? [] : [{ syncKind, providerId }];
+    const providerCode = syncProviderCodeOf(row, syncKind);
+    return providerCode === null ? [] : [{ syncKind, providerCode }];
   });
 }
 

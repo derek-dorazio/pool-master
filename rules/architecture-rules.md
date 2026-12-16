@@ -945,9 +945,17 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.
-- **Limits.** A write route's transaction may stay open 30 seconds and wait 10 for a connection
-  (`ROUTE_UNIT_OF_WORK`); a job's or sweep's 120 and 10 (`JOB_UNIT_OF_WORK`). Work longer than
-  that splits into batches.
+- **Limits.** A write route's transaction may stay open 30 seconds, wait 10 for a connection and
+  wait 5 for any one row lock (`ROUTE_UNIT_OF_WORK`); a job's or sweep's 120, 10 and 30
+  (`JOB_UNIT_OF_WORK`). The lock wait is the unit's first statement, set for its transaction alone
+  (`lock_timeout`, #3071); no other code sets a timeout. Work longer than that splits into batches.
+- **A write that cannot get its lock or its connection in time answers `BUSY_TRY_AGAIN`** (503,
+  `Retry-After: 2`; a job's attempt fails and is tried again): today that is a lock read
+  (`RowLocks`, the due-row claims) that waited past the limit, and a unit that got no pooled
+  connection before its work began. A unit that runs past its own time limit answers a 500. A
+  model write that meets a lock also gives up at the limit but answers a 500, and writes nothing,
+  until the client reports the Postgres code (#1308); where that shows up, the unit takes its lock
+  with a `RowLocks` read first.
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

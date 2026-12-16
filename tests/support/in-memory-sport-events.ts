@@ -47,7 +47,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderSyncKind, providerSourceIdOf, syncProviderOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -168,7 +168,7 @@ const IN_MEMORY_SEASON_YEAR = 2026;
 
 /** The mapping the sync writes for a provider's event, read with the provider's name. */
 export function providerMappingOf(ref: ProviderEventRef): SportEventProviderMapping {
-  const providerCode = requireProviderCodeOfSourceId(ref.providerId);
+  const providerCode = ref.providerCode;
   return { providerCode, providerName: TEST_PROVIDER_ROWS[providerCode].name, externalId: ref.externalId };
 }
 
@@ -479,7 +479,7 @@ export class InMemorySportEvents {
       startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED',
       autoLifecycleEnabled: true, ...sportPlay(overrides.sport ?? Sport.GOLF),
       // Every sync kind reads the event's provider, as a league whose syncs all read one does (#3288).
-      kindSyncProviders: overrides.syncProviderId === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerId: overrides.syncProviderId ?? '' })),
+      kindSyncProviders: overrides.syncProviderCode === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerCode: overrides.syncProviderCode })),
       ...overrides,
       championshipYear: 0,
     });
@@ -493,10 +493,10 @@ export class InMemorySportEvents {
     return counted;
   }
 
-  /** The event's id at the provider with this adapter id, if the provider has one for it. */
+  /** The event's id at the provider with this code, if the provider has one for it. */
   externalIdAt(sportEventId: string, providerId: string): string | undefined {
     return this.events.find((row) => row.id === sportEventId)?.providerMappings
-      .find((mapping) => providerSourceIdOf(mapping.providerCode) === providerId)?.externalId;
+      .find((mapping) => mapping.providerCode === providerId)?.externalId;
   }
 
   /** A Season slot with its Season and the event on it, as `findSlot` answers. */
@@ -690,7 +690,11 @@ export class InMemorySportEvents {
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
       findByProviderAndSportLeague: unexercised('ParticipantProviderMappingRepository.findByProviderAndSportLeague'),
-      findSyncProviderId: async () => { throw new Error('not used'); },
+      findSyncProvider: async () => { throw new Error('not used'); },
+      findProvider: async (providerId) => {
+        const code = Object.values(ProviderCode).find((candidate) => TEST_PROVIDER_ROWS[candidate].id === providerId);
+        return code === undefined ? null : { id: providerId, code };
+      },
       bind: async (mapping) => {
         const provider = Object.values(TEST_PROVIDER_ROWS).find((candidate) => candidate.id === mapping.providerId);
         if (!provider) return null;
@@ -713,17 +717,17 @@ export class InMemorySportEvents {
       findLinks: unexercised('SportEventRepository.findLinks'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
-      findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
-      deleteProviderRefs: async (providerId, sportEventIds) => {
+      findByProviderRefs: async (providerCode, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerCode) ?? '')),
+      deleteProviderRefs: async (providerCode, sportEventIds) => {
         this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row
-          : { ...row, providerMappings: row.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) !== providerId) }));
+          : { ...row, providerMappings: row.providerMappings.filter((mapping) => mapping.providerCode !== providerCode) }));
       },
       // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
       findFeedScope: async (sportEventId) => this.feedScopes.get(sportEventId) ?? null,
       findPlacedGames: async (sportEventId) => this.placedGames.get(sportEventId) ?? [],
       findCoveredAtProvider: async ({ sportLeagueSeasonId }) => this.coveredAtProvider.get(sportLeagueSeasonId) ?? [],
-      findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
-        const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
+      findFieldFeedIds: async (providerCode, sportLeagueId, ids) => {
+        const provider = TEST_PROVIDER_ROWS[providerCode].id;
         const fields = new Map<string, Set<string>>();
         for (const row of this.field.filter((entry) => ids.includes(entry.sportEventId) && entry.status === SportEventParticipantStatus.ACTIVE)) {
           const field = fields.get(row.sportEventId) ?? new Set<string>();
@@ -858,7 +862,7 @@ export class InMemorySportEvents {
         if (slots.some((slot) => slot.isTestData)) return [];
         return [{
           id: row.id, nextSlotStart,
-          syncProviderId: eventsMapping.providerId, autoReleaseDaysBeforeStart: league.autoReleaseDaysBeforeStart,
+          syncProviderCode: eventsMapping.providerCode, autoReleaseDaysBeforeStart: league.autoReleaseDaysBeforeStart,
         }];
       }),
       recordAutoReleaseCheck: async (sportEventId, check) => {

@@ -77,7 +77,7 @@ function providerOver(documents: readonly ProviderDocumentWire[], stored: Partia
     const document = byScope.get(keyOf(scope));
     return Promise.resolve(document === undefined ? null : { id: 'doc-1', shapeVersion: 1, document, loadedAt: new Date('2026-01-01T00:00:00.000Z'), ...stored });
   });
-  const provider = new StoredDocumentProvider({ providerCode: ProviderCode.POOLMASTER, providerId: 'poolmaster', documents: { findNewest } });
+  const provider = new StoredDocumentProvider({ providerCode: ProviderCode.POOLMASTER, documents: { findNewest } });
   return { provider, findNewest };
 }
 
@@ -144,7 +144,7 @@ describe('StoredDocumentProvider', () => {
 
     const events = await provider.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID, seasonTypes: [] });
 
-    expect(events).toEqual([{ idKind: 'EVENT', externalId: 'open-1', name: 'The Open', providerId: 'poolmaster', sport: Sport.GOLF, providerLeagueCode: DOCUMENT_LEAGUE_CODE, startDate: new Date('2026-07-16T00:00:00.000Z'), endDate: new Date('2026-07-19T00:00:00.000Z'), providerSlots: [] }]);
+    expect(events).toEqual([{ idKind: 'EVENT', externalId: 'open-1', name: 'The Open', providerCode: ProviderCode.POOLMASTER, sport: Sport.GOLF, providerLeagueCode: DOCUMENT_LEAGUE_CODE, startDate: new Date('2026-07-16T00:00:00.000Z'), endDate: new Date('2026-07-19T00:00:00.000Z'), providerSlots: [] }]);
   });
 
   it('answers no league participants and no regular-season games when the EVENTS document was loaded without them', async () => {
@@ -169,7 +169,7 @@ describe('StoredDocumentProvider', () => {
 
     const detail = await provider.getEventDetails('open-1', scope({ providerSeasonId: null }));
 
-    expect(detail?.participants.map((participant) => [participant.externalId, participant.providerId, participant.sport])).toEqual([['g-1', 'poolmaster', Sport.GOLF], ['g-2', 'poolmaster', Sport.GOLF]]);
+    expect(detail?.participants.map((participant) => [participant.externalId, participant.providerCode, participant.sport])).toEqual([['g-1', ProviderCode.POOLMASTER, Sport.GOLF], ['g-2', ProviderCode.POOLMASTER, Sport.GOLF]]);
     expect(findNewest.mock.calls).toEqual([[[LEAGUE.id], { syncKind: 'FIELD', eventReadId: 'open-1' }]]);
   });
 

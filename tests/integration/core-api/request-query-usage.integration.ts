@@ -3,6 +3,7 @@ import { type FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { createFastifyLoggerOptions } from '../../../packages/core-api/src/core/logger';
 import { countingQueries, outsideQueryUsage, REQUEST_QUERY_BUDGET, type RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
+import { ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
 import { separateRelationLoads } from '../../../packages/core-api/src/core/relation-load-strategy';
 import { memoizedRead } from '../../../packages/core-api/src/core/request-read-memo';
 import { requestQueryUsage } from '../../../packages/core-api/src/plugins/request-query-usage';
@@ -75,6 +76,14 @@ beforeAll(async () => {
       await tx.user.count();
       await tx.league.count();
     });
+    return { ok: true };
+  });
+  app.get('/unit-of-work', async () => {
+    const inUnit = unitOfWorkClient(prisma, 'allow');
+    await unitOfWork(inUnit, async () => {
+      await inUnit.user.count();
+      await inUnit.league.count();
+    }, ROUTE_UNIT_OF_WORK);
     return { ok: true };
   });
   app.get('/batch', async () => {
@@ -171,6 +180,12 @@ describe('per-request query budget (#1244)', () => {
 
   it('counts each query made through an interactive transaction', async () => {
     await app.inject({ method: 'GET', url: '/transaction' });
+
+    expect(lastUsage?.queryCount).toBe(2);
+  });
+
+  it('counts a unit of work\'s queries but not the lock limit it sets as its first statement', async () => {
+    await app.inject({ method: 'GET', url: '/unit-of-work' });
 
     expect(lastUsage?.queryCount).toBe(2);
   });

@@ -9,6 +9,7 @@ import {
   AdminOverrideKind,
   AdminOverrideStatus,
   PeriodKind,
+  ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -47,7 +48,7 @@ async function footballLeague() {
  */
 async function eventWithGames(games: number, sportLeagueId?: string, asWeek = false) {
   const prisma = getPrisma();
-  const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `standing-${randomUUID()}`, name: 'Standing Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId: sportLeagueId ?? (await footballLeague()).id });
+  const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `standing-${randomUUID()}`, name: 'Standing Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId: sportLeagueId ?? (await footballLeague()).id });
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
   if (asWeek) {

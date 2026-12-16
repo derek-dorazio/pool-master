@@ -39,6 +39,8 @@ import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/event
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
+/** The Provider row a sync read, as its follow-ups name it (#3421). */
+const PROVIDER_ROW = { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE };
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -289,14 +291,14 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
   const fieldSynced = (status: SportEventStatus): SportEventFieldSynced => ({
     type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
     sportEvent: { id: 'sport-event-1', status },
-    providerRowId: PROVIDER_ROW_ID,
+    provider: PROVIDER_ROW,
   });
 
   it('queues one job per event that tiers and prices the field the sync wrote, carrying only our ids: the sync wrote the games already (#3061)', async () => {
     expect(follow.when?.(fieldSynced(SportEventStatus.DRAFT))).toBe(true);
     expect(await follow.jobs(fieldSynced(SportEventStatus.DRAFT), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([{
       type: BackgroundJobType.VALUE_SYNCED_FIELD,
-      payload: { sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_ID },
+      payload: { sportEventId: 'sport-event-1', provider: PROVIDER_ROW },
       sportEventId: 'sport-event-1',
       runAt: undefined,
       start: TEST_JOB_START,
@@ -342,18 +344,18 @@ describe('PARTICIPANT_PROVIDER_MAPPED handlers', () => {
   const [resolve] = DOMAIN_EVENT_HANDLERS.PARTICIPANT_PROVIDER_MAPPED;
 
   it('queues one job that resolves the unmapped participant findings of every feed id the write mapped', async () => {
-    const mapped = { type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED, sportLeagueId: 'league-1', providerId: 'provider-row-1', externalIds: ['p-1', 'p-2'] } as const;
+    const mapped = { type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED, sportLeagueId: 'league-1', provider: PROVIDER_ROW, externalIds: ['p-1', 'p-2'] } as const;
 
     expect(resolve.when?.(mapped)).toBe(true);
     expect(await resolve.jobs(mapped, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS,
-      payload: { sportLeagueId: 'league-1', providerId: 'provider-row-1', externalIds: ['p-1', 'p-2'] },
+      payload: { sportLeagueId: 'league-1', provider: PROVIDER_ROW, externalIds: ['p-1', 'p-2'] },
       sportLeagueId: 'league-1',
     })]);
   });
 
   it('queues nothing for a write that mapped no feed id', () => {
-    expect(resolve.when?.({ type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED, sportLeagueId: 'league-1', providerId: 'provider-row-1', externalIds: [] })).toBe(false);
+    expect(resolve.when?.({ type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED, sportLeagueId: 'league-1', provider: PROVIDER_ROW, externalIds: [] })).toBe(false);
   });
 });
 

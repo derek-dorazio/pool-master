@@ -61,8 +61,6 @@ class ProviderDocumentNotLoadedError extends Error {
 
 export interface StoredDocumentProviderOptions {
   providerCode: ProviderCode;
-  /** The adapter's id, as its events and sync runs name it (`PROVIDER_SOURCE_IDS`). */
-  providerId: string;
   documents: Pick<ProviderDocumentRepository, 'findNewest'>;
 }
 
@@ -89,11 +87,9 @@ function gamesPicked(games: readonly ProviderScheduledGame[], selection: Exclude
 }
 
 export class StoredDocumentProvider implements SportDataProvider {
-  readonly providerId: string;
   readonly providerCode: ProviderCode;
 
   constructor(private readonly options: StoredDocumentProviderOptions) {
-    this.providerId = options.providerId;
     this.providerCode = options.providerCode;
   }
 
@@ -106,7 +102,7 @@ export class StoredDocumentProvider implements SportDataProvider {
   async getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<ProviderEvent[]> {
     const league = enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
-    const events = document.events.map((event): ProviderEvent => ({ ...event, providerId: this.providerId, sport: league.sport, providerLeagueCode: league.code }));
+    const events = document.events.map((event): ProviderEvent => ({ ...event, providerCode: this.providerCode, sport: league.sport, providerLeagueCode: league.code }));
     return dateRange === undefined ? events : events.filter((event) => event.startDate >= dateRange.from && event.startDate <= dateRange.to);
   }
 
@@ -114,7 +110,7 @@ export class StoredDocumentProvider implements SportDataProvider {
   async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
     const league = enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
-    return (document.leagueParticipants ?? []).map((participant) => ({ ...participant, providerId: this.providerId, sport: league.sport }));
+    return (document.leagueParticipants ?? []).map((participant) => ({ ...participant, providerCode: this.providerCode, sport: league.sport }));
   }
 
   /** The Season's regular-season games starting in the span, as its EVENTS document states them; none when it was loaded without them. */
@@ -147,7 +143,7 @@ export class StoredDocumentProvider implements SportDataProvider {
     const league = scopedLeague(scope);
     if (scope === null || league === null) return null;
     const { event } = await this.eventDocument(scope.providerLeague, ProviderSyncKind.FIELD, eventId);
-    const stamp = { providerId: this.providerId, sport: league.sport };
+    const stamp = { providerCode: this.providerCode, sport: league.sport };
     const participants = event.participants.map((participant) => ({ ...participant, ...stamp }));
     const own = { ...stamp, providerLeagueCode: league.code };
     if (event.idKind === ProviderEventIdKind.EVENT) return { ...event, ...own, participants };

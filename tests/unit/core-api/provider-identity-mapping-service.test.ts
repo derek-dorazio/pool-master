@@ -1,5 +1,5 @@
 import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows } from '@poolmaster/shared/db';
-import { ParticipantType, ProviderSyncFindingKind, SlotProviderMatchType, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSyncFindingKind, SlotProviderMatchType, type ProviderRowRef, type ProviderSettings } from '@poolmaster/shared/domain';
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
@@ -8,6 +8,7 @@ const LEAGUE_ID = 'league-1';
 const MAPPING_ID = 'mapping-1';
 const KEYED = poolmasterTestProvider();
 const LICENSED = balldontlieTestProvider();
+const KEYED_ROW: ProviderRowRef = { id: KEYED.id, code: KEYED.code };
 
 function mappingAt(provider: ProviderSettings, id = MAPPING_ID) {
   return { id, providerLeagueId: `provider-league-of-${id}`, provider: { id: provider.id, code: provider.code, name: provider.name, namesOurKeys: provider.namesOurKeys } };
@@ -64,8 +65,8 @@ function mappingsOver(league: () => LeagueMappingDefinitions | null) {
 function setup({ league = () => definitions() }: { league?: () => LeagueMappingDefinitions | null } = {}) {
   const { repository, writes } = mappingsOver(league);
   const addMissing = jest.spyOn(repository, 'addMissing');
-  const resolveValuesOfProviders = jest.fn((_providerRowIds: readonly string[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }) => Promise.resolve(input.providerValues.length));
-  const resolveCompetitionValuesOfProviders = jest.fn((_providerRowIds: readonly string[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] }) => Promise.resolve(input.competitionValues.length));
+  const resolveValuesOfProviders = jest.fn((_providers: readonly ProviderRowRef[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }) => Promise.resolve(input.providerValues.length));
+  const resolveCompetitionValuesOfProviders = jest.fn((_providers: readonly ProviderRowRef[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] }) => Promise.resolve(input.competitionValues.length));
   const logger = fakeLogger();
   const service = new ProviderIdentityMappingService({
     mappings: repository,
@@ -82,7 +83,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
     const added = await service.apply(LEAGUE_ID);
 
     expect(added).toEqual({ slots: 2, positions: 1, conferences: 1, divisions: 1, seedGroups: 1, events: 1, participants: 1, games: 1, seasons: 1 });
-    expect(addMissing).toHaveBeenCalledWith(LEAGUE_ID, [{ sportLeagueProviderMappingId: MAPPING_ID, providerRowId: KEYED.id }], {
+    expect(addMissing).toHaveBeenCalledWith(LEAGUE_ID, [{ sportLeagueProviderMappingId: MAPPING_ID, providerRowId: KEYED.id, providerCode: KEYED.code }], {
       slots: [
         { slotDefinitionId: 'slot-a', place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'major-one' } },
         { slotDefinitionId: 'slot-b', place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'major-two' } },
@@ -99,7 +100,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
   });
 
   it('writes the same rows at the one mapping a provider switch\'s re-map names, though no sync reads it yet, and answers zeros for a league no longer there', async () => {
-    const target = { sportLeagueProviderMappingId: 'mapping-to', providerRowId: KEYED.id };
+    const target = { sportLeagueProviderMappingId: 'mapping-to', providerRowId: KEYED.id, providerCode: KEYED.code };
     const { service, addMissing } = setup({ league: () => definitions({ syncMappings: [mappingAt(LICENSED)] }) });
 
     const added = await service.applyAt(LEAGUE_ID, target);
@@ -130,12 +131,12 @@ describe('ProviderIdentityMappingService (#3282)', () => {
     await service.apply(LEAGUE_ID);
 
     expect(resolveValuesOfProviders.mock.calls).toEqual([
-      [[KEYED.id], { kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['major-one', 'major-two'] }],
-      [[KEYED.id], { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['EAST'] }],
-      [[KEYED.id], { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['NORTH'] }],
+      [[KEYED_ROW], { kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['major-one', 'major-two'] }],
+      [[KEYED_ROW], { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['EAST'] }],
+      [[KEYED_ROW], { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['NORTH'] }],
     ]);
     expect(resolveCompetitionValuesOfProviders.mock.calls).toEqual([
-      [[KEYED.id], {
+      [[KEYED_ROW], {
         kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
         sportLeagueId: LEAGUE_ID,
         competitionValues: [{ sportLeagueCompetitionId: 'competition-a', providerValue: 'A' }, { sportLeagueCompetitionId: 'competition-b', providerValue: 'B' }],
@@ -160,8 +161,8 @@ describe('ProviderIdentityMappingService (#3282)', () => {
     const { service, addMissing, resolveValuesOfProviders } = setup({ league: () => definitions({ syncMappings: [mappingAt(LICENSED, 'mapping-events'), mappingAt(KEYED, 'mapping-scores')] }) });
 
     expect(await service.apply(LEAGUE_ID)).toEqual({ slots: 2, positions: 1, conferences: 1, divisions: 1, seedGroups: 1, events: 1, participants: 1, games: 1, seasons: 1 });
-    expect(addMissing.mock.calls.map(([, targets]) => targets)).toEqual([[{ sportLeagueProviderMappingId: 'mapping-scores', providerRowId: KEYED.id }]]);
-    expect(new Set(resolveValuesOfProviders.mock.calls.map(([providerRowIds]) => providerRowIds))).toEqual(new Set([[KEYED.id]]));
+    expect(addMissing.mock.calls.map(([, targets]) => targets)).toEqual([[{ sportLeagueProviderMappingId: 'mapping-scores', providerRowId: KEYED.id, providerCode: KEYED.code }]]);
+    expect(new Set(resolveValuesOfProviders.mock.calls.map(([providers]) => providers))).toEqual(new Set([[KEYED_ROW]]));
   });
 
   it('refuses with 422 PROVIDER_NAMES_ITS_OWN_VALUES a league none of whose syncs reads a provider naming our keys, naming the league and provider, and writes nothing', async () => {

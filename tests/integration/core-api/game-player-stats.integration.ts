@@ -159,7 +159,7 @@ describe('a Game\'s box score', () => {
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_TOUCHDOWNS, value: 3 },
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 291 },
     ]);
-    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '101', participantId: chiefs.id })]);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: expect.any(String), code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '101', participantId: chiefs.id })]);
   });
 
   it('rewrites a corrected stat and keeps one row per Game, player and stat', async () => {
@@ -321,7 +321,7 @@ describe('a Game\'s box score', () => {
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 },
     ]);
     expect(chiefs.id).not.toBe(bills.id);
-    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), []);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: expect.any(String), code: ProviderCode.BALLDONTLIE }, []);
   });
 
   it('writes a week\'s box scores in the same statements for 2 players as for 20', async () => {
@@ -427,7 +427,7 @@ describe('a box score corrected after a player-pick contest settled', () => {
     expect(result).toMatchObject({ gamesChanged: 1, gamesChangedAfterSettlement: 1 });
     expect(await statRows(league.id)).toEqual([{ player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 }]);
     const { eventSlot } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
-    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: expect.any(String), code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({
       kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, sportLeagueId: league.id, sportEventId, seasonSlotId: eventSlot.sportLeagueSeasonCompetitionSlotId, providerValue: '7001',
     })]);
   });
@@ -446,7 +446,7 @@ describe('a box score corrected after a player-pick contest settled', () => {
     const result = await sync.syncGames(league.id, EVENT_ID, games.map((game) => game.id));
 
     expect(result).toMatchObject({ gamesChanged: 1, gamesChangedAfterSettlement: 0 });
-    expect(findings.raiseOfProvider).toHaveBeenCalledWith(expect.any(String), []);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: expect.any(String), code: ProviderCode.BALLDONTLIE }, []);
   });
 });
 

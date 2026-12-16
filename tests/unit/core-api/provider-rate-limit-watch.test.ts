@@ -47,9 +47,9 @@ function watch(options: { leagues?: ProviderLeagueSettings[]; hasRow?: boolean; 
         const gate = nextRaiseGate;
         nextRaiseGate = undefined;
         if (gate !== undefined) await new Promise<void>((resolve) => { gate(resolve); });
-        raised.push({ providerId: input.providerId, leagues: [...input.leagues] });
+        raised.push({ providerId: input.provider.id, leagues: [...input.leagues] });
       },
-      resolveProviderRateLimited: async (providerId) => { resolved.push(providerId); return 1; },
+      resolveProviderRateLimited: async (provider) => { resolved.push(provider.id); return 1; },
     },
     providers: {
       findIdsByCodes: () => Promise.resolve(new Map(options.hasRow === false ? [] : [[ProviderCode.BALLDONTLIE, PROVIDER.id]])),

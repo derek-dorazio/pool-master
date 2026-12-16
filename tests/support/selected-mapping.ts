@@ -3,7 +3,7 @@
  * mapping with its provider league and that league's provider joined, for unit tests that hand a
  * mocked Prisma client the rows a read returns.
  */
-import { ProviderCode, ProviderSyncKind, providerSourceIdOf, syncProviderOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueSyncKindProvider, type SportLeagueSyncProvider } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, syncProviderOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueSyncKindProvider, type SportLeagueSyncProvider } from '@poolmaster/shared/domain';
 import type { SportLeaguePageMapping } from '@poolmaster/shared/db';
 import type { Prisma } from '@prisma/client';
 import { buildProviderMapping } from '../factories';
@@ -39,7 +39,6 @@ export function feedMappingOf(providerLeague: ProviderLeagueWithProvider, id = `
     providerSyncStart: provider.syncStart,
     providerHasPlayerStats: provider.hasPlayerStats,
     providerLeagueStatCorrectionHours: league.statCorrectionHours,
-    providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };
 }
@@ -82,12 +81,12 @@ export function eventsMappingOf<Mapping>(league: { syncProviders: readonly Sport
 
 /**
  * A sport league page's `syncProviders` when every kind reads one mapping of `provider` (#3288),
- * that mapping sent as `providerId`; none when `provider` is null.
+ * that mapping sent as `providerCode`; none when `provider` is null.
  */
 export function pageSyncProviders(
   provider: SportLeagueSyncProvider | null,
-  providerId = 'balldontlie',
+  providerCode: ProviderCode = ProviderCode.BALLDONTLIE,
   syncProviderSwitch: SportLeaguePageMapping['syncProviderSwitch'] = { code: ProviderCode.BALLDONTLIE, isEnabled: true, webhooksEnabled: false },
 ): readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[] {
-  return syncedBy(provider === null ? null : { ...buildProviderMapping({ providerId, providerLeagueId: provider.providerLeagueId }), syncProvider: provider, syncProviderSwitch });
+  return syncedBy(provider === null ? null : { ...buildProviderMapping({ providerCode, providerLeagueId: provider.providerLeagueId }), syncProvider: provider, syncProviderSwitch });
 }

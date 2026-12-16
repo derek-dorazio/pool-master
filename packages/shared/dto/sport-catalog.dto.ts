@@ -83,7 +83,6 @@ const SportLeagueProviderMappingDtoSchema = z.object({
   providerLeagueName: z.string().describe('The provider\'s own name for its league, e.g. "NFL".'),
   providerCode: z.enum(ProviderCode).describe('The provider.'),
   providerName: z.string().describe('The provider\'s name, e.g. "BALLDONTLIE".'),
-  providerId: z.string().describe('The id the provider\'s events carry as their providerId (SportEventDto.providerId).'),
 }).describe('A sport league\'s link to one provider\'s league (#1997).');
 export type SportLeagueProviderMappingDto = z.infer<typeof SportLeagueProviderMappingDtoSchema>;
 
@@ -287,7 +286,7 @@ export const SportLeagueOverviewDtoSchema = z.object({
   sportUrlSegment: z.string().describe('Its sport\'s URL segment (SportDto.urlSegment): what a link to the league\'s Manage page names the sport by.'),
   sportDisplayOrder: z.number().int().describe('Its sport\'s place wherever sports are listed together, lower first (the sport row\'s displayOrder): sort the sport column by it.'),
   name: z.string(),
-  providerId: z.string().nullable().describe('The provider that syncs its events. Null when none does.'),
+  providerCode: z.enum(ProviderCode).nullable().describe('The provider that syncs its events. Null when none does.'),
   providerName: z.string().nullable().describe('That provider\'s name, so no reader looks it up by id (#1999). Null when none syncs it.'),
   isActive: z.boolean().describe('On: offered to customers and synced. Off: hidden and not synced.'),
   syncHealth: z.enum(SportLeagueSyncHealth).describe('From the latest run of each of its syncs (event list, field, live scores and results): OFF while it is off or no provider syncs it; ERROR when any of those runs failed (the SYNC issue names which); NOT_RUN_YET when no sync has run; OK otherwise. A run still under way counts as not failed.'),

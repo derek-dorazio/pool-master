@@ -23,7 +23,7 @@ import type {
   SportLeagueSeasonRepository,
   SportRepository,
 } from '@poolmaster/shared/db';
-import { ParticipantType, ProviderCode, type SeasonSlotStatus, Sport, type SportEventParticipantStatus, SportEventStatus, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderCode, type SeasonSlotStatus, Sport, type SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   } from '../../../packages/core-api/src/adapters';
 import { BALLDONTLIE_TEST_PROVIDER_ID, TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
@@ -44,7 +44,7 @@ export const YEAR = 2031;
 /** The BALLDONTLIE league each sport a case plays is synced from. */
 const PROVIDER_LEAGUE_CODE: Partial<Record<Sport, string>> = { [Sport.GOLF]: 'pga', [Sport.FOOTBALL]: 'nfl' };
 const providerLeagueCodeOf = (sport: Sport) => PROVIDER_LEAGUE_CODE[sport] ?? 'pga';
-export const SOURCE = providerSourceIdOf(ProviderCode.BALLDONTLIE);
+export const SOURCE = ProviderCode.BALLDONTLIE;
 export const DAY = 24 * 60 * 60 * 1000;
 export const NOW = new Date('2031-05-01T12:00:00.000Z');
 export const at = (days: number) => new Date(NOW.getTime() + days * DAY);
@@ -187,7 +187,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       await field.createMany(sportEventId, [{ participantId, ...seed }]);
       return fieldRowOf(field, sportEventId, participantId);
     },
-    mapEvent: (sportEventId, externalId) => mapEventToProvider(prisma, sportEventId, { providerId: SOURCE, externalId }),
+    mapEvent: (sportEventId, externalId) => mapEventToProvider(prisma, sportEventId, { providerCode: SOURCE, externalId }),
     pick: async (sportEventParticipantId) => {
       const { sportEventId } = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: sportEventParticipantId }, select: { sportEventId: true } });
       const { leagueId, commissionerId } = await seedLeague('Events Contract');
@@ -229,7 +229,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
         autoReleaseDaysBeforeStart: autoReleaseDays ?? null,
         syncProviders: syncedBy(autoReleaseDays === undefined ? null : {
           id: randomUUID(), providerLeagueId: randomUUID(), providerLeagueCode: providerLeagueCodeOf(sportCode), providerLeagueName: providerLeagueCodeOf(sportCode),
-          providerCode: ProviderCode.BALLDONTLIE, providerName: TEST_PROVIDER_ROWS.BALLDONTLIE.name, providerId: SOURCE,
+          providerCode: SOURCE, providerName: TEST_PROVIDER_ROWS.BALLDONTLIE.name,
         }),
       });
       return { id: league.id, sportId: sport.id, seasonId };
@@ -266,7 +266,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
     },
     mapEvent: async (sportEventId, externalId) => {
       const event = store.events.find((row) => row.id === sportEventId);
-      event?.providerMappings.push(providerMappingOf({ providerId: SOURCE, externalId }));
+      event?.providerMappings.push(providerMappingOf({ providerCode: SOURCE, externalId }));
     },
     pick: async (sportEventParticipantId) => {
       store.picksByEntry.set(sportEventParticipantId, (store.picksByEntry.get(sportEventParticipantId) ?? 0) + 1);

@@ -687,7 +687,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
   logUnitOfWorkFailuresTo(app.log);
-  app.register(unitOfWorkRoutes, { prisma });
+  app.register(unitOfWorkRoutes, { prisma, limits: ROUTE_UNIT_OF_WORK });
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
@@ -716,7 +716,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const ingestionCallbacks: IngestionCallbacks = {
     async onEventDetail(detail: SportEventDetail, scope) {
       app.log.info({
-        providerId: detail.providerId,
+        providerCode: detail.providerCode,
         eventExternalId: detail.externalId,
         sport: detail.sport,
         name: detail.name,
@@ -728,16 +728,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       app.log.info({ persisted: persisted.value }, 'Persisted event detail');
       return persisted;
     },
-    async onLiveScores(result: LiveScoreResult, { providerId, providerRowId, sportEventId }) {
+    async onLiveScores(result: LiveScoreResult, { providerCode, providerRowId, sportEventId }) {
       app.log.info({
         category: result.category,
-        providerId,
+        providerCode,
         sportEventId,
       }, 'Ingested live scores (typed LiveScoreResult)');
       return publishLiveScoreUpdate(result, { sportEventId }, {
         now: now,
         ports: adapters,
-        providerId,
+        providerCode,
         providerRowId,
         domainEvents,
         findings: syncFindings,

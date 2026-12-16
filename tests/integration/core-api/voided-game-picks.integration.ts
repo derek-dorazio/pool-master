@@ -17,8 +17,7 @@ import {
   ProviderGameState,
   SportEventStatus,
   contestEntrySlotStatus,
-  ProviderCode,
-} from '@poolmaster/shared/domain';
+  ProviderCode } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
@@ -63,7 +62,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const PROVIDER = 'balldontlie';
+const PROVIDER = ProviderCode.BALLDONTLIE;
 
 type Week = Awaited<ReturnType<typeof seedFootballWeek>>;
 type Game = Week['games'][number];
@@ -158,7 +157,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
     {
       now: () => new Date(),
       ports: integrationAdapters(),
-      providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID,
+      providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
