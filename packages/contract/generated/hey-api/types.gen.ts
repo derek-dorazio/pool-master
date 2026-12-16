@@ -20493,7 +20493,7 @@ export type ContestManagementDetailDto = {
      */
     openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
     /**
-     * For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by, so this list and that count always add up to the league's active teams. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.
+     * For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.
      */
     squadsYetToEnter: Array<{
         /**
@@ -21910,7 +21910,7 @@ export type ContestManagementResponse = {
          */
         openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
         /**
-         * For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by, so this list and that count always add up to the league's active teams. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.
+         * For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.
          */
         squadsYetToEnter: Array<{
             /**

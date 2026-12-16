@@ -999,11 +999,6 @@ export class ContestManagementService {
   }
 
   /**
-   * A draft's `openBlockedBy`: what holds Open back now; null for a contest past its draft. It reads
-   * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
-   * here as there, never a check quietly skipped (#2302).
-   */
-  /**
    * The teams an Open contest is still waiting on (#3437), as the repository reads them; none for
    * a contest in any other status, where nobody can enter. One read, for an Open contest only.
    */
@@ -1011,6 +1006,11 @@ export class ContestManagementService {
     return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest.id) : [];
   }
 
+  /**
+   * A draft's `openBlockedBy`: what holds Open back now; null for a contest past its draft. It reads
+   * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
+   * here as there, never a check quietly skipped (#2302).
+   */
   private async openBlockedBy(contest: Contest, configuration: { rules: ContestRules }): Promise<ContestOpenRefusal | null> {
     if (contest.status !== ContestStatus.DRAFT) return null;
     return this.openingRefusal(contest, await this.findContestSportEvents(contest), contestCutoff(configuration.rules, contest));
