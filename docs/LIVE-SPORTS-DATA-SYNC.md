@@ -101,11 +101,16 @@ an edit needs no restart.
 `registerProviderAdapters` (`ingestion/core/provider-wiring.ts`) builds one adapter per Provider
 code as the task starts, from the code and the task's secrets alone, and an adapter holds no row:
 every call is handed the provider league and provider rows it works for (*Provider rows that
-change while a task runs* below). A sport league syncs from the provider
-league its selected `SportLeagueProviderMapping` names; the migration mapped the leagues it could
-match and selected the mapping of each league that was synced before. The built adapters are
-held in `ProviderRegistry` by Provider code (#2073): `forLeague` resolves a league's provider
-through that selected mapping, and refuses a league with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
+change while a task runs* below). A sport league picks a provider per sync kind (#3288): one
+`sport_league_sync_providers` row per kind it syncs (EVENTS, FIELD, SCORES, ROSTER, BOX_SCORES),
+each naming one of its `SportLeagueProviderMapping` rows, and a kind with no row is not synced.
+`syncProviderOf(league, kind)` is the only way code learns a kind's provider: a reader inside a
+sync asks for its job's own kind, and a reader outside one asks for the kind that writes the fact
+it reads (schedule, Seasons, slots and seeds: EVENTS; field: FIELD; scores and their findings:
+SCORES; positions: ROSTER; player stats and ratings: BOX_SCORES). The league settings Save still
+sets one provider league for every kind until the per-kind route lands. The built adapters are
+held in `ProviderRegistry` by Provider code (#2073): `forLeague(league, kind)` resolves a kind's
+provider through its row, and refuses a kind with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
 whose provider is not running, its row switched off or its adapter not built here (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
 of the sport. Providers have no priority: two leagues of one sport may sync from different
 providers. The scheduler runs its loops for the sports that have an active league whose selected

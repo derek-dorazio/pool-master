@@ -18,6 +18,9 @@ import type {
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import {
+  syncMappingsOf,
+  syncProviderOf,
+  ProviderSyncKind,
   eventFeedRef,
   feedEventIdOf,
   eventSyncKindsOf,
@@ -221,11 +224,13 @@ export class IngestionService {
     const syncedLeagueCounts = new Map<string, number>();
     const leagueProviders = new Map<string, string>();
     for (const league of syncedLeagues) {
-      const providerId = league.selectedProviderMapping?.providerId;
-      if (providerId !== undefined) {
+      // A league counts once for each provider any of its kinds reads (#3288).
+      for (const { providerId } of new Map(syncMappingsOf(league).map((mapping) => [mapping.providerId, mapping])).values()) {
         syncedLeagueCounts.set(providerId, (syncedLeagueCounts.get(providerId) ?? 0) + 1);
-        leagueProviders.set(league.id, providerId);
       }
+      // Its rate-limit findings are its events provider's.
+      const eventsProviderId = syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerId;
+      if (eventsProviderId !== undefined) leagueProviders.set(league.id, eventsProviderId);
     }
     const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
     const summaries = rows.map((row): ProviderSummary => {
@@ -296,9 +301,11 @@ export class IngestionService {
     const event = await this.sportEvents.findById(sportEventId);
     if (!event) throw new SportEventNotSyncedError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const feedRef = requireSyncableEvent(event, kinds, this.now());
-    // The provider the event's league selects (#2073), by the id its feed gives the event.
+    // The provider the requested kinds' syncs read (#2073, #3288), by the id its feed gives the event.
     // Its feed scope, with its provider's row as it is now (#3383): a provider switched off is not running.
-    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerId);
+    // Each queued job reads its own kind's scope again when it runs; the kinds a Sync now asks for
+    // (field and scores) read one provider while the league settings choose one for every kind.
+    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerId, ProviderSyncKind.SCORES);
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) {
       this.logger?.error({ sport: event.sport, providerId: feedRef.providerId, sportEventId }, 'Manual event sync was requested without a configured provider');

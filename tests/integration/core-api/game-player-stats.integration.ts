@@ -21,7 +21,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { expectSameStatementCount } from '../query-scaling';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { freshEventEdition } from '../../support/event-edition';
-import { syncLeagueTo } from '../../support/league-sync';
+import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -540,7 +540,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     expect(await stats.findLatestFinalBoxScoreAt([seasonSlotId])).toEqual(later);
 
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameIds[1] }, data: { finalBoxScoreAt: null } });
-    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: null } });
+    await selectSyncProvider(getPrisma(), league.id, null);
     expect(await stats.findFinalBoxScoreAwaitedGames([seasonSlotId])).toEqual([expect.objectContaining({ sportEventRoundMatchGameId: gameIds[1], provider: null })]);
   });
 

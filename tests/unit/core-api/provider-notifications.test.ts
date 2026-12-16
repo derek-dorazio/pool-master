@@ -1,4 +1,4 @@
-import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeague, HomeAway } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeagueProviderMapping, HomeAway } from '@poolmaster/shared/domain';
 import type { GameIdScope, ProviderMappedGame, GameNotifiedEventQuery, ProviderIdNotifiedEventQuery, ProviderNotifiedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
@@ -11,6 +11,7 @@ import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-me
 import { fakeLogger } from '../../support/fake-logger';
 import { buildSportLeague } from '../../factories';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { syncedBy } from '../../support/selected-mapping';
 
 const NOW = new Date('2026-11-15T18:00:00.000Z');
 
@@ -57,13 +58,13 @@ const MAPPED_GAME: ProviderMappedGame = {
 };
 
 /** Two synced leagues: the NFL, synced from the provider's `nfl`, and one from another of its leagues. */
-const syncedFrom = (providerLeagueCode: string): SportLeague['selectedProviderMapping'] => ({
+const syncedFrom = (providerLeagueCode: string): SportLeagueProviderMapping | null => ({
   id: `mapping-${providerLeagueCode}`, providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
   providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'balldontlie',
 });
 const SYNCED_LEAGUES = [
-  buildSportLeague({ id: 'league-nfl', selectedProviderMapping: syncedFrom('nfl') }),
-  buildSportLeague({ id: 'league-nba', selectedProviderMapping: syncedFrom('nba') }),
+  buildSportLeague({ id: 'league-nfl', syncProviders: syncedBy(syncedFrom('nfl'))}),
+  buildSportLeague({ id: 'league-nba', syncProviders: syncedBy(syncedFrom('nba'))}),
 ];
 
 function setup(

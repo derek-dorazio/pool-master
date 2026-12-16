@@ -24,7 +24,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { asPrismaClient } from '../../support/prisma-double';
-import { selectedMappingRow } from '../../support/selected-mapping';
+import { selectedMappingRow, syncedBy, syncProviderRowsOf } from '../../support/selected-mapping';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const at = (iso: string) => new Date(iso);
@@ -40,7 +40,7 @@ const PAGE_MAPPING = {
   },
 };
 const LEAGUE_ROW = {
-  id: 'tour', isActive: true, selectedProviderMapping: PAGE_MAPPING, autoReleaseDaysBeforeStart: 7, sport: { sport: Sport.GOLF },
+  id: 'tour', isActive: true, syncProviders: syncProviderRowsOf(PAGE_MAPPING), autoReleaseDaysBeforeStart: 7, sport: { sport: Sport.GOLF },
   platformTierProfile: { sources: [{ basis: 'ODDS' }, { basis: 'SEED' }] },
 };
 
@@ -78,9 +78,13 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
 
     const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
 
-    expect(facts).toEqual({ league: { id: 'tour', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 7, tierSources: ['ODDS', 'SEED'],
-        syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
-      }, latestRuns: [], syncsRoster: false, readsBoxScores: false });
+    const mapping = {
+      id: 'mapping-provider-league-pga', providerLeagueId: 'provider-league-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
+      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'balldontlie',
+      syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
+    };
+    expect(facts).toEqual({ league: { id: 'tour', sport: Sport.GOLF, isActive: true, autoReleaseDaysBeforeStart: 7, tierSources: ['ODDS', 'SEED'], syncProviders: syncedBy(mapping) },
+      latestRuns: [], syncsRoster: false, readsBoxScores: false });
     expect(prisma.providerSyncRun.findMany).not.toHaveBeenCalled();
   });
 

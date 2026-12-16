@@ -2608,11 +2608,6 @@ model SportLeague {
   /// fact. Reference data, set by the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
   scoringFamily               PrismaScoringFamily    @map("scoring_family")
-  /// The provider league whose sync creates and keeps this sport league's events (domain-model-concepts §1 *The sync owns events*,
-  /// #1997): one of the league's own provider mappings, so a league can be mapped to a second
-  /// provider before it switches. Null: the league is not synced. Set by a root admin.
-  /// Source: FK (SportLeagueProviderMapping; MIGRATION | ADMIN, league settings). Write: UPDATED.
-  selectedProviderMappingId   String?                @map("selected_provider_mapping_id") @db.Uuid
   /// How many days before its start a synced DRAFT event of this sport league is released on its
   /// own once every ready check passes (#1823): the release sweep tries it each hour of that
   /// window and logs each try. Null: never automatically; a root admin releases by hand. 1 to 30.
@@ -2647,12 +2642,10 @@ model SportLeague {
   favoredBy                   LeagueFavoriteSportLeague[]
   positions                   SportLeaguePosition[]
   conferences                 SportLeagueConference[]
-  /// The composite key keeps the selected mapping one of the league's own.
-  selectedProviderMapping     SportLeagueProviderMapping?  @relation("SelectedSportLeagueProviderMapping", fields: [id, selectedProviderMappingId], references: [sportLeagueId, id], onDelete: NoAction, onUpdate: NoAction)
+  /// The provider each sync kind reads (#3288): one row per kind synced.
+  syncProviders               SportLeagueSyncProvider[]
 
   @@unique([sportId, name])
-  /// A mapping is selected by at most its own league, once.
-  @@unique([id, selectedProviderMappingId])
   /// A Season is current for at most its own league.
   @@unique([id, currentSeasonId])
   @@index([platformTierProfileId])
@@ -5682,8 +5675,36 @@ model ProviderLeague {
   @@map("provider_leagues")
 }
 
+/// Which provider mapping one sync kind of a sport league reads (#3288, epic #3280): the
+/// provider league whose sync of that kind creates and keeps the league's facts of the kind
+/// (domain-model-concepts §1 *The sync owns events*). One provider per kind, with no priority and
+/// no merging of two providers' values: the key holds it. No row: that kind is not synced. A
+/// league's FIELD, SCORES, ROSTER and BOX_SCORES rows need its EVENTS row, since an event-scoped
+/// sync reads events the EVENTS sync made; the one service method that writes these rows holds
+/// that (a CHECK cannot see another row, and a trigger would be a second writer of the rule).
+/// Definitive for: which provider a league's sync of a kind reads.
+/// Written only by `PrismaSportLeagueRepository.update` (league settings) and migrations.
+model SportLeagueSyncProvider {
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId                String                 @map("sport_league_id") @db.Uuid
+  /// Source: MIGRATION | ADMIN (league settings). Write: ONCE.
+  syncKind                     PrismaProviderSyncKind @map("sync_kind")
+  /// One of the league's own provider mappings: the composite key holds it.
+  /// Source: FK (SportLeagueProviderMapping; MIGRATION | ADMIN, league settings). Write: UPDATED.
+  sportLeagueProviderMappingId String                 @map("sport_league_provider_mapping_id") @db.Uuid
+  createdAt                    DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                    DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+
+  sportLeague                SportLeague                @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  sportLeagueProviderMapping SportLeagueProviderMapping @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: NoAction, onUpdate: NoAction, map: "sport_league_sync_providers_mapping_fkey")
+
+  @@id([sportLeagueId, syncKind])
+  @@index([sportLeagueId, sportLeagueProviderMappingId], map: "sport_league_sync_providers_mapping_idx")
+  @@map("sport_league_sync_providers")
+}
+
 /// Links a sport league to one provider's league (#1997): a league may be mapped to more than
-/// one provider, and `SportLeague.selectedProviderMappingId` picks the one its sync reads.
+/// one provider, and `SportLeagueSyncProvider` picks the one each of its sync kinds reads (#3288).
 /// Definitive for: none, a link between a SportLeague and a ProviderLeague.
 model SportLeagueProviderMapping {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -5697,7 +5718,7 @@ model SportLeagueProviderMapping {
 
   sportLeague     SportLeague                                           @relation("SportLeagueProviderMappings", fields: [sportLeagueId], references: [id], onDelete: Cascade)
   providerLeague  ProviderLeague                                        @relation(fields: [providerLeagueId], references: [id], onDelete: Restrict)
-  selectedBy      SportLeague?                                          @relation("SelectedSportLeagueProviderMapping")
+  syncKinds       SportLeagueSyncProvider[]
   positionCodes   SportLeaguePositionProviderMapping[]
   conferenceCodes SportLeagueConferenceProviderMapping[]
   divisionCodes   SportLeagueConferenceDivisionProviderMapping[]
@@ -5712,7 +5733,7 @@ model SportLeagueProviderMapping {
   seedGroupValues SportLeagueCompetitionSeedGroupProviderMapping[]
 
   @@unique([sportLeagueId, providerLeagueId])
-  /// The target of SportLeague's composite key to its selected mapping.
+  /// The target of the composite keys that keep a mapping one of its own league's.
   @@unique([sportLeagueId, id])
   @@index([providerLeagueId])
   @@map("sport_league_provider_mappings")

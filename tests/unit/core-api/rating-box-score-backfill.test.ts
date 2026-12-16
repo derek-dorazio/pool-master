@@ -7,20 +7,21 @@
  */
 import { expect } from '@jest/globals';
 import type { RatingWindowGame } from '@poolmaster/shared/db';
-import { BackgroundJobKind, BackgroundJobType, JobErrorType, ProviderCode, backgroundJobTypesOfKind, type BackgroundJobRequest, type SportLeague } from '@poolmaster/shared/domain';
+import { BackgroundJobKind, BackgroundJobType, JobErrorType, ProviderCode, backgroundJobTypesOfKind, type BackgroundJobRequest, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { RatingBoxScoreBackfill } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
 import { testJobQueue } from '../../support/domain-events';
 import { endOfAnswer } from '../../support/job-answers';
+import { syncedBy } from '../../support/selected-mapping';
 
 const NOW = new Date('2027-01-10T12:00:00.000Z');
 const INTERVAL_MINUTES = 30;
 const LATER = new Date(NOW.getTime() + INTERVAL_MINUTES * 60_000);
 const PROVIDER_ROW = 'provider-row-1';
 
-const MAPPING: NonNullable<SportLeague['selectedProviderMapping']> = {
+const MAPPING: NonNullable<SportLeagueProviderMapping | null> = {
   id: 'mapping-1', providerLeagueId: 'provider-league-1', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'adapter-id-1',
 };
 const game = (id: string, sportEventId: string): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, sides: [] });
@@ -30,7 +31,7 @@ const read = (rowsWritten: number): GameBoxScoreSyncResult => ({ planHasStats: t
 function backfill(input: {
   missing?: RatingWindowGame[];
   offersPlayerPicks?: boolean;
-  mapping?: SportLeague['selectedProviderMapping'];
+  mapping?: SportLeagueProviderMapping | null;
   league?: 'gone';
   syncDue?: boolean;
   reads?: GameBoxScoreSyncResult;
@@ -44,7 +45,7 @@ function backfill(input: {
   const queued: BackgroundJobRequest[] = [];
   const queue = testJobQueue();
   const service = new RatingBoxScoreBackfill({
-    sportLeagues: { findById: async () => (input.league === 'gone' ? null : { id: 'league-1', name: 'NFL', selectedProviderMapping: input.mapping === undefined ? MAPPING : input.mapping } as SportLeague) },
+    sportLeagues: { findById: async () => (input.league === 'gone' ? null : { id: 'league-1', name: 'NFL', syncProviders: syncedBy(input.mapping === undefined ? MAPPING : input.mapping) } as SportLeague) },
     ratings: { findMissingWindowGames: async () => input.missing ?? [] },
     dueWork: {
       findPlayerPickLeagueIds: async () => new Set(input.offersPlayerPicks === false ? [] : ['league-1']),

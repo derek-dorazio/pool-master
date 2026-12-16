@@ -7,6 +7,7 @@ import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { eventsReadBy } from '../../support/event-read-id';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { syncedBy } from '../../support/selected-mapping';
 
 /**
  * A league's box score read (#2026): a league must be on a provider plan with player stats, or it
@@ -30,7 +31,7 @@ const GAME: StatGame = {
 
 function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: string, ids: readonly string[]) => Promise<ProviderPlayerGameStats[]>; league?: SportLeague | null } = {}) {
   const league = options.league === undefined
-    ? buildSportLeague({ id: 'league-nfl', selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'nfl' }) })
+    ? buildSportLeague({ id: 'league-nfl', syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nfl' }))})
     : options.league;
   const asked: Array<readonly string[]> = [];
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
@@ -123,6 +124,6 @@ describe('GameBoxScoreSync', () => {
 
   it('refuses a league that does not exist or that no provider syncs', async () => {
     await expect(harness({ league: null }).sync.syncGames('league-nfl', 'event-1', [])).rejects.toThrow('was not found');
-    await expect(harness({ league: buildSportLeague({ selectedProviderMapping: null }) }).sync.syncGames('league-nfl', 'event-1', [])).rejects.toThrow('No provider syncs');
+    await expect(harness({ league: buildSportLeague({ syncProviders: []}) }).sync.syncGames('league-nfl', 'event-1', [])).rejects.toThrow('No provider syncs');
   });
 });

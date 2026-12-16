@@ -39,7 +39,7 @@ import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { syncLeagueTo } from '../../support/league-sync';
+import { syncLeagueTo, syncMappingIdOf } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -400,7 +400,7 @@ describe('SportEventParticipantRepository — the field', () => {
     expect(await field.countDistinctParticipants([])).toBe(0);
   });
 
-  it('reads events\' links by id, just the id, name, sport league and provider, in a fixed four statements for unsynced leagues (events, their provider ids, Seasons and leagues), leaving out an id with no event', async () => {
+  it('reads events\' links by id, just the id, name, sport league and provider, in a fixed five statements for unsynced leagues (events, their provider ids, Seasons, leagues and their events sync rows, none, #3288), leaving out an id with no event', async () => {
     const { events } = repos();
     const [week1, week2] = [await createEvent('Week 1'), await createEvent('Week 2')];
 
@@ -410,7 +410,7 @@ describe('SportEventParticipantRepository — the field', () => {
       { id: week1.id, name: 'Week 1', weekName: null, sportLeagueId: week1.sportLeagueId, providerId: null },
       { id: week2.id, name: 'Week 2', weekName: null, sportLeagueId: week2.sportLeagueId, providerId: null },
     ]);
-    expect(statements).toHaveLength(4);
+    expect(statements).toHaveLength(5);
     expect(await events.findLinks([])).toEqual([]);
   });
 
@@ -990,9 +990,9 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       { id: later.id, nextSlotStart: later.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
     ]));
     // The events (test events left out in the same read), then their slots and those slots' timing
-    // (#2049), Seasons, leagues, selected mappings, their provider leagues and providers in one read
-    // each, however many events there are (#3366).
-    expect(statements).toHaveLength(8);
+    // (#2049), Seasons, leagues, each league's events sync row (#3288), its mapping, the provider leagues
+    // and providers in one read each, however many events there are (#3366).
+    expect(statements).toHaveLength(9);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
   });
 
@@ -1034,9 +1034,9 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
   it('says whether the league\'s selected provider scores the format asked about, in one more statement, and asks nothing with no format (#2430)', async () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
-    const { selectedProviderMappingId } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } });
+    const eventsMappingId = await syncMappingIdOf(getPrisma(), league.id);
     await getPrisma().sportLeagueProviderMappingScoredFormat.create({
-      data: { sportLeagueId: league.id, sportLeagueProviderMappingId: expectDefined(selectedProviderMappingId ?? undefined, 'the league\'s selected mapping'), format: CompetitionFormat.INDIVIDUAL_SCORE },
+      data: { sportLeagueId: league.id, sportLeagueProviderMappingId: expectDefined(eventsMappingId ?? undefined, 'the league\'s selected mapping'), format: CompetitionFormat.INDIVIDUAL_SCORE },
     });
     const facts = (format: CompetitionFormat | null) => recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false, format }));
 
@@ -1050,8 +1050,8 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
   it('finds the Season\'s events an open or live contest covers by their id at the league\'s provider mapping, leaving out uncovered, finished-contest, test, unlinked, completed and cancelled events, in two indexed statements however many (#2431)', async () => {
     const league = await syncedLeague(true);
-    const { selectedProviderMappingId } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } });
-    const mappingId = expectDefined(selectedProviderMappingId ?? undefined, 'the league\'s selected mapping');
+    const eventsMappingId = await syncMappingIdOf(getPrisma(), league.id);
+    const mappingId = expectDefined(eventsMappingId ?? undefined, 'the league\'s selected mapping');
     const covered = async (daysAhead: number, contestStatus: 'OPEN' | 'ACTIVE' | 'COMPLETED', options: { linked?: boolean; eventStatus?: 'DRAFT' | 'SCHEDULED'; testEvent?: boolean } = {}) => {
       const event = await draftIn(league.id, daysAhead, options.eventStatus ?? 'SCHEDULED', options.linked ?? true);
       if (options.testEvent === true) await linkTestSlot(getPrisma(), event);

@@ -15,6 +15,8 @@ import {
 } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** The daily check's one move: an OPEN year is settled. */
 const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> = { from: [ChampionshipYearStatus.OPEN], to: ChampionshipYearStatus.SETTLED };
@@ -56,7 +58,7 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     const [seasons, slots] = await Promise.all([
       this.prisma.sportLeagueSeason.findMany({
         where: { championshipYear: { in: [...years] } },
-        select: { id: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { selectedProviderMapping: { select: { providerLeague: { select: { statCorrectionHours: true } } } } } } },
+        select: { id: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.SCORES, { providerLeague: { select: { statCorrectionHours: true } } }) } } },
       }),
       this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
         by: ['sportLeagueSeasonId'],
@@ -75,7 +77,7 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
         slotCount: grouped._count._all,
         datedSlotCount: grouped._count.endsAt,
         latestEndsAt: grouped._max.endsAt,
-        statCorrectionHours: season.sportLeague.selectedProviderMapping?.providerLeague.statCorrectionHours ?? 0,
+        statCorrectionHours: kindMappingOf(season.sportLeague.syncProviders)?.providerLeague.statCorrectionHours ?? 0,
       });
       byYear.set(season.championshipYear, rows);
     }

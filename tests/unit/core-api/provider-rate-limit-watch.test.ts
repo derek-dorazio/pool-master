@@ -13,6 +13,7 @@ import {
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
+import { syncedBy } from '../../support/selected-mapping';
 
 const MINUTE = 60_000;
 const PROVIDER = balldontlieTestProvider();
@@ -51,9 +52,9 @@ function watch(options: { enabled?: ProviderLeagueSettings[]; hasRow?: boolean; 
       leagueReads += 1;
       await options.leagueRead?.();
       return [
-        buildSportLeague({ id: 'nfl', selectedProviderMapping: buildProviderMapping({ providerLeagueId: NFL.id }) }),
-        buildSportLeague({ id: 'pga', selectedProviderMapping: buildProviderMapping({ providerLeagueId: PGA.id }) }),
-        buildSportLeague({ id: 'unsynced', selectedProviderMapping: null }),
+        buildSportLeague({ id: 'nfl', syncProviders: syncedBy(buildProviderMapping({ providerLeagueId: NFL.id }))}),
+        buildSportLeague({ id: 'pga', syncProviders: syncedBy(buildProviderMapping({ providerLeagueId: PGA.id }))}),
+        buildSportLeague({ id: 'unsynced', syncProviders: []}),
       ];
     },
     now: () => new Date(clock),

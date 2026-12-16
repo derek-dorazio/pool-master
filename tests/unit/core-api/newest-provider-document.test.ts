@@ -8,13 +8,14 @@ import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { NewestProviderDocumentReader, type NewestProviderDocumentQuery } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { buildSportEvent, buildSportLeague } from '../../factories';
 import { DOCUMENT_SEASON_ID, eventsDocumentWire, fieldDocumentWire } from '../../support/provider-documents';
+import { syncedBy } from '../../support/selected-mapping';
 
 const LOADED_AT = new Date('2027-03-01T12:00:00.000Z');
 const MAPPING = {
   id: 'mapping-tour', providerLeagueId: 'pl-tour', providerLeagueCode: 'tour', providerLeagueName: 'Harbor Tour',
   providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerId: 'poolmaster',
 };
-const LEAGUE = buildSportLeague({ id: 'league-tour', name: 'Harbor Tour', currentSeasonId: 'season-2026', selectedProviderMapping: MAPPING });
+const LEAGUE = buildSportLeague({ id: 'league-tour', name: 'Harbor Tour', currentSeasonId: 'season-2026', syncProviders: syncedBy(MAPPING)});
 const OWN_EVENT = buildSportEvent({
   id: 'event-open', sportLeagueId: LEAGUE.id, syncProviderId: 'poolmaster',
   providerMappings: [{ providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', externalId: 'open-2026' }],
@@ -71,7 +72,7 @@ describe('NewestProviderDocumentReader.read', () => {
 
     await expect(reader.read(asked({ kind: ProviderSyncKind.FIELD, sportEventId: OWN_EVENT.id }))).resolves.toEqual(wire);
 
-    expect(deps.sportEvents.findFeedScope).toHaveBeenCalledWith(OWN_EVENT.id, 'poolmaster');
+    expect(deps.sportEvents.findFeedScope).toHaveBeenCalledWith(OWN_EVENT.id, 'poolmaster', ProviderSyncKind.FIELD);
     expect(deps.documents.findNewest).toHaveBeenCalledWith(['pl-tour'], { syncKind: ProviderSyncKind.FIELD, eventReadId: 'open-2026' });
   });
 

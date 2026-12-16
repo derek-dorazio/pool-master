@@ -29,6 +29,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
+import { selectSyncProvider } from '../../support/league-sync';
 
 // A ranked pick'em's weekly poll (#2165) against real Postgres: the poll size a league's feed
 // gives, a week's stored poll read by its event's field rows, and the week's tiebreaker game
@@ -59,7 +60,7 @@ async function week({ polled }: { polled: boolean }) {
   });
   if (polled) {
     const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: sportLeague.id, providerLeagueId: NCAAF_PROVIDER_LEAGUE_ID }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2027);
   const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {

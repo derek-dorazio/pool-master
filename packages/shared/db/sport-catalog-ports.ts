@@ -60,6 +60,8 @@ import type {
   ValuationSource,
   SportLeaguePhaseDefinition,
   SportLeagueSyncProvider,
+  SportLeagueSyncKindProvider,
+  SportLeagueProviderMapping,
   SeasonSpan,
   SportLeagueSeason,
   SportLeagueSeasonDetail,
@@ -146,8 +148,11 @@ export interface SportLeagueFeedSource {
   name: string;
   sport: Sport;
   participantType: ParticipantType;
-  /** With its provider league and provider rows, which the sync's provider calls work for (#3383). */
-  selectedProviderMapping: SportLeagueFeedMapping | null;
+  /**
+   * Each synced kind's provider mapping (#3288), with its provider league and provider rows, which
+   * the sync's provider calls work for (#3383). Read through `syncProviderOf`.
+   */
+  syncProviders: readonly SportLeagueSyncKindProvider<SportLeagueFeedMapping>[];
 }
 
 /** What one Season's slate is asked for by (`SportLeagueRepository.findSeasonSlateScope`). */
@@ -361,7 +366,7 @@ export interface SportEventRepository {
    * the provider league's code, the event's Season's id there, and the provider codes of its Season
    * slots, in one read. Null for an event the provider has no id for.
    */
-  findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null>;
+  findFeedScope(sportEventId: string, providerId: string, kind: ProviderSyncKind): Promise<ProviderEventScope | null>;
   /**
    * The games a root admin confirmed on the event's Season slots through the league mapping the
    * event is linked to at the provider (#2349), each with its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
@@ -953,13 +958,17 @@ export interface SportLeagueOverviewReader {
 // --- League page (#1865) ---------------------------------------------------------
 
 /** The sport league a League page read is about, with what decides its syncs and releases. */
+/** A sync kind's provider mapping as the League page reads it (#3288): with its provider league as the Syncs card names and edits it. */
+export interface SportLeaguePageMapping extends SportLeagueProviderMapping {
+  syncProvider: SportLeagueSyncProvider;
+}
+
 export interface SportLeaguePageLeague {
   id: string;
   sport: Sport;
   isActive: boolean;
-  syncProviderId: string | null;
-  /** The provider league that syncs it, read with it (#3282); null when none does. */
-  syncProvider: SportLeagueSyncProvider | null;
+  /** The provider mapping each synced kind reads (#3288), with its provider league as the Syncs card names it (#3282). */
+  syncProviders: readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[];
   autoReleaseDaysBeforeStart: number | null;
   /** The values its tier profile orders a field by, first deciding (#2160). */
   tierSources: FieldOrderBasis[];
@@ -1550,15 +1559,15 @@ export interface NextSeasonFactsSeason {
   championshipYear: number;
   startsAt: Date;
   endsAt: Date;
-  /** Its id at the league's selected provider mapping; null when it has none there. */
+  /** Its id at the mapping the league's events sync reads; null when it has none there. */
   providerSeasonId: string | null;
 }
 
 export interface NextSeasonFacts {
   sportLeagueId: string;
   sportLeagueName: string;
-  /** Null for a league with no feed, which takes no Season. */
-  selectedProviderMappingId: string | null;
+  /** The mapping its events sync reads (#3288). Null for a league with no feed, which takes no Season. */
+  eventsMappingId: string | null;
   /** Latest first, by start. */
   seasons: NextSeasonFactsSeason[];
 }

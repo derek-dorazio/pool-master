@@ -82,7 +82,7 @@ export class SeasonAdminService {
    */
   async create(sportLeagueId: string, input: NextSeasonInput, userId: string): Promise<string> {
     const facts = await this.requireFacts(sportLeagueId);
-    const mappingId = facts.selectedProviderMappingId;
+    const mappingId = facts.eventsMappingId;
     if (mappingId === null) {
       throw new SportCatalogError(`${facts.sportLeagueName} has no feed, so it takes no Season.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
     }

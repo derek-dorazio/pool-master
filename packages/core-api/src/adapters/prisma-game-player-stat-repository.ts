@@ -6,7 +6,8 @@
 
 import type { Prisma } from '@prisma/client';
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
-import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type ProviderCode } from '@poolmaster/shared/domain';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
+import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, type ProviderCode } from '@poolmaster/shared/domain';
 import { NOT_TEST_EVENT } from './prisma-synced-event';
 import type { RepositoryClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
@@ -90,9 +91,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
                 sportLeagueId: true,
                 sportLeague: {
                   select: {
-                    selectedProviderMapping: {
-                      select: { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } },
-                    },
+                    // The provider its box score sync reads (#3288).
+                    syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } }),
                   },
                 },
               },
@@ -104,7 +104,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     });
     return games.flatMap((game) => {
       if (game.completedAt === null) return [];
-      const selected = game.eventSlot.sportEvent.sportLeague.selectedProviderMapping;
+      const selected = kindMappingOf(game.eventSlot.sportEvent.sportLeague.syncProviders);
       const providerLeague = selected?.providerLeague ?? null;
       return [{
         sportEventRoundMatchGameId: game.id,

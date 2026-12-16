@@ -6,7 +6,7 @@ import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping
 import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, Sport, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { feedMappingOf } from '../../support/selected-mapping';
+import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 
 /** A mapping to a provider league of this code and id, under the Provider row and feed id named. */
@@ -61,7 +61,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       writeConfirmedSlotGames: (_to, rows) => { confirmedWritten.push(...rows); return Promise.resolve(); },
       writePlayerMappings: (_to, rows) => { playersWritten.push(...rows); return Promise.resolve(); },
     },
-    sportLeagues: { findById: () => Promise.resolve({ id: 'nfl', selectedProviderMapping: selected === null ? null : mappings.get(selected) ?? { id: selected } } as SportLeague) },
+    sportLeagues: { findById: () => Promise.resolve({ id: 'nfl', syncProviders: syncedBy(selected === null ? null : mappings.get(selected) ?? { id: selected }) } as SportLeague) },
     schedule: {
       listSeasonGamesAt: (_league, _mapping, providerSeasonId) => { feedReads.push(providerSeasonId); return Promise.resolve(feedBySeason[providerSeasonId] ?? []); },
       listSeasonRosterAt: (_league, _mapping, providerSeasonId) => Promise.resolve(rosterBySeason[providerSeasonId] ?? []),

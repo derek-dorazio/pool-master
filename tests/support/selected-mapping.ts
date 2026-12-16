@@ -3,8 +3,10 @@
  * mapping with its provider league and that league's provider joined, for unit tests that hand a
  * mocked Prisma client the rows a read returns.
  */
-import { providerSourceIdOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, providerSourceIdOf, syncProviderOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueSyncKindProvider, type SportLeagueSyncProvider } from '@poolmaster/shared/domain';
+import type { SportLeaguePageMapping } from '@poolmaster/shared/db';
 import type { Prisma } from '@prisma/client';
+import { buildProviderMapping } from '../factories';
 import type { FEED_MAPPING_SELECT, SelectedMappingRow } from '../../packages/core-api/src/adapters/prisma-sync-provider';
 
 type FeedMappingRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof FEED_MAPPING_SELECT }>;
@@ -57,4 +59,27 @@ export function feedMappingRow({ provider, league }: ProviderLeagueWithProvider,
       },
     },
   };
+}
+
+/** Every sync kind of a league read from `mapping` (#3288), as a league synced by one provider holds them; none when `mapping` is null. */
+export function syncedBy<Mapping>(mapping: Mapping | null): readonly SportLeagueSyncKindProvider<Mapping>[] {
+  return mapping === null ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping }));
+}
+
+/** The rows a repository read of a league's `syncProviders` returns when every kind reads `mappingRow` (#3288); none when it is null. */
+export function syncProviderRowsOf<Row>(mappingRow: Row | null): { syncKind: ProviderSyncKind; sportLeagueProviderMapping: Row }[] {
+  return mappingRow === null ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, sportLeagueProviderMapping: mappingRow }));
+}
+
+/** The mapping a test league reads its events from (#3288). */
+export function eventsMappingOf<Mapping>(league: { syncProviders: readonly SportLeagueSyncKindProvider<Mapping>[] }): Mapping | null {
+  return syncProviderOf(league, ProviderSyncKind.EVENTS);
+}
+
+/**
+ * A sport league page's `syncProviders` when every kind reads one mapping of `provider` (#3288),
+ * that mapping sent as `providerId`; none when `provider` is null.
+ */
+export function pageSyncProviders(provider: SportLeagueSyncProvider | null, providerId = 'balldontlie'): readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[] {
+  return syncedBy(provider === null ? null : { ...buildProviderMapping({ providerId, providerLeagueId: provider.providerLeagueId }), syncProvider: provider });
 }

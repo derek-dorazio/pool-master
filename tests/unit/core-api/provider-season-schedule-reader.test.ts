@@ -8,7 +8,7 @@ import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type SportDataP
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { SeasonSlateScope, SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { feedMappingOf } from '../../support/selected-mapping';
+import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 
 function buildProviderEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -38,7 +38,7 @@ const SYNCED_PROVIDER = 'balldontlie';
 function leagueRow(providerLeagueCode: string | null, extra: Record<string, unknown> = {}) {
   return {
     name: 'PGA TOUR', sport: 'GOLF', participantType: 'INDIVIDUAL', ...extra,
-    selectedProviderMapping: providerLeagueCode === null ? null : feedMappingOf(balldontlieLeague(providerLeagueCode), 'mapping-1'),
+    syncProviders: syncedBy(providerLeagueCode === null ? null : feedMappingOf(balldontlieLeague(providerLeagueCode), 'mapping-1')),
   } as SportLeagueFeedSource;
 }
 

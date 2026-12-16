@@ -7,16 +7,18 @@ import { Prisma, PrismaSlotProviderMatchType } from '@prisma/client';
 import type { SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient } from '../core/repository-client';
+import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 export class PrismaSlotNamePatternRepository implements SlotNamePatternRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
   async findChoices(sportLeagueId: string, providerId: string): Promise<SlotNamePatternChoices | null> {
-    // The mapping the league's sync reads, and only when it is the finding's Provider's: a league
+    // The mapping the league's events sync reads (#3288), and only when it is the finding's Provider's: a league
     // may map several leagues of one Provider, and a pattern on another would never be read.
     const league = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
-      select: { selectedProviderMapping: { select: {
+      select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, {
         id: true,
         providerLeague: { select: { providerId: true } },
         slotMappings: {
@@ -24,9 +26,9 @@ export class PrismaSlotNamePatternRepository implements SlotNamePatternRepositor
           select: { providerValue: true, slot: { select: { id: true, key: true, slotKind: true, weekNumber: true, name: true } } },
           orderBy: [{ slot: { key: 'asc' } }, { providerValue: 'asc' }],
         },
-      } } },
+      }) },
     });
-    const mapping = league?.selectedProviderMapping ?? null;
+    const mapping = league === null ? null : kindMappingOf(league.syncProviders);
     if (mapping === null || mapping.providerLeague.providerId !== providerId) return null;
     const slots = new Map<string, SlotNamePatternChoices['slots'][number]>();
     for (const row of mapping.slotMappings) {

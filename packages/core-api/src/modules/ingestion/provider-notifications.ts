@@ -27,7 +27,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ProviderNotifiedEvent, SportEventRepository, SportEventRoundMatchGameRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, requireProviderCodeOfSourceId, type Sport } from '@poolmaster/shared/domain';
+import { syncProviderOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, requireProviderCodeOfSourceId, type Sport } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import { WEBHOOK_START } from '../../core/job-start';
@@ -151,8 +151,11 @@ export class ProviderNotificationService {
    */
   private async raiseUnknownGame(notification: Extract<ProviderNotification, { subject: 'GAME' }>): Promise<void> {
     try {
-      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping?.providerId === notification.providerId
-        && league.selectedProviderMapping.providerLeagueCode === notification.providerLeagueCode);
+      // A game's notification is the scores sync's (#3288): the leagues whose scores are read from the provider's league it names.
+      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => {
+        const mapping = syncProviderOf(league, ProviderSyncKind.SCORES);
+        return mapping?.providerId === notification.providerId && mapping.providerLeagueCode === notification.providerLeagueCode;
+      });
       await this.deps.findings.raiseOfSource(notification.providerId, leagues.map((league) => ({
         kind: ProviderSyncFindingKind.GAME_UNKNOWN,
         severity: ProviderSyncFindingSeverity.WARNING,

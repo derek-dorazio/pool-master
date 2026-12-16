@@ -1003,7 +1003,7 @@
   "requireTestEvent": 13,
   "SPORT_EVENT_NOT_TEST_DATA": 5,
   "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS": 4,
-  "selectedProviderMappingId": 26,
+  "selectedProviderMappingId": 0,
   "GolfRoundScoreUploadRequest": 7,
   "RaceResultUploadRequest": 7,
   "ValuationSource.MANUAL": 9,

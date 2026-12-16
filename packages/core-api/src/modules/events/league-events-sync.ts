@@ -4,7 +4,7 @@
  * work in the background, so no request waits on the provider.
  *
  * For each Season it reads (the league's current Season and every later one, or the one an admin
- * named, #2003), the events of the provider league the league's selected provider mapping names,
+ * named, #2003), the events of the provider league the mapping the league's events sync reads names (#3288),
  * asked for by the provider's own id for that Season (`ProviderSeasonScheduleReader.listSeasonEvents`,
  * #1997), become its events in that Season (`SportEventService.importProviderSeason`, the one
  * creation path: rounds and default tiers seeded alike, and a re-run skips what is there),
@@ -28,6 +28,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
+  syncProviderOf,
   isSeasonMissing,
   lastProviderMappedSeason,
   seasonsToSync,
@@ -136,17 +137,18 @@ export class LeagueEventsSync {
     if (!sportLeague) {
       throw new SportEventError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
-    if (sportLeague.selectedProviderMapping === null) {
+    const eventsMapping = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
+    if (eventsMapping === null) {
       throw new SportEventError(`No provider syncs ${sportLeague.name}'s events.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
     }
     if (input.sportLeagueSeasonId !== undefined) {
-      const seasons = await this.options.seasons.findForSync(sportLeague.id, sportLeague.selectedProviderMapping.id);
+      const seasons = await this.options.seasons.findForSync(sportLeague.id, eventsMapping.id);
       const season = seasons.find((each) => each.id === input.sportLeagueSeasonId);
       if (season === undefined) {
         throw new SportEventError(`Season ${input.sportLeagueSeasonId} is not one of ${sportLeague.name}'s.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
       }
       if (season.providerSeasonId === null) {
-        throw new SportEventError(`${sportLeague.selectedProviderMapping.providerName} has no id for ${sportLeague.name}'s ${season.name} Season.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
+        throw new SportEventError(`${eventsMapping.providerName} has no id for ${sportLeague.name}'s ${season.name} Season.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
       }
     }
     // poolmaster-allow-direct-job: a root admin's Sync now starts the league's sync
@@ -154,7 +156,7 @@ export class LeagueEventsSync {
       ...(input.sportLeagueSeasonId === undefined
         ? { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id }
         : { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }),
-    }, { start: { trigger: JobTrigger.ADMIN, startedByUserId: input.requestedByUserId }, providerCode: sportLeague.selectedProviderMapping.providerCode }));
+    }, { start: { trigger: JobTrigger.ADMIN, startedByUserId: input.requestedByUserId }, providerCode: eventsMapping.providerCode }));
   }
 
   /** The SYNC_LEAGUE_EVENTS job. */
@@ -163,7 +165,7 @@ export class LeagueEventsSync {
 
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
-    const selected = sportLeague.selectedProviderMapping;
+    const selected = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name}'s events any more`);
     const leagueSeasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
     const seasons = this.seasonsToRead(sportLeague, leagueSeasons, payload.of === SyncLeagueEventsOf.SEASON ? payload.sportLeagueSeasonId : undefined);

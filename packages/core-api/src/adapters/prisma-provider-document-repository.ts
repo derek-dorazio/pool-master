@@ -4,7 +4,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { ProviderDocumentEventTarget, ProviderDocumentGameTarget, ProviderDocumentLoadTime, ProviderDocumentRepository, ProviderDocumentScope, ProviderDocumentSeasonTarget, ProviderDocumentWrite, StoredProviderDocument } from '@poolmaster/shared/db';
-import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { toJsonValue } from './prisma-json-value';
@@ -17,9 +17,9 @@ function scopeColumns(scope: ProviderDocumentScope): { syncKind: ProviderDocumen
     : { syncKind: scope.syncKind, providerSeasonId: null, eventReadId: scope.eventReadId };
 }
 
-/** A league that syncs from the provider league: its selected provider mapping is to it. */
-function syncingFrom(providerLeagueId: string): Prisma.SportLeagueProviderMappingWhereInput {
-  return { providerLeagueId, selectedBy: { isNot: null } };
+/** A mapping to the provider league that its league's sync of `kind` reads (#3288). */
+function syncingFrom(providerLeagueId: string, kind: ProviderSyncKind): Prisma.SportLeagueProviderMappingWhereInput {
+  return { providerLeagueId, syncKinds: { some: { syncKind: kind } } };
 }
 
 export class PrismaProviderDocumentRepository implements ProviderDocumentRepository {
@@ -66,17 +66,17 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
     return rows.flatMap(({ providerLeagueId, syncKind, _max }) => (_max.loadedAt === null ? [] : [{ providerLeagueId, syncKind, loadedAt: _max.loadedAt }]));
   }
 
-  async findSeasonTargets(providerLeagueId: string, providerSeasonId: string): Promise<ProviderDocumentSeasonTarget[]> {
+  async findSeasonTargets(providerLeagueId: string, kind: ProviderSyncKind, providerSeasonId: string): Promise<ProviderDocumentSeasonTarget[]> {
     return this.prisma.sportLeagueSeasonProviderMapping.findMany({
-      where: { providerSeasonId, sportLeagueProviderMapping: syncingFrom(providerLeagueId) },
+      where: { providerSeasonId, sportLeagueProviderMapping: syncingFrom(providerLeagueId, kind) },
       select: { sportLeagueId: true, sportLeagueSeasonId: true },
       orderBy: { sportLeagueSeasonId: 'asc' },
     });
   }
 
-  async findEventTargets(providerLeagueId: string, eventReadId: string): Promise<ProviderDocumentEventTarget[]> {
+  async findEventTargets(providerLeagueId: string, kind: ProviderSyncKind, eventReadId: string): Promise<ProviderDocumentEventTarget[]> {
     // The mappings first, so each read below starts from an indexed key rather than walking events.
-    const mappings = await this.prisma.sportLeagueProviderMapping.findMany({ where: syncingFrom(providerLeagueId), select: { id: true } });
+    const mappings = await this.prisma.sportLeagueProviderMapping.findMany({ where: syncingFrom(providerLeagueId, kind), select: { id: true } });
     if (mappings.length === 0) return [];
     const ofSyncing = { sportLeagueProviderMappingId: { in: mappings.map((mapping) => mapping.id) } };
     // The event the provider league names by the id.
@@ -101,7 +101,7 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
   async findGameTargets(providerLeagueId: string, providerGameIds: readonly string[]): Promise<ProviderDocumentGameTarget[]> {
     if (providerGameIds.length === 0) return [];
     const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
-      where: { externalId: { in: [...providerGameIds] }, sportLeagueProviderMapping: syncingFrom(providerLeagueId) },
+      where: { externalId: { in: [...providerGameIds] }, sportLeagueProviderMapping: syncingFrom(providerLeagueId, ProviderSyncKind.BOX_SCORES) },
       select: { sportLeagueId: true, sportEventRoundMatchGameId: true, game: { select: { sportEventId: true } } },
       orderBy: { sportEventRoundMatchGameId: 'asc' },
     });

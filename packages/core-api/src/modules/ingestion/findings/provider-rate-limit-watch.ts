@@ -13,6 +13,7 @@
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  syncMappingsOf,
   ProviderSyncFindingSeverity,
   type ProviderCode,
   type ProviderLeagueSettings,
@@ -34,7 +35,7 @@ export interface ProviderRateLimitWatchDeps {
     enabledLeagues(code: ProviderCode): ProviderLeagueSettings[];
   };
   /** The sport leagues a provider's sync creates events for, with the mapping each syncs from. */
-  syncedLeagues: () => Promise<readonly Pick<SportLeague, 'id' | 'selectedProviderMapping'>[]>;
+  syncedLeagues: () => Promise<readonly Pick<SportLeague, 'id' | 'syncProviders'>[]>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -144,8 +145,9 @@ export class ProviderRateLimitWatch {
     const quietMinutesOf = new Map(this.deps.providers.enabledLeagues(code).map((league) => [league.id, league.quietAfterMinutes] as const));
     const changed: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }[] = [];
     for (const league of await this.deps.syncedLeagues()) {
-      const mapping = league.selectedProviderMapping;
-      if (mapping?.providerCode !== code) continue;
+      // A provider's rate limit holds up every kind of the league it serves (#3288).
+      const mapping = syncMappingsOf(league).find((each) => each.providerCode === code);
+      if (mapping === undefined) continue;
       const quietMinutes = quietMinutesOf.get(mapping.providerLeagueId);
       if (quietMinutes === undefined) continue;
       const severity = severityAfter(elapsedMs, quietMinutes);

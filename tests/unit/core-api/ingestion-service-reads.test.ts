@@ -16,6 +16,7 @@ import { buildProviderMapping, buildSportEvent, buildSportLeague } from '../../f
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { syncedBy } from '../../support/selected-mapping';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -131,9 +132,9 @@ describe('IngestionService.listProviders', () => {
 
   it('shows each provider\'s request rate, whether its webhooks are on, and how many active sport leagues its sync creates', async () => {
     const registry = registryWith(fakeSportDataProvider({ providerId: 'balldontlie' }));
-    const nba = buildSportLeague({ name: 'NBA', selectedProviderMapping: buildProviderMapping() });
+    const nba = buildSportLeague({ name: 'NBA', syncProviders: syncedBy(buildProviderMapping())});
     const findEventSynced = jest.fn().mockResolvedValue([
-      buildSportLeague({ name: 'PGA TOUR', selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }) }),
+      buildSportLeague({ name: 'PGA TOUR', syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }))}),
       nba,
     ]);
 
@@ -155,7 +156,7 @@ describe('IngestionService.listProviders', () => {
     const providers = await service({
       registry: registryWith(fakeSportDataProvider({ providerId: 'balldontlie' })),
       providerSettings: settingsOf(balldontlieTestProvider()),
-      sportLeagues: { findEventSynced: jest.fn().mockResolvedValue([buildSportLeague({ name: 'Unmapped', selectedProviderMapping: null })]) },
+      sportLeagues: { findEventSynced: jest.fn().mockResolvedValue([buildSportLeague({ name: 'Unmapped', syncProviders: []})]) },
     }).listProviders();
 
     expect(providers).toEqual([expect.objectContaining({ providerId: 'balldontlie', syncedSportLeagueCount: 0 })]);
@@ -188,7 +189,7 @@ describe('IngestionService.listProviders', () => {
 
   it('counts each provider\'s rate-limited jobs of the last 24 hours: league jobs by the league\'s sync provider, event jobs by the event\'s provider', async () => {
     const registry = registryWith(fakeSportDataProvider({ providerId: 'balldontlie' }));
-    const nba = buildSportLeague({ name: 'NBA', selectedProviderMapping: buildProviderMapping() });
+    const nba = buildSportLeague({ name: 'NBA', syncProviders: syncedBy(buildProviderMapping())});
     const countByScope = jest.fn().mockResolvedValue([
       { sportLeagueId: nba.id, sportEventId: null, count: 2 },
       { sportLeagueId: null, sportEventId: 'event-bdl', count: 3 },
