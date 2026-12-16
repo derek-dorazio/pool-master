@@ -222,8 +222,10 @@ export async function publishLiveScoreUpdate(
     // decided, in the batch's unit of work: a derivation that fails takes the batch back with it,
     // and the next tick writes both.
     const written = await deps.derivations.writeAndDerive(write);
-    // The findings the write raised or resolved are written in the same unit of work (#3069): a
-    // finding write that fails fails the batch and its run, scores and all, and the run retries.
+    // The findings the write raised or resolved are not swallowed (#3069): a finding write that
+    // fails fails the batch and its run, and the run retries. Inside a unit of work it takes the
+    // batch's scores back with it; SYNC_EVENT_SCORES still commits each write until its job has a
+    // unit (#3005), so there the scores stay and the retry writes them again unchanged.
     await deps.findings.raiseUnmappedParticipants({
       sportLeagueId: sportEvent.sportLeagueId,
       providerRowId: deps.providerRowId,
