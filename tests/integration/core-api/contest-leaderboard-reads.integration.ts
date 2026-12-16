@@ -36,6 +36,7 @@ import { createStrokePlayResultService } from '../../../packages/core-api/src/mo
 import { recordingDerivations } from '../../support/event-derivations';
 import { rowLocksOver } from '../../support/lock-code';
 import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
+import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -134,6 +135,8 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
   const settledAt = new Date();
   const settledMajors = lastSettled ? majors : majors.slice(0, -1);
   const entries = [];
+  const slotPlaces = new Map<string, SettledPlace[]>();
+  const contestPlaces: SettledPlace[] = [];
   for (let number = 1; number <= ENTRIES; number++) {
     const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Squad ${number} ${suffix}` } });
     const entry = await prisma.contestEntry.create({
@@ -157,18 +160,15 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
     // Entry 1 settles first in every major, entry 3 last.
     // The frozen standings at set places are this read test's input; settlement's ranking is tested in contest-settlement.
     for (const { event } of settledMajors) {
-      await prisma.contestEntrySlotStanding.create({
-        // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
-        data: { contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id), position: number, displayPosition: String(number), scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: number - 4 },
-      });
+      const slotId = await standingSlotOfEventRow(prisma, contest.id, event.id);
+      slotPlaces.set(slotId, [...(slotPlaces.get(slotId) ?? []), { contestEntryId: entry.id, position: number, scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: number - 4 }]);
     }
     if (status === ContestStatus.COMPLETED) {
-      await prisma.contestEntryStanding.create({
-        // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
-        data: { contestId: contest.id, contestEntryId: entry.id, position: number, displayPosition: String(number), scoredPickCount: 8, asOf: settledAt, settledAt, totalScore: 4 * (number - 4) },
-      });
+      contestPlaces.push({ contestEntryId: entry.id, position: number, scoredPickCount: 8, asOf: settledAt, settledAt, totalScore: 4 * (number - 4) });
     }
   }
+  for (const [slotId, places] of slotPlaces) await writeSettledSlotStandings(prisma, contest.id, slotId, places);
+  if (contestPlaces.length > 0) await writeSettledStandings(prisma, contest.id, contestPlaces);
   return { contest, entries, majors, viewerId: owner.user.id };
 }
 
@@ -220,11 +220,11 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
     });
     return entry;
   };
-  /** The entry's frozen standing in a settled event. */
-  const freeze = async (contestEntryId: string, sportEventId: string, position: number, totalScore: number) => prisma.contestEntrySlotStanding.create({
-    // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
-    data: { contestId: contest.id, contestEntryId, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, sportEventId), position, displayPosition: String(position), scoredPickCount: 2, asOf: new Date(), settledAt: new Date(), totalScore },
-  });
+  /** The entries' frozen standings in a settled event: [entry id, position, total score] each. */
+  const freeze = async (sportEventId: string, places: ReadonlyArray<readonly [string, number, number]>) => writeSettledSlotStandings(
+    prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, sportEventId),
+    places.map(([contestEntryId, position, totalScore]) => ({ contestEntryId, position, scoredPickCount: 2, asOf: new Date(), totalScore })),
+  );
   return { contest, viewerId: owner.user.id, viewerHeaders: owner.headers, addEntry, freeze };
 }
 
@@ -319,9 +319,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const one = await addEntry('Entry 1', both([golfers[2], golfers[3]]));
     const two = await addEntry('Entry 2', both([golfers[1], golfers[3]]));
     const three = await addEntry('Entry 3', both([golfers[0], golfers[2]]));
-    await freeze(one.id, settled.event.id, 1, -3);
-    await freeze(two.id, settled.event.id, 2, -2);
-    await freeze(three.id, settled.event.id, 3, -1);
+    await freeze(settled.event.id, [[one.id, 1, -3], [two.id, 2, -2], [three.id, 3, -1]]);
 
     const { board: leaderboard } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
 
