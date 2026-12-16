@@ -46,6 +46,8 @@ export interface MatchRowCreate {
    * lock yet: for a test of that job's first run. Left out, the job runs and they lock.
    */
   locks?: 'queued';
+  /** The later match and side its winner goes to, written with the match as a bracket load writes it. */
+  advancesTo?: { matchId: string; sideNumber: number };
 }
 
 /** A match row with its two sides, by side number, as a raw seed reads it. */
@@ -74,7 +76,7 @@ export function rowSideId(match: { sides: readonly { id: string; sideNumber: num
  * standings. A result needs a released event and both teams.
  */
 export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate) {
-  const { sportEventId, sportEventRoundId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping, locks } = input;
+  const { sportEventId, sportEventRoundId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping, locks, advancesTo } = input;
   const homeAwayOf = (sideNumber: number) => {
     if (isNeutralSite) return HomeAway.NONE;
     return sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME;
@@ -90,8 +92,8 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     isNeutralSite,
     scheduledDate,
     scheduledDatePrecision: timedPrecisionOf(scheduledDate),
-    advancesToMatchId: null,
-    advancesToSideNumber: null,
+    advancesToMatchId: advancesTo?.matchId ?? null,
+    advancesToSideNumber: advancesTo?.sideNumber ?? null,
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
@@ -129,6 +131,11 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
       sides: result.scores.map((score, index) => ({ sideNumber: index + 1, score })),
     });
   }
+  return readMatchRow(prisma, id);
+}
+
+/** A match row with its sides as they stand now, side 1 first. */
+export async function readMatchRow(prisma: PrismaClient, id: string) {
   const match = await prisma.sportEventRoundMatch.findUniqueOrThrow({ where: { id }, include: { sides: { orderBy: { sideNumber: 'asc' } } } });
   const { sides, ...row } = match;
   return { ...row, sides };
