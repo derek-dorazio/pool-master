@@ -1605,6 +1605,17 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     expect(emailsTo(ana.user.id)).toHaveLength(1);
   });
 
+  it('discards a moment\'s job whose contest is no longer live by the time it runs, sending nothing', async () => {
+    const { league, masters, contest } = liveMasters();
+    const ana = member(league.id, 'Ana');
+    boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
+    world.contests.set(contest.id, { ...contest, status: ContestStatus.COMPLETED });
+    const round1 = { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(masters.id, 1) };
+
+    await expect(standings().service.tellMoment(round1, after(ROUND_1_DONE, 31))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(emailsTo(ana.user.id)).toEqual([]);
+  });
+
   it('fails a moment\'s job whose board cannot be read, so the runner tries it again within the hour, and logs it', async () => {
     const { league, masters, contest } = liveMasters();
     member(league.id, 'Ana');
