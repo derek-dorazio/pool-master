@@ -209,7 +209,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY, entryId }, { leagueId, contestId, entryId }],
       ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId, sportEventId, submittedAt: new Date('2026-06-01T12:00:00.000Z') }, { leagueId, contestId, entryId }],
       ['CONTEST_STANDINGS', { kind: EmailSubjectKind.CONTEST_ROUND, contestId, sportEventRoundId: rows.sportEventRoundId }, { leagueId, contestId }],
-      ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId, previousStart: rows.startDate, startsAt: new Date(rows.startDate.getTime() + DAY) }, { leagueId, contestId }],
+      ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId, backgroundJobId: randomUUID(), startsAt: new Date(rows.startDate.getTime() + DAY) }, { leagueId, contestId }],
       ['CONTEST_REOPENED', { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId, sportEventId, startsAt: rows.startDate }, { leagueId, contestId }],
       ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_TIEBREAKER_GAME, contestId, seasonSlotId: rows.seasonSlotId, sportEventRoundMatchGameId: rows.gameId }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: rows.contestSeasonSlotId, hoursBefore: 24 }, { leagueId, contestId }],
@@ -245,6 +245,24 @@ describe('email subjects: every kind recorded once', () => {
     const leaguesTold = await Promise.all(leagueScoped.map(({ templateKey, query }) => repository().findLeaguesTold({ templateKey, abouts: [query] })));
     // Other leagues told the same in this database are answered too; this league is always among them.
     expect(leaguesTold.map((answers) => answers.map((leagues) => leagues.has(leagueId)))).toEqual(leagueScoped.map(() => [true]));
+  });
+});
+
+describe('email subjects: a move is told once per telling job (#3039)', () => {
+  it('records a move\'s email once for a retry of its job, and again for another job telling the same start, as a later move back to it is', async () => {
+    const { leagueId, contestId, sportEventId, startDate } = await subjectRows();
+    const startsAt = new Date(startDate.getTime() + DAY);
+    const toldBy = (backgroundJobId: string) => email('CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId, backgroundJobId, startsAt }, `moves-${RUN}@integration.test`, { leagueId, contestId });
+    const [job, laterJob] = [randomUUID(), randomUUID()];
+
+    const first = await repository().record(toldBy(job));
+    const retry = await repository().record(toldBy(job));
+    const later = await repository().record(toldBy(laterJob));
+
+    expect([first.created, retry.created, later.created]).toEqual([true, false, true]);
+    expect(retry.message.id).toBe(first.message.id);
+    await expect(getPrisma().emailSubjectContestEventRescheduled.findMany({ where: { contestId }, select: { backgroundJobId: true, startsAt: true }, orderBy: { createdAt: 'asc' } }))
+      .resolves.toEqual([{ backgroundJobId: job, startsAt }, { backgroundJobId: laterJob, startsAt }]);
   });
 });
 

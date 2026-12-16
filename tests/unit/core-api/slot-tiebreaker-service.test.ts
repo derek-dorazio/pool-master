@@ -159,7 +159,7 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0 });
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
-    expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2', gameStartsAt: LATE }]);
+    expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' }]);
     expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 });
@@ -197,8 +197,8 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
     await service.refresh([EVENT_ID]);
 
     expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [
-      { seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2', gameStartsAt: LATE },
-      { seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1', gameStartsAt: EARLY },
+      { seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' },
+      { seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1' },
     ]);
     expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
@@ -221,7 +221,7 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
     await service.chooseTiebreakerGame(EVENT_ID, 'season-slot-1', 'g-1', 'admin-1');
     await service.chooseTiebreakerGame(EVENT_ID, 'season-slot-2', 'g-1', 'admin-1');
 
-    expect(notice.tiebreakerGamesChangedJobs.mock.calls).toEqual([[EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-1', gameStartsAt: EARLY }]]]);
+    expect(notice.tiebreakerGamesChangedJobs.mock.calls).toEqual([[EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-1' }]]]);
   });
 });
 

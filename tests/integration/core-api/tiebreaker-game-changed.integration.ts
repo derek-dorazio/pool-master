@@ -77,7 +77,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced b
     // The rule's first choice was no guess's game: nobody is told.
     await tiebreakers.refresh([week.event.id]);
     const first = expectDefined((await tiebreakers.listSlotTiebreakers(week.event.id))[0]);
-    const changeJobs = () => prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS }, select: { payload: true } });
+    const changeJobs = () => prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS }, select: { id: true, payload: true } });
     expect(await changeJobs()).toEqual([]);
 
     const other = expectDefined(first.games.find((game) => game.id !== first.tiebreakerGameId));
@@ -87,15 +87,15 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced b
     expect(queued.map(({ payload }) => payload)).toEqual([{
       contestId: contest.id,
       sportEventId: week.event.id,
-      change: { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId, tiebreakerGameId: other.id, gameStartsAt: expectDefined(other.scheduledDate ?? undefined).toISOString() },
+      change: { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId, tiebreakerGameId: other.id },
     }]);
 
-    expect(await emailJobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(expectDefined(queued[0]).payload))).toEqual({ changedCount: 1 });
+    expect(await emailJobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(expectDefined(queued[0]).payload), { jobId: expectDefined(queued[0]).id })).toEqual({ changedCount: 1 });
     const sent = await prisma.emailMessage.findMany({ where: { templateKey: 'CONTEST_EVENT_CHANGED' }, select: { recipientUserId: true, subject: true } });
     expect(sent).toEqual([{ recipientUserId: guesser.userId, subject: expect.stringMatching(/^New tiebreaker game: /) }]);
     await delivered();
     await expect(expectSecondRunWritesNothing(async () => {
-      const second = await emailJobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(expectDefined(queued[0]).payload));
+      const second = await emailJobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(expectDefined(queued[0]).payload), { jobId: expectDefined(queued[0]).id });
       await delivered();
       return second;
     })).resolves.toEqual({ changedCount: 0 });

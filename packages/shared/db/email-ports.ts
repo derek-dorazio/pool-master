@@ -111,6 +111,12 @@ export interface EmailMessageRepository {
    * in one read; an event never told of a move is absent.
    */
   findLastToldStarts(sportEventIds: readonly string[]): Promise<Map<string, Date>>;
+  /**
+   * The start one contest's members were last told its event moved to, by the latest move email
+   * any job but `exceptBackgroundJobId` recorded (#3039); undefined when none did. The move email's
+   * job reads it to tell a move once, and still finish its own earlier try.
+   */
+  findLastToldStartOfContest(query: { contestId: string; sportEventId: string; exceptBackgroundJobId: string }): Promise<Date | undefined>;
   /** One email by id, or undefined. */
   findById(id: string): Promise<EmailMessage | undefined>;
   /** Records one email, unless the same email (its template, recipient and subject) is recorded; then returns that one. */

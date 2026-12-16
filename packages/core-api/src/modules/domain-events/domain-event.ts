@@ -138,7 +138,6 @@ export interface SportEventRescheduled {
   type: typeof DomainEventType.SPORT_EVENT_RESCHEDULED;
   /** The event with its new start. */
   sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>;
-  previousStart: Date;
   /**
    * The feed moved the start again within the email settings' gap of the members being told of an
    * earlier move (#1735): the change email waits, but every other follow-up (a reopen) still runs.
@@ -245,8 +244,6 @@ export interface SlotTiebreakerGameChange {
   seasonSlotId: string;
   /** The new tiebreaker game, a `SportEventRoundMatchGame`. */
   tiebreakerGameId: string;
-  /** When the new game starts: guesses on the slot stay open until then. Null while it has no start. */
-  gameStartsAt: Date | null;
 }
 
 export interface SlotTiebreakerGamesChanged {
