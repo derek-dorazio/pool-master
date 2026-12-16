@@ -39,6 +39,9 @@ import type { ContestRepository } from '@poolmaster/shared/db';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
 
+/** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
+const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
+
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
 /** When a test's rating run rated its league. */
@@ -287,6 +290,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
     type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
     sportEvent: { id: 'sport-event-1', status },
     providerId: 'balldontlie',
+    providerRowId: PROVIDER_ROW_ID,
     externalId: 'week-2',
     games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(KICKOFF) }],
   });
@@ -298,6 +302,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
       payload: {
         sportEventId: 'sport-event-1',
         providerId: 'balldontlie',
+        providerRowId: PROVIDER_ROW_ID,
         externalId: 'week-2',
         games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: { at: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME } }],
       },
@@ -319,6 +324,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
     expect(job.payload).toEqual({
       sportEventId: 'sport-event-1',
       providerId: 'balldontlie',
+      providerRowId: PROVIDER_ROW_ID,
       externalId: 'week-2',
       games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: null }],
     });

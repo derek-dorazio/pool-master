@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import {
   PrismaPlayerTierSetRepository,
   PrismaSportEventParticipantRepository,
@@ -15,7 +15,7 @@ import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adap
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -25,13 +25,16 @@ import { recordStatements } from '../statement-log';
 import { testMatchResults } from '../../support/match-rows';
 import { timed } from '../../support/timed-starts';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
+
 // #2749: an NFL-shaped playoff seated from its Season seats, the 1 seeds waiting out Wild Card
 // weekend on match-less seats, against real Postgres. The match seed group rows give each
 // Divisional and Conference Championship match its conference, and the byes count as entering
 // the Divisional round, so the event releases and its Divisional round is proposed and set within
 // each conference.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -159,7 +162,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     const { event, externalId, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 13 });
 
     const groups = await getPrisma().sportEventRoundMatch.findMany({
@@ -179,7 +182,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
   it('proposes the Divisional round within each conference once Wild Card weekend is played, and saves that proposal', async () => {
     const { event, externalId, rowOf, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames });
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, code, seed] of WILD_CARD_WINNERS) {
       await play(event.id, 1, matchNumber, rowOf(code, seed));
@@ -203,7 +206,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
   it('reads the release check\'s games, field and seats in a pinned number of statements', async () => {
     const { event, externalId, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames });
 
     const { result, statements } = await recordStatements(() => bracket.releaseBlockers(event));
     expect(result).toEqual([]);
@@ -228,7 +231,7 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
 
   it('can be filled in as a bracket and scored by knockout round points, the 1 seeds entering the Divisional round from their seats', async () => {
     const { event, externalId, wildCardGames } = await nflPlayoff();
-    await integrationSportEventServices().providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames });
+    await integrationSportEventServices().providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames });
     const reader = contestReader();
 
     await expect(reader.findBracketProblem(event.id)).resolves.toBeNull();

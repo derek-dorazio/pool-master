@@ -9,8 +9,7 @@ import {
   teardownIntegrationTests,
   getPrisma,
   integrationSyncFindings,
-  withBackgroundJobsFailing, integrationAdapters, asWriteRoute
-} from '../helpers';
+  withBackgroundJobsFailing, integrationAdapters, asWriteRoute, providerRowIdOf } from '../helpers';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -24,6 +23,9 @@ import { expectSameStatementCount } from '../query-scaling';
 import { timed } from '../../support/timed-starts';
 import { eventRows } from '../leaves-others';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
 
 const rankedEventIds = [
   'integration-ingestion-event',
@@ -54,7 +56,7 @@ function feedIdOf(participant: { providerMappings: Array<{ externalId: string }>
   return participant.providerMappings[0]?.externalId;
 }
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   const prisma = getPrisma();
   await prisma.sportEventParticipantStanding.deleteMany({
@@ -111,7 +113,7 @@ describe('IngestionPersistence', () => {
     const other = await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere('balldontlie', detail.externalId) });
     const own = await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId: detail.externalId, name: 'Shared id, second competition', startDate: detail.startDate });
 
-    await new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()).persistEventDetailWithDiagnostics(detail, { sportEventId: own.id });
+    await new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()).persistEventDetailWithDiagnostics(detail, { sportEventId: own.id, providerRowId: PROVIDER_ROW_ID });
 
     await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId: own.id } })).resolves.toBe(1);
     await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId: other.id } })).resolves.toBe(0);

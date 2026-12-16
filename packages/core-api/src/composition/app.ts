@@ -721,7 +721,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       // Its games and then its tiers and prices follow in a job written with the field (#1952).
       return persisted;
     },
-    async onLiveScores(result: LiveScoreResult, { providerId, sportEventId }) {
+    async onLiveScores(result: LiveScoreResult, { providerId, providerRowId, sportEventId }) {
       app.log.info({
         category: result.category,
         providerId,
@@ -731,6 +731,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
         now: now,
         ports: adapters,
         providerId,
+        providerRowId,
         domainEvents,
         findings: syncFindings,
         logger: app.log,

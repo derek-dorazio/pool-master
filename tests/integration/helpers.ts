@@ -589,10 +589,15 @@ export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), fi
   return new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 }
 
-/** The sync findings service (#1999) as index.ts builds it, reading the Provider rows when it raises; a test may pass rows of its own. */
+/** The seeded Provider row's id (`providers.id`) for a provider code: what a sync's findings are raised under (#3406). */
+export async function providerRowIdOf(code: ProviderCode, prisma: PrismaClient = getAppPrisma()): Promise<string> {
+  return (await prisma.provider.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
+}
+
+/** The sync findings service (#1999) as index.ts builds it; a test may pass Provider rows of its own. */
 export function integrationSyncFindings(
   prisma: PrismaClient = getAppPrisma(),
-  providers: Pick<ProviderSettingsRepository, 'findAll' | 'findIdsByCodes'> = integrationAdapters(prisma).providerSettings,
+  providers: Pick<ProviderSettingsRepository, 'findAll'> = integrationAdapters(prisma).providerSettings,
   /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
   now?: () => Date,
 ): ProviderSyncFindingService {
