@@ -7,6 +7,7 @@ import { PrismaSlotProviderMatchType } from '@prisma/client';
 import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionMappingTarget } from '@poolmaster/shared/db';
 import { ProviderSyncKind, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
+import { inSyncKindOrder } from './prisma-sync-provider';
 
 /** A slot mapping's match columns for a place: a vendor id, or a season type and the vendor's place in it. */
 function placeColumns(place: ProviderPlace) {
@@ -42,9 +43,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       },
     });
     if (league === null) return null;
-    const kindOrder = Object.values(ProviderSyncKind);
-    const byKind = [...league.syncProviders].sort((left, right) => kindOrder.indexOf(left.syncKind) - kindOrder.indexOf(right.syncKind));
-    const syncMappings = new Map(byKind.map(({ sportLeagueProviderMapping: mapping }) => [mapping.id, { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider }]));
+    const syncMappings = new Map(inSyncKindOrder(league.syncProviders).map(({ sportLeagueProviderMapping: mapping }) => [mapping.id, { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider }]));
     return {
       sportLeagueId: league.id,
       sportLeagueName: league.name,

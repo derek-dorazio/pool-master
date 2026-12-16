@@ -65,8 +65,10 @@ export type ProviderDefinitionMappingCounts = { readonly [Kind in keyof Provider
 
 /**
  * The provider mapping rows of a league's definitions (#3282): slot, position, conference,
- * division and seed group, and its events' ids at a provider naming our keys (#3288). The one writer of those tables outside migrations, except a slot's
- * name patterns (`SlotNamePatternRepository`).
+ * division and seed group, and its events' ids at a provider naming our keys (#3288). The one writer
+ * of the definition tables outside migrations, except a slot's name patterns (`SlotNamePatternRepository`).
+ * An event's provider ids have two other writers: the event's create (`SportEventRepository.createMany`)
+ * and a provider switch's re-map (`ProviderRemapRepository.writeGameMappings`).
  */
 export interface ProviderDefinitionMappingRepository {
   /**

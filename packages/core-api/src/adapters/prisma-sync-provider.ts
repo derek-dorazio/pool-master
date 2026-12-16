@@ -228,6 +228,12 @@ export function syncRowsOfKind(rows: readonly SyncMappingWithProviderRow[], kind
   return rows.filter((row) => row.syncKind === kind);
 }
 
+/** A league's sync rows in the sync kinds' own order: the one order every reader of them goes by. */
+export function inSyncKindOrder<Row extends { syncKind: ProviderSyncKind }>(rows: readonly Row[]): Row[] {
+  const kindOrder = Object.values(ProviderSyncKind);
+  return [...rows].sort((left, right) => kindOrder.indexOf(left.syncKind) - kindOrder.indexOf(right.syncKind));
+}
+
 /** A mapping some sync of a league reads at a provider that names our keys, with that provider's row id. */
 export interface OurKeysSyncMapping {
   sportLeagueProviderMappingId: string;
@@ -240,10 +246,8 @@ export interface OurKeysSyncMapping {
  * holds one id per provider: the one the earliest sync kind reads, in the kinds' own order.
  */
 export function ourKeysMappingsOf(rows: readonly SyncMappingWithProviderRow[]): OurKeysSyncMapping[] {
-  const kindOrder = Object.values(ProviderSyncKind);
   const byProvider = new Map<string, OurKeysSyncMapping>();
-  const ourKeys = rows.filter((row) => row.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys);
-  for (const row of ourKeys.sort((left, right) => kindOrder.indexOf(left.syncKind) - kindOrder.indexOf(right.syncKind))) {
+  for (const row of inSyncKindOrder(rows.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys))) {
     const providerRowId = row.sportLeagueProviderMapping.providerLeague.provider.id;
     if (!byProvider.has(providerRowId)) byProvider.set(providerRowId, { sportLeagueProviderMappingId: row.sportLeagueProviderMapping.id, providerRowId });
   }
