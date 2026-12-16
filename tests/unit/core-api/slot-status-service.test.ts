@@ -191,17 +191,20 @@ describe('SlotStatusService.refreshSlots', () => {
     expect(findings.raise).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves a slot a root admin just set as set, though its Matches would move it, while moving the event\'s other slots by their Matches, and answers the set slot\'s competition (#3389)', async () => {
-    const { slotStatuses, store, transitions } = service([
+  it('leaves every slot of an event a root admin just moved by hand as it stands, the set one though its Matches would move it, moves the event by them, and answers the set slot\'s competition (#3389)', async () => {
+    const slots = [
       slot('slot-set', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.SCHEDULED]),
-      { ...slot('slot-other', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS]), seasonCompetitionId: 'competition-2' },
-    ]);
+      { ...slot('slot-other', SeasonSlotStatus.SCHEDULED, [MatchStatus.COMPLETED]), seasonCompetitionId: 'competition-2' },
+    ];
+    const { slotStatuses, store, transitions } = service(slots);
+    const readSlots = jest.spyOn(store.repo, 'findBySportEvents');
 
-    const refreshed = await slotStatuses.refreshSlots([EVENT_ID], [], [{ sportEventId: EVENT_ID, seasonSlotId: 'slot-set' }]);
+    const refreshed = await slotStatuses.refreshSlots([EVENT_ID], [], [{ sportEventId: EVENT_ID, seasonSlotId: 'slot-set', slots }]);
     await refreshed.followEvents();
 
-    expect(store.written.map(({ seasonSlotId, to }) => ({ seasonSlotId, to }))).toEqual([{ seasonSlotId: 'slot-other', to: SeasonSlotStatus.IN_PROGRESS }]);
-    expect(refreshed.movedCompetitionIds.sort()).toEqual(['competition-1', 'competition-2']);
+    expect(store.written).toEqual([]);
+    expect(readSlots).not.toHaveBeenCalled();
+    expect(refreshed.movedCompetitionIds).toEqual(['competition-1']);
     expect(transitions).toEqual([{ fromStatus: SportEventStatus.SCHEDULED, toStatus: SportEventStatus.IN_PROGRESS }]);
   });
 
@@ -214,12 +217,10 @@ describe('SlotStatusService.refreshSlots', () => {
   });
 
   it('moves an event whose automatic lifecycle is off by a slot a root admin just set, as the root admin, leaving its other slots unread by their Matches (#3389)', async () => {
-    const { slotStatuses, store, eventLifecycle } = service([
-      slot('slot-set', SeasonSlotStatus.IN_PROGRESS, []),
-      slot('slot-other', SeasonSlotStatus.SCHEDULED, [MatchStatus.COMPLETED]),
-    ], eventOf({ autoLifecycleEnabled: false }));
+    const slots = [slot('slot-set', SeasonSlotStatus.IN_PROGRESS, []), slot('slot-other', SeasonSlotStatus.SCHEDULED, [MatchStatus.COMPLETED])];
+    const { slotStatuses, store, eventLifecycle } = service(slots, eventOf({ autoLifecycleEnabled: false }));
 
-    await (await slotStatuses.refreshSlots([EVENT_ID], [], [{ sportEventId: EVENT_ID, seasonSlotId: 'slot-set' }])).followEvents();
+    await (await slotStatuses.refreshSlots([EVENT_ID], [], [{ sportEventId: EVENT_ID, seasonSlotId: 'slot-set', slots }])).followEvents();
 
     expect(store.written).toEqual([]);
     expect(eventLifecycle.applySportEventStatusTransition).toHaveBeenCalledWith(expect.objectContaining({ toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } }));
@@ -346,7 +347,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
 
     await set(admin, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
 
-    expect(refreshSlots).toHaveBeenCalledWith([EVENT_ID], [expect.objectContaining({ id: EVENT_ID })], [{ sportEventId: EVENT_ID, seasonSlotId: 'slot-1' }]);
+    expect(refreshSlots).toHaveBeenCalledWith([EVENT_ID], [expect.objectContaining({ id: EVENT_ID })], [expect.objectContaining({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', slots: [expect.objectContaining({ seasonSlotId: 'slot-1', status: SeasonSlotStatus.IN_PROGRESS })] })]);
     expect(store.written.map(({ seasonSlotId, to }) => ({ seasonSlotId, to }))).toEqual([{ seasonSlotId: 'slot-1', to: SeasonSlotStatus.IN_PROGRESS }]);
     expect(transitions).toEqual([{ fromStatus: SportEventStatus.SCHEDULED, toStatus: SportEventStatus.IN_PROGRESS }]);
   });

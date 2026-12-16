@@ -92,7 +92,7 @@ export class AdminSlotStatusService {
   async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string }): Promise<SlotStatusSetResult> {
     const { sportEventId, seasonSlotId, toStatus, actorUserId } = input;
     const eventSlot = await this.eventSlot(sportEventId, seasonSlotId);
-    const { event, slot } = eventSlot;
+    const { event, slots, slot } = eventSlot;
     if (slot.status === toStatus) return { changedCount: 0, consequence: null };
     const target = adminSlotStatusMoves(slot.status).find((each) => each === toStatus);
     const move = target === undefined ? null : declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, target);
@@ -133,7 +133,7 @@ export class AdminSlotStatusService {
       [sportEventId],
       startsNow ? [EventWrite.SLOT_STATUS_SET, EventWrite.SLOTS_RESCHEDULED] : [EventWrite.SLOT_STATUS_SET],
       [event],
-      [{ sportEventId, seasonSlotId }],
+      [{ sportEventId, seasonSlotId, slots: slots.map((each) => (each.seasonSlotId === seasonSlotId ? { ...each, status: toStatus } : each)) }],
     );
     return { changedCount: 1, consequence };
   }

@@ -65,8 +65,17 @@ export interface SlotRefreshResult extends StatusRefreshResult {
   followEvents(): Promise<StatusRefreshResult>;
 }
 
-/** A slot a root admin has just set by hand (#2013), which a refresh in the same unit of work leaves as set (#3389). */
-export type SlotSetByAdmin = Pick<SlotStatusState, 'sportEventId' | 'seasonSlotId'>;
+/**
+ * A slot a root admin has just set by hand (#2013), which a refresh in the same unit of work leaves
+ * as set (#3389), with its event's slots as the admin's write left them, so the refresh reads none
+ * of them again.
+ */
+export interface SlotSetByAdmin {
+  sportEventId: string;
+  seasonSlotId: string;
+  /** Every slot of the event, the set one at the status the admin set. */
+  slots: readonly SlotStatusState[];
+}
 
 /**
  * The one writer of Season slot status (`seasonSlotStatusOf`); moves an event's status through
@@ -84,9 +93,10 @@ export class SlotStatusService {
    * SLOT_CHANGED_AFTER_COMPLETED is raised for it, since the admin is in charge of its slots. An
    * event the caller holds as its write left it (`held`) is not read again.
    *
-   * A slot a root admin has just set by hand in this unit of work (`setByAdmin`, #3389) stays as the
-   * admin set it, and its competition follows it; its event follows its slots as the admin's move,
-   * its automatic lifecycle on or off. A later refresh recomputes it from its Matches like any other
+   * An event one of whose slots a root admin has just set by hand in this unit of work
+   * (`setByAdmin`, #3389) keeps its slots as they stand, the set one as the admin set it, and that
+   * slot's competition follows it; the event follows its slots as the admin's move, its automatic
+   * lifecycle on or off. A later refresh recomputes it from its Matches like any other
    * slot: a slot started by hand whose Matches have not started goes back to SCHEDULED
    * (`ADMIN_SLOT_STATUS_MOVES`).
    */
@@ -100,9 +110,15 @@ export class SlotStatusService {
     const auto = events.filter((event) => event.autoLifecycleEnabled);
     // The events whose own status follows their slots: the system's, and those a root admin moved.
     const followed = events.filter((event) => event.autoLifecycleEnabled || adminEventIds.has(event.id));
-    const slots = await this.deps.slots.findBySportEvents(followed.map((event) => event.id));
+    const unread = followed.filter((event) => !adminEventIds.has(event.id)).map((event) => event.id);
+    const slots = [
+      ...setByAdmin.filter((set) => followed.some((event) => event.id === set.sportEventId)).flatMap((set) => set.slots),
+      ...(unread.length === 0 ? [] : await this.deps.slots.findBySportEvents(unread)),
+    ];
     const slotsOf = new Map(followed.map((event) => [event.id, slots.filter((slot) => slot.sportEventId === event.id)]));
-    const ruled = (event: SportEvent) => (slotsOf.get(event.id) ?? []).filter((slot) => !setSlotIds.has(slot.seasonSlotId));
+    // An event a root admin just moved by hand keeps every slot as it stands: the admin's request
+    // moves one slot, and its other slots follow their Matches on the event's next derivation.
+    const ruled = (event: SportEvent) => (adminEventIds.has(event.id) ? [] : (slotsOf.get(event.id) ?? []));
     const changedAfterCompleted = auto.flatMap((event) => ruled(event).filter((slot) => (
       isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal })
     )).map((slot) => ({ event, slot })));

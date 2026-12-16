@@ -363,7 +363,7 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   (`AdminSlotStatusService.setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`,
   audited with `statusSetAt` and `statusSetByUserId`) moves a slot then. It derives through
   `afterWrite` like any writer (`EventWrite.SLOT_STATUS_SET`, naming the slot): the slot step
-  leaves that slot as set, the event follows its slots at once through the same lifecycle writer
+  leaves the event's slots as they stand, the set one as set, the event follows its slots at once through the same lifecycle writer
   with the `ROOT_ADMIN` actor, and its competition with it. A later derivation recomputes the slot
   from its Matches as usual (`ADMIN_SLOT_STATUS_MOVES`). Switching it back on derives
   the event's statuses in the edit's own unit of work, so it catches up at once. There is no
