@@ -14,8 +14,8 @@ import type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
-import { createEntrySlotsAndReturn, writeEntryTiebreaker } from './contest-entry-slot-status';
+import { contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus, type ContestEntryStatus } from '@poolmaster/shared/domain';
+import { createEntrySlotsAndReturn, SUBMITTED_ENTRY_WHERE, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
@@ -81,7 +81,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     if (!contestIds.length) return counts;
     const rows = await this.prisma.contestEntry.groupBy({
       by: ['contestId'],
-      where: { contestId: { in: [...contestIds] }, slots: { some: { status: ContestEntryStatus.SUBMITTED } } },
+      where: { contestId: { in: [...contestIds] }, ...SUBMITTED_ENTRY_WHERE },
       _count: { _all: true },
     });
     for (const row of rows) counts.set(row.contestId, row._count._all);
@@ -135,7 +135,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       this.prisma.contestEntry.count({ where: { contestId } }),
       this.prisma.contestEntry.groupBy({
         by: ['squadId'],
-        where: { contestId, slots: { some: { status: ContestEntryStatus.SUBMITTED } } },
+        where: { contestId, ...SUBMITTED_ENTRY_WHERE },
         _count: { _all: true },
       }),
     ]);

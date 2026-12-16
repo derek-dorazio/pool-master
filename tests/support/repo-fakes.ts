@@ -559,6 +559,7 @@ export function fakeParticipantProviderMappingRepo(
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   const repo: Omit<ContestRepository, 'findHeadById'> & Partial<ContestRepository> = {
     findById: one(),
+    findSquadsYetToEnter: many(),
     findByIds: many(),
     findByLeague: many(),
     findCurrentByLeague: many(),

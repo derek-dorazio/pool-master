@@ -499,6 +499,7 @@ export class InMemoryContestWorld {
       },
       findByIds: async (ids) => ids.flatMap((id) => this.contests.get(id) ?? []),
       countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
+      findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
       findByLeague: async (leagueId, statuses) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)).sort(newestFirst),
       findCurrentByLeague: async (leagueId, now) =>

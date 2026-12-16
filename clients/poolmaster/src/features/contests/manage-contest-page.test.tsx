@@ -370,12 +370,20 @@ describe('Commissioner tools › Contests › one contest', () => {
     // Two submitted entries, both team-1's, and team-2's draft: as the contest read counts them (#1197).
     primeMocks({
       contest: buildContest({ status: 'OPEN', entryCount: 2, enteredSquadCount: 1, allEntryCount: 3 }),
-      managedContest: buildManagedContest({ status: 'OPEN' }),
+      managedContest: buildManagedContest({
+        status: 'OPEN',
+        squadsYetToEnter: [
+          { squadId: 'team-2', name: 'Started Sharks', hasUnsubmittedEntry: true },
+          { squadId: 'team-3', name: 'Absent Ants', hasUnsubmittedEntry: false },
+        ],
+      }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     expect(await screen.findByText('1 of 3 members have entered')).toBeInTheDocument();
+    // Who to chase, as the API names them (#3437): a team that started an entry says so.
+    expect(screen.getByTestId('contest-yet-to-enter')).toHaveTextContent('Yet to enter: Started Sharks (started) and Absent Ants');
     // The active team count comes with the league context, not from the team list.
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('contest-stat-entries')).toHaveTextContent('2');

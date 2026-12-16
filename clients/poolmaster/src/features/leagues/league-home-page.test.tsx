@@ -327,6 +327,22 @@ describe('League Home', () => {
     expect(hero.getByTestId('league-home-hero-open-1-note')).toHaveTextContent('team-1 entry is in');
   });
 
+  it('shows a View contest button on an open hero, before and after the team enters, so the contest page is one visible tap away', async () => {
+    primeMocks({
+      contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN'), contest('open-2', 'Masters Tiers', 'OPEN')],
+      entriesByContest: { 'open-1': [entry('open-1', 'team-1')] },
+    });
+
+    renderLeagueHome();
+
+    const entered = within(await screen.findByTestId('league-home-hero-open-1'));
+    await entered.findByRole('link', { name: 'Edit picks' });
+    expect(entered.getByRole('link', { name: 'View contest' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/open-1');
+    const notEntered = within(await screen.findByTestId('league-home-hero-open-2'));
+    await notEntered.findByRole('button', { name: 'Make your picks' });
+    expect(notEntered.getByRole('link', { name: 'View contest' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/open-2');
+  });
+
   it('offers to finish the picks on a hero when the team has an entry it has not submitted', async () => {
     primeMocks({
       contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],

@@ -38,7 +38,7 @@ export interface ContestSummaryDeps {
   /** The first event's sport league, for its name. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  tiers: Pick<SportEventTierService, 'getEffectiveTiersForSportEvent' | 'salaryCaps'>;
+  tiers: Pick<SportEventTierService, 'listTiers' | 'salaryCaps'>;
 }
 
 export interface ContestSummary {
@@ -92,8 +92,9 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     deps.sportLeagues.findById(first.sportLeagueId),
   ]);
   const tierCount = picksByTier(rules.contestType)
-    // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
-    ? (await deps.tiers.getEffectiveTiersForSportEvent(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
+    // The set the contest picks from: the first slot it covers holding one (#2044, #2030). Only
+    // its tiers are counted, so only its tier rows are read, never who is placed in them.
+    ? (await deps.tiers.listTiers(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
     : 0;
   const sportDefinition = eventSportDefinition(first);
   // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.

@@ -11,7 +11,7 @@
 
 import type { SportEventRoundMatchRepository, SportEventRepository } from '@poolmaster/shared/db';
 import type { SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
-import type { SportEventTierGroup, SportEventTierService, TierSetChoice } from './sport-event-tier-service';
+import type { SetTier, SportEventTierService, TierSetChoice } from './sport-event-tier-service';
 
 /** `load`, read once per key: later calls for the key share the first call's answer. */
 export function readOncePerKey<T>(load: (key: string) => Promise<T>): (key: string) => Promise<T> {
@@ -99,13 +99,13 @@ function readTogether<T>(
  * only ever compared, never read back.
  */
 export function readTiersOnce(
-  tiers: Pick<SportEventTierService, 'getEffectiveTiersForSportEvent' | 'salaryCaps'>,
-): Pick<SportEventTierService, 'getEffectiveTiersForSportEvent' | 'salaryCaps'> {
-  const answers = new Map<string, Promise<SportEventTierGroup[]>>();
+  tiers: Pick<SportEventTierService, 'listTiers' | 'salaryCaps'>,
+): Pick<SportEventTierService, 'listTiers' | 'salaryCaps'> {
+  const answers = new Map<string, Promise<SetTier[]>>();
   const caps = new Map<string, Promise<Map<string, number>>>();
   return {
-    getEffectiveTiersForSportEvent: (sportEventId, choice) =>
-      remember(answers, `${sportEventId} ${tierSetKey(choice)}`, () => tiers.getEffectiveTiersForSportEvent(sportEventId, choice)),
+    listTiers: (sportEventId, choice) =>
+      remember(answers, `${sportEventId} ${tierSetKey(choice)}`, () => tiers.listTiers(sportEventId, choice)),
     salaryCaps: (sportEventIds, choice) =>
       remember(caps, `${[...sportEventIds].sort().join(',')} ${tierSetKey(choice)}`, () => tiers.salaryCaps(sportEventIds, choice)),
   };
