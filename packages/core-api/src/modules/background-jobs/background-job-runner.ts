@@ -98,14 +98,6 @@ export interface BackgroundJobRunnerOptions {
    * lapsing whose type records sync runs (`BACKGROUND_JOB_RECORDS_SYNC_RUNS`); answers how many.
    */
   abandonedRuns?: { failRunsOfJob(job: BackgroundJob): Promise<number> };
-  /**
-   * Awaited before the handler of a job that names a Provider row (`BackgroundJob.providerId`), and
-   * of no other job (#3282): it resolves once this task has done what it can to hold that row, so
-   * a job queued for a provider another task made seconds ago finds it running here. What "held"
-   * means is the composition root's; the runner knows only the id. A rejection is logged and the
-   * handler runs all the same.
-   */
-  providerRowsHeld: (providerId: string) => Promise<void>;
   pollMs?: number;
   concurrency?: number;
   logger?: FastifyBaseLogger;
@@ -288,12 +280,6 @@ export class BackgroundJobRunner {
         }
         this.options.logger?.error({ action: 'backgroundJobs.invalidPayload', data: { ...refs, error } }, 'A background job\'s payload is invalid; it will not run');
         return;
-      }
-      const { providerId } = job;
-      if (providerId !== undefined) {
-        await this.options.providerRowsHeld(providerId).catch((err: unknown) => {
-          this.options.logger?.error({ action: 'backgroundJobs.providerRowsNotRead', data: { ...refs, providerId }, err }, 'Could not make sure a job\'s provider row is held; running the job with the rows as they are');
-        });
       }
       const startedAt = this.now().getTime();
       // The registry is exhaustive over the type, so the handler for `job.type` reads this payload.

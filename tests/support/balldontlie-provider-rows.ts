@@ -2,11 +2,15 @@
  * BALLDONTLIE's Provider row and its leagues as the migration seeds them (#1997), for tests that
  * build the adapter, its webhooks or its cadence without the database.
  */
+import { expect } from '@jest/globals';
 import {
   ProviderCode,
   ProviderWebhookEventSet,
   Sport,
+  type ProviderLeagueRow,
   type ProviderLeagueSettings,
+  type ProviderLeagueWithProvider,
+  type ProviderRow,
   ProviderSyncStart,
   type ProviderConnection,
   type ProviderSettings,
@@ -83,10 +87,34 @@ export function poolmasterTestProvider(overrides: Partial<ProviderSettings> = {}
   };
 }
 
-/** The connection a test adapter calls through: the real host, at a rate that never waits. */
-export const testBalldontlieConnection = (requestsPerMinute = 600) => () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute });
+/**
+ * One of BALLDONTLIE's leagues with the provider's row, as every adapter read is handed them
+ * (#3383): the league the migration seeds under the code, or, for a code it seeds none under, a
+ * football league row a test made up (or one of the sport `overrides` names), which the adapter has no reader for. `connection` changes parts of the provider's connection.
+ */
+export function balldontlieLeague(code: string, overrides: Partial<ProviderLeagueRow> = {}, connection: Partial<ProviderConnection> = {}): ProviderLeagueWithProvider {
+  const seeded = BALLDONTLIE_TEST_LEAGUES.find((each) => each.code === code);
+  const row = leagueRowOf(seeded ?? league(code, code, overrides.sport ?? Sport.FOOTBALL, ProviderWebhookEventSet.NONE, 90, 180));
+  return { provider: providerRowOf(balldontlieTestProvider({}, connection)), league: { ...row, ...overrides } };
+}
 
-/** A look among provider rows that is made once: for a test whose rows never change, so reading them again finds nothing new. */
-export function lookingOnce<Found>(look: () => Found | undefined): Promise<Found | undefined> {
-  return Promise.resolve(look());
+/** A league's row alone, without its expected gaps between loads. */
+function leagueRowOf({ loadExpectations: _expectations, ...row }: ProviderLeagueSettings): ProviderLeagueRow {
+  return row;
+}
+
+/** A provider's row alone, without its leagues, as a read joins it to one of them. */
+export function providerRowOf({ leagues: _leagues, ...row }: ProviderSettings): ProviderRow {
+  return row;
+}
+
+/**
+ * Matches the provider league of this code with BALLDONTLIE's row, both switched on, as a read
+ * that joined them from the seeded database hands them to an adapter call (#3383).
+ */
+export function seededBalldontlieLeague(code: string): ReturnType<typeof expect.objectContaining> {
+  return expect.objectContaining({
+    league: expect.objectContaining({ code, isEnabled: true }),
+    provider: expect.objectContaining({ code: ProviderCode.BALLDONTLIE, isEnabled: true }),
+  });
 }

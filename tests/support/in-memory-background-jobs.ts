@@ -161,6 +161,3 @@ export function testCurrentJobStart(): JobStart {
     throw error;
   }
 }
-
-/** For a runner in a test whose provider rows never change: every job's provider row is held already. */
-export const providerRowsAlwaysHeld = (): Promise<void> => Promise.resolve();

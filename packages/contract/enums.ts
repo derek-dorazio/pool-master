@@ -3202,7 +3202,7 @@ export const BackgroundJobType = {
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
   /** Sends one league's year in review once its championship year closes (#2666): queued by the close. */
   YEAR_IN_REVIEW_EMAILS: 'YEAR_IN_REVIEW_EMAILS',
-  /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
+  /** Scores a rating run's Games again under the league's composite (#2028); a box score write scores its own Games in its unit of work (#3118). */
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
   /** Reads one event's box scores from its provider for the Games a contest that picks players covers: queued by the sync tick (#2026). */
   SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',
@@ -3274,7 +3274,7 @@ export const BackgroundJobKind = {
   STATUS: 'STATUS',
   /** Championship years checked and closed, and cups crowned or flagged. */
   CHAMPIONSHIP: 'CHAMPIONSHIP',
-  /** Players scored from box scores, rated, and placed in tiers. */
+  /** Players scored again for ratings, rated, and placed in tiers. */
   PLAYERS: 'PLAYERS',
   /** A squares board or a sweepstakes drawn. */
   DRAW: 'DRAW',

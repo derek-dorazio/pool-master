@@ -28,6 +28,7 @@ import type {
   PlatformPricingProfile,
   ProviderEventRef,
   ProviderEventScope,
+  SportLeagueFeedMapping,
   SportEventParticipantStatus,
   Participant,
   ParticipantType,
@@ -69,7 +70,6 @@ import type {
   CurrentSeasonCandidate,
   ProviderDateSpan,
   ProviderSeasonType,
-  SportLeagueProviderMapping,
 } from '../domain';
 
 export interface SportRepository {
@@ -146,7 +146,8 @@ export interface SportLeagueFeedSource {
   name: string;
   sport: Sport;
   participantType: ParticipantType;
-  selectedProviderMapping: SportLeagueProviderMapping | null;
+  /** With its provider league and provider rows, which the sync's provider calls work for (#3383). */
+  selectedProviderMapping: SportLeagueFeedMapping | null;
 }
 
 /** What one Season's slate is asked for by (`SportLeagueRepository.findSeasonSlateScope`). */

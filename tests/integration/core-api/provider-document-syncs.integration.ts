@@ -1,10 +1,11 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportLeagueSyncListResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
-import { buildProvidersFromRows } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
+import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries } from '../query-scaling';
@@ -15,7 +16,7 @@ import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
-  asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, getProviderRows, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
+  asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
   withoutJsonBodyHeaders,
   teardownIntegrationTests,
 } from '../helpers';
@@ -25,7 +26,8 @@ import {
 // once answered by a vendor's adapter and once loaded as documents; a stored document that no
 // longer reads; a slot definition with no mapping row; and a load that is overdue. The vendor is
 // the one stand-in. The provider that reads documents is the adapter the app's start builds from
-// its Provider row.
+// its Provider code as the task starts (#3383): no Provider row is read for it, so a provider and
+// a provider league written to the database after the app started are served at once.
 
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -35,16 +37,16 @@ const GOLFERS = ['Ada Stone', 'Bea Lake', 'Cy Reed', 'Dee Marsh'] as const;
 
 const sportLeagueIds: string[] = [];
 const providerLeagueIds: string[] = [];
+/** Provider rows a test made, deleted once their leagues are. */
+const providerIds: string[] = [];
 
 beforeAll(async () => {
   await setupIntegrationTests();
-  for (const provider of buildProvidersFromRows(getProviderRows(), new PrismaProviderDocumentRepository(getAppPrisma()), {})) {
-    if (provider.providerCode === ProviderCode.POOLMASTER) getProviderRegistry().register(provider);
-  }
+  // The adapters the app's start builds with no secret set: those whose reads return loaded documents.
+  for (const provider of buildProviderAdapters(new PrismaProviderDocumentRepository(getAppPrisma()), {})) getProviderRegistry().register(provider);
 });
 afterEach(async () => {
   const prisma = getPrisma();
-  getProviderRegistry().unregister(ProviderCode.BALLDONTLIE);
   const leagueIds = sportLeagueIds.splice(0);
   await prisma.backgroundJob.deleteMany();
   const ofLeagues = { sportEvent: { sportLeagueId: { in: leagueIds } } };
@@ -58,13 +60,15 @@ afterEach(async () => {
   await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await deleteTestSportLeagues(prisma, leagueIds);
-  const madeProviderLeagueIds = providerLeagueIds.splice(0);
-  await prisma.providerDocument.deleteMany({ where: { providerLeagueId: { in: madeProviderLeagueIds } } });
-  await prisma.providerLeague.deleteMany({ where: { id: { in: madeProviderLeagueIds } } });
+  const madeProviderIds = providerIds.splice(0);
+  const madeLeagues = { OR: [{ id: { in: providerLeagueIds.splice(0) } }, { providerId: { in: madeProviderIds } }] };
+  await prisma.providerDocument.deleteMany({ where: { providerLeague: madeLeagues } });
+  await prisma.providerLeague.deleteMany({ where: madeLeagues });
+  await prisma.providerSyncRun.deleteMany({ where: { providerId: { in: madeProviderIds } } });
+  await prisma.provider.deleteMany({ where: { id: { in: madeProviderIds } } });
   await cleanupTestData();
 });
 afterAll(async () => {
-  getProviderRegistry().unregister(ProviderCode.POOLMASTER);
   await teardownIntegrationTests();
 });
 
@@ -465,5 +469,41 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const { error } = zErrorEnvelope.parse(res.json());
     expect(error.code).toBe('FST_ERR_VALIDATION');
     expect(error.details).toEqual(expect.arrayContaining([expect.objectContaining({ path: ['events', 0, 'startDate'] })]));
+  });
+});
+
+describe('a provider and a provider league written after the app started (#3383)', () => {
+  it('are served at once, with no restart and nothing read again on a timer: the league is offered for sync, sync turns on with it, its loaded document is taken and the job that names the new provider makes the event', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const rows = new PrismaProviderSettingsRepository(prisma);
+    // Written by the repository alone, as another task's save reaches this one: only the database has the rows.
+    const provider = await rows.createIfMissing({ code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true });
+    providerIds.push(provider.id);
+    const code = `late-${randomUUID().slice(0, 12)}`;
+    const providerLeague = await rows.createLeague(provider.id, { code, name: `Late ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    if (providerLeague === 'CODE_TAKEN') throw new Error('The test league was not made');
+    providerLeagueIds.push(providerLeague.id);
+    const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Late ${randomUUID()}` });
+    sportLeagueIds.push(league.id);
+
+    const offered = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${league.id}/provider-leagues`, headers: admin.headers });
+    const on = await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${league.id}`, headers: admin.headers, payload: JSON.stringify({ syncProviderLeagueId: providerLeague.id }) });
+
+    expect(SyncableProviderLeagueListResponseSchema.parse(offered.json()).providerLeagues).toContainEqual(expect.objectContaining({ providerLeagueId: providerLeague.id, providerName: 'Test data' }));
+    expect([on.statusCode, on.body]).toEqual([200, expect.any(String)]);
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: league.id, providerLeagueId: providerLeague.id }, select: { id: true } });
+    const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
+    const sportLeagueSeasonId = expectDefined(currentSeasonId ?? undefined, 'the league\'s current Season');
+    await prisma.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId, sportLeagueProviderMappingId: mapping.id, providerSeasonId: SEASON_ID } });
+    const externalId = `late-${randomUUID().slice(0, 8)}`;
+    await syncSlotsFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId: mapping.id, place: vendor(externalId), seasonIds: [sportLeagueSeasonId] });
+
+    await load({ ...tournamentDocuments(code, externalId, externalId).events, providerCode: 'TEST_DATA' }, admin.headers);
+
+    const left = await leftIn(league.id);
+    expect(left.events.map((event) => [event.name, event.providerMappings])).toEqual([['The Open', [{ externalId }]]]);
+    expect(left.runs.map((run) => [run.kind, run.status])).toEqual([['EVENTS', 'COMPLETED']]);
+    expect(left.jobs.filter((job) => !job.endsWith('SUCCEEDED'))).toEqual([]);
   });
 });

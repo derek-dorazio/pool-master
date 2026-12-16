@@ -30,7 +30,7 @@ import type {
   SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider
 } from '@poolmaster/shared/domain';
 import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
-import { SELECTED_MAPPING_SELECT, syncProviderIdOf } from './prisma-sync-provider';
+import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient } from '../core/repository-client';
@@ -503,12 +503,13 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
  * sync provider read selects, with how its provider's syncs start, whose keys its documents use
  * and its expected gaps between loads.
  */
+const SELECTED_MAPPING = SYNC_PROVIDER_SELECT.selectedProviderMapping.select;
 const PAGE_MAPPING_SELECT = {
-  ...SELECTED_MAPPING_SELECT,
+  ...SELECTED_MAPPING,
   providerLeague: {
     select: {
-      ...SELECTED_MAPPING_SELECT.providerLeague.select,
-      provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, syncStart: true, namesOurKeys: true } },
+      ...SELECTED_MAPPING.providerLeague.select,
+      provider: { select: { ...SELECTED_MAPPING.providerLeague.select.provider.select, syncStart: true, namesOurKeys: true } },
       syncExpectations: { select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } },
     },
   },

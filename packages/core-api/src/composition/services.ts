@@ -236,8 +236,8 @@ export function buildProviderSettingsService(adapters: Adapters, deps: Omit<Prov
 }
 
 /** Loading a provider document (#3282). */
-export function buildProviderDocumentService(adapters: Adapters, deps: Omit<ConstructorParameters<typeof ProviderDocumentService>[0], 'documents' | 'sportEvents'>): ProviderDocumentService {
-  return new ProviderDocumentService({ ...deps, documents: adapters.providerDocuments, sportEvents: adapters.sportEvents });
+export function buildProviderDocumentService(adapters: Adapters, deps: Omit<ConstructorParameters<typeof ProviderDocumentService>[0], 'providers' | 'documents' | 'sportEvents'>): ProviderDocumentService {
+  return new ProviderDocumentService({ ...deps, providers: adapters.providerSettings, documents: adapters.providerDocuments, sportEvents: adapters.sportEvents });
 }
 
 /** The one way to queue a background job, over the job table. */

@@ -88,7 +88,7 @@ class ScalingProvider implements SportDataProvider {
 
   constructor(readonly providerId: string, readonly providerName: string, readonly providerCode: ProviderCode) {}
 
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
 
@@ -716,17 +716,17 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET the provider leagues a sport league may sync from: the league and its sport, two reads, and the list from the Provider rows the task holds in memory, however many provider leagues it lists (#2064)', async () => {
+  it('GET the provider leagues a sport league may sync from: the league and its sport, two reads, and the enabled Provider rows as they are now, read with their enabled leagues, those leagues\' sports and their expected gaps, one read each (#3383), however many provider leagues it lists (#2064)', async () => {
     const prisma = getPrisma();
     const sportLeague = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Syncable Providers ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
 
     await expectFixedQueries({
       route: 'GET /api/v1/sport-leagues/{sportLeagueId}/provider-leagues',
-      fixedBy: 'the Provider rows the task holds in memory',
+      fixedBy: 'the enabled Provider rows',
       call: () => get(`/api/v1/sport-leagues/${sportLeague.id}/provider-leagues`, rootAdmin),
       rowsShown: (response) => okBody(response, SyncableProviderLeagueListResponseSchema).providerLeagues.length,
-      statements: 2,
+      statements: 6,
     });
   });
 
@@ -901,16 +901,16 @@ describe('fixed-length root admin lists cost the same statements every time', ()
     });
   });
 
-  it('GET the providers: one row per registered provider, with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its selected mapping, its provider league and the provider one read each, #1997, #3366), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
+  it('GET the providers: one row per provider that has a row, and none for an adapter built here with no row, with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its selected mapping, its provider league and the provider one read each, #1997, #3366), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await seedRateLimitedJobs();
     await expectFixedQueries({
       route: 'GET /api/v1/ingestion/providers',
-      fixedBy: 'the providers registered at startup',
+      fixedBy: 'the Provider rows',
       call: () => get('/api/v1/ingestion/providers', rootAdmin),
       rowsShown: (response) => {
         const { providers } = okBody(response, ProviderListResponseSchema);
-        expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [providerSourceIdOf(ProviderCode.POOLMASTER), 0], [tennisProvider.providerId, 0]]);
+        expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [providerSourceIdOf(ProviderCode.POOLMASTER), 0]]);
         return providers.length;
       },
       // The events' links read each event's provider ids, its slots and whether each is a test slot,

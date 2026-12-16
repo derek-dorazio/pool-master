@@ -4,13 +4,19 @@
  * The ingestion layer calls this interface — never provider APIs directly.
  * Swapping or adding a provider requires only a new adapter implementation.
  *
+ * An adapter is wiring (#3383): one is built per Provider code as the task starts and holds no
+ * data of the Provider's or a ProviderLeague's row. Every read is handed the provider league it
+ * works for, with its provider (`ProviderLeagueWithProvider`), as the caller's own read joined
+ * them: in a league read's options, in an event read's scope. So what a read is paced by, where it
+ * calls and whether its league is switched on are the rows as they are now.
+ *
  * `getLiveScores` returns the typed `LiveScoreResult` discriminated union per
  * plans/117 §10.2 (pool-master-rop.78.3). Each adapter implements one
  * category; `publishLiveScoreUpdate` validates the
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, ProviderEvent, ProviderEventDetail, ProviderParticipant, ProviderPlayerGameStats, ProviderRegularSeasonGame, ProviderRosterPlayer } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -21,24 +27,18 @@ export interface SportDataProvider {
   providerId: string;
   /** The Provider row it runs for (#2073): the registry's key. */
   readonly providerCode: ProviderCode;
-  providerName: string;
 
   /**
-   * Whether the adapter reads this provider league (its own code, such as `nfl`): one of its
-   * Provider's enabled leagues that it has a reader for, as it was built at startup.
+   * Whether the adapter has a reader for a provider league with this code (its own code, such as
+   * `nfl`). It says nothing of the league's row: whether the league is switched on is read with
+   * the work that asks (#3383).
    */
-  servesLeague(providerLeagueCode: string): boolean;
-
-  /**
-   * The request rate the adapter holds its calls to, a minute: the provider plan's limit, from its
-   * Provider row (#1997). Absent for an adapter that does not pace itself.
-   */
-  readonly requestsPerMinute?: number;
+  hasReaderFor(providerLeagueCode: string): boolean;
 
   /**
    * Fetch one league's events/schedule. With a `dateRange`, only events starting inside it;
    * without one, every event the provider has for the league (#402). Called by the league events
-   * sync for one Season at a time (#2003). The league is the `providerLeagueCode` asked for
+   * sync for one Season at a time (#2003). The league is the `providerLeague` asked for
    * (#1797, #1997, #2005).
    */
   getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]>;
@@ -58,7 +58,7 @@ export interface SportDataProvider {
    * `getLeagueParticipants` writes no Season teams from the league sync. The Season is the one the
    * league sync is running for (#3282): a provider whose list is the same every Season ignores it.
    */
-  getLeagueParticipants?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderParticipant[]>;
+  getLeagueParticipants?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]>;
 
   /**
    * One provider league's playoff seeds for one of its seasons (#2182, 10h.2c.4): each team the feed
@@ -68,11 +68,11 @@ export interface SportDataProvider {
    * a code the provider does not read throws `ProviderLeagueUnknownError`, and a refusal by the
    * provider's plan `ProviderLeagueRefusedError`.
    */
-  getPlayoffSeeds?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderPlayoffSeed[]>;
+  getPlayoffSeeds?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderPlayoffSeed[]>;
 
   /**
    * One provider league's roster for one of its seasons (#2025): each player with their team and
-   * position code as the feed sends them. The league is the `providerLeagueCode` asked for and the
+   * position code as the feed sends them. The league is the `providerLeague` asked for and the
    * season the provider's own id for the league's current Season. A league whose reader reads no
    * roster answers none, as a provider with no `getRoster` does; a code the provider does not read
    * throws `ProviderLeagueUnknownError`, and a refusal by the provider's plan
@@ -93,9 +93,9 @@ export interface SportDataProvider {
    * a provider with no `getSeasonGames` answers none, so a re-map onto it matches no Game. Errors
    * as the events read.
    */
-  getSeasonGames?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderSeasonGame[]>;
+  getSeasonGames?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderSeasonGame[]>;
 
-  getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
+  getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
@@ -155,13 +155,13 @@ export function supportsProviderPayloadDiagnostics(
 /** Which league's events a caller of `getUpcomingEvents` wants (#1797, #2005). */
 export interface ProviderEventListOptions {
   /**
-   * The provider's own code for one of its leagues (a ProviderLeague's `code`, #1997). A provider
-   * that reads league by league reads only that league: it throws `ProviderLeagueUnknownError` when
-   * the code names none of its enabled leagues of the sport, and `ProviderLeagueRefusedError` when
-   * the plan refuses it. One that cannot tell leagues apart ignores it, and the caller filters by
-   * `SportEvent.providerLeagueCode`. There is no read of every league at once (#2005).
+   * The provider league to read, with its provider (#1997, #3383), as the caller's read joined
+   * them. A provider reads only that league: it throws `ProviderLeagueUnknownError` when the league
+   * is switched off, is not of the sport asked for, or is one it has no reader for, and
+   * `ProviderLeagueRefusedError` when the plan refuses it. There is no read of every league at
+   * once (#2005).
    */
-  providerLeagueCode: string;
+  providerLeague: ProviderLeagueWithProvider;
   /**
    * The provider's own id for one Season (a SportLeagueSeasonProviderMapping's `providerSeasonId`,
    * #2003), when that Season's whole schedule is wanted rather than a date range. A provider that
@@ -239,6 +239,16 @@ export class ProviderLeagueRefusedError extends Error {
   }
 }
 
+/**
+ * The league a league read works for, when it may be read: switched on and of the sport asked for.
+ * Any other throws `ProviderLeagueUnknownError`, so nothing is read: reading on would hand back
+ * another league's data as this one's.
+ */
+export function enabledLeagueOf(sport: Sport, { provider, league }: ProviderLeagueWithProvider): ProviderLeagueRow {
+  if (!league.isEnabled || league.sport !== sport) throw new ProviderLeagueUnknownError(provider.name, league.code);
+  return league;
+}
+
 export interface DateRange {
   from: Date;
   to: Date;
@@ -287,8 +297,8 @@ export interface ProviderSeasonGame {
 
 /** Which games' box scores a caller of `getBoxScores` wants (#2026). */
 export interface ProviderBoxScoreOptions {
-  /** The provider's own code for the league, as `ProviderEventListOptions` has it. */
-  providerLeagueCode: string;
+  /** The provider league to read, with its provider, as `ProviderEventListOptions` has it. */
+  providerLeague: ProviderLeagueWithProvider;
   /**
    * The id the games' event is read by (#3282): what `getEventDetails` and `getLiveScores` are
    * asked with for it (`feedEventIdOf`), the event's own id at the provider or its Season's.

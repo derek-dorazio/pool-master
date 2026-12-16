@@ -163,7 +163,7 @@ class OperationalContractProvider implements SportDataProvider {
   providerName = 'Contract Provider';
   readonly providerCode = ProviderCode.BALLDONTLIE;
 
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
 

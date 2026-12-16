@@ -8,6 +8,11 @@
  * taken apart. Which leagues it reads, their sport and their name are the Provider's league rows
  * (#1997); the adapter keeps only the vendor's league code mapped to the reader for its endpoints.
  *
+ * The adapter is built once as the task starts and holds no row (#3383): each read is handed the
+ * provider league it works for with its provider, and builds its league's reader over a client for
+ * that provider's connection. Only the call policy lives between two reads, and it takes the row's
+ * rate from each call.
+ *
  * A game league's event is its Season's slate (`SEASON_SLATE`): one event under the provider's
  * own season id, found by its Season. The NFL, the Premier League and the FIFA World Cup read an
  * event's games by its Season slots' places (`readSlotGames`, the games endpoint table). College
@@ -31,10 +36,11 @@
 
 import type { Clock } from '../../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import { eventReadSelectionOf } from '../../core/event-read-selection';
 import {
+  enabledLeagueOf,
   ProviderLeagueRefusedError,
   ProviderLeagueUnknownError,
   ProviderSeasonNotNamedError,
@@ -72,7 +78,7 @@ import { EPL_MATCHES_ENDPOINT } from './soccer-contract';
 import { readSlotGames, type GamesEndpoint } from './provider-slot-places';
 import { NflReader } from './nfl-reader';
 import { NcaafReader } from './ncaaf-reader';
-import { BalldontlieClient, BalldontlieRequestError, type BalldontlieConnection } from './balldontlie-client';
+import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient } from './balldontlie-client';
 import type { ProviderRateLimitObserver } from '../../core/provider-call-policy';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { PgaReader } from './pga-reader';
@@ -83,14 +89,7 @@ import { vendorEventIdOf } from './vendor-event-id';
 import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode, type BalldontlieLeagueCode } from './balldontlie-endpoints';
 
 export interface BalldontlieAdapterOptions {
-  /** The BALLDONTLIE Provider row's base URL and rate, read for each request (#1997). */
-  connection: () => BalldontlieConnection;
   apiKey: string;
-  /**
-   * The Provider's enabled leagues (#1997): only these are read, and the sports they play are the
-   * ones the adapter covers.
-   */
-  leagues: readonly Pick<ProviderLeagueSettings, 'code' | 'sport' | 'name'>[];
   /** The most tasks that run background work at once, each taking an even share of the limit; 1 when unset. */
   maxTasks?: number;
   /** The clock the client paces by and the readers date their reads by (#3082); for tests, the wait. */
@@ -181,11 +180,6 @@ function slotGameReads<Row>(
   });
 }
 
-/** A Provider league row the adapter reads (#1997): the row's code, sport and name, with its reader. */
-interface EnabledLeague extends Pick<ProviderLeagueSettings, 'code' | 'sport' | 'name'> {
-  reader: LeagueReader;
-}
-
 /** The reads of a league whose every event is one whole Season's slate, read by its Season (10h.3b). */
 interface SeasonSlateSource {
   seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]>;
@@ -256,144 +250,155 @@ function readerFor<Code extends BalldontlieLeagueCode>(
   return (sport) => reader(sport, BALLDONTLIE_PATHS[code]);
 }
 
+/**
+ * Each of the vendor's league codes with the reader for its endpoints, over the client of one read:
+ * the vendor's own words, as its endpoint paths are. Which leagues are read, their sport and their
+ * name are the Provider's league rows (#1997): each reader is handed its row's sport (#2442).
+ */
+function leagueReaders(client: BalldontlieClient, now: () => number): LeagueReaders {
+  return {
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    pga: (sport, paths) => {
+      const reader = new PgaReader(client, sport, paths);
+      return {
+        events: (_providerSeasonId, season) => reader.seasonEvents(season),
+        participants: () => reader.players(),
+        event: (eventId) => (vendorEventIdOf(eventId) === null
+          ? null
+          : { details: () => reader.tournamentDetails(eventId), liveScores: () => reader.tournamentScores(eventId) }),
+      };
+    },
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    nfl: (sport, paths) => {
+      const reader = new NflReader(client, sport, paths);
+      // Every event is read by its slots' places (#2182), never by its id.
+      return {
+        events: (_providerSeasonId, season, seasonTypes) => reader.seasonEvents(season, seasonTypes),
+        participants: () => reader.teams(),
+        roster: () => reader.roster(),
+        playoffSeeds: (season) => reader.playoffSeeds(season),
+        slotReads: slotGameReads(client, NFL_GAMES_ENDPOINT, {
+          details: (eventId, _season, games) => reader.slotDetails(eventId, games),
+          scores: toGameScoreUpdates,
+        }),
+      };
+    },
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    ncaaf: (sport, paths) => {
+      const reader = new NcaafReader(client, sport, paths, now);
+      // Every event is a whole Season's slate, read by its scope's season (#2182), never by its id.
+      return {
+        events: (_providerSeasonId, season) => reader.seasonEvents(season),
+        participants: () => reader.teams(),
+        seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
+      };
+    },
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(client, NCAA_MEN, sport, now)),
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(client, NCAA_WOMEN, sport, now)),
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    nba: (sport, paths) => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(client, paths), sport)),
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    wnba: (sport, paths) => seasonSlateReader(new PlayoffsReader(wnbaPlayoffsSource(client, paths), sport)),
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    nhl: (sport, paths) => seasonSlateReader(new PlayoffsReader(nhlPlayoffsSource(client, paths), sport)),
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    mlb: (sport, paths) => seasonSlateReader(new PlayoffsReader(mlbPostseasonSource(client, paths), sport)),
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    epl: (sport, paths) => {
+      const reader = new EplReader(client, sport, paths);
+      // Every matchweek is read by its slot's code (#2182), never by its id.
+      return {
+        events: (_providerSeasonId, season) => reader.seasonEvents(season),
+        participants: () => reader.teams(),
+        slotReads: slotGameReads(client, EPL_MATCHES_ENDPOINT, {
+          details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
+          scores: toEplGameScoreUpdates,
+        }),
+      };
+    },
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    worldcup: (sport, paths) => {
+      const reader = new WorldCupReader(client, sport, paths);
+      // Every match is read by its slots' places (#2182, 10h.3a), never by an event id.
+      return {
+        events: (_providerSeasonId, season, _seasonTypes, dateWindow) => reader.seasonEvents(season, dateWindow),
+        participants: () => reader.teams(),
+        playoffSeeds: (season) => reader.playoffSeeds(season),
+        slotReads: slotGameReads(client, WORLD_CUP_MATCHES_ENDPOINT, {
+          details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
+          scores: toWorldCupGameScoreUpdates,
+        }),
+      };
+    },
+    // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
+    f1: (sport, paths) => {
+      const f1 = new F1Reader(client, sport, paths);
+      return {
+        events: (_providerSeasonId, season) => f1.seasonEvents(season),
+        participants: () => f1.drivers(),
+        event: (eventId) => {
+          const vendorId = vendorEventIdOf(eventId);
+          return vendorId === null ? null : { details: () => f1.eventDetails(vendorId), liveScores: () => f1.liveScores(vendorId) };
+        },
+      };
+    },
+  };
+}
+
 export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDiagnostics {
   readonly providerId = BALLDONTLIE_PROVIDER_ID;
   readonly providerCode = ProviderCode.BALLDONTLIE;
-  readonly providerName = 'BALLDONTLIE';
+  /** The vendor's own name, for the errors its reads throw. */
+  private readonly providerName = 'BALLDONTLIE';
   private readonly payloads: ProviderPayloadRecorder;
-  private readonly client: BalldontlieClient;
-  /** The Provider's enabled leagues the adapter has a reader for, in the rows' order. */
-  private readonly leagues: readonly EnabledLeague[];
-  private readonly connection: () => BalldontlieConnection;
+  private readonly calls: BalldontlieCalls;
+  private readonly now: () => number;
+  private readonly logger: FastifyBaseLogger | undefined;
 
   constructor(options: BalldontlieAdapterOptions) {
     this.payloads = new ProviderPayloadRecorder('balldontlie.request', options.now);
-    this.client = new BalldontlieClient({ ...options, providerId: this.providerId, payloads: this.payloads });
-    this.connection = options.connection;
-    const now = () => options.now().getTime();
-    // Each of the vendor's league codes with the reader for its endpoints: the vendor's own words,
-    // as its endpoint paths are. Which leagues are read, their sport and their name are the
-    // Provider's league rows (#1997): each reader is handed its row's sport (#2442).
-    const readers: LeagueReaders = {
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      pga: (sport, paths) => {
-        const reader = new PgaReader(this.client, sport, paths);
-        return {
-          events: (_providerSeasonId, season) => reader.seasonEvents(season),
-          participants: () => reader.players(),
-          event: (eventId) => (vendorEventIdOf(eventId) === null
-            ? null
-            : { details: () => reader.tournamentDetails(eventId), liveScores: () => reader.tournamentScores(eventId) }),
-        };
-      },
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      nfl: (sport, paths) => {
-        const reader = new NflReader(this.client, sport, paths);
-        // Every event is read by its slots' places (#2182), never by its id.
-        return {
-          events: (_providerSeasonId, season, seasonTypes) => reader.seasonEvents(season, seasonTypes),
-          participants: () => reader.teams(),
-          roster: () => reader.roster(),
-          playoffSeeds: (season) => reader.playoffSeeds(season),
-          slotReads: slotGameReads(this.client, NFL_GAMES_ENDPOINT, {
-            details: (eventId, _season, games) => reader.slotDetails(eventId, games),
-            scores: toGameScoreUpdates,
-          }),
-        };
-      },
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      ncaaf: (sport, paths) => {
-        const reader = new NcaafReader(this.client, sport, paths, now);
-        // Every event is a whole Season's slate, read by its scope's season (#2182), never by its id.
-        return {
-          events: (_providerSeasonId, season) => reader.seasonEvents(season),
-          participants: () => reader.teams(),
-          seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
-        };
-      },
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport, now)),
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport, now)),
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      nba: (sport, paths) => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(this.client, paths), sport)),
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      wnba: (sport, paths) => seasonSlateReader(new PlayoffsReader(wnbaPlayoffsSource(this.client, paths), sport)),
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      nhl: (sport, paths) => seasonSlateReader(new PlayoffsReader(nhlPlayoffsSource(this.client, paths), sport)),
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      mlb: (sport, paths) => seasonSlateReader(new PlayoffsReader(mlbPostseasonSource(this.client, paths), sport)),
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      epl: (sport, paths) => {
-        const reader = new EplReader(this.client, sport, paths);
-        // Every matchweek is read by its slot's code (#2182), never by its id.
-        return {
-          events: (_providerSeasonId, season) => reader.seasonEvents(season),
-          participants: () => reader.teams(),
-          slotReads: slotGameReads(this.client, EPL_MATCHES_ENDPOINT, {
-            details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
-            scores: toEplGameScoreUpdates,
-          }),
-        };
-      },
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      worldcup: (sport, paths) => {
-        const reader = new WorldCupReader(this.client, sport, paths);
-        // Every match is read by its slots' places (#2182, 10h.3a), never by an event id.
-        return {
-          events: (_providerSeasonId, season, _seasonTypes, dateWindow) => reader.seasonEvents(season, dateWindow),
-          participants: () => reader.teams(),
-          playoffSeeds: (season) => reader.playoffSeeds(season),
-          slotReads: slotGameReads(this.client, WORLD_CUP_MATCHES_ENDPOINT, {
-            details: (eventId, season, matches) => reader.slotDetails(eventId, season, matches),
-            scores: toWorldCupGameScoreUpdates,
-          }),
-        };
-      },
-      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
-      f1: (sport, paths) => {
-        const f1 = new F1Reader(this.client, sport, paths);
-        return {
-          events: (_providerSeasonId, season) => f1.seasonEvents(season),
-          participants: () => f1.drivers(),
-          event: (eventId) => {
-            const vendorId = vendorEventIdOf(eventId);
-            return vendorId === null ? null : { details: () => f1.eventDetails(vendorId), liveScores: () => f1.liveScores(vendorId) };
-          },
-        };
-      },
-    };
-    const leagues: EnabledLeague[] = [];
-    for (const league of options.leagues) {
-      const reader = isBalldontlieLeagueCode(league.code) ? readerFor(readers, league.code) : undefined;
-      if (reader === undefined) {
-        options.logger?.error(
-          { action: 'balldontlie.league.noReader', providerLeagueCode: league.code, sport: league.sport },
-          'A BALLDONTLIE league row names a league the adapter has no reader for; it is not read',
-        );
-        continue;
-      }
-      // A league's box scores come from its own per-game player stats endpoint, where it has one.
-      const endpoint = Object.hasOwn(BOX_SCORE_ENDPOINTS, league.code) ? BOX_SCORE_ENDPOINTS[league.code] : undefined;
-      const boxScores = endpoint === undefined ? undefined : new BoxScoreReader(this.client, endpoint);
-      leagues.push({
-        code: league.code,
-        sport: league.sport,
-        name: league.name,
-        reader: { ...reader(league.sport), ...(boxScores !== undefined && { boxScores: (ids: readonly string[]) => boxScores.boxScores(ids) }) },
-      });
+    this.calls = new BalldontlieCalls({ ...options, providerId: this.providerId, payloads: this.payloads });
+    this.now = () => options.now().getTime();
+    this.logger = options.logger;
+  }
+
+  /** Whether the vendor's league codes include this one: each has its reader (`LeagueReaders`). */
+  hasReaderFor(providerLeagueCode: string): boolean {
+    return isBalldontlieLeagueCode(providerLeagueCode);
+  }
+
+  /**
+   * The reader of the league a read works for, over a client for its provider's connection as the
+   * read was handed it; null for a league row naming a league the adapter has no reader for.
+   */
+  private readerOf({ provider, league }: ProviderLeagueWithProvider): LeagueReader | null {
+    if (!isBalldontlieLeagueCode(league.code)) {
+      this.logger?.error(
+        { action: 'balldontlie.league.noReader', providerLeagueCode: league.code, sport: league.sport },
+        'A BALLDONTLIE league row names a league the adapter has no reader for; it is not read',
+      );
+      return null;
     }
-    this.leagues = leagues;
+    if (provider.connection === null) throw new Error(`Provider ${provider.code} is called over the network but its row has no connection.`);
+    const client = this.calls.clientFor(provider.connection);
+    const reader = readerFor(leagueReaders(client, this.now), league.code)(league.sport);
+    // A league's box scores come from its own per-game player stats endpoint, where it has one.
+    const endpoint = Object.hasOwn(BOX_SCORE_ENDPOINTS, league.code) ? BOX_SCORE_ENDPOINTS[league.code] : undefined;
+    const boxScores = endpoint === undefined ? undefined : new BoxScoreReader(client, endpoint);
+    return { ...reader, ...(boxScores !== undefined && { boxScores: (ids: readonly string[]) => boxScores.boxScores(ids) }) };
   }
 
-  /** Whether one of the leagues it reads has this code: an enabled league row it has a reader for. */
-  servesLeague(providerLeagueCode: string): boolean {
-    return this.leagues.some((league) => league.code === providerLeagueCode);
-  }
-
-  /** The Provider row's rate, read for each request (#1997). */
-  get requestsPerMinute(): number {
-    return this.connection().requestsPerMinute;
+  /**
+   * The league a league read is for, with its reader: switched on, of the sport asked for, and one
+   * the adapter reads. Any other throws `ProviderLeagueUnknownError` and reads nothing (#2005).
+   */
+  private leagueRead(sport: Sport, providerLeague: ProviderLeagueWithProvider): { league: ProviderLeagueRow; reader: LeagueReader } {
+    const league = enabledLeagueOf(sport, providerLeague);
+    const reader = this.readerOf(providerLeague);
+    if (reader === null) throw new ProviderLeagueUnknownError(this.providerName, league.code);
+    return { league, reader };
   }
 
   clearProviderPayloads(): void {
@@ -415,13 +420,11 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * `ProviderLeagueRefusedError` (#1797).
    */
   async getUpcomingEvents(sport: Sport, _dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]> {
-    const code = options.providerLeagueCode;
-    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
-    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
     // Every league's schedule is read by a Season (#2003, 10h.3b): no season is worked out from a date.
     if (options.providerSeasonId === undefined) throw new ProviderSeasonNotNamedError(this.providerName, league.name);
     try {
-      const events = await league.reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes, options.dateWindow ?? null);
+      const events = await reader.events(options.providerSeasonId, seasonOfId(options.providerSeasonId), options.seasonTypes, options.dateWindow ?? null);
       return events.map((event) => ({ ...event, providerLeagueCode: league.code }));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
@@ -445,12 +448,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * by the plan throws `ProviderLeagueRefusedError`. The vendor lists a league's teams once, not
    * by Season, so the Season asked for is not read.
    */
-  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
-    const code = options.providerLeagueCode;
-    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
-    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
+  async getLeagueParticipants(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]> {
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
     try {
-      return await league.reader.participants();
+      return await reader.participants();
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -463,13 +464,11 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * press. A code that names no enabled league of the sport throws `ProviderLeagueUnknownError` and
    * reads nothing; a refusal by the plan throws `ProviderLeagueRefusedError`.
    */
-  async getPlayoffSeeds(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderPlayoffSeed[]> {
-    const code = options.providerLeagueCode;
-    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
-    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
-    if (league.reader.playoffSeeds === undefined) return [];
+  async getPlayoffSeeds(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderPlayoffSeed[]> {
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
+    if (reader.playoffSeeds === undefined) return [];
     try {
-      return await league.reader.playoffSeeds(seasonOfId(options.providerSeasonId));
+      return await reader.playoffSeeds(seasonOfId(options.providerSeasonId));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -481,13 +480,11 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * league the code names, of the sport; none for a league whose regular season the adapter does
    * not read. Errors as `getPlayoffSeeds`.
    */
-  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]> {
-    const code = options.providerLeagueCode;
-    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
-    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
-    if (league.reader.regularSeasonGames === undefined) return [];
+  async getRegularSeasonGames(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]> {
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
+    if (reader.regularSeasonGames === undefined) return [];
     try {
-      return await league.reader.regularSeasonGames(seasonOfId(options.providerSeasonId), span);
+      return await reader.regularSeasonGames(seasonOfId(options.providerSeasonId), span);
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -501,12 +498,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * `ProviderLeagueRefusedError`.
    */
   async getRoster(sport: Sport, options: Omit<ProviderEventListOptions, 'seasonTypes'>): Promise<ProviderRosterPlayer[]> {
-    const code = options.providerLeagueCode;
-    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
-    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
-    if (league.reader.roster === undefined) return [];
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
+    if (reader.roster === undefined) return [];
     try {
-      return await league.reader.roster(options.providerSeasonId === undefined ? undefined : seasonOfId(options.providerSeasonId));
+      return await reader.roster(options.providerSeasonId === undefined ? undefined : seasonOfId(options.providerSeasonId));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -520,12 +515,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * by the plan (every box score endpoint needs a paid one) throws `ProviderLeagueRefusedError`.
    */
   async getBoxScores(sport: Sport, options: ProviderBoxScoreOptions): Promise<ProviderPlayerGameStats[]> {
-    const code = options.providerLeagueCode;
-    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
-    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
-    if (league.reader.boxScores === undefined || options.providerGameIds.length === 0) return [];
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
+    if (reader.boxScores === undefined || options.providerGameIds.length === 0) return [];
     try {
-      return await league.reader.boxScores(options.providerGameIds);
+      return await reader.boxScores(options.providerGameIds);
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;
@@ -553,9 +546,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * its id.
    */
   private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
-    const league = scope === null ? undefined : this.leagues.find((each) => each.code === scope.providerLeagueCode);
-    if (scope === null || league === undefined) return null;
-    const { reader } = league;
+    if (scope === null || !scope.providerLeague.league.isEnabled) return null;
+    const reader = this.readerOf(scope.providerLeague);
+    if (reader === null) return null;
     const selection = eventReadSelectionOf(scope, { weeks: reader.weekReads !== undefined, slotPlaces: reader.slotReads !== undefined, season: reader.seasonReads !== undefined });
     switch (selection.by) {
       case 'WEEKS':
