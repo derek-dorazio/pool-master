@@ -61,6 +61,8 @@ export interface SportLeagueSyncProvider {
 /** A sport league's syncs with the provider league that feeds them. */
 export interface SportLeagueSyncs {
   provider: SportLeagueSyncProvider | null;
+  /** Whether a provider some sync of the league reads names our keys, so the identity mapping action is offered (#3288). */
+  offersIdentityMappings: boolean;
   syncs: SportLeagueSync[];
 }
 

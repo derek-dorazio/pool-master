@@ -1,13 +1,12 @@
 /**
  * The provider mapping rows of a sport league's definitions (#3282): slot, position, conference,
- * division and seed group. Each table's unique keys decide what is missing, so a write never
+ * division and seed group, and an event's id at a provider naming our keys (#3288). Each table's unique keys decide what is missing, so a write never
  * reads before it inserts and writing the same rows again adds none.
  */
 import { PrismaSlotProviderMatchType } from '@prisma/client';
-import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows } from '@poolmaster/shared/db';
+import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionMappingTarget } from '@poolmaster/shared/db';
 import { ProviderSyncKind, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
-import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** A slot mapping's match columns for a place: a vendor id, or a season type and the vendor's place in it. */
 function placeColumns(place: ProviderPlace) {
@@ -19,7 +18,7 @@ function placeColumns(place: ProviderPlace) {
 export class PrismaProviderDefinitionMappingRepository implements ProviderDefinitionMappingRepository {
   constructor(private readonly prisma: Pick<RepositoryClient,
     | 'sportLeague' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeaguePositionProviderMapping' | 'sportLeagueConferenceProviderMapping'
-    | 'sportLeagueConferenceDivisionProviderMapping' | 'sportLeagueCompetitionSeedGroupProviderMapping'>) {}
+    | 'sportLeagueConferenceDivisionProviderMapping' | 'sportLeagueCompetitionSeedGroupProviderMapping' | 'sportEventProviderMapping'>) {}
 
   async findDefinitions(sportLeagueId: string): Promise<LeagueMappingDefinitions | null> {
     const league = await this.prisma.sportLeague.findUnique({
@@ -27,7 +26,9 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       select: {
         id: true,
         name: true,
-        syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeagueId: true, providerLeague: { select: { provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } } } }),
+        syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: { id: true, providerLeagueId: true, providerLeague: { select: { provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } } } } } } },
+        // An event its events provider names by an id of its own; a Season slate's events have none (#2338).
+        sportEvents: { where: { providerMappings: { some: { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.EVENTS } } } } } }, select: { id: true }, orderBy: { id: 'asc' } },
         competitionSlots: { select: { id: true, key: true }, orderBy: { key: 'asc' } },
         positions: { select: { id: true, code: true }, orderBy: { code: 'asc' } },
         conferences: {
@@ -41,11 +42,14 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       },
     });
     if (league === null) return null;
-    const mapping = kindMappingOf(league.syncProviders);
+    const kindOrder = Object.values(ProviderSyncKind);
+    const byKind = [...league.syncProviders].sort((left, right) => kindOrder.indexOf(left.syncKind) - kindOrder.indexOf(right.syncKind));
+    const syncMappings = new Map(byKind.map(({ sportLeagueProviderMapping: mapping }) => [mapping.id, { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider }]));
     return {
       sportLeagueId: league.id,
       sportLeagueName: league.name,
-      eventsMapping: mapping === null ? null : { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider },
+      syncMappings: [...syncMappings.values()],
+      sportEventIds: league.sportEvents.map((event) => event.id),
       slots: league.competitionSlots,
       positions: league.positions,
       conferences: league.conferences.map(({ id, code }) => ({ id, code })),
@@ -54,28 +58,35 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
     };
   }
 
-  async addMissing(target: { sportLeagueId: string; sportLeagueProviderMappingId: string }, rows: ProviderDefinitionMappingRows): Promise<ProviderDefinitionMappingCounts> {
-    // One statement a kind, in turn: each is ON CONFLICT DO NOTHING over its table's unique keys.
+  async addMissing(sportLeagueId: string, targets: readonly ProviderDefinitionMappingTarget[], rows: ProviderDefinitionMappingRows): Promise<ProviderDefinitionMappingCounts> {
+    // One statement a kind for every target, in turn: each is ON CONFLICT DO NOTHING over its table's unique keys.
+    const under = <Row, Data>(kindRows: readonly Row[], toData: (row: Row, at: { sportLeagueId: string; sportLeagueProviderMappingId: string }) => Data): Data[] =>
+      targets.flatMap(({ sportLeagueProviderMappingId }) => kindRows.map((row) => toData(row, { sportLeagueId, sportLeagueProviderMappingId })));
     const slots = await this.prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
-      data: rows.slots.map((row) => ({ ...target, sportLeagueCompetitionSlotId: row.slotDefinitionId, ...placeColumns(row.place) })),
+      data: under(rows.slots, (row, at) => ({ ...at, sportLeagueCompetitionSlotId: row.slotDefinitionId, ...placeColumns(row.place) })),
       skipDuplicates: true,
     });
     const positions = await this.prisma.sportLeaguePositionProviderMapping.createMany({
-      data: rows.positions.map((row) => ({ ...target, sportLeaguePositionId: row.positionId, providerCode: row.providerCode })),
+      data: under(rows.positions, (row, at) => ({ ...at, sportLeaguePositionId: row.positionId, providerCode: row.providerCode })),
       skipDuplicates: true,
     });
     const conferences = await this.prisma.sportLeagueConferenceProviderMapping.createMany({
-      data: rows.conferences.map((row) => ({ ...target, conferenceId: row.conferenceId, providerCode: row.providerCode })),
+      data: under(rows.conferences, (row, at) => ({ ...at, conferenceId: row.conferenceId, providerCode: row.providerCode })),
       skipDuplicates: true,
     });
     const divisions = await this.prisma.sportLeagueConferenceDivisionProviderMapping.createMany({
-      data: rows.divisions.map((row) => ({ ...target, conferenceId: row.conferenceId, divisionId: row.divisionId, providerCode: row.providerCode })),
+      data: under(rows.divisions, (row, at) => ({ ...at, conferenceId: row.conferenceId, divisionId: row.divisionId, providerCode: row.providerCode })),
       skipDuplicates: true,
     });
     const seedGroups = await this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.createMany({
-      data: rows.seedGroups.map((row) => ({ ...target, sportLeagueCompetitionId: row.sportLeagueCompetitionId, seedGroupId: row.seedGroupId, providerValue: row.providerValue })),
+      data: under(rows.seedGroups, (row, at) => ({ ...at, sportLeagueCompetitionId: row.sportLeagueCompetitionId, seedGroupId: row.seedGroupId, providerValue: row.providerValue })),
       skipDuplicates: true,
     });
-    return { slots: slots.count, positions: positions.count, conferences: conferences.count, divisions: divisions.count, seedGroups: seedGroups.count };
+    // An event holds one id per provider: one it already has there is left as it is.
+    const events = await this.prisma.sportEventProviderMapping.createMany({
+      data: targets.flatMap(({ sportLeagueProviderMappingId, providerRowId }) => rows.events.map((row) => ({ sportEventId: row.sportEventId, providerId: providerRowId, sportLeagueProviderMappingId, externalId: row.externalId }))),
+      skipDuplicates: true,
+    });
+    return { slots: slots.count, positions: positions.count, conferences: conferences.count, divisions: divisions.count, seedGroups: seedGroups.count, events: events.count };
   }
 }

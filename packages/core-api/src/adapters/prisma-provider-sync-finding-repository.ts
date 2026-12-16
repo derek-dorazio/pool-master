@@ -267,23 +267,23 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
-  async resolveOpenOfLeagueValues(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }, resolvedAt: Date): Promise<number> {
+  async resolveOpenOfLeagueValues(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerIds: readonly string[]; providerValues: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: { in: [...question.providerValues] } }),
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: { in: [...question.providerIds] }, providerValue: { in: [...question.providerValues] } }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
   }
 
   async resolveOpenOfLeagueCompetitionValues(
-    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] },
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerIds: readonly string[]; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] },
     resolvedAt: Date,
   ): Promise<number> {
     if (question.competitionValues.length === 0) return 0;
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, {
         sportLeagueId: question.sportLeagueId,
-        providerId: question.providerId,
+        providerId: { in: [...question.providerIds] },
         OR: question.competitionValues.map(({ sportLeagueCompetitionId, providerValue }) => ({ sportLeagueCompetitionId, providerValue })),
       }),
       data: resolvedBySync(resolvedAt),

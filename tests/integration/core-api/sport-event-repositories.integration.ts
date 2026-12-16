@@ -31,7 +31,7 @@ import {
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { recordStatements, statementShape } from '../statement-log';
-import { createRoundRows, createSportEventRow, createTierRows } from '../../support/sport-event-rows';
+import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
 import { freshEventEdition, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
@@ -41,6 +41,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dateSyncedSlot, linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncMappingIdOf } from '../../support/league-sync';
+import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -1204,4 +1205,77 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect(queued.map((job) => job.sportEventId)).toEqual([event.id, event.id]);
   });
 
+});
+
+describe('PrismaSportEventRepository.createMany: an event\'s id at a provider naming our keys (#3288 slice c)', () => {
+  const LEAGUE_PREFIX = 'Our Keys Tour';
+  const providerLeagueIds: string[] = [];
+
+  // The provider leagues a test adds outlive cleanupTestData: their mappings go first.
+  afterEach(async () => {
+    const prisma = getPrisma();
+    const ofThem = { sportLeagueProviderMapping: { providerLeagueId: { in: providerLeagueIds } } };
+    await prisma.sportEventProviderMapping.deleteMany({ where: ofThem });
+    await prisma.sportLeagueSyncProvider.deleteMany({ where: ofThem });
+    await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: { in: providerLeagueIds } } });
+    await prisma.providerLeague.deleteMany({ where: { id: { in: providerLeagueIds.splice(0) } } });
+  });
+
+  /** A golf league whose syncs read the vendor's PGA league, its scores moved to a new PoolMaster provider league when `scoresFromDocuments`. */
+  async function splitLeague(scoresFromDocuments: boolean) {
+    const prisma = getPrisma();
+    const league = await prisma.sportLeague.create({
+      data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: await golfSportId(), name: `${LEAGUE_PREFIX} ${randomUUID()}` },
+    });
+    await syncLeagueTo(prisma, league.id, 'pga');
+    const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+    if (!scoresFromDocuments) return { league, poolmasterId: poolmaster.id };
+    const code = `split-${randomUUID().slice(0, 8)}`;
+    const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
+    providerLeagueIds.push(documents.id);
+    const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: documents.id }, select: { id: true } });
+    await prisma.sportLeagueSyncProvider.update({ where: { sportLeagueId_syncKind: { sportLeagueId: league.id, syncKind: 'SCORES' } }, data: { sportLeagueProviderMappingId: mapping.id } });
+    return { league, poolmasterId: poolmaster.id, scoresMappingId: mapping.id };
+  }
+
+  it('gives a new event its events provider names, in the same insert, its own id at the provider naming our keys its scores read, beside the vendor id its ref gives it; none to a Season slate\'s event with no ref, read by its Season\'s id, nor where no sync reads such a provider', async () => {
+    const prisma = getPrisma();
+    const split = await splitLeague(true);
+    const vendorOnly = await splitLeague(false);
+    const sportLeagueSeasonId = await fixtureSeasonId(prisma, split.league.id, 2026);
+    const vendorRef = `vendor-${randomUUID()}`;
+    const ids = newEventIds(2);
+
+    const made = await repos().events.createMany([
+      { sportLeagueId: split.league.id, sportLeagueSeasonId, providerRef: { providerId: 'balldontlie', externalId: vendorRef }, name: 'Fed Open', startDate: new Date('2026-06-04T12:00:00.000Z'), autoLifecycleEnabled: true },
+      { sportLeagueId: split.league.id, sportLeagueSeasonId, name: 'Slate Week', startDate: new Date('2026-06-11T12:00:00.000Z'), autoLifecycleEnabled: true },
+    ], ids);
+    const plainRef = `vendor-${randomUUID()}`;
+    const plain = await createSportEventRow(repos().events, { sportLeagueId: vendorOnly.league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, vendorOnly.league.id, 2026), providerRef: { providerId: 'balldontlie', externalId: plainRef }, name: 'Vendor Open', startDate: new Date('2026-06-18T12:00:00.000Z'), autoLifecycleEnabled: true });
+
+    const idsOf = async (sportEventId: string) => (await prisma.sportEventProviderMapping.findMany({ where: { sportEventId }, select: { externalId: true, sportLeagueProviderMappingId: true, provider: { select: { code: true } } }, orderBy: { providerId: 'asc' } }))
+      .map((row) => [row.provider.code, row.externalId, row.sportLeagueProviderMappingId === split.scoresMappingId]);
+    const [fed, entered] = made.map((event) => event.id);
+    expect(new Map(await idsOf(fed).then((rows) => rows.map(([code, ...rest]) => [code, rest])))).toEqual(new Map([[ProviderCode.BALLDONTLIE, [vendorRef, false]], [ProviderCode.POOLMASTER, [fed, true]]]));
+    expect(await idsOf(entered)).toEqual([]);
+    expect(await idsOf(plain.id)).toEqual([[ProviderCode.BALLDONTLIE, plainRef, false]]);
+  });
+
+  it('keeps the id its ref gives an event at an events provider that names our keys, adding no second one there', async () => {
+    const prisma = getPrisma();
+    const { league, poolmasterId } = await splitLeague(false);
+    const code = `docs-${randomUUID().slice(0, 8)}`;
+    const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmasterId, { code, name: `Docs ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
+    providerLeagueIds.push(documents.id);
+    await syncLeagueTo(prisma, league.id, code, ProviderCode.POOLMASTER);
+
+    const event = await createSportEventRow(repos().events, {
+      sportLeagueId: league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, league.id, 2026), providerRef: { providerId: 'poolmaster', externalId: 'the-documents-own-id' },
+      name: 'Document Open', startDate: new Date('2026-06-04T12:00:00.000Z'), autoLifecycleEnabled: true,
+    });
+
+    expect(await prisma.sportEventProviderMapping.findMany({ where: { sportEventId: event.id }, select: { externalId: true } })).toEqual([{ externalId: 'the-documents-own-id' }]);
+  });
 });

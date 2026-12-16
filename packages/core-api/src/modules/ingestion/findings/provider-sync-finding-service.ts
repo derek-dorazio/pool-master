@@ -477,15 +477,20 @@ export class ProviderSyncFindingService {
 
   /** Those about one of `providerValues`, on any event or none. */
   async resolveValuesOfProvider(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
-    return this.deps.repository.resolveOpenOfLeagueValues({ ...input, providerId: providerRowId }, this.now());
+    return this.resolveValuesOfProviders([providerRowId], input);
   }
 
-  /** Those about a value within its competition (a seed group's, #3398): each pair a competition and a value it now maps. */
-  async resolveCompetitionValuesOfProvider(
-    providerRowId: string,
+  /** Those against any of these providers about one of `providerValues`: the identity action maps the values at every provider that names our keys at once (#3288). */
+  async resolveValuesOfProviders(providerRowIds: readonly string[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueValues({ ...input, providerIds: providerRowIds }, this.now());
+  }
+
+  /** Those against any of these providers about a value within its competition (#3398, #3288). */
+  async resolveCompetitionValuesOfProviders(
+    providerRowIds: readonly string[],
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] },
   ): Promise<number> {
-    return this.deps.repository.resolveOpenOfLeagueCompetitionValues({ ...input, providerId: providerRowId }, this.now());
+    return this.deps.repository.resolveOpenOfLeagueCompetitionValues({ ...input, providerIds: providerRowIds }, this.now());
   }
 
   /** Those about no event and one of `providerValues` (a Season's own findings, a placed conference code). */
@@ -668,7 +673,7 @@ export class ProviderSyncFindingService {
     const resolved = await this.deps.repository.resolveOpenOfLeagueValues({
       kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
       sportLeagueId: payload.sportLeagueId,
-      providerId: payload.providerId,
+      providerIds: [payload.providerId],
       providerValues: payload.externalIds,
     }, this.now());
     this.deps.logger?.info(

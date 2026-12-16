@@ -344,9 +344,9 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     const afterAdded = await write(league.sportLeagueId, admin.accessToken);
 
     expect([first.statusCode, second.statusCode, afterAdded.statusCode]).toEqual([200, 200, 200]);
-    expect(first.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots, positions: 1, conferences: 1, divisions: 0, seedGroups: 0 } });
-    expect(second.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0 } });
-    expect(afterAdded.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0 } });
+    expect(first.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots, positions: 1, conferences: 1, divisions: 0, seedGroups: 0, events: 0 } });
+    expect(second.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0 } });
+    expect(afterAdded.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0, events: 0 } });
     expect(await positionCodes(league.sportLeagueId)).toEqual(['QB', 'RB']);
     expect(await findingStatuses(league.sportLeagueId)).toEqual({ 'CONFERENCE_UNMAPPED EAST': ProviderSyncFindingStatus.RESOLVED, 'CONFERENCE_UNMAPPED NORTH': ProviderSyncFindingStatus.OPEN });
   });

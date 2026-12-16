@@ -9588,7 +9588,8 @@ export const zProviderIdentityMappingsResponse = z.object({
         positions: z.int().gte(-9007199254740991).lte(9007199254740991),
         conferences: z.int().gte(-9007199254740991).lte(9007199254740991),
         divisions: z.int().gte(-9007199254740991).lte(9007199254740991),
-        seedGroups: z.int().gte(-9007199254740991).lte(9007199254740991)
+        seedGroups: z.int().gte(-9007199254740991).lte(9007199254740991),
+        events: z.int().gte(-9007199254740991).lte(9007199254740991)
     })
 });
 
