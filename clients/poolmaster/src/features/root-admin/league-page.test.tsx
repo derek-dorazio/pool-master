@@ -540,8 +540,8 @@ describe('League page', () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({
       overrides: [
-        { adminOverrideId: '00000000-0000-4000-8000-0000000000e1', fact: 'GAME_PERIOD_SCORES', sportEvent: { id: '00000000-0000-4000-8000-0000000000e2', name: 'Opening Night', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e3', sideNumber: 1, outcome: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE' },
-        { adminOverrideId: '00000000-0000-4000-8000-0000000000e4', fact: 'GAME_KICKOFF', sportEvent: { id: '00000000-0000-4000-8000-0000000000e5', name: 'Christmas Day', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e6', sideNumber: null, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e1', fact: 'GAME_PERIOD_SCORES', sportEvent: { id: '00000000-0000-4000-8000-0000000000e2', name: 'Opening Night', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e3', sideNumber: 1, outcome: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE', newProviderValue: 'NOT_READ' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e4', fact: 'GAME_KICKOFF', sportEvent: { id: '00000000-0000-4000-8000-0000000000e5', name: 'Christmas Day', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e6', sideNumber: null, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE', newProviderValue: 'DIFFERS' },
       ],
     }) });
     selectSyncProvidersMock.mockResolvedValue({ data: { covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'] } });
@@ -557,6 +557,8 @@ describe('League page', () => {
     expect(overrides).toHaveTextContent('Kept; a differing value from the new provider is held out for you');
     expect(overrides).toHaveTextContent('Opening Night');
     expect(overrides).toHaveTextContent('side 1');
+    expect(within(overrides).getAllByRole('row').find((row) => within(row).queryByText('Christmas Day') !== null)).toHaveTextContent('Different from yours');
+    expect(within(overrides).getAllByRole('row').find((row) => within(row).queryByText('Opening Night') !== null)).toHaveTextContent('Not read yet');
     expect(within(overrides).getAllByRole('row').find((row) => within(row).queryByText('Christmas Day') !== null)).not.toHaveTextContent('side');
     // The request carries syncKinds=SCORES once; the MSW harness reads a lone repeated parameter back as a string.
     expect(previewSyncProviderChangeMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, query: { providerLeagueId: OTHER_FEED.providerLeagueId, syncKinds: 'SCORES' } }));

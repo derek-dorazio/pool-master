@@ -1,4 +1,4 @@
-import type { BackgroundJobStatus, EventWeekName, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueFeedMapping } from '../domain';
+import type { BackgroundJobStatus, EventWeekName, RemapKickoffAgreement, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueFeedMapping } from '../domain';
 
 /**
  * A provider league mapping a re-map reads (#2032): the league's current one, or the one it will
@@ -93,6 +93,24 @@ export interface RemapConfirmedSlotGame {
   externalIdAtTarget: string | null;
 }
 
+/** A league's newest re-map onto a provider league, as a provider change reads it (#2032, #3288). */
+export interface LatestRemap {
+  status: BackgroundJobStatus;
+  /** Empty unless it SUCCEEDED. */
+  kickoffOverrides: readonly RemapKickoffAgreement[];
+}
+
+/** A standing kickoff override a re-map compares with the new feed (#3288). */
+export interface RemapKickoffOverride {
+  adminOverrideId: string;
+  /** The kickoff it holds: the Game's own. */
+  scheduledDate: Date | null;
+  /** The Game's id at the new provider; null while it has none there. */
+  externalIdAtTarget: string | null;
+  /** Its Season's id at the new provider; null while it has none there. */
+  providerSeasonIdAtTarget: string | null;
+}
+
 /** The provider-keyed rows a provider switch re-maps (#2032, slice 28). */
 export interface ProviderRemapRepository {
   /** A sport league's provider league mapping, with its provider; null when the league has none by that id. */
@@ -102,10 +120,17 @@ export interface ProviderRemapRepository {
   /** The provider leagues a sport league is mapped to, by id: the only ones a re-map may target. One read. */
   findMappedProviderLeagueIds(sportLeagueId: string): Promise<string[]>;
   /**
-   * The status of the league's newest re-map onto its mapping to the provider league (#2032), which
-   * a switch waits on; null when none was queued, or the league is not mapped to it.
+   * The league's newest re-map onto its mapping to the provider league (#2032): its status, which a
+   * switch waits on, and once it SUCCEEDED what it found of each standing kickoff override (#3288),
+   * read back from its answer; null when none was queued, or the league is not mapped to it.
    */
-  findLatestRemapStatus(sportLeagueId: string, providerLeagueId: string): Promise<BackgroundJobStatus | null>;
+  findLatestRemap(sportLeagueId: string, providerLeagueId: string): Promise<LatestRemap | null>;
+  /**
+   * The standing kickoff overrides on Games of the league, each with the kickoff it holds, the
+   * Game's id at `to` and its Season's id there (#3288): what a re-map compares with the new feed.
+   * Oldest first.
+   */
+  findKickoffOverridesAt(to: RemapProviderMapping): Promise<RemapKickoffOverride[]>;
   /**
    * Each data value the `from` mapping has and the `to` mapping lacks: position, conference and
    * division codes, Season ids, slot and seed group values, scored formats, session types, and

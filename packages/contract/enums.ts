@@ -2210,6 +2210,26 @@ export const SyncSwitchOverrideOutcomeOrder = explicitOrder<SyncSwitchOverrideOu
 });
 
 /**
+ * Whether the new provider's value agrees with a standing admin override a provider change reaches
+ * (#3288), as the league's newest finished re-map onto it compared them.
+ */
+export const SyncSwitchNewProviderValue = {
+  /** The new provider sends the value the override holds. */
+  AGREES: 'AGREES',
+  /** The new provider sends another value. */
+  DIFFERS: 'DIFFERS',
+  /** Not compared: the re-map reads no value of this fact, has not finished, or found no game there for it. */
+  NOT_READ: 'NOT_READ',
+} as const;
+export type SyncSwitchNewProviderValue = (typeof SyncSwitchNewProviderValue)[keyof typeof SyncSwitchNewProviderValue];
+/** The order the values are declared in. */
+export const SyncSwitchNewProviderValueOrder = explicitOrder<SyncSwitchNewProviderValue>({
+  [SyncSwitchNewProviderValue.AGREES]: 0,
+  [SyncSwitchNewProviderValue.DIFFERS]: 1,
+  [SyncSwitchNewProviderValue.NOT_READ]: 2,
+});
+
+/**
  * Why a sport league's sync is off (its health OFF), on the League and event pages' Syncs cards:
  * the sport league is switched off, or no provider syncs it. The overview's health rule decides it.
  */

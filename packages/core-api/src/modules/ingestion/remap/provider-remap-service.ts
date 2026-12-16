@@ -1,11 +1,11 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { syncMappingsOf, syncProviderOf, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
-import type { ProviderRosterPlayer } from '../core/provider-interface';
+import type { ProviderRosterPlayer, ProviderSeasonGame } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { remapProviderJob, type RemapProviderJobPayload } from './provider-remap-job-requests';
 import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
@@ -13,7 +13,7 @@ import { isRemapTarget } from './remap-target';
 
 export interface ProviderRemapServiceDeps {
   /** The switch, not the re-map, reads the newest re-map's status; the settings list reads the mapped provider leagues. */
-  remap: Omit<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
+  remap: Omit<ProviderRemapRepository, 'findLatestRemap' | 'findMappedProviderLeagueIds'>;
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagueOfProviderNotSeenSince'>;
@@ -30,13 +30,26 @@ class ProviderRemapError extends Error {
   }
 }
 
-/** What one re-map run found. */
+/**
+ * What one re-map run found. `kickoffOverrides` is read back by a provider change's preview through
+ * `RemapProviderJobKickoffsSchema` (#3288); the counts are its report on Activity.
+ */
 interface ProviderRemapResult {
   changedCount: number;
-  result: { missingMappings: number; gamesMapped: number; gamesUnmatched: number; eventsUnmapped: number; slotGamesConfirmed: number; slotGamesUnmatched: number; playersMapped: number; playersUnmatched: number };
+  result: {
+    missingMappings: number;
+    gamesMapped: number;
+    gamesUnmatched: number;
+    eventsUnmapped: number;
+    slotGamesConfirmed: number;
+    slotGamesUnmatched: number;
+    playersMapped: number;
+    playersUnmatched: number;
+    kickoffOverrides: RemapKickoffAgreement[];
+  };
 }
 
-const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0 } };
+const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [] } };
 
 /** Why a Game found no single game at the new provider (#2677), as a typed reason and its count. */
 function unmatchedReason(unmatched: RemapGameUnmatched): { reason: ProviderSyncFindingReason; reasonCount: number | null } {
@@ -131,7 +144,14 @@ export class ProviderRemapService {
     // Two provider leagues of one provider send the same ids, but a game id is one league mapping's
     // (#2678): a switch within one provider copies each Game's id to the new mapping as it is.
     const sameProvider = from.providerRowId === to.providerRowId;
-    const games = sameProvider ? await this.copyGames(from, to) : await this.remapGames(from, to);
+    // Each Season's games at the new provider are read once, for the matching and the kickoff comparison.
+    const feeds = new Map<string, Promise<ProviderSeasonGame[]>>();
+    const seasonGamesAt = (providerSeasonId: string) => {
+      const read = feeds.get(providerSeasonId) ?? this.deps.schedule.listSeasonGamesAt(to.sportLeague, to, providerSeasonId);
+      feeds.set(providerSeasonId, read);
+      return read;
+    };
+    const games = sameProvider ? await this.copyGames(from, to) : await this.remapGames(from, to, seasonGamesAt);
     for (const unmatched of games.unmatched) {
       raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: unmatched.game.sportEventId, providerValue: unmatched.game.currentExternalId, providerSeasonPlace: null, participantId: null }, unmatchedReason(unmatched));
     }
@@ -166,6 +186,8 @@ export class ProviderRemapService {
       });
     }
 
+    const kickoffOverrides = await this.compareKickoffs(to, seasonGamesAt);
+
     await this.deps.findings.raise(raises);
     const resolveSubjects = [
       { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, providerRowId: from.providerRowId },
@@ -184,8 +206,9 @@ export class ProviderRemapService {
       slotGamesUnmatched: confirmed.length - reconfirmed.length,
       playersMapped: players.mapped,
       playersUnmatched: players.theirsUnmatched.length,
+      kickoffOverrides,
     };
-    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result }, 'Re-mapped a sport league onto another provider league');
+    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result, kickoffOverrides: kickoffOverrides.length }, 'Re-mapped a sport league onto another provider league');
     return { changedCount: games.mapped + reconfirmed.length + players.mapped, result };
   }
 
@@ -204,14 +227,18 @@ export class ProviderRemapService {
     return { mapped: games.length, unmatched: [] };
   }
 
-  private async remapGames(from: RemapProviderMapping, to: RemapProviderMapping): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
+  private async remapGames(
+    from: RemapProviderMapping,
+    to: RemapProviderMapping,
+    seasonGamesAt: (providerSeasonId: string) => Promise<ProviderSeasonGame[]>,
+  ): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
     const seasons = await this.deps.remap.findGamesToRemap(from, to);
     const unmatched: RemapGameUnmatched[] = [];
     const games: RemapGameMappingWrite['games'][number][] = [];
     const eventIdsThere = new Map<string, Set<string>>();
     for (const season of seasons) {
       if (season.providerSeasonIdAtTarget === null) continue;
-      const feed = await this.deps.schedule.listSeasonGamesAt(to.sportLeague, to, season.providerSeasonIdAtTarget);
+      const feed = await seasonGamesAt(season.providerSeasonIdAtTarget);
       const matches = matchRemapGames(season.games, feed, to.sportLeague.timeZone);
       unmatched.push(...matches.unmatched);
       for (const { game, feed: theirs } of matches.matched) {
@@ -229,6 +256,23 @@ export class ProviderRemapService {
     }
     const mapped = games.length;
     return { mapped, unmatched };
+  }
+
+  /**
+   * Each standing kickoff override on a Game the new provider has an id for (matched now, or before),
+   * compared with that game's kickoff in the new feed (#3288): what a provider change's preview shows
+   * against each. One whose game the feed does not list is left out, so it reads as not read.
+   */
+  private async compareKickoffs(to: RemapProviderMapping, seasonGamesAt: (providerSeasonId: string) => Promise<ProviderSeasonGame[]>): Promise<RemapKickoffAgreement[]> {
+    const overrides = await this.deps.remap.findKickoffOverridesAt(to);
+    const agreements: RemapKickoffAgreement[] = [];
+    for (const override of overrides) {
+      if (override.externalIdAtTarget === null || override.providerSeasonIdAtTarget === null) continue;
+      const theirs = (await seasonGamesAt(override.providerSeasonIdAtTarget)).find((game) => game.providerGameId === override.externalIdAtTarget);
+      if (theirs === undefined) continue;
+      agreements.push({ adminOverrideId: override.adminOverrideId, agrees: override.scheduledDate?.getTime() === theirs.startsAt.getTime() });
+    }
+    return agreements;
   }
 
   /**
