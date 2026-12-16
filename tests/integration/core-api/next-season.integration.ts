@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import type { PrismaClient } from '@prisma/client';
-import { BackgroundJobType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import type { CreatedSportLeagueSeasonResponse, NextSportLeagueSeasonProposalResponse } from '@poolmaster/shared/dto';
 import {
   cleanupTestData,
@@ -211,6 +211,35 @@ describe('A root admin adds a league\'s next Season', () => {
     const { sportLeagueSeasonId } = res.json<CreatedSportLeagueSeasonResponse>();
     const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { sportLeagueSeasonId }, select: { sportLeagueCompetitionSlotId: true } });
     expect(slots.map((slot) => slot.sportLeagueCompetitionSlotId)).toEqual([unmapped]);
+  });
+
+  it('queues no events sync and raises no finding for a Season made on a provider whose syncs start on load, since its events come with a loaded document', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { id: sportLeagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Next Season ${randomUUID()}`, championshipYear: 2025 });
+    const code = `on-load-${randomUUID().slice(0, 8)}`;
+    const onLoad = await prisma.providerLeague.create({
+      data: {
+        provider: { connect: { code: ProviderCode.POOLMASTER } }, code, name: `On load ${code}`, sport: { connect: { sport: Sport.GOLF } },
+        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120,
+      },
+      select: { id: true },
+    });
+    try {
+      const mappingId = await syncLeagueTo(prisma, sportLeagueId, code, ProviderCode.POOLMASTER);
+      await syncSeasonsTo(prisma, sportLeagueId, mappingId, [2026, 2027]);
+
+      const res = await postSeason(sportLeagueId, admin, { name: '2028', championshipYear: 2028, startsAt: '2028-01-01T00:00:00.000Z', endsAt: '2028-12-31T23:59:59.999Z', providerSeasonId: '2028' });
+
+      expect(res.statusCode).toBe(201);
+      const { sportLeagueSeasonId } = res.json<CreatedSportLeagueSeasonResponse>();
+      expect(await syncJobsFor(prisma, sportLeagueSeasonId)).toEqual([]);
+      expect(await prisma.providerSyncFinding.findMany({ where: { sportLeagueId }, select: { kind: true } })).toEqual([]);
+    } finally {
+      await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: null } });
+      await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: onLoad.id } });
+      await prisma.providerLeague.delete({ where: { id: onLoad.id } });
+    }
   });
 
   it('adds the ChampionshipYear row for a year no Season named before, so the new Season counts for it (#2666)', async () => {

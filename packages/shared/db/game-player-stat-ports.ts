@@ -4,7 +4,7 @@
  * score's feed ids name.
  */
 
-import type { ProviderCode, SportStat } from '../domain';
+import type { ProviderCode, ProviderSyncStart, SportStat } from '../domain';
 
 /** One side of a Game's Match: the participant playing it (a team, or a golfer), null while it is not known. */
 export interface StatGameSide {
@@ -52,6 +52,8 @@ export interface FinalBoxScoreAwaitedGame {
     providerCode: ProviderCode;
     /** Its provider league's `finalBoxScoreWaitMinutes`. */
     waitMinutes: number;
+    /** What starts the provider's syncs (#3393): a box score read is asked for only when the clock does. */
+    syncStart: ProviderSyncStart;
     /** The provider's own id for the Game; null when it has none. */
     providerGameId: string | null;
   } | null;

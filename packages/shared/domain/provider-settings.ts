@@ -6,6 +6,15 @@
  */
 import { ProviderCode, ProviderSyncStart, type ProviderSyncKind, type ProviderWebhookEventSet, type Sport } from '@poolmaster/contract';
 
+/**
+ * Whether the app itself starts a provider's syncs (#3393): the clock (SCHEDULED) does, and with it
+ * every sync the app queues on its own. A provider whose syncs start on load is synced only by its
+ * loaded documents, a root admin's press or its own notifications.
+ */
+export function syncsOnSchedule(syncStart: ProviderSyncStart): boolean {
+  return syncStart === ProviderSyncStart.SCHEDULED;
+}
+
 /** The ranges each provider setting is held to, in the API and the database alike. */
 export const PROVIDER_REQUESTS_PER_MINUTE_RANGE = { min: 1, max: 6000 } as const;
 export const PROVIDER_POLL_MINUTES_RANGE = { min: 1, max: 240 } as const;

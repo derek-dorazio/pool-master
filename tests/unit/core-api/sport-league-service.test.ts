@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, Sport, ProviderSyncStart } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -70,7 +70,7 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
 /** A league mapped to BALLDONTLIE's PGA TOUR and syncing from it. */
 const SYNCED_TO_PGA = {
   id: 'mapping-pga', providerLeagueId: 'pl-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerId: 'balldontlie',
 };
 
 function participant(id: string, name: string): Participant {
