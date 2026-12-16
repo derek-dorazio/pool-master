@@ -39,6 +39,7 @@ import {
   SportLeagueIssueTargetType,
   SportLeagueIssueType,
   SportLeagueNoun,
+  SportLeagueSyncAction,
   SportLeagueSyncHealth,
   SportLeagueSyncMode,
   SportLeagueSyncOffReason,
@@ -48,6 +49,7 @@ import {
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
+import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
@@ -247,8 +249,12 @@ export type SportLeagueOverviewListResponse = z.infer<typeof SportLeagueOverview
 export const SportLeagueSyncDtoSchema = z.object({
   kind: z.enum(ProviderSyncKind).describe('The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES).'),
   health: z.enum(SportLeagueSyncHealth).describe('By the Sports page\'s rule, from this sync\'s latest run alone: OFF while the league is off or no provider syncs it, ERROR when that run failed, NOT_RUN_YET before any run, OK otherwise.'),
-  mode: z.enum(SportLeagueSyncMode).describe('SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider\'s webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).'),
+  mode: z.enum(SportLeagueSyncMode).describe('ON_LOAD: only a load of a document runs it (its provider\'s syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider\'s webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).'),
   offReason: z.enum(SportLeagueSyncOffReason).nullable().describe('Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.'),
+  providerName: z.string().nullable().describe('The name of the provider it reads; null when no provider syncs the league (or the event).'),
+  action: z.enum(SportLeagueSyncAction).nullable().describe('The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider\'s syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league\'s event list, and each of an event\'s rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.'),
+  expectedGapMinutes: z.number().int().min(1).nullable().describe('How long its provider league may go between loads of this kind while one of the league\'s events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens.'),
+  offersLastLoadedDocument: z.boolean().describe('Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document\'s scope needs. True on a league\'s row for a kind whose documents cover a Season, and on an event\'s rows; false on a league\'s row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.'),
   lastRun: z.object({
     id: z.uuid().describe('The run, on the run log.'),
     status: z.enum(ProviderSyncRunStatus),
@@ -274,7 +280,16 @@ export const SyncableProviderLeagueListResponseSchema = z.object({
 }).describe('The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.');
 export type SyncableProviderLeagueListResponse = z.infer<typeof SyncableProviderLeagueListResponseSchema>;
 
+const SportLeagueSyncProviderDtoSchema = z.object({
+  providerId: z.uuid().describe('The Provider row, as the provider settings routes take it.'),
+  providerLeagueId: z.uuid().describe('The provider league, as `updateProviderLeague` takes it (its `loadExpectations` are the rows\' expected gaps).'),
+  name: z.string().describe('The provider\'s name.'),
+  loadExpectations: z.array(ProviderLoadExpectationDtoSchema).describe('Every expected gap the provider league has, the whole set `updateProviderLeague` replaces: a save of one kind\'s gap sends these with that kind changed.'),
+  offersIdentityMappings: z.boolean().describe('Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider\'s documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing.'),
+}).describe('The provider league that syncs a sport league.');
+
 export const SportLeagueSyncListResponseSchema = z.object({
+  provider: SportLeagueSyncProviderDtoSchema.nullable().describe('The provider league that syncs it; null when none does.'),
   syncs: z.array(SportLeagueSyncDtoSchema).describe('One per sync kind, always all three: EVENTS, FIELD, SCORES.'),
 }).describe('A sport league\'s syncs.');
 export type SportLeagueSyncListResponse = z.infer<typeof SportLeagueSyncListResponseSchema>;

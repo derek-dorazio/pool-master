@@ -176,6 +176,7 @@ import { LeaguePickerOrderReader } from '../modules/contest-management/picker-or
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
+import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
 import { ProviderIdentityMappingService } from '../modules/ingestion/provider-identity-mapping-service';
 import { rebuildLeaderboardsJobHandler } from '../modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
@@ -1124,6 +1125,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     activity,
     providerSettings: buildProviderSettingsService(adapters, { webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
     providerDocuments: buildProviderDocumentService(adapters, { jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
+    newestProviderDocuments: new NewestProviderDocumentReader({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
   app.register(adminOverridesModule, {

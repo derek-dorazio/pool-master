@@ -124,6 +124,8 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
+import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -367,6 +369,12 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     ingestionService,
     providerRegistry: registry,
     providerDocuments: providerRows.documentService,
+    newestProviderDocuments: new NewestProviderDocumentReader({
+      sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+      seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      sportEvents: new PrismaSportEventRepository(prisma),
+      documents: new PrismaProviderDocumentRepository(prisma),
+    }),
     leagueEventsSync,
     providerRemap: new ProviderRemapService({
       now: () => new Date(),

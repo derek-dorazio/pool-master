@@ -28,7 +28,7 @@ import { buildAdapters } from './composition/adapters';
 import { ProviderRegistry } from './modules/ingestion/core';
 import { createEventFieldCache } from './modules/events/event-field-cache';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
-import { registerProviderAdapters, requireEnabledProvidersBuilt, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
+import { registerProviderAdapters, requireEnabledProvidersBuilt, requireNoTestDataProvider, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
 import {
   SnsMessageVerifier,
   readSesEventsTopicArn,
@@ -131,6 +131,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     await appSettings.load();
     appSettings.start();
     bootPhasesMs.settingsLoaded = Math.round(performance.now());
+    // No task starts where a test data provider row exists and the environment allows no test data (#3282).
+    requireNoTestDataProvider(await adapters.providerSettings.findByCode(ProviderCode.TEST_DATA), process.env, app.log);
     // A deployed task does not start while an enabled provider the API calls has no adapter here.
     requireEnabledProvidersBuilt(registry, await adapters.providerSettings.findEnabled(), process.env, app.log);
     await providerWebhooks.warnFlagsWithoutSecret(app.log);

@@ -43,7 +43,6 @@ import { createMatchRow } from '../../support/match-rows';
 import { HOME_SIDE } from '../../support/match-sides';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
-import { syncLeagueTo } from '../../support/league-sync';
 
 // No mocks.
 
@@ -115,23 +114,6 @@ async function seedSportLeagueEvents(events: number) {
   // Each event covers its slot, the league's own event included, so the list reads every event's slots
   // (#2004); an event given tiers covers the slot its tier set is on (#2044).
   return { sportLeague, rootAdmin: await createTestUser({ isRootAdmin: true }) };
-}
-
-/**
- * A root admin, and one Season of a provider-synced league with `events` scheduled synced events,
- * each able to run a field sync, and one test event, which runs none.
- */
-async function seedSyncableEvents(events: number) {
-  const prisma = getPrisma();
-  const sportLeague = await seedSportLeague(0);
-  await syncLeagueTo(prisma, sportLeague.id, 'pga');
-  const startsAt = (index: number) => new Date(Date.now() + (31 + index) * DAY);
-  const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, startsAt(0).getUTCFullYear());
-  for (let index = 0; index < events; index += 1) {
-    await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `${sportLeague.name} Synced ${String(index)}`, slots: [{ startsAt: startsAt(index) }] });
-  }
-  await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `${sportLeague.name} Test`, isTestData: true, slots: [{ startsAt: startsAt(events) }] });
-  return { sportLeagueSeasonId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /** A root admin, and an event of its own league with 2 golfers on its field and `candidates` more who are not. */
@@ -285,19 +267,6 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
         const { events } = okBody(response, SportEventListResponseSchema);
         // Every event lists the slot it covers, so a read that skipped one would show here.
         for (const event of events) expect(event.slots).toHaveLength(1);
-        return events.length;
-      },
-    });
-  });
-
-  it("GET a Season's events that can run a field sync: the same statements for 2 events as for 20, and the test event is not listed (#3136)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/events/syncable',
-      seed: seedSyncableEvents,
-      call: ({ sportLeagueSeasonId, rootAdmin }) => get(`/api/v1/events/syncable?sportLeagueSeasonId=${sportLeagueSeasonId}&kind=FIELD`, rootAdmin),
-      rowsShown: (response) => {
-        const { events } = okBody(response, SportEventListResponseSchema);
-        for (const event of events) expect(event.syncKinds).toContain('FIELD');
         return events.length;
       },
     });

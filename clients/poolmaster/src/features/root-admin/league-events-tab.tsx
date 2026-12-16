@@ -16,7 +16,7 @@ import { useSportLeagueEventOverviewsQuery } from './use-sport-league-page';
  * event makes one on a test slot (#2004).
  */
 export function LeagueEventsTab() {
-  const { isSynced, sportLeague } = useLeaguePage();
+  const { sportLeague } = useLeaguePage();
   const eventsQuery = useSportLeagueEventOverviewsQuery(sportLeague.id);
   const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
   const seasonsQuery = useSportLeagueSeasonsQuery(sportLeague.id);
@@ -33,7 +33,7 @@ export function LeagueEventsTab() {
 
   return (
     <div className="space-y-6" data-testid="root-admin-league-events-tab">
-      <LeagueSyncsCard isSynced={isSynced} sportLeagueId={sportLeague.id} />
+      <LeagueSyncsCard sportLeagueId={sportLeague.id} />
       <SectionCard
         headingLevel={3}
         padded

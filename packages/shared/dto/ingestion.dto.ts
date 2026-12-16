@@ -42,7 +42,7 @@ const PollMinutesSchema = z.number().int().min(PROVIDER_POLL_MINUTES_RANGE.min).
 const LeagueMinutesSchema = z.number().int().min(PROVIDER_LEAGUE_MINUTES_RANGE.min).max(PROVIDER_LEAGUE_MINUTES_RANGE.max);
 const StatCorrectionHoursSchema = z.number().int().min(PROVIDER_STAT_CORRECTION_HOURS_RANGE.min).max(PROVIDER_STAT_CORRECTION_HOURS_RANGE.max);
 
-const ProviderLoadExpectationDtoSchema = z.object({
+export const ProviderLoadExpectationDtoSchema = z.object({
   syncKind: z.enum(ProviderSyncKind).describe('The sync kind whose loads are expected.'),
   expectedGapMinutes: z.number().int().min(PROVIDER_LOAD_GAP_MINUTES_RANGE.min).max(PROVIDER_LOAD_GAP_MINUTES_RANGE.max)
     .describe('The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot\'s own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it.'),

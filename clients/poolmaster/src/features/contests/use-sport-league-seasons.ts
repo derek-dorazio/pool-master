@@ -33,14 +33,3 @@ export function sportLeagueSeasonsQueryOptions(sportLeagueId: string) {
 export function useSportLeagueSeasonsQuery(sportLeagueId: string) {
   return useQuery(sportLeagueSeasonsQueryOptions(sportLeagueId));
 }
-
-/**
- * The Season a picker opens on: the one chosen, else the league's current Season, which the API
- * names. Null only for a league no migration has given a Season.
- */
-export function seasonIdOrCurrent(
-  chosen: string | null,
-  sportLeague: { currentSeasonId: string | null } | undefined,
-): string | null {
-  return chosen ?? sportLeague?.currentSeasonId ?? null;
-}

@@ -16,7 +16,7 @@ import { useSportEventRoundsQuery } from './use-sport-event';
  * Results come from the feed, or the test-data loader on a test event: no panel enters them (#2008).
  */
 export function EventRoundsTab() {
-  const { event, isSynced, overview } = useEventPage();
+  const { event, isSynced, overview, sportLeague } = useEventPage();
   const roundsQuery = useSportEventRoundsQuery(event.id);
   const [openRoundId, setOpenRoundId] = useState<string | null>(null);
   const columns = useMemo(() => eventRoundColumns(), []);
@@ -31,7 +31,7 @@ export function EventRoundsTab() {
 
   return (
     <div className="space-y-6" data-testid="root-admin-event-rounds-tab">
-      <EventSyncsCard event={event} kind={ProviderSyncKind.SCORES} overview={overview} />
+      <EventSyncsCard event={event} kind={ProviderSyncKind.SCORES} overview={overview} sportLeagueId={sportLeague?.id} />
       <SectionCard headingLevel={3} padded testId="root-admin-event-rounds" title="Rounds">
         <QueryState
           error={extractErrorMessage(roundsQuery.error, { fallback: 'We could not load the rounds right now.' })}

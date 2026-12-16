@@ -27,9 +27,9 @@ import type {
   SportLeaguePositionProviderCode,
   SportLeagueSeasonCompetitionSlot,
   SportLeagueSeasonDetail,
-  SportLeagueSlotDefinition, EventName
+  SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider
 } from '@poolmaster/shared/domain';
-import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
+import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
 import { SELECTED_MAPPING_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -480,7 +480,8 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const row = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
       select: {
-        id: true, isActive: true, ...PAGE_SYNC_PROVIDER_SELECT, autoReleaseDaysBeforeStart: true,
+        id: true, isActive: true, autoReleaseDaysBeforeStart: true,
+        selectedProviderMapping: { select: PAGE_MAPPING_SELECT },
         sport: { select: { sport: true } },
         platformTierProfile: { select: { sources: { orderBy: { orderIndex: 'asc' }, select: { basis: true } } } },
       },
@@ -491,33 +492,45 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       ...league,
       sport: sport.sport,
       syncProviderId: syncProviderIdOf({ selectedProviderMapping }),
-      syncProvider: syncProviderOf(selectedProviderMapping?.providerLeague.provider ?? null),
+      syncProvider: syncProviderOf(selectedProviderMapping?.providerLeague ?? null),
+      syncProviderSwitch: syncProviderSwitchOf(selectedProviderMapping?.providerLeague.provider ?? null),
       tierSources: platformTierProfile.sources.map(({ basis }) => basis),
     };
   }
 }
 
 /**
- * The league's sync provider as the page reads it: the selected mapping with its provider league
- * and provider joined, and whether that provider is on with its webhooks (#3383).
+/**
+ * The selected mapping's provider league as the Syncs card names and edits it (#3282): what every
+ * sync provider read selects, with how its provider's syncs start, whose keys its documents use
+ * and its expected gaps between loads, and whether its provider is on with its webhooks (#3383).
  */
-const PAGE_SYNC_PROVIDER_SELECT = {
-  selectedProviderMapping: {
+const PAGE_MAPPING_SELECT = {
+  ...SELECTED_MAPPING_SELECT,
+  providerLeague: {
     select: {
-      ...SELECTED_MAPPING_SELECT,
-      providerLeague: {
-        select: {
-          ...SELECTED_MAPPING_SELECT.providerLeague.select,
-          provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, isEnabled: true, webhooksEnabled: true } },
-        },
-      },
+      ...SELECTED_MAPPING_SELECT.providerLeague.select,
+      provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, syncStart: true, namesOurKeys: true, webhooksEnabled: true } },
+      syncExpectations: { select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } },
     },
   },
-} satisfies Prisma.SportLeagueSelect;
+} satisfies Prisma.SportLeagueProviderMappingSelect;
 
-type PageSyncProviderRow = NonNullable<Prisma.SportLeagueGetPayload<{ select: typeof PAGE_SYNC_PROVIDER_SELECT }>['selectedProviderMapping']>['providerLeague']['provider'];
+type PageProviderLeagueRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof PAGE_MAPPING_SELECT }>['providerLeague'];
 
-function syncProviderOf(provider: PageSyncProviderRow | null): SportLeaguePageLeague['syncProvider'] {
+function syncProviderOf(row: PageProviderLeagueRow | null): SportLeagueSyncProvider | null {
+  if (row === null) return null;
+  return {
+    providerId: row.provider.id,
+    providerLeagueId: row.id,
+    name: row.provider.name,
+    startsOnLoad: row.provider.syncStart === ProviderSyncStart.ON_LOAD,
+    namesOurKeys: row.provider.namesOurKeys,
+    loadExpectations: row.syncExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
+  };
+}
+
+function syncProviderSwitchOf(provider: PageProviderLeagueRow['provider'] | null): SportLeaguePageLeague['syncProviderSwitch'] {
   return provider === null ? null : { code: provider.code, isEnabled: provider.isEnabled, webhooksEnabled: provider.webhooksEnabled };
 }
 

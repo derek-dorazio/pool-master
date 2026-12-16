@@ -6596,6 +6596,784 @@ export const zUpdateParticipantRequest = z.object({
 });
 
 /**
+ * A manual event sync request.
+ */
+export const zEventSyncRequest = z.object({
+    kinds: z.array(z.enum(['FIELD', 'SCORES'])).min(1)
+});
+
+/**
+ * One of a provider's own leagues (#1997).
+ */
+export const zProviderLeagueDto = z.object({
+    id: z.uuid(),
+    code: z.string(),
+    name: z.string(),
+    sport: z.enum([
+        'GOLF',
+        'HORSE_RACING',
+        'AUTO_RACING',
+        'CYCLING',
+        'RUNNING',
+        'BASKETBALL',
+        'FOOTBALL',
+        'HOCKEY',
+        'BASEBALL',
+        'SOCCER',
+        'TENNIS'
+    ]),
+    webhookEventSet: z.enum([
+        'GAME_PERIODS',
+        'GAME_HALVES',
+        'GOLF_ROUNDS',
+        'NONE'
+    ]),
+    quietAfterMinutes: z.int().gte(1).lte(1440),
+    typicalGameMinutes: z.int().gte(1).lte(1440),
+    statCorrectionHours: z.int().gte(1).lte(720),
+    loadExpectations: z.array(z.object({
+        syncKind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        expectedGapMinutes: z.int().gte(1).lte(43200)
+    })),
+    isEnabled: z.boolean()
+});
+
+/**
+ * A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager.
+ */
+export const zProviderSettingsDto = z.object({
+    id: z.uuid(),
+    code: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]),
+    name: z.string(),
+    syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+    connection: z.object({
+        baseUrl: z.url(),
+        requestsPerMinute: z.int().gte(1).lte(6000),
+        webhookPollMinutes: z.int().gte(1).lte(240),
+        webhookRoundPollMinutes: z.int().gte(1).lte(240)
+    }).nullable(),
+    webhooksEnabled: z.boolean(),
+    webhookSecretSet: z.boolean(),
+    hasPlayerStats: z.boolean(),
+    namesOurKeys: z.boolean(),
+    isEnabled: z.boolean(),
+    leagues: z.array(z.object({
+        id: z.uuid(),
+        code: z.string(),
+        name: z.string(),
+        sport: z.enum([
+            'GOLF',
+            'HORSE_RACING',
+            'AUTO_RACING',
+            'CYCLING',
+            'RUNNING',
+            'BASKETBALL',
+            'FOOTBALL',
+            'HOCKEY',
+            'BASEBALL',
+            'SOCCER',
+            'TENNIS'
+        ]),
+        webhookEventSet: z.enum([
+            'GAME_PERIODS',
+            'GAME_HALVES',
+            'GOLF_ROUNDS',
+            'NONE'
+        ]),
+        quietAfterMinutes: z.int().gte(1).lte(1440),
+        typicalGameMinutes: z.int().gte(1).lte(1440),
+        statCorrectionHours: z.int().gte(1).lte(720),
+        loadExpectations: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            expectedGapMinutes: z.int().gte(1).lte(43200)
+        })),
+        isEnabled: z.boolean()
+    }))
+});
+
+/**
+ * A sports-data provider with its health from its sync runs, and its settings.
+ */
+export const zProviderSummaryDto = z.object({
+    providerId: z.string(),
+    providerName: z.string(),
+    status: z.enum([
+        'HEALTHY',
+        'DEGRADED',
+        'DOWN'
+    ]).nullable(),
+    errorRate: z.number().nullable(),
+    lastEventAt: z.iso.datetime().nullable(),
+    activeEventCount: z.int().gte(-9007199254740991).lte(9007199254740991),
+    requestsPerMinute: z.int().gte(1).lte(9007199254740991).nullable(),
+    webhooksEnabled: z.boolean(),
+    syncedSportLeagueCount: z.int().gte(0).lte(9007199254740991),
+    rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
+    settings: z.object({
+        id: z.uuid(),
+        code: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
+        name: z.string(),
+        syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+        connection: z.object({
+            baseUrl: z.url(),
+            requestsPerMinute: z.int().gte(1).lte(6000),
+            webhookPollMinutes: z.int().gte(1).lte(240),
+            webhookRoundPollMinutes: z.int().gte(1).lte(240)
+        }).nullable(),
+        webhooksEnabled: z.boolean(),
+        webhookSecretSet: z.boolean(),
+        hasPlayerStats: z.boolean(),
+        namesOurKeys: z.boolean(),
+        isEnabled: z.boolean(),
+        leagues: z.array(z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string(),
+            sport: z.enum([
+                'GOLF',
+                'HORSE_RACING',
+                'AUTO_RACING',
+                'CYCLING',
+                'RUNNING',
+                'BASKETBALL',
+                'FOOTBALL',
+                'HOCKEY',
+                'BASEBALL',
+                'SOCCER',
+                'TENNIS'
+            ]),
+            webhookEventSet: z.enum([
+                'GAME_PERIODS',
+                'GAME_HALVES',
+                'GOLF_ROUNDS',
+                'NONE'
+            ]),
+            quietAfterMinutes: z.int().gte(1).lte(1440),
+            typicalGameMinutes: z.int().gte(1).lte(1440),
+            statCorrectionHours: z.int().gte(1).lte(720),
+            loadExpectations: z.array(z.object({
+                syncKind: z.enum([
+                    'EVENTS',
+                    'FIELD',
+                    'SCORES',
+                    'ROSTER',
+                    'BOX_SCORES'
+                ]),
+                expectedGapMinutes: z.int().gte(1).lte(43200)
+            })),
+            isEnabled: z.boolean()
+        }))
+    })
+});
+
+/**
+ * Changes to a provider's settings; omitted fields are left alone.
+ */
+export const zUpdateProviderRequest = z.object({
+    connection: z.object({
+        baseUrl: z.url().optional(),
+        requestsPerMinute: z.int().gte(1).lte(6000).optional(),
+        webhookPollMinutes: z.int().gte(1).lte(240).optional(),
+        webhookRoundPollMinutes: z.int().gte(1).lte(240).optional()
+    }).optional(),
+    webhooksEnabled: z.boolean().optional(),
+    hasPlayerStats: z.boolean().optional(),
+    isEnabled: z.boolean().optional()
+});
+
+/**
+ * A provider's settings as saved.
+ */
+export const zProviderSettingsResponse = z.object({
+    provider: z.object({
+        id: z.uuid(),
+        code: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
+        name: z.string(),
+        syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+        connection: z.object({
+            baseUrl: z.url(),
+            requestsPerMinute: z.int().gte(1).lte(6000),
+            webhookPollMinutes: z.int().gte(1).lte(240),
+            webhookRoundPollMinutes: z.int().gte(1).lte(240)
+        }).nullable(),
+        webhooksEnabled: z.boolean(),
+        webhookSecretSet: z.boolean(),
+        hasPlayerStats: z.boolean(),
+        namesOurKeys: z.boolean(),
+        isEnabled: z.boolean(),
+        leagues: z.array(z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string(),
+            sport: z.enum([
+                'GOLF',
+                'HORSE_RACING',
+                'AUTO_RACING',
+                'CYCLING',
+                'RUNNING',
+                'BASKETBALL',
+                'FOOTBALL',
+                'HOCKEY',
+                'BASEBALL',
+                'SOCCER',
+                'TENNIS'
+            ]),
+            webhookEventSet: z.enum([
+                'GAME_PERIODS',
+                'GAME_HALVES',
+                'GOLF_ROUNDS',
+                'NONE'
+            ]),
+            quietAfterMinutes: z.int().gte(1).lte(1440),
+            typicalGameMinutes: z.int().gte(1).lte(1440),
+            statCorrectionHours: z.int().gte(1).lte(720),
+            loadExpectations: z.array(z.object({
+                syncKind: z.enum([
+                    'EVENTS',
+                    'FIELD',
+                    'SCORES',
+                    'ROSTER',
+                    'BOX_SCORES'
+                ]),
+                expectedGapMinutes: z.int().gte(1).lte(43200)
+            })),
+            isEnabled: z.boolean()
+        }))
+    })
+});
+
+/**
+ * Changes to one of a provider's leagues; omitted fields are left alone.
+ */
+export const zUpdateProviderLeagueRequest = z.object({
+    quietAfterMinutes: z.int().gte(1).lte(1440).optional(),
+    typicalGameMinutes: z.int().gte(1).lte(1440).optional(),
+    statCorrectionHours: z.int().gte(1).lte(720).optional(),
+    loadExpectations: z.array(z.object({
+        syncKind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        expectedGapMinutes: z.int().gte(1).lte(43200)
+    })).max(5).optional(),
+    isEnabled: z.boolean().optional()
+});
+
+/**
+ * A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events.
+ */
+export const zCreateProviderLeagueRequest = z.object({
+    code: z.string().min(1).max(50),
+    name: z.string().min(1).max(100),
+    sport: z.enum([
+        'GOLF',
+        'HORSE_RACING',
+        'AUTO_RACING',
+        'CYCLING',
+        'RUNNING',
+        'BASKETBALL',
+        'FOOTBALL',
+        'HOCKEY',
+        'BASEBALL',
+        'SOCCER',
+        'TENNIS'
+    ]),
+    quietAfterMinutes: z.int().gte(1).lte(1440),
+    typicalGameMinutes: z.int().gte(1).lte(1440),
+    statCorrectionHours: z.int().gte(1).lte(720)
+});
+
+/**
+ * A provider league as saved.
+ */
+export const zProviderLeagueResponse = z.object({
+    league: z.object({
+        id: z.uuid(),
+        code: z.string(),
+        name: z.string(),
+        sport: z.enum([
+            'GOLF',
+            'HORSE_RACING',
+            'AUTO_RACING',
+            'CYCLING',
+            'RUNNING',
+            'BASKETBALL',
+            'FOOTBALL',
+            'HOCKEY',
+            'BASEBALL',
+            'SOCCER',
+            'TENNIS'
+        ]),
+        webhookEventSet: z.enum([
+            'GAME_PERIODS',
+            'GAME_HALVES',
+            'GOLF_ROUNDS',
+            'NONE'
+        ]),
+        quietAfterMinutes: z.int().gte(1).lte(1440),
+        typicalGameMinutes: z.int().gte(1).lte(1440),
+        statCorrectionHours: z.int().gte(1).lte(720),
+        loadExpectations: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            expectedGapMinutes: z.int().gte(1).lte(43200)
+        })),
+        isEnabled: z.boolean()
+    })
+});
+
+/**
+ * The provider row a create answered: the one made, or the one that was already there.
+ */
+export const zProviderCreatedResponse = z.object({
+    providerId: z.uuid()
+});
+
+/**
+ * The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself.
+ */
+export const zProviderSettingRangesDto = z.object({
+    requestsPerMinute: z.object({
+        min: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    pollMinutes: z.object({
+        min: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    leagueMinutes: z.object({
+        min: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    statCorrectionHours: z.object({
+        min: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    loadGapMinutes: z.object({
+        min: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max: z.int().gte(-9007199254740991).lte(9007199254740991)
+    })
+});
+
+/**
+ * Every registered provider, and the ranges their settings may take.
+ */
+export const zProviderListResponse = z.object({
+    providers: z.array(z.object({
+        providerId: z.string(),
+        providerName: z.string(),
+        status: z.enum([
+            'HEALTHY',
+            'DEGRADED',
+            'DOWN'
+        ]).nullable(),
+        errorRate: z.number().nullable(),
+        lastEventAt: z.iso.datetime().nullable(),
+        activeEventCount: z.int().gte(-9007199254740991).lte(9007199254740991),
+        requestsPerMinute: z.int().gte(1).lte(9007199254740991).nullable(),
+        webhooksEnabled: z.boolean(),
+        syncedSportLeagueCount: z.int().gte(0).lte(9007199254740991),
+        rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
+        settings: z.object({
+            id: z.uuid(),
+            code: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
+            name: z.string(),
+            syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
+            connection: z.object({
+                baseUrl: z.url(),
+                requestsPerMinute: z.int().gte(1).lte(6000),
+                webhookPollMinutes: z.int().gte(1).lte(240),
+                webhookRoundPollMinutes: z.int().gte(1).lte(240)
+            }).nullable(),
+            webhooksEnabled: z.boolean(),
+            webhookSecretSet: z.boolean(),
+            hasPlayerStats: z.boolean(),
+            namesOurKeys: z.boolean(),
+            isEnabled: z.boolean(),
+            leagues: z.array(z.object({
+                id: z.uuid(),
+                code: z.string(),
+                name: z.string(),
+                sport: z.enum([
+                    'GOLF',
+                    'HORSE_RACING',
+                    'AUTO_RACING',
+                    'CYCLING',
+                    'RUNNING',
+                    'BASKETBALL',
+                    'FOOTBALL',
+                    'HOCKEY',
+                    'BASEBALL',
+                    'SOCCER',
+                    'TENNIS'
+                ]),
+                webhookEventSet: z.enum([
+                    'GAME_PERIODS',
+                    'GAME_HALVES',
+                    'GOLF_ROUNDS',
+                    'NONE'
+                ]),
+                quietAfterMinutes: z.int().gte(1).lte(1440),
+                typicalGameMinutes: z.int().gte(1).lte(1440),
+                statCorrectionHours: z.int().gte(1).lte(720),
+                loadExpectations: z.array(z.object({
+                    syncKind: z.enum([
+                        'EVENTS',
+                        'FIELD',
+                        'SCORES',
+                        'ROSTER',
+                        'BOX_SCORES'
+                    ]),
+                    expectedGapMinutes: z.int().gte(1).lte(43200)
+                })),
+                isEnabled: z.boolean()
+            }))
+        })
+    })),
+    settingRanges: z.object({
+        requestsPerMinute: z.object({
+            min: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max: z.int().gte(-9007199254740991).lte(9007199254740991)
+        }),
+        pollMinutes: z.object({
+            min: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max: z.int().gte(-9007199254740991).lte(9007199254740991)
+        }),
+        leagueMinutes: z.object({
+            min: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max: z.int().gte(-9007199254740991).lte(9007199254740991)
+        }),
+        statCorrectionHours: z.object({
+            min: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max: z.int().gte(-9007199254740991).lte(9007199254740991)
+        }),
+        loadGapMinutes: z.object({
+            min: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max: z.int().gte(-9007199254740991).lte(9007199254740991)
+        })
+    })
+});
+
+/**
+ * One sync against a provider: its kind, status and outcome.
+ */
+export const zProviderSyncRunDto = z.object({
+    id: z.string(),
+    providerId: z.uuid(),
+    providerName: z.string(),
+    sport: z.enum([
+        'GOLF',
+        'HORSE_RACING',
+        'AUTO_RACING',
+        'CYCLING',
+        'RUNNING',
+        'BASKETBALL',
+        'FOOTBALL',
+        'HOCKEY',
+        'BASEBALL',
+        'SOCCER',
+        'TENNIS'
+    ]).nullable(),
+    eventId: z.string().nullable(),
+    kind: z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ]),
+    trigger: z.enum([
+        'SCHEDULE',
+        'WEBHOOK',
+        'ADMIN',
+        'COMMISSIONER',
+        'SYSTEM'
+    ]),
+    sportLeagueId: z.uuid().nullable(),
+    sportEventId: z.uuid().nullable(),
+    backgroundJobId: z.uuid().nullable(),
+    status: z.enum([
+        'SUBMITTED',
+        'IN_PROGRESS',
+        'COMPLETED',
+        'FAILED',
+        'CANCELLED'
+    ]),
+    startedAt: z.iso.datetime().nullable(),
+    completedAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+    outcomeCode: z.enum([
+        'NOTHING_MAPPED',
+        'NO_PLAYER_STATS',
+        'INTERRUPTED'
+    ]).nullable(),
+    errorMessage: z.string().nullable(),
+    stats: z.record(z.string(), z.number()),
+    changedCount: z.int().gte(0).lte(9007199254740991).nullable(),
+    errorCount: z.int().gte(0).lte(9007199254740991)
+});
+
+/**
+ * One feed's sync against a provider, with its outcome and its detailed diagnostics.
+ */
+export const zProviderSyncRunDetailDto = z.object({
+    id: z.string(),
+    providerId: z.uuid(),
+    providerName: z.string(),
+    sport: z.enum([
+        'GOLF',
+        'HORSE_RACING',
+        'AUTO_RACING',
+        'CYCLING',
+        'RUNNING',
+        'BASKETBALL',
+        'FOOTBALL',
+        'HOCKEY',
+        'BASEBALL',
+        'SOCCER',
+        'TENNIS'
+    ]).nullable(),
+    eventId: z.string().nullable(),
+    kind: z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ]),
+    trigger: z.enum([
+        'SCHEDULE',
+        'WEBHOOK',
+        'ADMIN',
+        'COMMISSIONER',
+        'SYSTEM'
+    ]),
+    sportLeagueId: z.uuid().nullable(),
+    sportEventId: z.uuid().nullable(),
+    backgroundJobId: z.uuid().nullable(),
+    status: z.enum([
+        'SUBMITTED',
+        'IN_PROGRESS',
+        'COMPLETED',
+        'FAILED',
+        'CANCELLED'
+    ]),
+    startedAt: z.iso.datetime().nullable(),
+    completedAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+    outcomeCode: z.enum([
+        'NOTHING_MAPPED',
+        'NO_PLAYER_STATS',
+        'INTERRUPTED'
+    ]).nullable(),
+    errorMessage: z.string().nullable(),
+    stats: z.record(z.string(), z.number()),
+    changedCount: z.int().gte(0).lte(9007199254740991).nullable(),
+    errorCount: z.int().gte(0).lte(9007199254740991),
+    details: z.object({
+        providerPayload: z.object({
+            rawCaptured: z.boolean(),
+            rawTruncated: z.boolean(),
+            raw: z.unknown().optional()
+        }).optional(),
+        jobPayload: z.object({
+            jobType: z.string(),
+            providerId: z.string(),
+            sport: z.enum([
+                'GOLF',
+                'HORSE_RACING',
+                'AUTO_RACING',
+                'CYCLING',
+                'RUNNING',
+                'BASKETBALL',
+                'FOOTBALL',
+                'HOCKEY',
+                'BASEBALL',
+                'SOCCER',
+                'TENNIS'
+            ]),
+            eventExternalId: z.string().optional(),
+            status: z.enum([
+                'PENDING',
+                'RUNNING',
+                'COMPLETED',
+                'FAILED'
+            ]),
+            startedAt: z.iso.datetime().optional(),
+            completedAt: z.iso.datetime().optional(),
+            recordsProcessed: z.int().gte(0).lte(9007199254740991),
+            errors: z.int().gte(0).lte(9007199254740991),
+            errorLog: z.array(z.object({
+                error: z.string(),
+                at: z.iso.datetime()
+            }))
+        }).optional(),
+        writeDiagnostics: z.object({
+            summary: z.object({
+                total: z.int().gte(0).lte(9007199254740991),
+                unchanged: z.int().gte(0).lte(9007199254740991),
+                created: z.int().gte(0).lte(9007199254740991),
+                updated: z.int().gte(0).lte(9007199254740991),
+                deleted: z.int().gte(0).lte(9007199254740991)
+            }),
+            rows: z.array(z.object({
+                id: z.string(),
+                entityType: z.string(),
+                disposition: z.enum([
+                    'UNCHANGED',
+                    'CREATED',
+                    'UPDATED',
+                    'DELETED',
+                    'HELD',
+                    'ENTRY_REPLACED',
+                    'ENTRY_AGREED'
+                ]),
+                providerId: z.string().optional(),
+                externalId: z.string().optional(),
+                participantExternalId: z.string().optional(),
+                internalId: z.string().optional(),
+                name: z.string().optional(),
+                before: z.record(z.string(), z.unknown()).optional(),
+                after: z.record(z.string(), z.unknown()).optional()
+            }))
+        }).optional(),
+        failurePayload: z.object({
+            error: z.object({
+                name: z.string().optional(),
+                message: z.string()
+            })
+        }).optional()
+    }).nullable()
+});
+
+/**
+ * A manual sync submission. The runs execute asynchronously after the request is accepted.
+ */
+export const zProviderManualSyncSubmissionResponse = z.object({
+    sport: z.enum([
+        'GOLF',
+        'HORSE_RACING',
+        'AUTO_RACING',
+        'CYCLING',
+        'RUNNING',
+        'BASKETBALL',
+        'FOOTBALL',
+        'HOCKEY',
+        'BASEBALL',
+        'SOCCER',
+        'TENNIS'
+    ]),
+    eventId: z.string(),
+    requestedKinds: z.array(z.enum(['FIELD', 'SCORES'])),
+    submittedAt: z.iso.datetime(),
+    syncRuns: z.array(z.object({
+        id: z.string(),
+        providerId: z.uuid(),
+        providerName: z.string(),
+        sport: z.enum([
+            'GOLF',
+            'HORSE_RACING',
+            'AUTO_RACING',
+            'CYCLING',
+            'RUNNING',
+            'BASKETBALL',
+            'FOOTBALL',
+            'HOCKEY',
+            'BASEBALL',
+            'SOCCER',
+            'TENNIS'
+        ]).nullable(),
+        eventId: z.string().nullable(),
+        kind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        trigger: z.enum([
+            'SCHEDULE',
+            'WEBHOOK',
+            'ADMIN',
+            'COMMISSIONER',
+            'SYSTEM'
+        ]),
+        sportLeagueId: z.uuid().nullable(),
+        sportEventId: z.uuid().nullable(),
+        backgroundJobId: z.uuid().nullable(),
+        status: z.enum([
+            'SUBMITTED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'FAILED',
+            'CANCELLED'
+        ]),
+        startedAt: z.iso.datetime().nullable(),
+        completedAt: z.iso.datetime().nullable(),
+        createdAt: z.iso.datetime(),
+        outcomeCode: z.enum([
+            'NOTHING_MAPPED',
+            'NO_PLAYER_STATS',
+            'INTERRUPTED'
+        ]).nullable(),
+        errorMessage: z.string().nullable(),
+        stats: z.record(z.string(), z.number()),
+        changedCount: z.int().gte(0).lte(9007199254740991).nullable(),
+        errorCount: z.int().gte(0).lte(9007199254740991)
+    }))
+});
+
+/**
+ * A root admin's Sync now on a sport league's events.
+ */
+export const zLeagueEventsSyncRequest = z.object({
+    sportLeagueSeasonId: z.uuid().optional()
+});
+
+/**
+ * A root admin's Run re-mapping on a sport league, before switching its provider (#2032).
+ */
+export const zProviderRemapRequest = z.object({
+    syncProviderLeagueId: z.uuid()
+});
+
+/**
  * A sport the platform runs contests on.
  */
 export const zSportDto = z.object({
@@ -7167,8 +7945,16 @@ export const zSportLeagueSyncDto = z.object({
         'NOT_RUN_YET',
         'OFF'
     ]),
-    mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+    mode: z.enum([
+        'SCHEDULE',
+        'WEBHOOK',
+        'ON_LOAD'
+    ]),
     offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+    providerName: z.string().nullable(),
+    action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+    expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
+    offersLastLoadedDocument: z.boolean(),
     lastRun: z.object({
         id: z.uuid(),
         status: z.enum([
@@ -7194,6 +7980,22 @@ export const zSportLeagueSyncDto = z.object({
  * A sport league's syncs.
  */
 export const zSportLeagueSyncListResponse = z.object({
+    provider: z.object({
+        providerId: z.uuid(),
+        providerLeagueId: z.uuid(),
+        name: z.string(),
+        loadExpectations: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            expectedGapMinutes: z.int().gte(1).lte(43200)
+        })),
+        offersIdentityMappings: z.boolean()
+    }).nullable(),
     syncs: z.array(z.object({
         kind: z.enum([
             'EVENTS',
@@ -7208,8 +8010,16 @@ export const zSportLeagueSyncListResponse = z.object({
             'NOT_RUN_YET',
             'OFF'
         ]),
-        mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+        mode: z.enum([
+            'SCHEDULE',
+            'WEBHOOK',
+            'ON_LOAD'
+        ]),
         offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+        providerName: z.string().nullable(),
+        action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+        expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
+        offersLastLoadedDocument: z.boolean(),
         lastRun: z.object({
             id: z.uuid(),
             status: z.enum([
@@ -7497,8 +8307,16 @@ export const zSportEventOverviewDto = z.object({
             'NOT_RUN_YET',
             'OFF'
         ]),
-        mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+        mode: z.enum([
+            'SCHEDULE',
+            'WEBHOOK',
+            'ON_LOAD'
+        ]),
         offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+        providerName: z.string().nullable(),
+        action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+        expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
+        offersLastLoadedDocument: z.boolean(),
         lastRun: z.object({
             id: z.uuid(),
             status: z.enum([
@@ -7629,8 +8447,16 @@ export const zSportEventOverviewResponse = z.object({
                 'NOT_RUN_YET',
                 'OFF'
             ]),
-            mode: z.enum(['SCHEDULE', 'WEBHOOK']),
+            mode: z.enum([
+                'SCHEDULE',
+                'WEBHOOK',
+                'ON_LOAD'
+            ]),
             offReason: z.enum(['LEAGUE_OFF', 'NO_PROVIDER']).nullable(),
+            providerName: z.string().nullable(),
+            action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
+            expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
+            offersLastLoadedDocument: z.boolean(),
             lastRun: z.object({
                 id: z.uuid(),
                 status: z.enum([
@@ -9690,14 +10516,6 @@ export const zSportEventListQuery = z.object({
     ]).optional(),
     sportLeagueId: z.uuid().optional(),
     sportLeagueSeasonId: z.uuid().optional()
-});
-
-/**
- * Which Season's events to list, and the sync they can run now (the Run event sync page).
- */
-export const zSyncableEventListQuery = z.object({
-    sportLeagueSeasonId: z.uuid(),
-    kind: z.enum(['FIELD', 'SCORES'])
 });
 
 /**
@@ -29209,784 +30027,6 @@ export const zPerpetualTrophyListResponse = z.object({
 });
 
 /**
- * A manual event sync request.
- */
-export const zEventSyncRequest = z.object({
-    kinds: z.array(z.enum(['FIELD', 'SCORES'])).min(1)
-});
-
-/**
- * One of a provider's own leagues (#1997).
- */
-export const zProviderLeagueDto = z.object({
-    id: z.uuid(),
-    code: z.string(),
-    name: z.string(),
-    sport: z.enum([
-        'GOLF',
-        'HORSE_RACING',
-        'AUTO_RACING',
-        'CYCLING',
-        'RUNNING',
-        'BASKETBALL',
-        'FOOTBALL',
-        'HOCKEY',
-        'BASEBALL',
-        'SOCCER',
-        'TENNIS'
-    ]),
-    webhookEventSet: z.enum([
-        'GAME_PERIODS',
-        'GAME_HALVES',
-        'GOLF_ROUNDS',
-        'NONE'
-    ]),
-    quietAfterMinutes: z.int().gte(1).lte(1440),
-    typicalGameMinutes: z.int().gte(1).lte(1440),
-    statCorrectionHours: z.int().gte(1).lte(720),
-    loadExpectations: z.array(z.object({
-        syncKind: z.enum([
-            'EVENTS',
-            'FIELD',
-            'SCORES',
-            'ROSTER',
-            'BOX_SCORES'
-        ]),
-        expectedGapMinutes: z.int().gte(1).lte(43200)
-    })),
-    isEnabled: z.boolean()
-});
-
-/**
- * A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager.
- */
-export const zProviderSettingsDto = z.object({
-    id: z.uuid(),
-    code: z.enum([
-        'BALLDONTLIE',
-        'POOLMASTER',
-        'TEST_DATA'
-    ]),
-    name: z.string(),
-    syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
-    connection: z.object({
-        baseUrl: z.url(),
-        requestsPerMinute: z.int().gte(1).lte(6000),
-        webhookPollMinutes: z.int().gte(1).lte(240),
-        webhookRoundPollMinutes: z.int().gte(1).lte(240)
-    }).nullable(),
-    webhooksEnabled: z.boolean(),
-    webhookSecretSet: z.boolean(),
-    hasPlayerStats: z.boolean(),
-    namesOurKeys: z.boolean(),
-    isEnabled: z.boolean(),
-    leagues: z.array(z.object({
-        id: z.uuid(),
-        code: z.string(),
-        name: z.string(),
-        sport: z.enum([
-            'GOLF',
-            'HORSE_RACING',
-            'AUTO_RACING',
-            'CYCLING',
-            'RUNNING',
-            'BASKETBALL',
-            'FOOTBALL',
-            'HOCKEY',
-            'BASEBALL',
-            'SOCCER',
-            'TENNIS'
-        ]),
-        webhookEventSet: z.enum([
-            'GAME_PERIODS',
-            'GAME_HALVES',
-            'GOLF_ROUNDS',
-            'NONE'
-        ]),
-        quietAfterMinutes: z.int().gte(1).lte(1440),
-        typicalGameMinutes: z.int().gte(1).lte(1440),
-        statCorrectionHours: z.int().gte(1).lte(720),
-        loadExpectations: z.array(z.object({
-            syncKind: z.enum([
-                'EVENTS',
-                'FIELD',
-                'SCORES',
-                'ROSTER',
-                'BOX_SCORES'
-            ]),
-            expectedGapMinutes: z.int().gte(1).lte(43200)
-        })),
-        isEnabled: z.boolean()
-    }))
-});
-
-/**
- * A sports-data provider with its health from its sync runs, and its settings.
- */
-export const zProviderSummaryDto = z.object({
-    providerId: z.string(),
-    providerName: z.string(),
-    status: z.enum([
-        'HEALTHY',
-        'DEGRADED',
-        'DOWN'
-    ]).nullable(),
-    errorRate: z.number().nullable(),
-    lastEventAt: z.iso.datetime().nullable(),
-    activeEventCount: z.int().gte(-9007199254740991).lte(9007199254740991),
-    requestsPerMinute: z.int().gte(1).lte(9007199254740991).nullable(),
-    webhooksEnabled: z.boolean(),
-    syncedSportLeagueCount: z.int().gte(0).lte(9007199254740991),
-    rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
-    settings: z.object({
-        id: z.uuid(),
-        code: z.enum([
-            'BALLDONTLIE',
-            'POOLMASTER',
-            'TEST_DATA'
-        ]),
-        name: z.string(),
-        syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
-        connection: z.object({
-            baseUrl: z.url(),
-            requestsPerMinute: z.int().gte(1).lte(6000),
-            webhookPollMinutes: z.int().gte(1).lte(240),
-            webhookRoundPollMinutes: z.int().gte(1).lte(240)
-        }).nullable(),
-        webhooksEnabled: z.boolean(),
-        webhookSecretSet: z.boolean(),
-        hasPlayerStats: z.boolean(),
-        namesOurKeys: z.boolean(),
-        isEnabled: z.boolean(),
-        leagues: z.array(z.object({
-            id: z.uuid(),
-            code: z.string(),
-            name: z.string(),
-            sport: z.enum([
-                'GOLF',
-                'HORSE_RACING',
-                'AUTO_RACING',
-                'CYCLING',
-                'RUNNING',
-                'BASKETBALL',
-                'FOOTBALL',
-                'HOCKEY',
-                'BASEBALL',
-                'SOCCER',
-                'TENNIS'
-            ]),
-            webhookEventSet: z.enum([
-                'GAME_PERIODS',
-                'GAME_HALVES',
-                'GOLF_ROUNDS',
-                'NONE'
-            ]),
-            quietAfterMinutes: z.int().gte(1).lte(1440),
-            typicalGameMinutes: z.int().gte(1).lte(1440),
-            statCorrectionHours: z.int().gte(1).lte(720),
-            loadExpectations: z.array(z.object({
-                syncKind: z.enum([
-                    'EVENTS',
-                    'FIELD',
-                    'SCORES',
-                    'ROSTER',
-                    'BOX_SCORES'
-                ]),
-                expectedGapMinutes: z.int().gte(1).lte(43200)
-            })),
-            isEnabled: z.boolean()
-        }))
-    })
-});
-
-/**
- * Changes to a provider's settings; omitted fields are left alone.
- */
-export const zUpdateProviderRequest = z.object({
-    connection: z.object({
-        baseUrl: z.url().optional(),
-        requestsPerMinute: z.int().gte(1).lte(6000).optional(),
-        webhookPollMinutes: z.int().gte(1).lte(240).optional(),
-        webhookRoundPollMinutes: z.int().gte(1).lte(240).optional()
-    }).optional(),
-    webhooksEnabled: z.boolean().optional(),
-    hasPlayerStats: z.boolean().optional(),
-    isEnabled: z.boolean().optional()
-});
-
-/**
- * A provider's settings as saved.
- */
-export const zProviderSettingsResponse = z.object({
-    provider: z.object({
-        id: z.uuid(),
-        code: z.enum([
-            'BALLDONTLIE',
-            'POOLMASTER',
-            'TEST_DATA'
-        ]),
-        name: z.string(),
-        syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
-        connection: z.object({
-            baseUrl: z.url(),
-            requestsPerMinute: z.int().gte(1).lte(6000),
-            webhookPollMinutes: z.int().gte(1).lte(240),
-            webhookRoundPollMinutes: z.int().gte(1).lte(240)
-        }).nullable(),
-        webhooksEnabled: z.boolean(),
-        webhookSecretSet: z.boolean(),
-        hasPlayerStats: z.boolean(),
-        namesOurKeys: z.boolean(),
-        isEnabled: z.boolean(),
-        leagues: z.array(z.object({
-            id: z.uuid(),
-            code: z.string(),
-            name: z.string(),
-            sport: z.enum([
-                'GOLF',
-                'HORSE_RACING',
-                'AUTO_RACING',
-                'CYCLING',
-                'RUNNING',
-                'BASKETBALL',
-                'FOOTBALL',
-                'HOCKEY',
-                'BASEBALL',
-                'SOCCER',
-                'TENNIS'
-            ]),
-            webhookEventSet: z.enum([
-                'GAME_PERIODS',
-                'GAME_HALVES',
-                'GOLF_ROUNDS',
-                'NONE'
-            ]),
-            quietAfterMinutes: z.int().gte(1).lte(1440),
-            typicalGameMinutes: z.int().gte(1).lte(1440),
-            statCorrectionHours: z.int().gte(1).lte(720),
-            loadExpectations: z.array(z.object({
-                syncKind: z.enum([
-                    'EVENTS',
-                    'FIELD',
-                    'SCORES',
-                    'ROSTER',
-                    'BOX_SCORES'
-                ]),
-                expectedGapMinutes: z.int().gte(1).lte(43200)
-            })),
-            isEnabled: z.boolean()
-        }))
-    })
-});
-
-/**
- * Changes to one of a provider's leagues; omitted fields are left alone.
- */
-export const zUpdateProviderLeagueRequest = z.object({
-    quietAfterMinutes: z.int().gte(1).lte(1440).optional(),
-    typicalGameMinutes: z.int().gte(1).lte(1440).optional(),
-    statCorrectionHours: z.int().gte(1).lte(720).optional(),
-    loadExpectations: z.array(z.object({
-        syncKind: z.enum([
-            'EVENTS',
-            'FIELD',
-            'SCORES',
-            'ROSTER',
-            'BOX_SCORES'
-        ]),
-        expectedGapMinutes: z.int().gte(1).lte(43200)
-    })).max(5).optional(),
-    isEnabled: z.boolean().optional()
-});
-
-/**
- * A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events.
- */
-export const zCreateProviderLeagueRequest = z.object({
-    code: z.string().min(1).max(50),
-    name: z.string().min(1).max(100),
-    sport: z.enum([
-        'GOLF',
-        'HORSE_RACING',
-        'AUTO_RACING',
-        'CYCLING',
-        'RUNNING',
-        'BASKETBALL',
-        'FOOTBALL',
-        'HOCKEY',
-        'BASEBALL',
-        'SOCCER',
-        'TENNIS'
-    ]),
-    quietAfterMinutes: z.int().gte(1).lte(1440),
-    typicalGameMinutes: z.int().gte(1).lte(1440),
-    statCorrectionHours: z.int().gte(1).lte(720)
-});
-
-/**
- * A provider league as saved.
- */
-export const zProviderLeagueResponse = z.object({
-    league: z.object({
-        id: z.uuid(),
-        code: z.string(),
-        name: z.string(),
-        sport: z.enum([
-            'GOLF',
-            'HORSE_RACING',
-            'AUTO_RACING',
-            'CYCLING',
-            'RUNNING',
-            'BASKETBALL',
-            'FOOTBALL',
-            'HOCKEY',
-            'BASEBALL',
-            'SOCCER',
-            'TENNIS'
-        ]),
-        webhookEventSet: z.enum([
-            'GAME_PERIODS',
-            'GAME_HALVES',
-            'GOLF_ROUNDS',
-            'NONE'
-        ]),
-        quietAfterMinutes: z.int().gte(1).lte(1440),
-        typicalGameMinutes: z.int().gte(1).lte(1440),
-        statCorrectionHours: z.int().gte(1).lte(720),
-        loadExpectations: z.array(z.object({
-            syncKind: z.enum([
-                'EVENTS',
-                'FIELD',
-                'SCORES',
-                'ROSTER',
-                'BOX_SCORES'
-            ]),
-            expectedGapMinutes: z.int().gte(1).lte(43200)
-        })),
-        isEnabled: z.boolean()
-    })
-});
-
-/**
- * The provider row a create answered: the one made, or the one that was already there.
- */
-export const zProviderCreatedResponse = z.object({
-    providerId: z.uuid()
-});
-
-/**
- * The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself.
- */
-export const zProviderSettingRangesDto = z.object({
-    requestsPerMinute: z.object({
-        min: z.int().gte(-9007199254740991).lte(9007199254740991),
-        max: z.int().gte(-9007199254740991).lte(9007199254740991)
-    }),
-    pollMinutes: z.object({
-        min: z.int().gte(-9007199254740991).lte(9007199254740991),
-        max: z.int().gte(-9007199254740991).lte(9007199254740991)
-    }),
-    leagueMinutes: z.object({
-        min: z.int().gte(-9007199254740991).lte(9007199254740991),
-        max: z.int().gte(-9007199254740991).lte(9007199254740991)
-    }),
-    statCorrectionHours: z.object({
-        min: z.int().gte(-9007199254740991).lte(9007199254740991),
-        max: z.int().gte(-9007199254740991).lte(9007199254740991)
-    }),
-    loadGapMinutes: z.object({
-        min: z.int().gte(-9007199254740991).lte(9007199254740991),
-        max: z.int().gte(-9007199254740991).lte(9007199254740991)
-    })
-});
-
-/**
- * Every registered provider, and the ranges their settings may take.
- */
-export const zProviderListResponse = z.object({
-    providers: z.array(z.object({
-        providerId: z.string(),
-        providerName: z.string(),
-        status: z.enum([
-            'HEALTHY',
-            'DEGRADED',
-            'DOWN'
-        ]).nullable(),
-        errorRate: z.number().nullable(),
-        lastEventAt: z.iso.datetime().nullable(),
-        activeEventCount: z.int().gte(-9007199254740991).lte(9007199254740991),
-        requestsPerMinute: z.int().gte(1).lte(9007199254740991).nullable(),
-        webhooksEnabled: z.boolean(),
-        syncedSportLeagueCount: z.int().gte(0).lte(9007199254740991),
-        rateLimitedJobsLast24h: z.int().gte(0).lte(9007199254740991),
-        settings: z.object({
-            id: z.uuid(),
-            code: z.enum([
-                'BALLDONTLIE',
-                'POOLMASTER',
-                'TEST_DATA'
-            ]),
-            name: z.string(),
-            syncStart: z.enum(['SCHEDULED', 'ON_LOAD']),
-            connection: z.object({
-                baseUrl: z.url(),
-                requestsPerMinute: z.int().gte(1).lte(6000),
-                webhookPollMinutes: z.int().gte(1).lte(240),
-                webhookRoundPollMinutes: z.int().gte(1).lte(240)
-            }).nullable(),
-            webhooksEnabled: z.boolean(),
-            webhookSecretSet: z.boolean(),
-            hasPlayerStats: z.boolean(),
-            namesOurKeys: z.boolean(),
-            isEnabled: z.boolean(),
-            leagues: z.array(z.object({
-                id: z.uuid(),
-                code: z.string(),
-                name: z.string(),
-                sport: z.enum([
-                    'GOLF',
-                    'HORSE_RACING',
-                    'AUTO_RACING',
-                    'CYCLING',
-                    'RUNNING',
-                    'BASKETBALL',
-                    'FOOTBALL',
-                    'HOCKEY',
-                    'BASEBALL',
-                    'SOCCER',
-                    'TENNIS'
-                ]),
-                webhookEventSet: z.enum([
-                    'GAME_PERIODS',
-                    'GAME_HALVES',
-                    'GOLF_ROUNDS',
-                    'NONE'
-                ]),
-                quietAfterMinutes: z.int().gte(1).lte(1440),
-                typicalGameMinutes: z.int().gte(1).lte(1440),
-                statCorrectionHours: z.int().gte(1).lte(720),
-                loadExpectations: z.array(z.object({
-                    syncKind: z.enum([
-                        'EVENTS',
-                        'FIELD',
-                        'SCORES',
-                        'ROSTER',
-                        'BOX_SCORES'
-                    ]),
-                    expectedGapMinutes: z.int().gte(1).lte(43200)
-                })),
-                isEnabled: z.boolean()
-            }))
-        })
-    })),
-    settingRanges: z.object({
-        requestsPerMinute: z.object({
-            min: z.int().gte(-9007199254740991).lte(9007199254740991),
-            max: z.int().gte(-9007199254740991).lte(9007199254740991)
-        }),
-        pollMinutes: z.object({
-            min: z.int().gte(-9007199254740991).lte(9007199254740991),
-            max: z.int().gte(-9007199254740991).lte(9007199254740991)
-        }),
-        leagueMinutes: z.object({
-            min: z.int().gte(-9007199254740991).lte(9007199254740991),
-            max: z.int().gte(-9007199254740991).lte(9007199254740991)
-        }),
-        statCorrectionHours: z.object({
-            min: z.int().gte(-9007199254740991).lte(9007199254740991),
-            max: z.int().gte(-9007199254740991).lte(9007199254740991)
-        }),
-        loadGapMinutes: z.object({
-            min: z.int().gte(-9007199254740991).lte(9007199254740991),
-            max: z.int().gte(-9007199254740991).lte(9007199254740991)
-        })
-    })
-});
-
-/**
- * One sync against a provider: its kind, status and outcome.
- */
-export const zProviderSyncRunDto = z.object({
-    id: z.string(),
-    providerId: z.uuid(),
-    providerName: z.string(),
-    sport: z.enum([
-        'GOLF',
-        'HORSE_RACING',
-        'AUTO_RACING',
-        'CYCLING',
-        'RUNNING',
-        'BASKETBALL',
-        'FOOTBALL',
-        'HOCKEY',
-        'BASEBALL',
-        'SOCCER',
-        'TENNIS'
-    ]).nullable(),
-    eventId: z.string().nullable(),
-    kind: z.enum([
-        'EVENTS',
-        'FIELD',
-        'SCORES',
-        'ROSTER',
-        'BOX_SCORES'
-    ]),
-    trigger: z.enum([
-        'SCHEDULE',
-        'WEBHOOK',
-        'ADMIN',
-        'COMMISSIONER',
-        'SYSTEM'
-    ]),
-    sportLeagueId: z.uuid().nullable(),
-    sportEventId: z.uuid().nullable(),
-    backgroundJobId: z.uuid().nullable(),
-    status: z.enum([
-        'SUBMITTED',
-        'IN_PROGRESS',
-        'COMPLETED',
-        'FAILED',
-        'CANCELLED'
-    ]),
-    startedAt: z.iso.datetime().nullable(),
-    completedAt: z.iso.datetime().nullable(),
-    createdAt: z.iso.datetime(),
-    outcomeCode: z.enum([
-        'NOTHING_MAPPED',
-        'NO_PLAYER_STATS',
-        'INTERRUPTED'
-    ]).nullable(),
-    errorMessage: z.string().nullable(),
-    stats: z.record(z.string(), z.number()),
-    changedCount: z.int().gte(0).lte(9007199254740991).nullable(),
-    errorCount: z.int().gte(0).lte(9007199254740991)
-});
-
-/**
- * One feed's sync against a provider, with its outcome and its detailed diagnostics.
- */
-export const zProviderSyncRunDetailDto = z.object({
-    id: z.string(),
-    providerId: z.uuid(),
-    providerName: z.string(),
-    sport: z.enum([
-        'GOLF',
-        'HORSE_RACING',
-        'AUTO_RACING',
-        'CYCLING',
-        'RUNNING',
-        'BASKETBALL',
-        'FOOTBALL',
-        'HOCKEY',
-        'BASEBALL',
-        'SOCCER',
-        'TENNIS'
-    ]).nullable(),
-    eventId: z.string().nullable(),
-    kind: z.enum([
-        'EVENTS',
-        'FIELD',
-        'SCORES',
-        'ROSTER',
-        'BOX_SCORES'
-    ]),
-    trigger: z.enum([
-        'SCHEDULE',
-        'WEBHOOK',
-        'ADMIN',
-        'COMMISSIONER',
-        'SYSTEM'
-    ]),
-    sportLeagueId: z.uuid().nullable(),
-    sportEventId: z.uuid().nullable(),
-    backgroundJobId: z.uuid().nullable(),
-    status: z.enum([
-        'SUBMITTED',
-        'IN_PROGRESS',
-        'COMPLETED',
-        'FAILED',
-        'CANCELLED'
-    ]),
-    startedAt: z.iso.datetime().nullable(),
-    completedAt: z.iso.datetime().nullable(),
-    createdAt: z.iso.datetime(),
-    outcomeCode: z.enum([
-        'NOTHING_MAPPED',
-        'NO_PLAYER_STATS',
-        'INTERRUPTED'
-    ]).nullable(),
-    errorMessage: z.string().nullable(),
-    stats: z.record(z.string(), z.number()),
-    changedCount: z.int().gte(0).lte(9007199254740991).nullable(),
-    errorCount: z.int().gte(0).lte(9007199254740991),
-    details: z.object({
-        providerPayload: z.object({
-            rawCaptured: z.boolean(),
-            rawTruncated: z.boolean(),
-            raw: z.unknown().optional()
-        }).optional(),
-        jobPayload: z.object({
-            jobType: z.string(),
-            providerId: z.string(),
-            sport: z.enum([
-                'GOLF',
-                'HORSE_RACING',
-                'AUTO_RACING',
-                'CYCLING',
-                'RUNNING',
-                'BASKETBALL',
-                'FOOTBALL',
-                'HOCKEY',
-                'BASEBALL',
-                'SOCCER',
-                'TENNIS'
-            ]),
-            eventExternalId: z.string().optional(),
-            status: z.enum([
-                'PENDING',
-                'RUNNING',
-                'COMPLETED',
-                'FAILED'
-            ]),
-            startedAt: z.iso.datetime().optional(),
-            completedAt: z.iso.datetime().optional(),
-            recordsProcessed: z.int().gte(0).lte(9007199254740991),
-            errors: z.int().gte(0).lte(9007199254740991),
-            errorLog: z.array(z.object({
-                error: z.string(),
-                at: z.iso.datetime()
-            }))
-        }).optional(),
-        writeDiagnostics: z.object({
-            summary: z.object({
-                total: z.int().gte(0).lte(9007199254740991),
-                unchanged: z.int().gte(0).lte(9007199254740991),
-                created: z.int().gte(0).lte(9007199254740991),
-                updated: z.int().gte(0).lte(9007199254740991),
-                deleted: z.int().gte(0).lte(9007199254740991)
-            }),
-            rows: z.array(z.object({
-                id: z.string(),
-                entityType: z.string(),
-                disposition: z.enum([
-                    'UNCHANGED',
-                    'CREATED',
-                    'UPDATED',
-                    'DELETED',
-                    'HELD',
-                    'ENTRY_REPLACED',
-                    'ENTRY_AGREED'
-                ]),
-                providerId: z.string().optional(),
-                externalId: z.string().optional(),
-                participantExternalId: z.string().optional(),
-                internalId: z.string().optional(),
-                name: z.string().optional(),
-                before: z.record(z.string(), z.unknown()).optional(),
-                after: z.record(z.string(), z.unknown()).optional()
-            }))
-        }).optional(),
-        failurePayload: z.object({
-            error: z.object({
-                name: z.string().optional(),
-                message: z.string()
-            })
-        }).optional()
-    }).nullable()
-});
-
-/**
- * A manual sync submission. The runs execute asynchronously after the request is accepted.
- */
-export const zProviderManualSyncSubmissionResponse = z.object({
-    sport: z.enum([
-        'GOLF',
-        'HORSE_RACING',
-        'AUTO_RACING',
-        'CYCLING',
-        'RUNNING',
-        'BASKETBALL',
-        'FOOTBALL',
-        'HOCKEY',
-        'BASEBALL',
-        'SOCCER',
-        'TENNIS'
-    ]),
-    eventId: z.string(),
-    requestedKinds: z.array(z.enum(['FIELD', 'SCORES'])),
-    submittedAt: z.iso.datetime(),
-    syncRuns: z.array(z.object({
-        id: z.string(),
-        providerId: z.uuid(),
-        providerName: z.string(),
-        sport: z.enum([
-            'GOLF',
-            'HORSE_RACING',
-            'AUTO_RACING',
-            'CYCLING',
-            'RUNNING',
-            'BASKETBALL',
-            'FOOTBALL',
-            'HOCKEY',
-            'BASEBALL',
-            'SOCCER',
-            'TENNIS'
-        ]).nullable(),
-        eventId: z.string().nullable(),
-        kind: z.enum([
-            'EVENTS',
-            'FIELD',
-            'SCORES',
-            'ROSTER',
-            'BOX_SCORES'
-        ]),
-        trigger: z.enum([
-            'SCHEDULE',
-            'WEBHOOK',
-            'ADMIN',
-            'COMMISSIONER',
-            'SYSTEM'
-        ]),
-        sportLeagueId: z.uuid().nullable(),
-        sportEventId: z.uuid().nullable(),
-        backgroundJobId: z.uuid().nullable(),
-        status: z.enum([
-            'SUBMITTED',
-            'IN_PROGRESS',
-            'COMPLETED',
-            'FAILED',
-            'CANCELLED'
-        ]),
-        startedAt: z.iso.datetime().nullable(),
-        completedAt: z.iso.datetime().nullable(),
-        createdAt: z.iso.datetime(),
-        outcomeCode: z.enum([
-            'NOTHING_MAPPED',
-            'NO_PLAYER_STATS',
-            'INTERRUPTED'
-        ]).nullable(),
-        errorMessage: z.string().nullable(),
-        stats: z.record(z.string(), z.number()),
-        changedCount: z.int().gte(0).lte(9007199254740991).nullable(),
-        errorCount: z.int().gte(0).lte(9007199254740991)
-    }))
-});
-
-/**
- * A root admin's Sync now on a sport league's events.
- */
-export const zLeagueEventsSyncRequest = z.object({
-    sportLeagueSeasonId: z.uuid().optional()
-});
-
-/**
- * A root admin's Run re-mapping on a sport league, before switching its provider (#2032).
- */
-export const zProviderRemapRequest = z.object({
-    syncProviderLeagueId: z.uuid()
-});
-
-/**
  * One background job on the Activity grid.
  */
 export const zActivityJobDto = z.object({
@@ -31945,6 +31985,22 @@ export const zProviderDocument = z.union([
 export const zProviderDocumentLoadResponse = z.object({
     providerDocumentId: z.uuid(),
     syncsQueued: z.int().gte(1).lte(9007199254740991)
+});
+
+/**
+ * Which of a sport league's loaded documents to answer.
+ */
+export const zNewestProviderDocumentQuery = z.object({
+    sportLeagueId: z.uuid(),
+    kind: z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ]),
+    sportEventId: z.uuid().optional(),
+    sportLeagueSeasonId: z.uuid().optional()
 });
 
 export const zClientLogLevel = z.enum([

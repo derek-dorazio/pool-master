@@ -59,6 +59,7 @@ import type {
   PlatformTierProfile,
   ValuationSource,
   SportLeaguePhaseDefinition,
+  SportLeagueSyncProvider,
   SeasonSpan,
   SportLeagueSeason,
   SportLeagueSeasonDetail,
@@ -978,12 +979,14 @@ export interface SportLeaguePageLeague {
   sport: Sport;
   isActive: boolean;
   syncProviderId: string | null;
+  /** The provider league that syncs it, read with it (#3282); null when none does. */
+  syncProvider: SportLeagueSyncProvider | null;
   /**
    * The provider its selected mapping names, read with the league (#3383): whether it is switched
    * on with its webhooks, which with its secret set here says its live scores follow the webhook.
    * Null for a league no provider syncs.
    */
-  syncProvider: Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'> | null;
+  syncProviderSwitch: Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'> | null;
   autoReleaseDaysBeforeStart: number | null;
   /** The values its tier profile orders a field by, first deciding (#2160). */
   tierSources: FieldOrderBasis[];
