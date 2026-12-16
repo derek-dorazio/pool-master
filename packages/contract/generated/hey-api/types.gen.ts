@@ -49667,7 +49667,7 @@ export type ClientLogBatch = {
 };
 
 /**
- * Standard API error envelope.
+ * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
  */
 export type ErrorEnvelope = {
     /**
@@ -50583,7 +50583,7 @@ export type GetHealthData = {
 
 export type GetHealthErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50599,7 +50599,7 @@ export type GetRootVersionData = {
 
 export type GetRootVersionErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50624,15 +50624,15 @@ export type RegisterUserData = {
 
 export type RegisterUserErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50657,11 +50657,11 @@ export type LoginUserData = {
 
 export type LoginUserErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50686,11 +50686,11 @@ export type RefreshTokenData = {
 
 export type RefreshTokenErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50715,11 +50715,11 @@ export type LogoutUserData = {
 
 export type LogoutUserErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50744,11 +50744,11 @@ export type RequestPasswordResetData = {
 
 export type RequestPasswordResetErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50773,11 +50773,11 @@ export type ConfirmPasswordResetData = {
 
 export type ConfirmPasswordResetErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50802,15 +50802,15 @@ export type UndoEmailChangeData = {
 
 export type UndoEmailChangeErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50840,27 +50840,27 @@ export type DeleteUserData = {
 
 export type DeleteUserErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50890,23 +50890,23 @@ export type GetUserData = {
 
 export type GetUserErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50936,27 +50936,27 @@ export type UpdateUserProfileData = {
 
 export type UpdateUserProfileErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -50986,27 +50986,27 @@ export type UpdateUserPreferencesData = {
 
 export type UpdateUserPreferencesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51036,23 +51036,23 @@ export type GetUserEmailPreferencesData = {
 
 export type GetUserEmailPreferencesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51082,23 +51082,23 @@ export type UpdateUserEmailPreferenceData = {
 
 export type UpdateUserEmailPreferenceErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51128,23 +51128,23 @@ export type ListUserPaymentsData = {
 
 export type ListUserPaymentsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51174,27 +51174,27 @@ export type ChangeUserPasswordData = {
 
 export type ChangeUserPasswordErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51224,23 +51224,23 @@ export type ResetUserPasswordData = {
 
 export type ResetUserPasswordErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51270,27 +51270,27 @@ export type DisableUserData = {
 
 export type DisableUserErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51320,27 +51320,27 @@ export type EnableUserData = {
 
 export type EnableUserErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51370,27 +51370,27 @@ export type SetUserStatusData = {
 
 export type SetUserStatusErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51415,7 +51415,7 @@ export type GetVersionData = {
 
 export type GetVersionErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51440,15 +51440,15 @@ export type ListLeaguesData = {
 
 export type ListLeaguesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51473,15 +51473,15 @@ export type CreateLeagueData = {
 
 export type CreateLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51508,23 +51508,23 @@ export type DeleteLeagueData = {
 
 export type DeleteLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51551,19 +51551,19 @@ export type GetLeagueData = {
 
 export type GetLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51590,19 +51590,19 @@ export type GetLeagueByCodeData = {
 
 export type GetLeagueByCodeErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51629,23 +51629,23 @@ export type UpdateLeagueDetailsData = {
 
 export type UpdateLeagueDetailsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51672,27 +51672,27 @@ export type UpdateLeagueCupSettingsData = {
 
 export type UpdateLeagueCupSettingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51719,27 +51719,27 @@ export type UpdateLeaguePlanData = {
 
 export type UpdateLeaguePlanErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51764,19 +51764,19 @@ export type ExtendRunningPlanRenewalsData = {
 
 export type ExtendRunningPlanRenewalsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51803,23 +51803,23 @@ export type ExtendLeaguePlanRenewalData = {
 
 export type ExtendLeaguePlanRenewalErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51846,27 +51846,27 @@ export type UpdateCustomerLeaguePlanData = {
 
 export type UpdateCustomerLeaguePlanErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51893,19 +51893,19 @@ export type GetLeagueFavoriteSportLeaguesData = {
 
 export type GetLeagueFavoriteSportLeaguesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51932,23 +51932,23 @@ export type UpdateLeagueEventEmailSettingsData = {
 
 export type UpdateLeagueEventEmailSettingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -51975,23 +51975,23 @@ export type UpdateLeagueFeatureSwitchesData = {
 
 export type UpdateLeagueFeatureSwitchesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52018,19 +52018,19 @@ export type GetLeagueSetupGuideData = {
 
 export type GetLeagueSetupGuideErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52057,23 +52057,23 @@ export type ConfirmLeagueSetupSettingsData = {
 
 export type ConfirmLeagueSetupSettingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52100,23 +52100,23 @@ export type DismissLeagueSetupGuideData = {
 
 export type DismissLeagueSetupGuideErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52143,23 +52143,23 @@ export type InactivateLeagueData = {
 
 export type InactivateLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52186,23 +52186,23 @@ export type ActivateLeagueData = {
 
 export type ActivateLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52229,15 +52229,15 @@ export type ListLeagueInvitationsData = {
 
 export type ListLeagueInvitationsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52264,19 +52264,19 @@ export type SendLeagueInvitationsData = {
 
 export type SendLeagueInvitationsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52304,23 +52304,23 @@ export type ResendLeagueInvitationData = {
 
 export type ResendLeagueInvitationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52347,19 +52347,19 @@ export type GenerateInviteLinkData = {
 
 export type GenerateInviteLinkErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52387,23 +52387,23 @@ export type RevokeInviteLinkData = {
 
 export type RevokeInviteLinkErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52430,15 +52430,15 @@ export type ListLeagueMembersData = {
 
 export type ListLeagueMembersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52466,23 +52466,23 @@ export type ChangeMemberRoleData = {
 
 export type ChangeMemberRoleErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52509,23 +52509,23 @@ export type LeaveLeagueData = {
 
 export type LeaveLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52550,7 +52550,7 @@ export type ListLeaguePlansData = {
 
 export type ListLeaguePlansErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52577,11 +52577,11 @@ export type ListLeaguePaymentsData = {
 
 export type ListLeaguePaymentsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
@@ -52589,7 +52589,7 @@ export type ListLeaguePaymentsErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52617,11 +52617,11 @@ export type GetContestExpansionData = {
 
 export type GetContestExpansionErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
@@ -52629,7 +52629,7 @@ export type GetContestExpansionErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52657,15 +52657,15 @@ export type ExpandContestData = {
 
 export type ExpandContestErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
@@ -52673,11 +52673,11 @@ export type ExpandContestErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52705,15 +52705,15 @@ export type GrantContestExpansionData = {
 
 export type GrantContestExpansionErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
@@ -52721,11 +52721,11 @@ export type GrantContestExpansionErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52752,23 +52752,23 @@ export type ListLeagueSquadsData = {
 
 export type ListLeagueSquadsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52795,23 +52795,23 @@ export type CreateLeagueSquadData = {
 
 export type CreateLeagueSquadErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52839,23 +52839,23 @@ export type DeleteLeagueSquadData = {
 
 export type DeleteLeagueSquadErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52883,23 +52883,23 @@ export type GetLeagueSquadData = {
 
 export type GetLeagueSquadErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52927,23 +52927,23 @@ export type UpdateLeagueSquadData = {
 
 export type UpdateLeagueSquadErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -52971,23 +52971,23 @@ export type InactivateLeagueSquadData = {
 
 export type InactivateLeagueSquadErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53015,23 +53015,23 @@ export type AddSquadOwnerData = {
 
 export type AddSquadOwnerErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53060,23 +53060,23 @@ export type RemoveSquadOwnerData = {
 
 export type RemoveSquadOwnerErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53103,23 +53103,23 @@ export type ListSquadOwnerInvitationsData = {
 
 export type ListSquadOwnerInvitationsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53147,23 +53147,23 @@ export type CreateSquadOwnerInvitationData = {
 
 export type CreateSquadOwnerInvitationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53192,23 +53192,23 @@ export type ReplaceSquadOwnerData = {
 
 export type ReplaceSquadOwnerErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53236,23 +53236,23 @@ export type RevokeSquadOwnerInvitationData = {
 
 export type RevokeSquadOwnerInvitationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53279,15 +53279,15 @@ export type GetInvitationPreviewData = {
 
 export type GetInvitationPreviewErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53312,19 +53312,19 @@ export type AcceptInvitationData = {
 
 export type AcceptInvitationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53351,15 +53351,15 @@ export type GetTeamOwnerInvitationPreviewData = {
 
 export type GetTeamOwnerInvitationPreviewErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53384,19 +53384,19 @@ export type AcceptTeamOwnerInvitationData = {
 
 export type AcceptTeamOwnerInvitationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53421,19 +53421,19 @@ export type RegisterWithTeamOwnerInvitationData = {
 
 export type RegisterWithTeamOwnerInvitationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53465,19 +53465,19 @@ export type ListContestsData = {
 
 export type ListContestsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53508,11 +53508,11 @@ export type CreateContestErrors = {
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
@@ -53524,7 +53524,7 @@ export type CreateContestErrors = {
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53551,15 +53551,15 @@ export type ListContestFinishedYearsData = {
 
 export type ListContestFinishedYearsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53586,15 +53586,15 @@ export type ListMyContestEntriesData = {
 
 export type ListMyContestEntriesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53630,19 +53630,19 @@ export type ListSportLeaguesUsedData = {
 
 export type ListSportLeaguesUsedErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53669,15 +53669,15 @@ export type GetLeaguePlanUsageData = {
 
 export type GetLeaguePlanUsageErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53704,19 +53704,19 @@ export type ListContestOfferingsData = {
 
 export type ListContestOfferingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53752,19 +53752,19 @@ export type GetContestOfferingAtSlotData = {
 
 export type GetContestOfferingAtSlotErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53792,23 +53792,23 @@ export type GetContestConfigurationData = {
 
 export type GetContestConfigurationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53836,19 +53836,19 @@ export type UpdateContestConfigurationData = {
 
 export type UpdateContestConfigurationErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
@@ -53860,7 +53860,7 @@ export type UpdateContestConfigurationErrors = {
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53888,15 +53888,15 @@ export type OpenContestData = {
 
 export type OpenContestErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
@@ -53912,7 +53912,7 @@ export type OpenContestErrors = {
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53940,15 +53940,15 @@ export type SetContestCoverageData = {
 
 export type SetContestCoverageErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
@@ -53964,7 +53964,7 @@ export type SetContestCoverageErrors = {
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -53991,23 +53991,23 @@ export type DeleteContestData = {
 
 export type DeleteContestErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54034,19 +54034,19 @@ export type GetContestData = {
 
 export type GetContestErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54073,23 +54073,23 @@ export type ListContestEntriesData = {
 
 export type ListContestEntriesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54117,23 +54117,23 @@ export type WithdrawContestEntryData = {
 
 export type WithdrawContestEntryErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54161,23 +54161,23 @@ export type GetContestEntryData = {
 
 export type GetContestEntryErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54205,27 +54205,27 @@ export type UpdateContestEntryData = {
 
 export type UpdateContestEntryErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54261,19 +54261,19 @@ export type GetContestLeaderboardErrors = {
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54304,19 +54304,19 @@ export type GetBracketLeaderboardErrors = {
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54347,19 +54347,19 @@ export type GetPickEmLeaderboardErrors = {
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54390,19 +54390,19 @@ export type GetSurvivorLeaderboardErrors = {
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54429,27 +54429,27 @@ export type EnterContestData = {
 
 export type EnterContestErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54481,19 +54481,19 @@ export type ListCupsData = {
 
 export type ListCupsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54520,15 +54520,15 @@ export type ListCupSeasonsData = {
 
 export type ListCupSeasonsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54556,23 +54556,23 @@ export type GetCupProjectionData = {
 
 export type GetCupProjectionErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54601,19 +54601,19 @@ export type GetCupSquadPointsData = {
 
 export type GetCupSquadPointsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54640,15 +54640,15 @@ export type ListChampionshipYearsData = {
 
 export type ListChampionshipYearsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54675,15 +54675,15 @@ export type GetChampionshipCalendarData = {
 
 export type GetChampionshipCalendarErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54715,23 +54715,23 @@ export type ListChampionshipProfilesData = {
 
 export type ListChampionshipProfilesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54762,23 +54762,23 @@ export type GetChampionshipData = {
 
 export type GetChampionshipErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54805,15 +54805,15 @@ export type GetHistorySummaryData = {
 
 export type GetHistorySummaryErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54840,15 +54840,15 @@ export type ListPerpetualTrophiesData = {
 
 export type ListPerpetualTrophiesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54875,15 +54875,15 @@ export type ListRecordsData = {
 
 export type ListRecordsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54911,19 +54911,19 @@ export type GetSquadHistoryData = {
 
 export type GetSquadHistoryErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54951,19 +54951,19 @@ export type GetSquadRecurringContestsData = {
 
 export type GetSquadRecurringContestsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -54996,23 +54996,23 @@ export type GetSquadYearData = {
 
 export type GetSquadYearErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55060,23 +55060,23 @@ export type ListContestResultsData = {
 
 export type ListContestResultsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55104,19 +55104,19 @@ export type GetSquadLatestContestsData = {
 
 export type GetSquadLatestContestsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55148,19 +55148,19 @@ export type ListRecentlyFinalContestsData = {
 
 export type ListRecentlyFinalContestsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55198,11 +55198,11 @@ export type ListContestConfigTemplatesData = {
 
 export type ListContestConfigTemplatesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55229,27 +55229,27 @@ export type UpdateContestConfigTemplateData = {
 
 export type UpdateContestConfigTemplateErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55287,19 +55287,19 @@ export type ListEventsData = {
 
 export type ListEventsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55324,27 +55324,27 @@ export type CreateEventData = {
 
 export type CreateEventErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55371,23 +55371,23 @@ export type DeleteEventData = {
 
 export type DeleteEventErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55414,15 +55414,15 @@ export type GetEventData = {
 
 export type GetEventErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55449,27 +55449,27 @@ export type UpdateEventData = {
 
 export type UpdateEventErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55496,15 +55496,15 @@ export type ReleaseEventData = {
 
 export type ReleaseEventErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
@@ -55516,7 +55516,7 @@ export type ReleaseEventErrors = {
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55543,15 +55543,15 @@ export type ListEventRoundsData = {
 
 export type ListEventRoundsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55578,19 +55578,19 @@ export type UpdateEventRoundsData = {
 
 export type UpdateEventRoundsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55617,19 +55617,19 @@ export type ListEventContestsData = {
 
 export type ListEventContestsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55656,19 +55656,19 @@ export type GetEventOverviewData = {
 
 export type GetEventOverviewErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55700,19 +55700,19 @@ export type ListEventPlayerFieldData = {
 
 export type ListEventPlayerFieldErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55739,15 +55739,15 @@ export type ListEventParticipantsData = {
 
 export type ListEventParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55774,27 +55774,27 @@ export type UpdateEventParticipantsData = {
 
 export type UpdateEventParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55821,23 +55821,23 @@ export type AddEventParticipantsData = {
 
 export type AddEventParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55864,19 +55864,19 @@ export type ListEventFieldCandidatesData = {
 
 export type ListEventFieldCandidatesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55903,27 +55903,27 @@ export type RefreshEventParticipantsData = {
 
 export type RefreshEventParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55951,23 +55951,23 @@ export type ListEventParticipantStatusMovesData = {
 
 export type ListEventParticipantStatusMovesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -55995,23 +55995,23 @@ export type SetEventParticipantStatusData = {
 
 export type SetEventParticipantStatusErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56039,23 +56039,23 @@ export type RemoveEventParticipantData = {
 
 export type RemoveEventParticipantErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56083,15 +56083,15 @@ export type ListEventSlotParticipantsData = {
 
 export type ListEventSlotParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56119,15 +56119,15 @@ export type ListEventSlotTiersData = {
 
 export type ListEventSlotTiersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56155,27 +56155,27 @@ export type ReplaceEventSlotTiersData = {
 
 export type ReplaceEventSlotTiersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56203,27 +56203,27 @@ export type AutoAssignEventSlotTiersData = {
 
 export type AutoAssignEventSlotTiersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56251,27 +56251,27 @@ export type ReplaceEventSlotTierAssignmentsData = {
 
 export type ReplaceEventSlotTierAssignmentsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56299,27 +56299,27 @@ export type AutoAssignEventSlotPricesData = {
 
 export type AutoAssignEventSlotPricesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56368,27 +56368,27 @@ export type PreviewEventSlotPricesData = {
 
 export type PreviewEventSlotPricesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56416,27 +56416,27 @@ export type PreviewEventGolfRoundScoresData = {
 
 export type PreviewEventGolfRoundScoresErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56464,31 +56464,31 @@ export type ApplyEventGolfRoundScoresData = {
 
 export type ApplyEventGolfRoundScoresErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56517,31 +56517,31 @@ export type UpdateEventParticipantGolfRoundScoreData = {
 
 export type UpdateEventParticipantGolfRoundScoreErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56568,27 +56568,27 @@ export type PreviewEventRaceResultsData = {
 
 export type PreviewEventRaceResultsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56615,31 +56615,31 @@ export type ApplyEventRaceResultsData = {
 
 export type ApplyEventRaceResultsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56667,31 +56667,31 @@ export type WriteEventGameBoxScoreData = {
 
 export type WriteEventGameBoxScoreErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56718,19 +56718,19 @@ export type GetEventBracketData = {
 
 export type GetEventBracketErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56757,31 +56757,31 @@ export type LoadEventBracketData = {
 
 export type LoadEventBracketErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56808,19 +56808,19 @@ export type ListEventSquaresGamesData = {
 
 export type ListEventSquaresGamesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56847,19 +56847,19 @@ export type ListEventSlotTiebreakersData = {
 
 export type ListEventSlotTiebreakersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56887,31 +56887,31 @@ export type ChooseEventSlotTiebreakerGameData = {
 
 export type ChooseEventSlotTiebreakerGameErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56938,19 +56938,19 @@ export type GetSeasonSlotBracketSeatsData = {
 
 export type GetSeasonSlotBracketSeatsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -56977,31 +56977,31 @@ export type SetSeasonSlotBracketSeatsData = {
 
 export type SetSeasonSlotBracketSeatsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57028,31 +57028,31 @@ export type SetSeasonSlotPlayInLinksData = {
 
 export type SetSeasonSlotPlayInLinksErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57079,19 +57079,19 @@ export type GetSeasonSeedGroupsData = {
 
 export type GetSeasonSeedGroupsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57118,27 +57118,27 @@ export type SetSeasonTeamsData = {
 
 export type SetSeasonTeamsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57165,27 +57165,27 @@ export type LoadSeasonSlotProviderSeedsData = {
 
 export type LoadSeasonSlotProviderSeedsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57212,23 +57212,23 @@ export type GetSeasonSlotGamesData = {
 
 export type GetSeasonSlotGamesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57255,31 +57255,31 @@ export type SetSeasonSlotGamesData = {
 
 export type SetSeasonSlotGamesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57306,31 +57306,31 @@ export type SetSeasonSlotWindowData = {
 
 export type SetSeasonSlotWindowErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57358,23 +57358,23 @@ export type ListEventSlotStatusMovesData = {
 
 export type ListEventSlotStatusMovesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57402,27 +57402,27 @@ export type SetEventSlotStatusData = {
 
 export type SetEventSlotStatusErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57450,19 +57450,19 @@ export type PreviewEventSlotResettleData = {
 
 export type PreviewEventSlotResettleErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57490,23 +57490,23 @@ export type ResettleEventSlotData = {
 
 export type ResettleEventSlotErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57535,31 +57535,31 @@ export type UpdateEventBracketMatchData = {
 
 export type UpdateEventBracketMatchErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57588,31 +57588,31 @@ export type RecordEventMatchResultData = {
 
 export type RecordEventMatchResultErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57642,31 +57642,31 @@ export type WriteTestSeriesGameData = {
 
 export type WriteTestSeriesGameErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57696,31 +57696,31 @@ export type RecordEventMatchPeriodScoreData = {
 
 export type RecordEventMatchPeriodScoreErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57748,27 +57748,27 @@ export type EnterGameKickoffData = {
 
 export type EnterGameKickoffErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57797,27 +57797,27 @@ export type CancelEventMatchData = {
 
 export type CancelEventMatchErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57845,27 +57845,27 @@ export type ProposeEventRoundMatchupsData = {
 
 export type ProposeEventRoundMatchupsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57893,31 +57893,31 @@ export type SetEventRoundMatchupsData = {
 
 export type SetEventRoundMatchupsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57942,11 +57942,11 @@ export type ListSportsData = {
 
 export type ListSportsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -57976,11 +57976,11 @@ export type ListSportLeaguesData = {
 
 export type ListSportLeaguesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58005,15 +58005,15 @@ export type ListSportLeagueOverviewsData = {
 
 export type ListSportLeagueOverviewsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58040,23 +58040,23 @@ export type DeleteSportLeagueData = {
 
 export type DeleteSportLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58083,15 +58083,15 @@ export type GetSportLeagueData = {
 
 export type GetSportLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58118,27 +58118,27 @@ export type UpdateSportLeagueData = {
 
 export type UpdateSportLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58165,31 +58165,31 @@ export type CreateTestSlotData = {
 
 export type CreateTestSlotErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58217,27 +58217,27 @@ export type DeleteTestSlotData = {
 
 export type DeleteTestSlotErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58264,27 +58264,27 @@ export type SelectSyncProvidersData = {
 
 export type SelectSyncProvidersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58320,23 +58320,23 @@ export type PreviewSyncProviderChangeData = {
 
 export type PreviewSyncProviderChangeErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58363,19 +58363,19 @@ export type ListSportLeagueSyncsData = {
 
 export type ListSportLeagueSyncsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58402,19 +58402,19 @@ export type ListSyncableProviderLeaguesData = {
 
 export type ListSyncableProviderLeaguesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58441,19 +58441,19 @@ export type ListSportLeaguePositionsData = {
 
 export type ListSportLeaguePositionsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58480,19 +58480,19 @@ export type ListSportLeagueConferencesData = {
 
 export type ListSportLeagueConferencesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58519,19 +58519,19 @@ export type GetSportLeagueStructureData = {
 
 export type GetSportLeagueStructureErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58558,15 +58558,15 @@ export type ListSportLeagueSeasonsData = {
 
 export type ListSportLeagueSeasonsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58593,31 +58593,31 @@ export type CreateSportLeagueSeasonData = {
 
 export type CreateSportLeagueSeasonErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58644,19 +58644,19 @@ export type GetNextSportLeagueSeasonProposalData = {
 
 export type GetNextSportLeagueSeasonProposalErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58683,23 +58683,23 @@ export type WriteSportLeagueProviderIdentityMappingsData = {
 
 export type WriteSportLeagueProviderIdentityMappingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58727,27 +58727,27 @@ export type AddSportLeagueSeasonProviderIdData = {
 
 export type AddSportLeagueSeasonProviderIdErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58774,19 +58774,19 @@ export type ListSportLeagueEventOverviewsData = {
 
 export type ListSportLeagueEventOverviewsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58813,19 +58813,19 @@ export type ListSportLeagueParticipantOverviewsData = {
 
 export type ListSportLeagueParticipantOverviewsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58852,15 +58852,15 @@ export type ListSportLeagueParticipantsData = {
 
 export type ListSportLeagueParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58887,19 +58887,19 @@ export type ListSportLeagueTestParticipantsData = {
 
 export type ListSportLeagueTestParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58926,19 +58926,19 @@ export type UpdateSportLeagueParticipantRankingsData = {
 
 export type UpdateSportLeagueParticipantRankingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58963,15 +58963,15 @@ export type ListPlatformTierProfilesData = {
 
 export type ListPlatformTierProfilesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -58996,27 +58996,27 @@ export type CreatePlatformTierProfileData = {
 
 export type CreatePlatformTierProfileErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59043,23 +59043,23 @@ export type DeletePlatformTierProfileData = {
 
 export type DeletePlatformTierProfileErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59084,15 +59084,15 @@ export type ListPlatformPricingProfilesData = {
 
 export type ListPlatformPricingProfilesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59117,27 +59117,27 @@ export type CreatePlatformPricingProfileData = {
 
 export type CreatePlatformPricingProfileErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59164,23 +59164,23 @@ export type DeletePlatformPricingProfileData = {
 
 export type DeletePlatformPricingProfileErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59205,15 +59205,15 @@ export type ListPlatformScoringProfilesData = {
 
 export type ListPlatformScoringProfilesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59238,15 +59238,15 @@ export type ListPlatformRatingProfilesData = {
 
 export type ListPlatformRatingProfilesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59271,15 +59271,15 @@ export type ListPlatformPointsProfilesData = {
 
 export type ListPlatformPointsProfilesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59304,15 +59304,15 @@ export type ListPlatformChampionshipYearsData = {
 
 export type ListPlatformChampionshipYearsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59337,15 +59337,15 @@ export type ListPlatformChampionshipProfilesData = {
 
 export type ListPlatformChampionshipProfilesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59379,7 +59379,7 @@ export type ListEventPagesData = {
 
 export type ListEventPagesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59417,11 +59417,11 @@ export type GetEventPageData = {
 
 export type GetEventPageErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59455,11 +59455,11 @@ export type GetEventPageAtSportAddressData = {
 
 export type GetEventPageAtSportAddressErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59493,19 +59493,19 @@ export type ListParticipantsData = {
 
 export type ListParticipantsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59530,27 +59530,27 @@ export type CreateParticipantData = {
 
 export type CreateParticipantErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59584,15 +59584,15 @@ export type ListSportLeagueProviderMappingsData = {
 
 export type ListSportLeagueProviderMappingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59619,23 +59619,23 @@ export type DeleteParticipantData = {
 
 export type DeleteParticipantErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59662,15 +59662,15 @@ export type GetParticipantData = {
 
 export type GetParticipantErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59697,19 +59697,19 @@ export type UpdateParticipantData = {
 
 export type UpdateParticipantErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59736,19 +59736,19 @@ export type ListParticipantProviderMappingsData = {
 
 export type ListParticipantProviderMappingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59775,23 +59775,23 @@ export type BindParticipantProviderMappingData = {
 
 export type BindParticipantProviderMappingErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59816,15 +59816,15 @@ export type ListSettingsGroupsData = {
 
 export type ListSettingsGroupsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59854,19 +59854,19 @@ export type GetSettingsGroupData = {
 
 export type GetSettingsGroupErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59896,27 +59896,27 @@ export type UpdateSettingsGroupData = {
 
 export type UpdateSettingsGroupErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59946,19 +59946,19 @@ export type ListSettingsGroupHistoryData = {
 
 export type ListSettingsGroupHistoryErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -59983,15 +59983,15 @@ export type GetIngestionScheduleData = {
 
 export type GetIngestionScheduleErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60016,15 +60016,15 @@ export type UpdateIngestionScheduleData = {
 
 export type UpdateIngestionScheduleErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60049,19 +60049,19 @@ export type SendTestEmailData = {
 
 export type SendTestEmailErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60086,15 +60086,15 @@ export type ListSystemEmailsData = {
 
 export type ListSystemEmailsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60121,23 +60121,23 @@ export type GetSystemEmailLatestSendData = {
 
 export type GetSystemEmailLatestSendErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60164,23 +60164,23 @@ export type SendSystemEmailLatestSendToMeData = {
 
 export type SendSystemEmailLatestSendToMeErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60205,15 +60205,15 @@ export type ListProvidersData = {
 
 export type ListProvidersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60243,31 +60243,31 @@ export type UpdateProviderSettingsData = {
 
 export type UpdateProviderSettingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60301,27 +60301,27 @@ export type UpdateProviderLeagueData = {
 
 export type UpdateProviderLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60346,15 +60346,15 @@ export type CreateTestDataProviderData = {
 
 export type CreateTestDataProviderErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60384,31 +60384,31 @@ export type CreateProviderLeagueData = {
 
 export type CreateProviderLeagueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60433,31 +60433,31 @@ export type LoadProviderDocumentData = {
 
 export type LoadProviderDocumentErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     413: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60499,23 +60499,23 @@ export type GetNewestProviderDocumentData = {
 
 export type GetNewestProviderDocumentErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60542,19 +60542,19 @@ export type GetProviderSyncRunData = {
 
 export type GetProviderSyncRunErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60581,27 +60581,27 @@ export type SubmitEventSyncData = {
 
 export type SubmitEventSyncErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60628,23 +60628,23 @@ export type SyncLeagueEventsData = {
 
 export type SyncLeagueEventsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60671,23 +60671,23 @@ export type QueueProviderRemapData = {
 
 export type QueueProviderRemapErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60712,15 +60712,15 @@ export type ListProviderSyncFindingsData = {
 
 export type ListProviderSyncFindingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60745,15 +60745,15 @@ export type CountProviderSyncFindingsData = {
 
 export type CountProviderSyncFindingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60783,19 +60783,19 @@ export type GetProviderSyncFindingData = {
 
 export type GetProviderSyncFindingErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60825,31 +60825,31 @@ export type ChangeProviderSyncFindingStatusData = {
 
 export type ChangeProviderSyncFindingStatusErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60879,31 +60879,31 @@ export type MapProviderSyncFindingParticipantData = {
 
 export type MapProviderSyncFindingParticipantErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60933,23 +60933,23 @@ export type ListProviderSyncFindingSlotChoicesData = {
 
 export type ListProviderSyncFindingSlotChoicesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -60979,23 +60979,23 @@ export type RerunProviderSyncFindingRatingsData = {
 
 export type RerunProviderSyncFindingRatingsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61025,27 +61025,27 @@ export type LinkProviderSyncFindingSlotData = {
 
 export type LinkProviderSyncFindingSlotErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61070,15 +61070,15 @@ export type ListStandingAdminOverridesData = {
 
 export type ListStandingAdminOverridesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61108,19 +61108,19 @@ export type GetAdminOverrideData = {
 
 export type GetAdminOverrideErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61150,27 +61150,27 @@ export type RemoveAdminOverrideData = {
 
 export type RemoveAdminOverrideErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61200,27 +61200,27 @@ export type KeepAdminOverrideData = {
 
 export type KeepAdminOverrideErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61250,27 +61250,27 @@ export type PutBackAdminOverrideValueData = {
 
 export type PutBackAdminOverrideValueErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61300,23 +61300,23 @@ export type AcknowledgeAdminOverrideReplacedData = {
 
 export type AcknowledgeAdminOverrideReplacedErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61346,19 +61346,19 @@ export type ListUpcomingStartsData = {
 
 export type ListUpcomingStartsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61401,19 +61401,19 @@ export type ListActivityData = {
 
 export type ListActivityErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61440,23 +61440,23 @@ export type RetryActivityJobData = {
 
 export type RetryActivityJobErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61481,15 +61481,15 @@ export type ListCustomerLeaguesData = {
 
 export type ListCustomerLeaguesErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61514,15 +61514,15 @@ export type ListCustomerUsersData = {
 
 export type ListCustomerUsersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61547,15 +61547,15 @@ export type IngestClientLogsData = {
 
 export type IngestClientLogsErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     413: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61580,15 +61580,15 @@ export type ReceiveBalldontlieWebhookData = {
 
 export type ReceiveBalldontlieWebhookErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61613,15 +61613,15 @@ export type ReceiveSesEventData = {
 
 export type ReceiveSesEventErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61651,11 +61651,11 @@ export type UnsubscribeFromEmailData = {
 
 export type UnsubscribeFromEmailErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61691,23 +61691,23 @@ export type GetSelectionStateData = {
 
 export type GetSelectionStateErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61736,27 +61736,27 @@ export type UnselectContestPickData = {
 
 export type UnselectContestPickErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61785,27 +61785,27 @@ export type SelectContestPickData = {
 
 export type SelectContestPickErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61834,27 +61834,27 @@ export type SubmitContestEntryData = {
 
 export type SubmitContestEntryErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61883,27 +61883,27 @@ export type GetGamePicksData = {
 
 export type GetGamePicksErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61932,31 +61932,31 @@ export type SaveGamePicksData = {
 
 export type SaveGamePicksErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     422: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -61985,27 +61985,27 @@ export type SubmitGamePicksData = {
 
 export type SubmitGamePicksErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -62032,27 +62032,27 @@ export type RunContestDrawData = {
 
 export type RunContestDrawErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -62079,27 +62079,27 @@ export type GetSquaresBoardData = {
 
 export type GetSquaresBoardErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -62128,27 +62128,27 @@ export type ClearSquaresBoxData = {
 
 export type ClearSquaresBoxErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -62177,27 +62177,27 @@ export type ClaimSquaresBoxData = {
 
 export type ClaimSquaresBoxErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -62224,27 +62224,27 @@ export type DrawSquaresNumbersData = {
 
 export type DrawSquaresNumbersErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -62271,27 +62271,27 @@ export type PreviewRosterPicksData = {
 
 export type PreviewRosterPicksErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     409: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };
@@ -62318,23 +62318,23 @@ export type PreviewGamePicksData = {
 
 export type PreviewGamePicksErrors = {
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     400: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     401: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     403: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
     /**
-     * Standard API error envelope.
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     429: ErrorEnvelope;
 };

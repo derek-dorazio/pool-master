@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import { EmailSubjectKind, NO_EMAIL_SUBJECT, emailDay, emailSlotSet, type EmailLeagueSubjectQuery, type EmailSubject } from '@poolmaster/shared/domain';
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
-import { recordStatements, statementShape } from '../statement-log';
+import { LOCK_LIMIT, recordStatements, statementShape } from '../statement-log';
 import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
@@ -334,13 +334,14 @@ describe('email subjects: what recording costs', () => {
   it('writes 2 new emails and 5 with the same statements, one per subject kind, and reads only for a repeat', async () => {
     const { id: leagueId } = await league();
     const batch = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => email('YEAR_IN_REVIEW', yearOf(leagueId), `${prefix}-${String(index)}-${RUN}@integration.test`, { leagueId }));
-    const write = ['BEGIN', 'INSERT INTO "public"."email_messages"', 'INSERT INTO "public"."email_subject_league_years"', 'COMMIT'];
+    const write = ['BEGIN', LOCK_LIMIT, 'INSERT INTO "public"."email_messages"', 'INSERT INTO "public"."email_subject_league_years"', 'COMMIT'];
     const five = batch(5, 'five');
 
     expect(await shapes(batch(2, 'two'))).toEqual(write);
     expect(await shapes(five)).toEqual(write);
     expect(await shapes([...five, ...batch(1, 'one')])).toEqual([
       'BEGIN',
+      LOCK_LIMIT,
       'INSERT INTO "public"."email_messages"',
       'INSERT INTO "public"."email_subject_league_years"',
       // The repeats' rows go again, and the emails they repeat are read once.

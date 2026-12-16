@@ -15,7 +15,7 @@ import {
   PrismaEmailOptOutRepository,
   PrismaEmailSuppressionRepository,
 } from '../../../packages/core-api/src/adapters';
-import { recordStatements, statementShape } from '../statement-log';
+import { LOCK_LIMIT, recordStatements, statementShape } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import {
   buildCreateLeaguePayload,
@@ -157,12 +157,13 @@ describe('email outbox: recording many at once (#1173)', () => {
     const five = [queued(), queued(), queued(), queued(), queued()];
 
     // The emails and their subject rows are written in one transaction.
-    const write = ['BEGIN', 'INSERT INTO "public"."email_messages"', 'INSERT INTO "public"."email_subject_league_years"', 'COMMIT'];
+    const write = ['BEGIN', LOCK_LIMIT, 'INSERT INTO "public"."email_messages"', 'INSERT INTO "public"."email_subject_league_years"', 'COMMIT'];
     expect(await shapes(two)).toEqual(write);
     expect(await shapes(five)).toEqual(write);
     // A repeat's new rows go again, and the earlier email is read inside the same transaction as the write.
     expect(await shapes([...five, queued()])).toEqual([
       'BEGIN',
+      LOCK_LIMIT,
       'INSERT INTO "public"."email_messages"',
       'INSERT INTO "public"."email_subject_league_years"',
       'DELETE FROM "public"."email_messages"',

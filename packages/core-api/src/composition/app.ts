@@ -687,7 +687,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
   logUnitOfWorkFailuresTo(app.log);
-  app.register(unitOfWorkRoutes, { prisma });
+  app.register(unitOfWorkRoutes, { prisma, limits: ROUTE_UNIT_OF_WORK });
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds

@@ -32486,7 +32486,7 @@ export const zClientLogBatch = z.object({
 });
 
 /**
- * Standard API error envelope.
+ * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
  */
 export const zErrorEnvelope = z.object({
     error: z.object({

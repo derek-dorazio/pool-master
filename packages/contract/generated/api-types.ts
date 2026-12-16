@@ -20,7 +20,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Standard API error envelope. */
+                /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -40833,7 +40833,7 @@ export interface components {
                 err?: unknown;
             }[];
         };
-        /** @description Standard API error envelope. */
+        /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
         ErrorEnvelope: {
             /** @description Error payload object. */
             error: {
@@ -40872,7 +40872,7 @@ export interface operations {
                     "application/json": components["schemas"]["ServiceVersionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -40905,7 +40905,7 @@ export interface operations {
                     "application/json": components["schemas"]["AuthResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -40914,7 +40914,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -40923,7 +40923,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -40956,7 +40956,7 @@ export interface operations {
                     "application/json": components["schemas"]["AuthResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -40965,7 +40965,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -40994,7 +40994,7 @@ export interface operations {
                     "application/json": components["schemas"]["TokenRefreshResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41003,7 +41003,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41032,7 +41032,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41041,7 +41041,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41074,7 +41074,7 @@ export interface operations {
                     "application/json": components["schemas"]["PasswordResetRequestedResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41083,7 +41083,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41116,7 +41116,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41125,7 +41125,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41158,7 +41158,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41167,7 +41167,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -41176,7 +41176,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41208,7 +41208,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41217,7 +41217,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41226,7 +41226,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41235,7 +41235,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41244,7 +41244,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41280,7 +41280,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41289,7 +41289,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41298,7 +41298,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41307,7 +41307,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41316,7 +41316,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -41325,7 +41325,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41361,7 +41361,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41370,7 +41370,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41379,7 +41379,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41388,7 +41388,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41397,7 +41397,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -41406,7 +41406,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41442,7 +41442,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41451,7 +41451,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41460,7 +41460,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41469,7 +41469,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41478,7 +41478,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -41487,7 +41487,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41519,7 +41519,7 @@ export interface operations {
                     "application/json": components["schemas"]["EmailPreferencesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41528,7 +41528,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41537,7 +41537,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41546,7 +41546,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41555,7 +41555,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41591,7 +41591,7 @@ export interface operations {
                     "application/json": components["schemas"]["EmailPreferencesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41600,7 +41600,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41609,7 +41609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41618,7 +41618,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41627,7 +41627,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41659,7 +41659,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserPaymentListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41668,7 +41668,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41677,7 +41677,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41686,7 +41686,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41695,7 +41695,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41731,7 +41731,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41740,7 +41740,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41749,7 +41749,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41758,7 +41758,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41767,7 +41767,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -41776,7 +41776,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41808,7 +41808,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResetPasswordResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41817,7 +41817,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41826,7 +41826,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41835,7 +41835,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41844,7 +41844,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41876,7 +41876,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41885,7 +41885,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41894,7 +41894,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41903,7 +41903,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41912,7 +41912,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -41921,7 +41921,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -41953,7 +41953,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -41962,7 +41962,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -41971,7 +41971,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -41980,7 +41980,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -41989,7 +41989,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -41998,7 +41998,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42034,7 +42034,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42043,7 +42043,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42052,7 +42052,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42061,7 +42061,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42070,7 +42070,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -42079,7 +42079,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42108,7 +42108,7 @@ export interface operations {
                     "application/json": components["schemas"]["ServiceVersionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42137,7 +42137,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42146,7 +42146,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42155,7 +42155,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42188,7 +42188,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueContextResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42197,7 +42197,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -42206,7 +42206,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42237,7 +42237,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueContextResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42246,7 +42246,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42255,7 +42255,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42264,7 +42264,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42299,7 +42299,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42308,7 +42308,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42317,7 +42317,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42326,7 +42326,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42335,7 +42335,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42366,7 +42366,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueContextResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42375,7 +42375,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42384,7 +42384,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42393,7 +42393,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42428,7 +42428,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42437,7 +42437,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42446,7 +42446,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42455,7 +42455,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42464,7 +42464,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42499,7 +42499,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42508,7 +42508,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42517,7 +42517,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42526,7 +42526,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42535,7 +42535,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -42544,7 +42544,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42579,7 +42579,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42588,7 +42588,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42597,7 +42597,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42606,7 +42606,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42615,7 +42615,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -42624,7 +42624,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42657,7 +42657,7 @@ export interface operations {
                     "application/json": components["schemas"]["ExtendRunningPlanRenewalsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42666,7 +42666,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42675,7 +42675,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42684,7 +42684,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42719,7 +42719,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42728,7 +42728,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42737,7 +42737,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42746,7 +42746,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42755,7 +42755,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42790,7 +42790,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42799,7 +42799,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42808,7 +42808,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42817,7 +42817,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42826,7 +42826,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -42835,7 +42835,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42866,7 +42866,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueFavoriteSportLeaguesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42875,7 +42875,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42884,7 +42884,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42893,7 +42893,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42928,7 +42928,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42937,7 +42937,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -42946,7 +42946,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -42955,7 +42955,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -42964,7 +42964,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -42999,7 +42999,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43008,7 +43008,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43017,7 +43017,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43026,7 +43026,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43035,7 +43035,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43066,7 +43066,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueSetupGuideResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43075,7 +43075,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43084,7 +43084,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43093,7 +43093,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43124,7 +43124,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueSetupGuideResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43133,7 +43133,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43142,7 +43142,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43151,7 +43151,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43160,7 +43160,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43191,7 +43191,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueSetupGuideResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43200,7 +43200,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43209,7 +43209,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43218,7 +43218,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43227,7 +43227,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43258,7 +43258,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43267,7 +43267,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43276,7 +43276,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43285,7 +43285,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43294,7 +43294,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43325,7 +43325,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43334,7 +43334,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43343,7 +43343,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43352,7 +43352,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43361,7 +43361,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43392,7 +43392,7 @@ export interface operations {
                     "application/json": components["schemas"]["ListLeagueInvitationsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43401,7 +43401,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43410,7 +43410,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43445,7 +43445,7 @@ export interface operations {
                     "application/json": components["schemas"]["SendLeagueInvitationsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43454,7 +43454,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43463,7 +43463,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43472,7 +43472,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43504,7 +43504,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResendLeagueInvitationResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43513,7 +43513,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43522,7 +43522,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43531,7 +43531,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -43540,7 +43540,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43575,7 +43575,7 @@ export interface operations {
                     "application/json": components["schemas"]["GenerateInviteLinkResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43584,7 +43584,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43593,7 +43593,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43602,7 +43602,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43634,7 +43634,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43643,7 +43643,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43652,7 +43652,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43661,7 +43661,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -43670,7 +43670,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43701,7 +43701,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueMembersResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43710,7 +43710,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43719,7 +43719,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43755,7 +43755,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueMembershipResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43764,7 +43764,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43773,7 +43773,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43782,7 +43782,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43791,7 +43791,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43822,7 +43822,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43831,7 +43831,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43840,7 +43840,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43849,7 +43849,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43858,7 +43858,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43887,7 +43887,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeaguePlanListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43918,7 +43918,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeaguePaymentListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43927,7 +43927,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43945,7 +43945,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -43977,7 +43977,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestExpansionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43986,7 +43986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44004,7 +44004,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44040,7 +44040,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestExpansionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44049,7 +44049,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44058,7 +44058,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44076,7 +44076,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -44085,7 +44085,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44121,7 +44121,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestExpansionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44130,7 +44130,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44139,7 +44139,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44157,7 +44157,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -44166,7 +44166,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44197,7 +44197,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44206,7 +44206,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44215,7 +44215,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44224,7 +44224,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44233,7 +44233,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44268,7 +44268,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44277,7 +44277,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44286,7 +44286,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44295,7 +44295,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44304,7 +44304,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44336,7 +44336,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44345,7 +44345,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44354,7 +44354,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44363,7 +44363,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44372,7 +44372,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44404,7 +44404,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44413,7 +44413,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44422,7 +44422,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44431,7 +44431,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44440,7 +44440,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44476,7 +44476,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44485,7 +44485,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44494,7 +44494,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44503,7 +44503,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44512,7 +44512,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44544,7 +44544,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44553,7 +44553,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44562,7 +44562,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44571,7 +44571,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44580,7 +44580,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44616,7 +44616,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadMembershipResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44625,7 +44625,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44634,7 +44634,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44643,7 +44643,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44652,7 +44652,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44685,7 +44685,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadMembershipResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44694,7 +44694,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44703,7 +44703,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44712,7 +44712,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44721,7 +44721,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44752,7 +44752,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamOwnerInvitationListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44761,7 +44761,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44770,7 +44770,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44779,7 +44779,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44788,7 +44788,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44824,7 +44824,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamOwnerInvitationResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44833,7 +44833,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44842,7 +44842,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44851,7 +44851,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44860,7 +44860,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44897,7 +44897,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamOwnerInvitationResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44906,7 +44906,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44915,7 +44915,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44924,7 +44924,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44933,7 +44933,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -44965,7 +44965,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamOwnerInvitationResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44974,7 +44974,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44983,7 +44983,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -44992,7 +44992,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45001,7 +45001,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45032,7 +45032,7 @@ export interface operations {
                     "application/json": components["schemas"]["InvitationPreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45041,7 +45041,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45050,7 +45050,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45083,7 +45083,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeagueMembershipResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45092,7 +45092,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45101,7 +45101,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45110,7 +45110,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45141,7 +45141,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamOwnerInvitationPreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45150,7 +45150,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45159,7 +45159,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45192,7 +45192,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamOwnerInvitationResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45201,7 +45201,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45210,7 +45210,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45219,7 +45219,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45252,7 +45252,7 @@ export interface operations {
                     "application/json": components["schemas"]["AuthResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45261,7 +45261,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45270,7 +45270,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -45279,7 +45279,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45313,7 +45313,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45322,7 +45322,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45331,7 +45331,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45340,7 +45340,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45384,7 +45384,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45393,7 +45393,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45420,7 +45420,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45451,7 +45451,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestFinishedYearsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45460,7 +45460,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45469,7 +45469,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45500,7 +45500,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyContestEntriesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45509,7 +45509,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45518,7 +45518,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45554,7 +45554,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeaguesUsedResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45563,7 +45563,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45572,7 +45572,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45581,7 +45581,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45612,7 +45612,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeaguePlanUsageResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45621,7 +45621,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45630,7 +45630,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45661,7 +45661,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestOfferingListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45670,7 +45670,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45679,7 +45679,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45688,7 +45688,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45724,7 +45724,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestOfferingAtSlotResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45733,7 +45733,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45742,7 +45742,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45751,7 +45751,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45783,7 +45783,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestManagementResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45792,7 +45792,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45801,7 +45801,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45810,7 +45810,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45819,7 +45819,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45855,7 +45855,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestManagementResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45864,7 +45864,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45873,7 +45873,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45882,7 +45882,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45909,7 +45909,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -45941,7 +45941,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestManagementResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45950,7 +45950,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -45959,7 +45959,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -45995,7 +45995,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46031,7 +46031,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestManagementResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46040,7 +46040,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46049,7 +46049,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46085,7 +46085,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46116,7 +46116,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46125,7 +46125,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46134,7 +46134,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46143,7 +46143,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46174,7 +46174,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46183,7 +46183,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46192,7 +46192,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46201,7 +46201,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46210,7 +46210,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46241,7 +46241,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestEntryListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46250,7 +46250,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46259,7 +46259,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46268,7 +46268,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46277,7 +46277,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46309,7 +46309,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestEntryDetailResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46318,7 +46318,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46327,7 +46327,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46336,7 +46336,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46345,7 +46345,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46377,7 +46377,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestEntryDeletionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46386,7 +46386,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46395,7 +46395,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46404,7 +46404,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46413,7 +46413,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46449,7 +46449,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestEntryResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46458,7 +46458,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46467,7 +46467,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46476,7 +46476,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46485,7 +46485,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -46494,7 +46494,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46537,7 +46537,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46546,7 +46546,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46555,7 +46555,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46564,7 +46564,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46604,7 +46604,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46613,7 +46613,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46622,7 +46622,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46631,7 +46631,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46671,7 +46671,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46680,7 +46680,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46689,7 +46689,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46698,7 +46698,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46738,7 +46738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46747,7 +46747,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46756,7 +46756,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46765,7 +46765,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46796,7 +46796,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestEntryResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46805,7 +46805,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46814,7 +46814,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46823,7 +46823,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46832,7 +46832,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -46841,7 +46841,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46875,7 +46875,7 @@ export interface operations {
                     "application/json": components["schemas"]["CupListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -46884,7 +46884,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46893,7 +46893,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46902,7 +46902,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46933,7 +46933,7 @@ export interface operations {
                     "application/json": components["schemas"]["CupSeasonListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46942,7 +46942,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -46951,7 +46951,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -46983,7 +46983,7 @@ export interface operations {
                     "application/json": components["schemas"]["CupProjectionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -46992,7 +46992,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47001,7 +47001,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47010,7 +47010,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -47019,7 +47019,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47052,7 +47052,7 @@ export interface operations {
                     "application/json": components["schemas"]["CupSquadPointsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47061,7 +47061,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47070,7 +47070,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47079,7 +47079,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47110,7 +47110,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChampionshipYearListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47119,7 +47119,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47128,7 +47128,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47159,7 +47159,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChampionshipCalendarResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47168,7 +47168,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47177,7 +47177,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47211,7 +47211,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChampionshipProfilesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -47220,7 +47220,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47229,7 +47229,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47238,7 +47238,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47247,7 +47247,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47280,7 +47280,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChampionshipResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -47289,7 +47289,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47298,7 +47298,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47307,7 +47307,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47316,7 +47316,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47347,7 +47347,7 @@ export interface operations {
                     "application/json": components["schemas"]["HistorySummaryResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47356,7 +47356,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47365,7 +47365,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47396,7 +47396,7 @@ export interface operations {
                     "application/json": components["schemas"]["PerpetualTrophyListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47405,7 +47405,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47414,7 +47414,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47445,7 +47445,7 @@ export interface operations {
                     "application/json": components["schemas"]["RecordListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47454,7 +47454,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47463,7 +47463,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47495,7 +47495,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadHistoryResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47504,7 +47504,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47513,7 +47513,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47522,7 +47522,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47554,7 +47554,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadRecurringContestsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47563,7 +47563,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47572,7 +47572,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47581,7 +47581,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47616,7 +47616,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadYearResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -47625,7 +47625,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47634,7 +47634,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47643,7 +47643,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47652,7 +47652,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47694,7 +47694,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestResultListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -47703,7 +47703,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47712,7 +47712,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47721,7 +47721,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47730,7 +47730,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47762,7 +47762,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquadLatestContestsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47771,7 +47771,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47780,7 +47780,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47789,7 +47789,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47823,7 +47823,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestResultListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47832,7 +47832,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47841,7 +47841,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47850,7 +47850,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47886,7 +47886,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestConfigTemplateListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -47895,7 +47895,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -47930,7 +47930,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestConfigTemplateResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -47939,7 +47939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -47948,7 +47948,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47957,7 +47957,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47966,7 +47966,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -47975,7 +47975,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48011,7 +48011,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -48020,7 +48020,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48029,7 +48029,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48038,7 +48038,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48071,7 +48071,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48080,7 +48080,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48089,7 +48089,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48098,7 +48098,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -48107,7 +48107,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -48116,7 +48116,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48147,7 +48147,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48156,7 +48156,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48165,7 +48165,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48194,7 +48194,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48203,7 +48203,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48212,7 +48212,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48221,7 +48221,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -48230,7 +48230,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48265,7 +48265,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -48274,7 +48274,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48283,7 +48283,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48292,7 +48292,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48301,7 +48301,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -48310,7 +48310,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48341,7 +48341,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReleaseEventResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48350,7 +48350,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48359,7 +48359,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48386,7 +48386,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48417,7 +48417,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventRoundListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48426,7 +48426,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48435,7 +48435,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48470,7 +48470,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventRoundListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48479,7 +48479,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48488,7 +48488,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48497,7 +48497,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48528,7 +48528,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventContestListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48537,7 +48537,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48546,7 +48546,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48555,7 +48555,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48586,7 +48586,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventOverviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48595,7 +48595,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48604,7 +48604,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48613,7 +48613,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48647,7 +48647,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventPlayerFieldListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48656,7 +48656,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48665,7 +48665,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48674,7 +48674,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48705,7 +48705,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48714,7 +48714,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48723,7 +48723,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48758,7 +48758,7 @@ export interface operations {
                     "application/json": components["schemas"]["AddSportEventParticipantsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48767,7 +48767,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48776,7 +48776,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48785,7 +48785,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -48794,7 +48794,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48829,7 +48829,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48838,7 +48838,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48847,7 +48847,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48856,7 +48856,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -48865,7 +48865,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -48874,7 +48874,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48905,7 +48905,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48914,7 +48914,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48923,7 +48923,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48932,7 +48932,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -48963,7 +48963,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderManualSyncSubmissionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -48972,7 +48972,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -48981,7 +48981,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -48990,7 +48990,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -48999,7 +48999,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49008,7 +49008,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49040,7 +49040,7 @@ export interface operations {
                     "application/json": components["schemas"]["FieldRowStatusMovesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -49049,7 +49049,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49058,7 +49058,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49067,7 +49067,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49076,7 +49076,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49112,7 +49112,7 @@ export interface operations {
                     "application/json": components["schemas"]["SetFieldRowStatusResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -49121,7 +49121,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49130,7 +49130,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49139,7 +49139,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49148,7 +49148,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49178,7 +49178,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49187,7 +49187,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49196,7 +49196,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49205,7 +49205,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49214,7 +49214,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49246,7 +49246,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49255,7 +49255,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49264,7 +49264,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49296,7 +49296,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventTierListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49305,7 +49305,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49314,7 +49314,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49350,7 +49350,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventTierListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49359,7 +49359,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49368,7 +49368,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49377,7 +49377,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49386,7 +49386,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49395,7 +49395,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49431,7 +49431,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49440,7 +49440,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49449,7 +49449,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49458,7 +49458,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49467,7 +49467,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49476,7 +49476,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49512,7 +49512,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49521,7 +49521,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49530,7 +49530,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49539,7 +49539,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49548,7 +49548,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49557,7 +49557,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49593,7 +49593,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49602,7 +49602,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49611,7 +49611,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49620,7 +49620,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49629,7 +49629,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49638,7 +49638,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49681,7 +49681,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventPricePreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49690,7 +49690,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49699,7 +49699,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49708,7 +49708,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49717,7 +49717,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49726,7 +49726,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49762,7 +49762,7 @@ export interface operations {
                     "application/json": components["schemas"]["GolfRoundScorePreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -49771,7 +49771,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49780,7 +49780,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49789,7 +49789,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49798,7 +49798,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49807,7 +49807,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49843,7 +49843,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -49852,7 +49852,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49861,7 +49861,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49870,7 +49870,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49879,7 +49879,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49888,7 +49888,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49897,7 +49897,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -49934,7 +49934,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -49943,7 +49943,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -49952,7 +49952,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -49961,7 +49961,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -49970,7 +49970,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -49979,7 +49979,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -49988,7 +49988,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50023,7 +50023,7 @@ export interface operations {
                     "application/json": components["schemas"]["RaceResultPreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50032,7 +50032,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50041,7 +50041,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50050,7 +50050,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50059,7 +50059,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50068,7 +50068,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50103,7 +50103,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50112,7 +50112,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50121,7 +50121,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50130,7 +50130,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50139,7 +50139,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -50148,7 +50148,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50157,7 +50157,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50193,7 +50193,7 @@ export interface operations {
                     "application/json": components["schemas"]["GameBoxScoreResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50202,7 +50202,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50211,7 +50211,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50220,7 +50220,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50229,7 +50229,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -50238,7 +50238,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50247,7 +50247,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50278,7 +50278,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50287,7 +50287,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50296,7 +50296,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50305,7 +50305,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50340,7 +50340,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50349,7 +50349,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50358,7 +50358,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50367,7 +50367,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50376,7 +50376,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -50385,7 +50385,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50394,7 +50394,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50425,7 +50425,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquaresGameChoicesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50434,7 +50434,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50443,7 +50443,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50452,7 +50452,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50483,7 +50483,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventSlotTiebreakersResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50492,7 +50492,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50501,7 +50501,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50510,7 +50510,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50546,7 +50546,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventSlotTiebreakerResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50555,7 +50555,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50564,7 +50564,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50573,7 +50573,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50582,7 +50582,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -50591,7 +50591,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50600,7 +50600,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50631,7 +50631,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSlotBracketSeatsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50640,7 +50640,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50649,7 +50649,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50658,7 +50658,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50693,7 +50693,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSlotBracketSeatsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50702,7 +50702,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50711,7 +50711,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50720,7 +50720,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50729,7 +50729,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -50738,7 +50738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50747,7 +50747,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50782,7 +50782,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSlotBracketSeatsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50791,7 +50791,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50800,7 +50800,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50809,7 +50809,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50818,7 +50818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -50827,7 +50827,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50836,7 +50836,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50867,7 +50867,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSeedGroupListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50876,7 +50876,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50885,7 +50885,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50894,7 +50894,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -50929,7 +50929,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonTeamListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50938,7 +50938,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -50947,7 +50947,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50956,7 +50956,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -50965,7 +50965,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -50974,7 +50974,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51005,7 +51005,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSlotBracketSeatsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51014,7 +51014,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51023,7 +51023,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51032,7 +51032,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51041,7 +51041,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51050,7 +51050,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51081,7 +51081,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSlotGamesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51090,7 +51090,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51099,7 +51099,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51108,7 +51108,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51117,7 +51117,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51152,7 +51152,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSlotGamesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51161,7 +51161,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51170,7 +51170,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51179,7 +51179,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51188,7 +51188,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51197,7 +51197,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51206,7 +51206,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51241,7 +51241,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonSlotWindowResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51250,7 +51250,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51259,7 +51259,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51268,7 +51268,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51277,7 +51277,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51286,7 +51286,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51295,7 +51295,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51327,7 +51327,7 @@ export interface operations {
                     "application/json": components["schemas"]["SlotStatusMovesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51336,7 +51336,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51345,7 +51345,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51354,7 +51354,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51363,7 +51363,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51399,7 +51399,7 @@ export interface operations {
                     "application/json": components["schemas"]["SetSlotStatusResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51408,7 +51408,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51417,7 +51417,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51426,7 +51426,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51435,7 +51435,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51444,7 +51444,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51476,7 +51476,7 @@ export interface operations {
                     "application/json": components["schemas"]["SlotResettlePreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51485,7 +51485,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51494,7 +51494,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51503,7 +51503,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51535,7 +51535,7 @@ export interface operations {
                     "application/json": components["schemas"]["SlotResettleResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51544,7 +51544,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51553,7 +51553,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51562,7 +51562,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51571,7 +51571,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51608,7 +51608,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventRoundMatchResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51617,7 +51617,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51626,7 +51626,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51635,7 +51635,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51644,7 +51644,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51653,7 +51653,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51662,7 +51662,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51699,7 +51699,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51708,7 +51708,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51717,7 +51717,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51726,7 +51726,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51735,7 +51735,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51744,7 +51744,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51753,7 +51753,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51791,7 +51791,7 @@ export interface operations {
                     "application/json": components["schemas"]["TestSeriesGameResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51800,7 +51800,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51809,7 +51809,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51818,7 +51818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51827,7 +51827,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51836,7 +51836,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51845,7 +51845,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51883,7 +51883,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51892,7 +51892,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51901,7 +51901,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -51910,7 +51910,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -51919,7 +51919,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -51928,7 +51928,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -51937,7 +51937,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -51973,7 +51973,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -51982,7 +51982,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -51991,7 +51991,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52000,7 +52000,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52009,7 +52009,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52018,7 +52018,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52051,7 +52051,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52060,7 +52060,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52069,7 +52069,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52078,7 +52078,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52087,7 +52087,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52096,7 +52096,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52128,7 +52128,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventRoundMatchupsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52137,7 +52137,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52146,7 +52146,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52155,7 +52155,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52164,7 +52164,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52173,7 +52173,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52209,7 +52209,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportEventBracketResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -52218,7 +52218,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52227,7 +52227,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52236,7 +52236,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52245,7 +52245,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52254,7 +52254,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52263,7 +52263,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52292,7 +52292,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52301,7 +52301,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52333,7 +52333,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52342,7 +52342,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52371,7 +52371,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueOverviewListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52380,7 +52380,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52389,7 +52389,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52420,7 +52420,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52429,7 +52429,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52438,7 +52438,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52467,7 +52467,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52476,7 +52476,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52485,7 +52485,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52494,7 +52494,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52503,7 +52503,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52538,7 +52538,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52547,7 +52547,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52556,7 +52556,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52565,7 +52565,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52574,7 +52574,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52583,7 +52583,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52618,7 +52618,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueSeasonSlotResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -52627,7 +52627,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52636,7 +52636,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52645,7 +52645,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52654,7 +52654,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52663,7 +52663,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52672,7 +52672,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52702,7 +52702,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52711,7 +52711,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52720,7 +52720,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52729,7 +52729,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52738,7 +52738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52747,7 +52747,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52782,7 +52782,7 @@ export interface operations {
                     "application/json": components["schemas"]["SyncProvidersResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52791,7 +52791,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52800,7 +52800,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52809,7 +52809,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -52818,7 +52818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52827,7 +52827,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52863,7 +52863,7 @@ export interface operations {
                     "application/json": components["schemas"]["SyncProviderChangeDto"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52872,7 +52872,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52881,7 +52881,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52890,7 +52890,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52899,7 +52899,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52930,7 +52930,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueSyncListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52939,7 +52939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52948,7 +52948,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -52957,7 +52957,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -52988,7 +52988,7 @@ export interface operations {
                     "application/json": components["schemas"]["SyncableProviderLeagueListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -52997,7 +52997,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53006,7 +53006,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53015,7 +53015,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53046,7 +53046,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeaguePositionListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53055,7 +53055,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53064,7 +53064,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53073,7 +53073,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53104,7 +53104,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueConferenceListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53113,7 +53113,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53122,7 +53122,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53131,7 +53131,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53162,7 +53162,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueStructureResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53171,7 +53171,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53180,7 +53180,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53189,7 +53189,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53220,7 +53220,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueSeasonListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53229,7 +53229,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53238,7 +53238,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53273,7 +53273,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedSportLeagueSeasonResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -53282,7 +53282,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53291,7 +53291,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53300,7 +53300,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53309,7 +53309,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -53318,7 +53318,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -53327,7 +53327,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53358,7 +53358,7 @@ export interface operations {
                     "application/json": components["schemas"]["NextSportLeagueSeasonProposalResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53367,7 +53367,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53376,7 +53376,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53385,7 +53385,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53416,7 +53416,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderIdentityMappingsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53425,7 +53425,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53434,7 +53434,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53443,7 +53443,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -53452,7 +53452,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53488,7 +53488,7 @@ export interface operations {
                     "application/json": components["schemas"]["AddedSportLeagueSeasonProviderIdResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -53497,7 +53497,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53506,7 +53506,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53515,7 +53515,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53524,7 +53524,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -53533,7 +53533,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53564,7 +53564,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueEventOverviewListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53573,7 +53573,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53582,7 +53582,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53591,7 +53591,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53622,7 +53622,7 @@ export interface operations {
                     "application/json": components["schemas"]["SportLeagueParticipantOverviewListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53631,7 +53631,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53640,7 +53640,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53649,7 +53649,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53680,7 +53680,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53689,7 +53689,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53698,7 +53698,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53729,7 +53729,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53738,7 +53738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53747,7 +53747,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53756,7 +53756,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53791,7 +53791,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53800,7 +53800,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53809,7 +53809,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53818,7 +53818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53847,7 +53847,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformTierProfileListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53856,7 +53856,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53865,7 +53865,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53898,7 +53898,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformTierProfileResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -53907,7 +53907,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53916,7 +53916,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53925,7 +53925,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -53934,7 +53934,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -53943,7 +53943,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -53972,7 +53972,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -53981,7 +53981,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -53990,7 +53990,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -53999,7 +53999,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -54008,7 +54008,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54037,7 +54037,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformPricingProfileListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54046,7 +54046,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54055,7 +54055,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54088,7 +54088,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformPricingProfileResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -54097,7 +54097,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54106,7 +54106,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54115,7 +54115,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -54124,7 +54124,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -54133,7 +54133,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54162,7 +54162,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54171,7 +54171,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54180,7 +54180,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54189,7 +54189,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -54198,7 +54198,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54227,7 +54227,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformScoringProfileListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54236,7 +54236,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54245,7 +54245,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54274,7 +54274,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformRatingProfileListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54283,7 +54283,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54292,7 +54292,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54321,7 +54321,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformPointsProfileListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54330,7 +54330,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54339,7 +54339,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54368,7 +54368,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChampionshipYearAdminListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54377,7 +54377,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54386,7 +54386,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54415,7 +54415,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformChampionshipProfileListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54424,7 +54424,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54433,7 +54433,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54467,7 +54467,7 @@ export interface operations {
                     "application/json": components["schemas"]["EventPageListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54503,7 +54503,7 @@ export interface operations {
                     "application/json": components["schemas"]["EventPageResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54512,7 +54512,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54546,7 +54546,7 @@ export interface operations {
                     "application/json": components["schemas"]["EventPageResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54555,7 +54555,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54589,7 +54589,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -54598,7 +54598,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54607,7 +54607,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54616,7 +54616,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54649,7 +54649,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54658,7 +54658,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54667,7 +54667,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54676,7 +54676,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -54685,7 +54685,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -54694,7 +54694,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54728,7 +54728,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantProviderMappingListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54737,7 +54737,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54746,7 +54746,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54777,7 +54777,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54786,7 +54786,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54795,7 +54795,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54824,7 +54824,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54833,7 +54833,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54842,7 +54842,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54851,7 +54851,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -54860,7 +54860,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54895,7 +54895,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54904,7 +54904,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54913,7 +54913,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54922,7 +54922,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -54953,7 +54953,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantProviderMappingListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -54962,7 +54962,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -54971,7 +54971,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -54980,7 +54980,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55015,7 +55015,7 @@ export interface operations {
                     "application/json": components["schemas"]["ParticipantProviderMappingResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55024,7 +55024,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55033,7 +55033,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55042,7 +55042,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -55051,7 +55051,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55080,7 +55080,7 @@ export interface operations {
                     "application/json": components["schemas"]["SettingsGroupList"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55089,7 +55089,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55098,7 +55098,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55130,7 +55130,7 @@ export interface operations {
                     "application/json": components["schemas"]["SettingsGroup"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55139,7 +55139,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55148,7 +55148,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55157,7 +55157,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55193,7 +55193,7 @@ export interface operations {
                     "application/json": components["schemas"]["SettingsGroup"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55202,7 +55202,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55211,7 +55211,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55220,7 +55220,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55229,7 +55229,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -55238,7 +55238,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55270,7 +55270,7 @@ export interface operations {
                     "application/json": components["schemas"]["SettingsChangeList"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55279,7 +55279,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55288,7 +55288,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55297,7 +55297,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55326,7 +55326,7 @@ export interface operations {
                     "application/json": components["schemas"]["IngestionSchedule"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55335,7 +55335,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55344,7 +55344,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55377,7 +55377,7 @@ export interface operations {
                     "application/json": components["schemas"]["IngestionSchedule"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55386,7 +55386,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55395,7 +55395,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55428,7 +55428,7 @@ export interface operations {
                     "application/json": components["schemas"]["EmailTestResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55437,7 +55437,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55446,7 +55446,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55455,7 +55455,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55484,7 +55484,7 @@ export interface operations {
                     "application/json": components["schemas"]["SystemEmailListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55493,7 +55493,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55502,7 +55502,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55533,7 +55533,7 @@ export interface operations {
                     "application/json": components["schemas"]["SystemEmailLatestSendResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55542,7 +55542,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55551,7 +55551,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55560,7 +55560,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55569,7 +55569,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55600,7 +55600,7 @@ export interface operations {
                     "application/json": components["schemas"]["SystemEmailResendResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55609,7 +55609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55618,7 +55618,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55627,7 +55627,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55636,7 +55636,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55665,7 +55665,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55674,7 +55674,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55683,7 +55683,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55719,7 +55719,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSettingsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55728,7 +55728,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55737,7 +55737,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55746,7 +55746,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55755,7 +55755,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -55764,7 +55764,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -55773,7 +55773,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55811,7 +55811,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderLeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55820,7 +55820,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55829,7 +55829,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55838,7 +55838,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55847,7 +55847,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -55856,7 +55856,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55885,7 +55885,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderCreatedResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55894,7 +55894,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55903,7 +55903,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -55939,7 +55939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderLeagueResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -55948,7 +55948,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -55957,7 +55957,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -55966,7 +55966,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -55975,7 +55975,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -55984,7 +55984,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -55993,7 +55993,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56026,7 +56026,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderDocumentLoadResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -56035,7 +56035,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56044,7 +56044,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56053,7 +56053,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56062,7 +56062,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -56071,7 +56071,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56080,7 +56080,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56118,7 +56118,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderDocument"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56127,7 +56127,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56136,7 +56136,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56145,7 +56145,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56154,7 +56154,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56185,7 +56185,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncRunDetailDto"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56194,7 +56194,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56203,7 +56203,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56212,7 +56212,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56247,7 +56247,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderManualSyncSubmissionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56256,7 +56256,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56265,7 +56265,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56274,7 +56274,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56283,7 +56283,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56292,7 +56292,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56327,7 +56327,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActivityJobResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56336,7 +56336,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56345,7 +56345,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56354,7 +56354,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56363,7 +56363,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56398,7 +56398,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActivityJobResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56407,7 +56407,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56416,7 +56416,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56425,7 +56425,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56434,7 +56434,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56463,7 +56463,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56472,7 +56472,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56481,7 +56481,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56510,7 +56510,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingCountsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56519,7 +56519,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56528,7 +56528,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56560,7 +56560,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56569,7 +56569,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56578,7 +56578,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56587,7 +56587,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56623,7 +56623,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -56632,7 +56632,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56641,7 +56641,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56650,7 +56650,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56659,7 +56659,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56668,7 +56668,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56677,7 +56677,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56713,7 +56713,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -56722,7 +56722,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56731,7 +56731,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56740,7 +56740,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56749,7 +56749,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56758,7 +56758,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56767,7 +56767,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56799,7 +56799,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingSlotChoiceListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56808,7 +56808,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56817,7 +56817,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56826,7 +56826,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56835,7 +56835,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56867,7 +56867,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56876,7 +56876,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56885,7 +56885,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56894,7 +56894,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56903,7 +56903,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -56939,7 +56939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProviderSyncFindingResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -56948,7 +56948,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -56957,7 +56957,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -56966,7 +56966,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -56975,7 +56975,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56984,7 +56984,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57013,7 +57013,7 @@ export interface operations {
                     "application/json": components["schemas"]["StandingAdminOverridesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57022,7 +57022,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57031,7 +57031,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57063,7 +57063,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverrideResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57072,7 +57072,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57081,7 +57081,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -57090,7 +57090,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57122,7 +57122,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverrideActionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57131,7 +57131,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57140,7 +57140,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -57149,7 +57149,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -57158,7 +57158,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -57167,7 +57167,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57203,7 +57203,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverrideActionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57212,7 +57212,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57221,7 +57221,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57230,7 +57230,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -57239,7 +57239,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -57248,7 +57248,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57284,7 +57284,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverrideActionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57293,7 +57293,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57302,7 +57302,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57311,7 +57311,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -57320,7 +57320,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -57329,7 +57329,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57361,7 +57361,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverrideActionResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57370,7 +57370,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57379,7 +57379,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -57388,7 +57388,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -57397,7 +57397,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57429,7 +57429,7 @@ export interface operations {
                     "application/json": components["schemas"]["UpcomingStartsResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57438,7 +57438,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57447,7 +57447,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57456,7 +57456,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57495,7 +57495,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActivityListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57504,7 +57504,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57513,7 +57513,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57522,7 +57522,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57553,7 +57553,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActivityJobResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57562,7 +57562,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57571,7 +57571,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -57580,7 +57580,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -57589,7 +57589,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57618,7 +57618,7 @@ export interface operations {
                     "application/json": components["schemas"]["CustomerLeagueListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57627,7 +57627,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57636,7 +57636,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57665,7 +57665,7 @@ export interface operations {
                     "application/json": components["schemas"]["CustomerUserListResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57674,7 +57674,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57683,7 +57683,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57714,7 +57714,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57723,7 +57723,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -57732,7 +57732,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57765,7 +57765,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57774,7 +57774,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57783,7 +57783,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57816,7 +57816,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57825,7 +57825,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57834,7 +57834,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57866,7 +57866,7 @@ export interface operations {
                     "application/json": components["schemas"]["EmailUnsubscribeResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57875,7 +57875,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57911,7 +57911,7 @@ export interface operations {
                     "application/json": components["schemas"]["SelectionStateResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57920,7 +57920,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57929,7 +57929,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -57938,7 +57938,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -57947,7 +57947,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -57980,7 +57980,7 @@ export interface operations {
                     "application/json": components["schemas"]["SelectionPickResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -57989,7 +57989,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57998,7 +57998,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58007,7 +58007,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58016,7 +58016,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58025,7 +58025,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58058,7 +58058,7 @@ export interface operations {
                     "application/json": components["schemas"]["SelectionPickResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58067,7 +58067,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58076,7 +58076,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58085,7 +58085,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58094,7 +58094,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58103,7 +58103,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58136,7 +58136,7 @@ export interface operations {
                     "application/json": components["schemas"]["SelectionStateResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58145,7 +58145,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58154,7 +58154,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58163,7 +58163,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58172,7 +58172,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58181,7 +58181,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58214,7 +58214,7 @@ export interface operations {
                     "application/json": components["schemas"]["GamePicksResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58223,7 +58223,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58232,7 +58232,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58241,7 +58241,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58250,7 +58250,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58259,7 +58259,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58296,7 +58296,7 @@ export interface operations {
                     "application/json": components["schemas"]["GamePicksResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58305,7 +58305,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58314,7 +58314,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58323,7 +58323,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58332,7 +58332,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58341,7 +58341,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -58350,7 +58350,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58383,7 +58383,7 @@ export interface operations {
                     "application/json": components["schemas"]["GamePicksResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58392,7 +58392,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58401,7 +58401,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58410,7 +58410,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58419,7 +58419,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58428,7 +58428,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58459,7 +58459,7 @@ export interface operations {
                     "application/json": components["schemas"]["SelectionStateResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58468,7 +58468,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58477,7 +58477,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58486,7 +58486,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58495,7 +58495,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58504,7 +58504,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58535,7 +58535,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquaresBoardResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58544,7 +58544,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58553,7 +58553,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58562,7 +58562,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58571,7 +58571,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58580,7 +58580,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58617,7 +58617,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquaresBoardResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58626,7 +58626,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58635,7 +58635,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58644,7 +58644,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58653,7 +58653,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58662,7 +58662,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58695,7 +58695,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquaresBoardResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58704,7 +58704,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58713,7 +58713,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58722,7 +58722,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58731,7 +58731,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58740,7 +58740,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58771,7 +58771,7 @@ export interface operations {
                     "application/json": components["schemas"]["SquaresBoardResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58780,7 +58780,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58789,7 +58789,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58798,7 +58798,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58807,7 +58807,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58816,7 +58816,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58851,7 +58851,7 @@ export interface operations {
                     "application/json": components["schemas"]["RosterPickPreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58860,7 +58860,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58869,7 +58869,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58878,7 +58878,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58887,7 +58887,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58896,7 +58896,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -58931,7 +58931,7 @@ export interface operations {
                     "application/json": components["schemas"]["GamePickPreviewResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -58940,7 +58940,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -58949,7 +58949,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -58958,7 +58958,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -58967,7 +58967,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;
