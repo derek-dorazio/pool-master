@@ -123,6 +123,8 @@ import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/module
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
 import { type ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { IngestionPersistence } from '../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
+import { EventDetailWrite } from '../../packages/core-api/src/modules/ingestion/persistence/event-detail-write';
+import type { ProviderGameSlateService } from '../../packages/core-api/src/modules/events/provider-game-slate';
 import { type SlotResettleService } from '../../packages/core-api/src/modules/events/slot-resettle-service';
 import type { ContestSettlementService } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { type SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
@@ -585,6 +587,17 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   return fedAsTheSyncJobs(createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents)));
+}
+
+/**
+ * A field sync's write as the app builds it (#3061): the event's field, then the games its detail
+ * lists, in one unit of work, run as the SYNC_EVENT_FIELD job runs it. `providerGames` stands in for
+ * the slate where a test needs its games step to fail.
+ */
+export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
+  const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, undefined, undefined, integrationSyncFindings(prisma));
+  const providerGames = options.providerGames ?? integrationSportEventServices(prisma).providerGames;
+  return calledVia(new EventDetailWrite({ unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
 }
 
 /**

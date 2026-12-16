@@ -353,7 +353,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'checkEventOfProvider'>,
   /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**
@@ -376,7 +376,10 @@ export function createSportEventServices(
   derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>,
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282): a test slot is made only where it does. */
   allowsTestData: boolean,
-  /** The app's one scorer of players' Game points and its unit of work: a test box score is scored as the feed's is (#3118). */
+  /**
+   * The app's one scorer of players' Game points and the jobs' unit of work: a test box score is
+   * scored as the feed's is (#3118), and a field sync's refused games undo only their own writes (#3061).
+   */
   boxScoreScoring: Pick<GamePlayerStatWriterOptions, 'scores' | 'unitOfWork'>,
 ): SportEventServices {
   const sports = ports.sports;
@@ -426,6 +429,7 @@ export function createSportEventServices(
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
       derivations,
+      unitOfWork: boxScoreScoring.unitOfWork,
       matches: ports.sportEventRoundMatches,
       games: ports.sportEventRoundMatchGames,
       field: ports.sportEventParticipants,

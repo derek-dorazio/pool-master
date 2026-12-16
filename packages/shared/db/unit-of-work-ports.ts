@@ -15,4 +15,11 @@ export interface UnitOfWork {
    * write others must see at once (a job's lease renewal), whatever the open unit of work does.
    */
   runApart<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * Runs `work` as part of the open unit of work so that a throw from it undoes only its own writes
+   * (a savepoint), and the unit carries on once the caller answers the throw: for a step a domain
+   * rule may refuse after it began writing, whose refusal the rest of the unit records (a field
+   * sync's games, refused, beside the field it keeps). With none open, as `run`.
+   */
+  runOrUndo<T>(work: () => Promise<T>): Promise<T>;
 }

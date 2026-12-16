@@ -92,6 +92,7 @@ describe('EventDerivations.afterWrite', () => {
         try { return await work(); } finally { open = false; }
       },
       runApart: (work) => work(),
+      runOrUndo: (work) => work(),
     };
     const { service, steps } = derivations(unitOfWork);
     const original = steps.push.bind(steps);
@@ -127,6 +128,7 @@ describe('EventDerivations.writeAndDerive', () => {
     const unitOfWork: UnitOfWork = {
       run: async (work) => { units.push('open'); try { return await work(); } finally { units.push('close'); } },
       runApart: (work) => work(),
+      runOrUndo: (work) => work(),
     };
     const { service, steps } = derivations(unitOfWork);
     const changed: EventChange[] = [

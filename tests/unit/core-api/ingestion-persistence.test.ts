@@ -366,10 +366,11 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      const written = await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).toHaveBeenCalled();
-      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, providerRowId: PROVIDER_ROW_ID, games }));
+      expect(written.games).toEqual(games);
+      expect(domainEvents.collected).toContainEqual({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, sportEvent: { id: 'sport-event-1', status: 'DRAFT' }, providerRowId: PROVIDER_ROW_ID });
     });
 
     it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync the feed\'s games, which date the matches its seated teams play', async () => {
@@ -384,10 +385,10 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      const written = await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).not.toHaveBeenCalled();
-      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
+      expect(written.games).toEqual(games);
     });
 
     it('forgets it too when writing the field fails partway, since some rows may have been written', async () => {
@@ -455,7 +456,7 @@ describe('IngestionPersistence', () => {
       data: [
         expect.objectContaining({ type: eventRebuildJob('sport-event-1', SYSTEM_START).type, dedupeKey: eventRebuildJob('sport-event-1', SYSTEM_START).dedupeKey }),
         expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:sport-event-1` }),
-        expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, dedupeKey: `${BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS}:sport-event-1` }),
+        expect.objectContaining({ type: BackgroundJobType.VALUE_SYNCED_FIELD, dedupeKey: `${BackgroundJobType.VALUE_SYNCED_FIELD}:sport-event-1` }),
       ],
     }));
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledTimes(1);
@@ -487,7 +488,7 @@ describe('IngestionPersistence', () => {
     expect(result.writeDiagnostics.rows.filter((row) => row.entityType === 'SportEventParticipant').map((row) => row.disposition)).toEqual(['UNCHANGED']);
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledTimes(1);
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: [expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS })],
+      data: [expect.objectContaining({ type: BackgroundJobType.VALUE_SYNCED_FIELD })],
     }));
     expect(domainEvents.handedOutSportEventIds).toEqual([]);
   });
