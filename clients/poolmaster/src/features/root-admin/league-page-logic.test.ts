@@ -137,13 +137,21 @@ describe('sync row text', () => {
     expect(lastRunText({ lastRun: null }, PREFERENCES)).toBe('Never run');
   });
 
-  it('says whether the webhook or the ingestion schedule drives a sync', () => {
-    expect(syncModeText({ mode: 'SCHEDULE', offReason: null })).toBe('Runs on the ingestion schedule');
-    expect(syncModeText({ mode: 'WEBHOOK', offReason: null })).toBe('Follows the webhook, with a poll while an event is live');
+  const sync = { offReason: null, providerName: 'BALLDONTLIE', expectedGapMinutes: null } as const;
+
+  it('names a sync\'s provider and says whether the webhook or the ingestion schedule drives it', () => {
+    expect(syncModeText({ ...sync, mode: 'SCHEDULE' })).toBe('BALLDONTLIE · Runs on the ingestion schedule');
+    expect(syncModeText({ ...sync, mode: 'WEBHOOK' })).toBe('BALLDONTLIE · Follows the webhook, with a poll while an event is live');
+  });
+
+  it('says a sync of a provider of loaded documents runs when a document is loaded, with the gap expected between loads where one is set', () => {
+    expect(syncModeText({ ...sync, providerName: 'Poolmaster documents', mode: 'ON_LOAD' })).toBe('Poolmaster documents · Runs when a document is loaded');
+    expect(syncModeText({ ...sync, providerName: 'Poolmaster documents', mode: 'ON_LOAD', expectedGapMinutes: 30 }))
+      .toBe('Poolmaster documents · Runs when a document is loaded · Expected every 30 min while an event is in play');
   });
 
   it('says an off sync is off and why, as the API answers it, never that a schedule runs it', () => {
-    expect(syncModeText({ mode: 'SCHEDULE', offReason: 'NO_PROVIDER' })).toBe('Off: no provider');
-    expect(syncModeText({ mode: 'SCHEDULE', offReason: 'LEAGUE_OFF' })).toBe('Off: the sport league is off');
+    expect(syncModeText({ ...sync, providerName: null, mode: 'SCHEDULE', offReason: 'NO_PROVIDER' })).toBe('Off: no provider');
+    expect(syncModeText({ ...sync, mode: 'SCHEDULE', offReason: 'LEAGUE_OFF' })).toBe('Off: the sport league is off');
   });
 });

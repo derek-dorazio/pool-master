@@ -22,6 +22,7 @@ import type { ProviderRegistry } from './core/provider-registry';
 import type { IngestionService } from './ingestion-service';
 import type { ProviderSettingsService } from './provider-settings-service';
 import type { ProviderDocumentService } from './provider-document-service';
+import type { NewestProviderDocumentReader } from './newest-provider-document';
 import { createIngestionHandlers } from './handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { toActivityJobDto } from '../../mappers';
@@ -43,6 +44,8 @@ export interface IngestionModuleOptions {
   providerSettings: ProviderSettingsService;
   /** Loading a provider document (#3282). */
   providerDocuments: Pick<ProviderDocumentService, 'load'>;
+  /** The last document loaded for one of a sport league's syncs (#3282). */
+  newestProviderDocuments: Pick<NewestProviderDocumentReader, 'read'>;
 }
 
 
@@ -60,6 +63,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
     opts.ingestionService,
     opts.providerSettings,
     opts.providerDocuments,
+    opts.newestProviderDocuments,
   );
 
   fastify.get('/providers', {
@@ -170,6 +174,24 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       response: { 202: schemaRef('ProviderDocumentLoadResponse'), ...errors(400, 404, 413, 422) },
     },
     handler: handler.loadProviderDocument,
+  });
+
+  fastify.get('/provider-documents/newest', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Get the last loaded provider document',
+      description: 'Answers the last document loaded for one of a sport league\'s syncs (#3282), from the provider league it syncs from, exactly as `loadProviderDocument` takes it: something to edit and load back. '
+        + 'It is the document as it was loaded, never the product\'s current data: a correction or fill an admin made since that load is not in it. Loading it again unchanged changes nothing. '
+        + 'A kind whose documents cover one event (FIELD, SCORES, BOX_SCORES) is asked with the event, and answers the document its syncs read, which for a league whose events are found by their Season\'s slots is the Season\'s; '
+        + 'a kind whose documents cover a Season (EVENTS, ROSTER) answers the one loaded for the Season asked for, the league\'s current Season when none is. '
+        + '404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league\'s; PROVIDER_DOCUMENT_NOT_LOADED when nothing was loaded for it yet. '
+        + '422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event\'s kind asked with no event; PROVIDER_DOCUMENT_UNREADABLE for a stored document that no longer reads as its kind\'s current shape. Root admin only.',
+      operationId: 'getNewestProviderDocument',
+      querystring: schemaRef('NewestProviderDocumentQuery'),
+      response: { 200: schemaRef('ProviderDocument'), ...errors(404, 422) },
+    },
+    handler: handler.getNewestProviderDocument,
   });
 
   fastify.get('/sync-runs/:syncRunId', {

@@ -11,6 +11,7 @@ import {
   LegacyContestTypesRedirect,
   LegacyEditLeagueRedirect,
   LegacyFindingsRedirect,
+  LegacyRunEventSyncRedirect,
   LegacyJoinInviteRedirect,
   LegacyLeagueContestsRedirect,
   LegacyLeagueEntriesRedirect,
@@ -455,8 +456,13 @@ export const router = createBrowserRouter([
                     lazy: () => import('@/features/root-admin/root-admin-providers-page').then((module) => ({ Component: module.RootAdminProvidersPage })),
                   },
                   {
+                    // Run event sync was removed (#3282); an event's Syncs rows run its syncs.
                     path: 'providers/run-event-sync',
-                    lazy: () => import('@/features/root-admin/root-admin-run-event-sync-page').then((module) => ({ Component: module.RootAdminRunEventSyncPage })),
+                    element: <LegacyRunEventSyncRedirect />,
+                  },
+                  {
+                    path: 'providers/load-document',
+                    lazy: () => import('@/features/root-admin/root-admin-load-document-page').then((module) => ({ Component: module.RootAdminLoadDocumentPage })),
                   },
                   {
                     // Findings moved from under Providers to its own menu item (#3308).

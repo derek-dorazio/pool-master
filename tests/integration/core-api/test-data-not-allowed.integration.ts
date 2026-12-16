@@ -96,4 +96,22 @@ describe('an environment that allows no test data', () => {
     expect(zErrorEnvelope.parse(res.json()).error.code).toBe('TEST_DATA_NOT_ALLOWED');
     expect(await prisma.providerDocument.count({ where: { providerLeagueId: league.id } })).toBe(0);
   });
+
+  it('refuses to start a task while a test data provider row exists, and starts once the row is gone', async () => {
+    const prisma = getPrisma();
+    await prisma.provider.upsert({
+      where: { code: ProviderCode.TEST_DATA }, update: {}, create: { code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: 'ON_LOAD', namesOurKeys: true },
+    });
+    const { buildApp } = await import('../../../packages/core-api/src/index');
+
+    const refused = buildApp();
+    await expect(refused.ready()).rejects.toThrow('A test data provider row exists in an environment that allows no test data.');
+    await refused.close();
+
+    await prisma.providerLeague.deleteMany({ where: { provider: { code: ProviderCode.TEST_DATA } } });
+    await prisma.provider.deleteMany({ where: { code: ProviderCode.TEST_DATA } });
+    const started = buildApp();
+    await expect(started.ready()).resolves.toBeDefined();
+    await started.close();
+  });
 });

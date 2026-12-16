@@ -87,8 +87,6 @@ import {
   areEventSeedsLocked,
   sportEventStatusStepsOfSlots,
   type EventReleaseConsequence,
-  eventSyncKindsOf,
-  type EventSyncKind,
   type TestDataFactSource,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
@@ -432,17 +430,6 @@ export class SportEventService {
         ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
         : await this.deps.sportEvents.findOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarizeForAdmin(events));
-  }
-
-  /**
-   * The events of one Season that can run `kind` now (#3136): what a root admin's Run event sync
-   * offers, by the same rule a sync request is checked against (`eventSyncKindsOf`), so the page
-   * filters nothing itself. A test event runs no sync.
-   */
-  async listSyncableEvents(sportLeagueSeasonId: string, kind: EventSyncKind): Promise<SportEventSummary[]> {
-    const now = this.deps.now();
-    const events = (await this.deps.sportEvents.findBySeason(sportLeagueSeasonId)).filter((event) => eventSyncKindsOf(event, now).includes(kind));
-    return this.summarizeForAdmin(events);
   }
 
   private listed(query: SportEventListRequest, events: readonly SportEvent[], summaries: SportEventSummary[]): SportEventSummary[] {

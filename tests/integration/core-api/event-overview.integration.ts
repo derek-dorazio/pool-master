@@ -42,7 +42,7 @@ beforeEach(() => cleanupTestData());
  * seats, which give a seated field its seeds (10h.2c.5). A new read, or one sent per field row,
  * moves it.
  */
-const OVERVIEW_STATEMENTS = 17;
+const OVERVIEW_STATEMENTS = 18;
 
 /**
  * A draft golf event `golfers` strong in a synced tour of its own that releases a week out, each
@@ -151,7 +151,7 @@ describe('GET /api/v1/events/{eventId}/overview', () => {
     });
   });
 
-  it('sends exactly 17 statements, the session check included, the event\'s Season seats one read, the league\'s selected mapping, its provider league and the provider one read each, its tier profile and that profile\'s sources one read each (#2160), and the event\'s provider mappings and their providers one read each, for a field of 2 and of 20 alike', async () => {
+  it('sends exactly 18 statements, the session check included, the event\'s Season seats one read, the league\'s selected mapping, its provider league, the provider and the gaps expected between loads one read each (#3282), its tier profile and that profile\'s sources one read each (#2160), and the event\'s provider mappings and their providers one read each, for a field of 2 and of 20 alike', async () => {
     const { small, large } = await measureQueryScaling({
       seed: seedSyncedEvent,
       call: ({ event, rootAdmin }) => get(`/api/v1/events/${event.id}/overview`, rootAdmin),

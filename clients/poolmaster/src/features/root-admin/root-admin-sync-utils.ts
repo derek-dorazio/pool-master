@@ -1,8 +1,5 @@
-import type { Sport } from '@poolmaster/contract';
 import type {
-  ProviderManualSyncSubmissionResponse,
   ProviderSummaryDto,
-  SportLeagueOverviewDto,
   ProviderSyncRunDetailDto,
   ProviderSyncRunDto,
 } from '@/lib/api';
@@ -11,7 +8,6 @@ import type {
 export type ProviderSyncRun = ProviderSyncRunDto;
 export type ProviderSyncRunDetail = ProviderSyncRunDetailDto;
 export type ProviderSummary = ProviderSummaryDto;
-export type EventSyncSubmission = ProviderManualSyncSubmissionResponse;
 
 /** A run's counts as labelled facts: `liveScoreUpdatesReturned` reads "Live Score Updates Returned". */
 export function buildStatsSummary(run: Pick<ProviderSyncRun, 'stats'>) {
@@ -35,17 +31,4 @@ export function getDetailsSection<K extends 'providerPayload' | 'jobPayload'>(
 
 export function formatJsonPayload(payload: unknown) {
   return JSON.stringify(payload, null, 2);
-}
-
-/**
- * The sports a provider syncs an active sport league of (#2073): each league's own sync, never a
- * provider's sports. In the sports' display order.
- */
-export function syncedSports(
-  leagues: readonly Pick<SportLeagueOverviewDto, 'sport' | 'sportDisplayOrder' | 'providerId' | 'isActive'>[] | undefined,
-): Sport[] {
-  const synced = (leagues ?? [])
-    .filter((league) => league.isActive && league.providerId !== null)
-    .sort((a, b) => a.sportDisplayOrder - b.sportDisplayOrder);
-  return [...new Set(synced.map((league) => league.sport))];
 }

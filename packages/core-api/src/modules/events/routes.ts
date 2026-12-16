@@ -120,21 +120,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.listEvents,
   });
 
-  fastify.get('/syncable', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags: TAGS,
-      summary: 'List the events of a Season that can run a sync now',
-      description:
-        'One Season\'s events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), '
-        + 'so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only.',
-      operationId: 'listSyncableEvents',
-      querystring: schemaRef('SyncableEventListQuery'),
-      response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
-    },
-    handler: handler.listSyncableEvents,
-  });
-
   fastify.get('/:eventId', {
     access: { roles: [AccessRole.SIGNED_IN] },
     schema: {

@@ -28,8 +28,6 @@ import {
 } from '@poolmaster/shared/domain';
 import type { EventDocumentKind, ProviderDocumentRepository, ProviderDocumentScope } from '@poolmaster/shared/db';
 import {
-  PROVIDER_DOCUMENT_SHAPE_VERSIONS,
-  ProviderDocumentSchema,
   type LiveScoreResult,
   type ProviderDocumentOf,
   type ProviderEvent,
@@ -41,6 +39,7 @@ import {
   type ProviderScheduledGame,
 } from '@poolmaster/shared/dto';
 import { eventReadSelectionOf, type EventReadSelection } from '../../core/event-read-selection';
+import { readStoredProviderDocument } from '../../core/stored-provider-document';
 import {
   enabledLeagueOf,
   type DateRange,
@@ -57,17 +56,6 @@ class ProviderDocumentNotLoadedError extends Error {
   constructor(readonly providerName: string, readonly league: string, readonly scope: ProviderDocumentScope) {
     super(`No ${scope.syncKind} document is loaded for ${providerName} ${league} ${'providerSeasonId' in scope ? `Season ${scope.providerSeasonId}` : `event read id ${scope.eventReadId}`}.`);
     this.name = 'ProviderDocumentNotLoadedError';
-  }
-}
-
-/** A stored document no longer reads as its kind's current shape: the sync fails and writes nothing. */
-class ProviderDocumentUnreadableError extends Error {
-  /** Activity's Error column (#1861). */
-  readonly jobErrorType = JobErrorType.PROVIDER_ERROR;
-
-  constructor(readonly providerDocumentId: string, reason: string) {
-    super(`Provider document ${providerDocumentId} cannot be read: ${reason}. Load it again in the current shape.`);
-    this.name = 'ProviderDocumentUnreadableError';
   }
 }
 
@@ -202,24 +190,13 @@ export class StoredDocumentProvider implements SportDataProvider {
   private async read<Kind extends ProviderSyncKind>({ provider, league }: ProviderLeagueWithProvider, kind: Kind, scope: ProviderDocumentScope): Promise<ProviderDocumentOf<Kind>> {
     const stored = await this.options.documents.findNewest([league.id], scope);
     if (stored === null) throw new ProviderDocumentNotLoadedError(provider.name, league.name, scope);
-    if (stored.shapeVersion !== PROVIDER_DOCUMENT_SHAPE_VERSIONS[kind]) {
-      throw new ProviderDocumentUnreadableError(stored.id, `it was loaded in shape version ${String(stored.shapeVersion)} and ${kind} documents are now version ${String(PROVIDER_DOCUMENT_SHAPE_VERSIONS[kind])}`);
-    }
-    const parsed = ProviderDocumentSchema.safeParse(stored.document);
-    if (!parsed.success) throw new ProviderDocumentUnreadableError(stored.id, parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '));
-    const document = parsed.data;
-    if (!isKind(document, kind)) throw new ProviderDocumentUnreadableError(stored.id, `it is a ${document.kind} document stored as ${kind}`);
-    return document;
+    return readStoredProviderDocument(stored, kind);
   }
 }
 
 /** The league an event's scope names, when it is switched on; null for an event with no scope, or one whose league is off. */
 function scopedLeague(scope: ProviderEventScope | null): ProviderLeagueRow | null {
   return scope !== null && scope.providerLeague.league.isEnabled ? scope.providerLeague.league : null;
-}
-
-function isKind<Kind extends ProviderSyncKind>(document: ProviderDocumentOf<ProviderSyncKind>, kind: Kind): document is ProviderDocumentOf<Kind> {
-  return document.kind === kind;
 }
 
 /** The pick of a Season document's games for an event: a Season's document can be read every way. */

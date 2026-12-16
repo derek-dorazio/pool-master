@@ -2,9 +2,11 @@
 
 How test data gets onto a QA or local site: test sport leagues, players, "Test-" events and
 fields, brackets and results, for trying contests by hand. Real events, fields and results never
-come from a file: every enabled sport league is synced from its provider
-([`LIVE-SPORTS-DATA-SYNC.md`](LIVE-SPORTS-DATA-SYNC.md)), and a league with no sync stays off
-(#1850). Setting an event up and running it by hand, from release to results, is
+come from one of these files: every enabled sport league is synced from its provider
+([`LIVE-SPORTS-DATA-SYNC.md`](LIVE-SPORTS-DATA-SYNC.md)), a league with no licensed feed from the
+provider documents a root admin loads
+([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md), #3282), and a league with no sync
+stays off (#1850). Setting an event up and running it by hand, from release to results, is
 [`EVENT-SETUP-PROCEDURES.md`](EVENT-SETUP-PROCEDURES.md) (and, for races,
 [`RACE-SETUP-PROCEDURES.md`](RACE-SETUP-PROCEDURES.md)). Where a test data file's last-season
 facts come from is [`SPORT-DATA-SOURCES.md`](SPORT-DATA-SOURCES.md).
