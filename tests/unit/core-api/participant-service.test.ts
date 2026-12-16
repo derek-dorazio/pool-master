@@ -111,7 +111,7 @@ describe('ParticipantService delete (#1400)', () => {
 // #2096 — a provider-synced league takes a participant with its sync provider's feed id, written
 // with the mapping, or a test participant; nothing else, since the sync would make a duplicate.
 describe('ParticipantService create in a provider-synced sport league (#2096)', () => {
-  const SYNC_PROVIDER_ROW_ID = 'provider-row-balldontlie';
+  const SYNC_PROVIDER_ROW_ID = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
   const NEW_PLAYER = { sportLeagueId: 'league-1', name: 'Avery Hart', participantType: 'INDIVIDUAL' as const };
 
   const SYNC_PROVIDER = { id: SYNC_PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE };

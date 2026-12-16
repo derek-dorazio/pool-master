@@ -15,7 +15,7 @@ import type { DomainEventHandler } from '../../domain-events/domain-event-handle
 export const ResolveMappedParticipantFindingsJobPayloadSchema = z.object({
   sportLeagueId: z.string().min(1),
   /** The Provider row whose feed ids were mapped (#3421: its id with its code). */
-  provider: z.object({ id: z.string().min(1), code: z.enum(ProviderCode) }),
+  provider: z.object({ id: z.uuid(), code: z.enum(ProviderCode) }),
   externalIds: z.array(z.string().min(1)).min(1),
 });
 export type ResolveMappedParticipantFindingsJobPayload = z.infer<typeof ResolveMappedParticipantFindingsJobPayloadSchema>;
