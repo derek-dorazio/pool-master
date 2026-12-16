@@ -1,4 +1,4 @@
-import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import {
   getCompletionStats,
@@ -8,7 +8,7 @@ import {
 
 describe('contest entry helpers', () => {
   it('reads an open roster contest as editable until the event starts and an open random draw as open until the draw', () => {
-    expect(getContestPhaseLabel({ contestType: ContestType.TIERED, status: ContestStatus.OPEN }, true)).toBe('Editable until the event starts');
+    expect(getContestPhaseLabel({ contestType: ContestType.TIERED, status: ContestStatus.OPEN }, true)).toBe('Editable until entries close');
     expect(getContestPhaseLabel({ contestType: ContestType.RANDOM_DRAW, status: ContestStatus.OPEN }, true)).toBe('Open until the draw');
   });
 

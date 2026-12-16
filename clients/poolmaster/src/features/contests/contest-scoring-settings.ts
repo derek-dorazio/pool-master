@@ -1,20 +1,12 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import {
-  CorrectPickSettingsSchema,
-  FinishPositionPointsSettingsSchema,
-  KnockoutRoundPointsSettingsSchema,
-  ScoringDefinition,
-  describeKnockoutRoundPoints,
-  type ContestScoring,
-  type ContestScoringRequest,
-  type GamePickBasis,
-  type ParticipantScoringDefinitionId,
-  type SportVocabulary,
-} from '@poolmaster/shared/domain';
-import type { ContestScoringBoundsDto } from '@poolmaster/shared/dto';
+import { formText } from '@/features/shared/ui/form-text';
+import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ScoringDefinition, describeKnockoutRoundPoints, type GamePickBasis, type SportVocabulary } from '@poolmaster/contract';
+import type { ContestScoringDto, ContestScoringRequest, ParticipantScoringDefinitionId, ContestScoringBoundsDto } from '@/lib/api';
 import type { ReactElement } from 'react';
 import { z } from 'zod';
 import { CorrectPickPointsFields, FinishPositionPointsFields, KnockoutRoundPointsFields } from './contest-scoring-settings-fields';
+import { errorIssuePaths } from '@/lib/errors';
 
 /**
  * A contest's scoring settings as Create contest holds them: the inputs' text for each setting the
@@ -51,7 +43,7 @@ export const EMPTY_SCORING_SETTINGS_VALUES: ScoringSettingsValues = {
  * wrong with them.
  */
 type ScoringSettingsResult =
-  | { scoring: ContestScoringRequest | null; draft: ContestScoring; error: null }
+  | { scoring: ContestScoringRequest | null; draft: ContestScoringDto; error: null }
   | { scoring: null; draft: null; error: string };
 
 export type ScoringSettingsFieldsProps = {
@@ -72,17 +64,25 @@ interface ScoringSettingsUi {
   /** The definition's inputs, or null when it takes no settings and so shows none. */
   Fields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
   /** The form's values for a preset's settings; the other definitions' values are kept. */
-  toValues: (scoring: ContestScoring, current: ScoringSettingsValues) => ScoringSettingsValues;
+  toValues: (scoring: ContestScoringDto, current: ScoringSettingsValues) => ScoringSettingsValues;
   /**
    * The settings to send, or the first thing wrong with them. Null `scoring` sends none, and the
    * contest takes its setup's settings (`setup`, the template's or the contest's), which `draft` then is.
    */
-  parse: (values: ScoringSettingsValues, setup: ContestScoring) => ScoringSettingsResult;
+  parse: (values: ScoringSettingsValues, setup: ContestScoringDto) => ScoringSettingsResult;
   /**
    * The sentence members read about how picks score, or null when the rules sentence says it all.
    * `byeCountsAsWin` is the API's word on whether a bye scores as a win (#2170).
    */
   describe: (scoring: ContestScoringRequest | null, byeCountsAsWin: boolean) => string | null;
+}
+
+/**
+ * Whether a scoring is a pick'em's, which carries its settings: the API sends a survivor's correct
+ * picks with no `settings` member at all (#3379), so the member says which one it is.
+ */
+export function isPickEmScoring(scoring: ContestScoringDto): scoring is Extract<ContestScoringDto, { settings: { pickBasis: unknown } }> {
+  return scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && 'settings' in scoring;
 }
 
 /** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a list. */
@@ -97,7 +97,7 @@ function parsePointsList(text: string): number[] | null {
 
 /** A number typed in an input, or NaN for a blank, which the shared schema refuses. */
 function parseNumber(text: string): number {
-  const trimmed = text.trim();
+  const trimmed = formText().parse(text);
   return trimmed === '' ? Number.NaN : Number(trimmed);
 }
 
@@ -115,8 +115,9 @@ const finishPositionPointsUi: ScoringSettingsUi = {
     if (points === null) {
       return { scoring: null, draft: null, error: displayString('page.contests.scoringPlacesFormat') };
     }
-    // The shared schema is the server's own check: its message is the one the form shows.
-    const parsed = FinishPositionPointsSettingsSchema.safeParse({
+    // The request schema's own bounds. Whether points never rise from place to place is a check
+    // it cannot carry: the API makes it on save, and `scoringRefusal` shows its answer here.
+    const parsed = zFinishPositionPointsSettings.safeParse({
       places: points.map((each, index) => ({ place: index + 1, points: each })),
       didNotFinishPoints: parseNumber(values.didNotFinishPoints),
     });
@@ -127,7 +128,7 @@ const finishPositionPointsUi: ScoringSettingsUi = {
         draft: null,
         error: issue?.path.at(0) === 'didNotFinishPoints'
           ? displayString('page.contests.scoringDnfRange')
-          : issue?.message ?? displayString('page.contests.scoringPlacesInvalid'),
+          : displayString('page.contests.scoringPlacesInvalid'),
       };
     }
     const scoring = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: parsed.data } as const;
@@ -157,7 +158,7 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
     : current),
   parse: (values) => {
     // The shared schema is the server's own check, with the API's bounds.
-    const parsed = KnockoutRoundPointsSettingsSchema.safeParse({
+    const parsed = zKnockoutRoundPointsSettings.safeParse({
       pointsPerWin: parseNumber(values.pointsPerWin),
       roundMultiplier: parseNumber(values.roundMultiplier),
       upsetBonusPerSeed: parseNumber(values.upsetBonusPerSeed),
@@ -186,12 +187,12 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
 function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
   return {
     Fields: CorrectPickPointsFields,
-    toValues: (scoring, current) => (scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null
+    toValues: (scoring, current) => (isPickEmScoring(scoring)
       ? { ...current, pointsPerWin: String(scoring.settings.pointsPerWin) }
       : current),
     parse: (values) => {
       // The shared schema is the server's own check, with the API's bounds.
-      const parsed = CorrectPickSettingsSchema.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
+      const parsed = zCorrectPickSettings.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
       if (!parsed.success) {
         return { scoring: null, draft: null, error: displayString('page.contests.scoringCorrectPickRange') };
       }
@@ -236,15 +237,26 @@ function isParticipantScoringDefinition(definition: ScoringDefinition): definiti
  * offers its points for a correct pick; survivor and squares score by a definition with no
  * settings, so they offer none.
  */
-export function scoringSettingsUiFor(scoring: ContestScoring | null): ScoringSettingsUi {
+export function scoringSettingsUiFor(scoring: ContestScoringDto | null): ScoringSettingsUi {
   if (scoring === null) {
     return noSettingsUi;
   }
   // A pick'em's correct picks carry settings; a survivor's carry none (the API's `scoring`).
-  if (scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings !== null) {
+  if (isPickEmScoring(scoring)) {
     return correctPickUi(scoring.settings.pickBasis);
   }
   return isParticipantScoringDefinition(scoring.scoringDefinition)
     ? SCORING_SETTINGS_UI[scoring.scoringDefinition]
     : noSettingsUi;
+}
+
+/**
+ * What the scoring settings say of a save the API refused for them: a check the request schema
+ * cannot carry (finishing places' points never rising) is made on save, and its 400 names the
+ * places in its details. Null for any other refusal, which the page says as its own.
+ */
+export function scoringRefusal(error: unknown): string | null {
+  return errorIssuePaths(error).some((path) => path.at(-1) === 'places')
+    ? displayString('page.contests.scoringPlacesNeverRise')
+    : null;
 }

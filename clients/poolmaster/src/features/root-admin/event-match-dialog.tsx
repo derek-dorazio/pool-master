@@ -1,5 +1,5 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { MatchStatus } from '@poolmaster/shared/domain';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { MatchStatus } from '@poolmaster/contract';
 import {
   DetailEditModal,
   formatDateTimeDisplay,

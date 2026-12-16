@@ -95,11 +95,30 @@ async function nextOrderIndex(prisma: Db, sportLeagueId: string, phase: 'POSTSEA
   return await prisma.sportLeagueCompetition.count({ where: { sportLeagueId, leaguePhase: phase } }) + 1;
 }
 
+/**
+ * A tournament's slot definition with no provider mapping row yet (#3282), played by one Season slot
+ * in each of `seasonIds` and listed by an active contest template: what a league has before its
+ * definitions are mapped to a provider's values. Answers the definition's id and key.
+ */
+export async function unmappedSlotFor(
+  prisma: Db,
+  /** `weekNumber` makes it a WEEK definition of that week, as `syncSlotsFor` does; by default a TOURNAMENT. */
+  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number },
+): Promise<{ definitionId: string; key: string }> {
+  const { definitionId } = await slotDefinitionFor(prisma, { ...input, mapping: null });
+  const { key } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true } });
+  return { definitionId, key };
+}
+
+type SlotMappingInput =
+  | { sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE' | 'CALENDAR_WEEK'; value: string | null; seasonPlace?: { seasonType: ProviderSeasonType; place: number | null } }
+  /** No mapping row: the definition is not yet mapped to any provider's value. */
+  | { mapping: null };
+
 async function slotDefinitionFor(
   prisma: Db,
-  input: {
-    sportLeagueId: string; sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE' | 'CALENDAR_WEEK'; value: string | null;
-    seasonPlace?: { seasonType: ProviderSeasonType; place: number | null };
+  input: SlotMappingInput & {
+    sportLeagueId: string;
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'; weekNumber?: number;
     /** The competition the definition is in, when the caller made it; otherwise found by `competitionCode`. */
@@ -133,17 +152,19 @@ async function slotDefinitionFor(
     },
     select: { id: true },
   });
-  await prisma.sportLeagueCompetitionSlotProviderMapping.create({
-    data: {
-      sportLeagueId,
-      sportLeagueCompetitionSlotId: definition.id,
-      sportLeagueProviderMappingId: input.sportLeagueProviderMappingId,
-      matchType: input.matchType,
-      providerValue: input.value,
-      providerSeasonType: input.seasonPlace?.seasonType ?? null,
-      providerPlace: input.seasonPlace?.place ?? null,
-    },
-  });
+  if (!('mapping' in input)) {
+    await prisma.sportLeagueCompetitionSlotProviderMapping.create({
+      data: {
+        sportLeagueId,
+        sportLeagueCompetitionSlotId: definition.id,
+        sportLeagueProviderMappingId: input.sportLeagueProviderMappingId,
+        matchType: input.matchType,
+        providerValue: input.value,
+        providerSeasonType: input.seasonPlace?.seasonType ?? null,
+        providerPlace: input.seasonPlace?.place ?? null,
+      },
+    });
+  }
   if (input.covered ?? true) {
     const template = await prisma.contestConfigTemplate.upsert({
       where: { sportLeagueId_contestType_templateKey: { sportLeagueId, contestType: 'TIERED', templateKey: COVERING_TEMPLATE_KEY } },

@@ -1,6 +1,6 @@
-import type { LeagueIconKey } from '@poolmaster/shared/domain';
-import { LeagueIconKey as LeagueIconKeyEnum } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import type { LeagueIconKey } from '@poolmaster/contract';
+import { LeagueIconKey as LeagueIconKeyEnum } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 
 export const leagueIconSpriteHref = new URL(
   '../../assets/images/league-icons.svg',

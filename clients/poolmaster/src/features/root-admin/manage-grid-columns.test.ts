@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { explicitOrder } from '@poolmaster/shared/domain';
+import { explicitOrder } from '@poolmaster/contract';
 import { leagueEventColumns } from './league-event-columns';
 import { providerLeagueColumns } from './provider-league-columns';
 import { sportLeagueOverviewColumns } from './sport-league-overview-columns';

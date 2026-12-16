@@ -1,6 +1,6 @@
-import { PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, formatSpread } from '@poolmaster/contract';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
 
 /**
@@ -74,14 +74,6 @@ export function teamSpread(
  */
 export function teamPollRank(game: Pick<PickEmGame, 'sides'>, team: PickEmTeam): number | null {
   return game.sides.find((side) => side.team?.sportEventParticipantId === team.sportEventParticipantId)?.pollRank ?? null;
-}
-
-/** The week's first kickoff: a draft week still unsubmitted then scores nothing. Null for a week with no games. */
-export function firstKickoff(games: readonly PickEmGame[]): string | null {
-  return games.reduce<string | null>(
-    (first, game) => (first === null || Date.parse(game.kickoff) < Date.parse(first) ? game.kickoff : first),
-    null,
-  );
 }
 
 /**

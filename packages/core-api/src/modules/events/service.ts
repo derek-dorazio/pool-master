@@ -29,6 +29,7 @@ import type {
   SportLeagueSeasonRepository,
   SportRepository,
   SyncedSlotsRecord,
+  UnitOfWork,
 } from '@poolmaster/shared/db';
 import {
   type AutoReleaseCheck,
@@ -57,6 +58,7 @@ import {
   type ReleaseAttemptResult,
   ReleaseAttemptSkipReason,
   type ReleaseCheck,
+  SeasonSlotStatus,
   type ReleaseCheckKey,
   type Sport,
   type SportEvent,
@@ -81,11 +83,15 @@ import {
   TierSetKind,
   isWeekEventSlot,
   hasSportEventStarted,
-  eventSyncKindsOf,
-  type EventSyncKind,
+  hasSeasonSlotStarted,
+  isTierSetEditable,
+  areEventSeedsLocked,
+  sportEventStatusStepsOfSlots,
+  type EventReleaseConsequence,
   type TestDataFactSource,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
+import { EventWrite, type EventDerivations } from './event-derivations';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { BracketSeatService } from './bracket-seat-service';
@@ -146,6 +152,18 @@ export interface SportEventSummary {
    * reads the event again) and for a released event.
    */
   releaseChecks?: ReleaseCheck[];
+  /**
+   * What a root admin's release of the event does (#3300), beside its ready checks: null when it
+   * may not be released (not a draft, or a check that holds every release fails), and absent where
+   * the checks are.
+   */
+  releaseConsequence?: EventReleaseConsequence | null;
+}
+
+/** What a root admin's release did: the event released and its consequence, as the event read offered it. */
+export interface SportEventReleaseResult {
+  sportEventId: string;
+  consequence: EventReleaseConsequence;
 }
 
 /** An event summary with the root admin's counts filled in. */
@@ -343,6 +361,15 @@ function isSlotConflict(error: unknown): boolean {
 
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
+  /**
+   * The events sync's unit per event (#3069). The league events sync calls a provider, so its job
+   * commits each write (`JOB_COMMITS_EACH_WRITE`) and opens no unit around this loop: each event's
+   * update is a unit of its own, so a domain rule's refusal of one event rolls that event back
+   * alone and the sync carries on with the rest.
+   */
+  unitOfWork: Pick<UnitOfWork, 'run'>;
+  /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
+  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
@@ -411,17 +438,6 @@ export class SportEventService {
         ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
         : await this.deps.sportEvents.findOfferableBySport(list.sport);
     return this.listed(query, events, await this.summarizeForAdmin(events));
-  }
-
-  /**
-   * The events of one Season that can run `kind` now (#3136): what a root admin's Run event sync
-   * offers, by the same rule a sync request is checked against (`eventSyncKindsOf`), so the page
-   * filters nothing itself. A test event runs no sync.
-   */
-  async listSyncableEvents(sportLeagueSeasonId: string, kind: EventSyncKind): Promise<SportEventSummary[]> {
-    const now = this.deps.now();
-    const events = (await this.deps.sportEvents.findBySeason(sportLeagueSeasonId)).filter((event) => eventSyncKindsOf(event, now).includes(kind));
-    return this.summarizeForAdmin(events);
   }
 
   private listed(query: SportEventListRequest, events: readonly SportEvent[], summaries: SportEventSummary[]): SportEventSummary[] {
@@ -510,12 +526,14 @@ export class SportEventService {
       },
       rounds: dailyRoundSchedule(rounds, dates.startDate),
     }], slots));
+    const derived = await this.deps.derivations.afterWrite([summary.event.id], [EventWrite.EVENT_CREATED]);
 
     this.deps.logger?.info(
       { sportEventId: summary.event.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId: found.sportLeagueSeasonId, seasonSlotIds: slots.map((slot) => slot.id), rounds },
       'Created test sport event',
     );
-    return summary;
+    // Its slots' locks, worked out by the derivation, as a read now gives them.
+    return derived.locks === 0 ? summary : onlyOne(await this.withSlotsNow([summary]));
   }
 
   /**
@@ -732,33 +750,34 @@ export class SportEventService {
         }));
       }
     }
-    const written = await this.createEditions(sportLeague, editions);
-    // A new event's lock job is written with the event, before its slots' first dates: a worker can
-    // run it in between and find no start. Its dated slots raise the reschedule with their dates, so
-    // the job runs again once they are written, as for any other event's (#3078). Writing the event
-    // and its slots' dates in one write (#3111) is the root fix, and makes this reschedule unneeded.
-    const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
-    written.forEach(({ event }, index) => {
-      if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
-    });
-    const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
-      : await this.deps.domainEvents.collect({
-        type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
-        events: [...rescheduledEvents].map((sportEventId) => ({ sportEventId })),
+    // The new events, their slots' dates and what both move (each event's locks and tiebreaker
+    // games, #3078) are one unit of work (#3111): each event derives once, after its slots are dated,
+    // so a new event's locks read its first starts. The sync commits each write, so a derivation that
+    // failed after its write committed would never run again.
+    const { written } = await this.deps.derivations.writeAndDerive(async () => {
+      const editionsWritten = await this.createEditions(sportLeague, editions);
+      const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
+      editionsWritten.forEach(({ event }, index) => {
+        if ((editionSlotIds[index] ?? []).some((seasonSlotId) => datedSlotIds.has(seasonSlotId))) rescheduledEvents.add(event.id);
       });
-    await this.deps.seasons.recordSyncedSlots({
-      jobs: rescheduled.jobs,
-      eventSlots,
-      slotDates,
-      confirmedWindows: [...confirmedWindows],
+      await this.deps.seasons.recordSyncedSlots({
+        eventSlots,
+        slotDates,
+        confirmedWindows: [...confirmedWindows],
+      });
+      return {
+        written: editionsWritten,
+        changed: [
+          ...editionsWritten.map(({ event }) => ({ sportEventId: event.id, wrote: [EventWrite.EVENT_CREATED] })),
+          ...[...rescheduledEvents].map((sportEventId) => ({ sportEventId, wrote: [EventWrite.SLOTS_RESCHEDULED] })),
+        ],
+      };
     });
-    rescheduled.queued();
     // A slate's events are found by Season and slot, so an id one still holds at this provider (an
     // older slate's or a week's) names nothing and goes (#2338).
     if (slateEvents.size > 0) await this.deps.sportEvents.deleteProviderRefs(input.providerId, [...slateEvents.keys()]);
-    // The new events' slots as they now stand, with the dates just written: one read for them all.
-    const slotsByEvent = written.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(written.map(({ event }) => event.id));
-    const created = written.map((summary) => ({ ...summary, slots: slotsByEvent.get(summary.event.id) ?? [] }));
+    // The new events' slots as they now stand, with the dates and locks just written.
+    const created = await this.withSlotsNow(written);
     // A window this import confirmed no longer needs its dates.
     const windowSlots = slots.filter((slot) => slot.placedByWindow);
     const slotsNeedingDates = windowSlots.length === 0 ? null : windowSlots.map((slot) => ({
@@ -931,10 +950,12 @@ export class SportEventService {
     for (const { event, externalId, changed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        await this.applyEventUpdate(event.id, update, { membersToldRecently });
+        await this.deps.unitOfWork.run(() => this.applyEventUpdate(event.id, update, { membersToldRecently }));
         changes.push({ sportEventId: event.id, externalId, changed, membersToldRecently });
       } catch (error) {
-        // One event's refused update must not hold back the rest; the next sweep tries it again.
+        // One event's update a domain rule refuses is rolled back alone and must not hold back the
+        // rest; the next sweep tries it again. Any other failure fails the sync (#3069).
+        if (!(error instanceof SportEventError)) throw error;
         this.deps.logger?.error(
           { sportLeagueId: input.sportLeagueId, sportEventId: event.id, externalId, changed, error: error instanceof Error ? error.message : String(error) },
           'Could not keep a synced event current with its provider',
@@ -1002,7 +1023,7 @@ export class SportEventService {
 
   /**
    * The TELL_SETTLED_EVENT_START job (#1735, #3150): tells one event's members the start the feed
-   * settled on, from the start they were last told, on the moved start's one path (a contest the
+   * settled on, on the moved start's one path (a contest the
    * held move already reopened is open, so none reopens again). The event and its told start are
    * read as they stand now: an event gone, never told of a move, or told its current start since
    * the job was queued tells nothing, and the job leaves no row. The same change told twice is one
@@ -1013,7 +1034,7 @@ export class SportEventService {
     if (event === null) return DISCARD_BACKGROUND_JOB;
     const toldStart = (await this.deps.rescheduleNotices.lastToldStarts([sportEventId])).get(sportEventId);
     if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
-    const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
+    const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, { membersToldRecently: false });
     if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
     // The job answers its follow-ups (#3152): the runner writes them with its outcome.
     return new QueuesJobs(told.jobs, () => {
@@ -1039,16 +1060,12 @@ export class SportEventService {
     // A moved start's follow-ups are written with the new start (#1464, #1946), so an edit that
     // fails tells nobody and one that lands always tells those its handlers tell.
     const told = shiftMs !== 0
-      ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, startedAt, { membersToldRecently: options.membersToldRecently })
+      ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
     // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
     const written = combineJobsForWrite(
       told,
       await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
-      // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013).
-      updates.autoLifecycleEnabled === true && !autoLifecycleEnabled
-        ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId })
-        : NO_JOBS_FOR_WRITE,
     );
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
@@ -1056,6 +1073,8 @@ export class SportEventService {
     // practice they don't fail here.
     await this.deps.sportEvents.update(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
+    // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
+    if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
       await this.deps.rounds.shiftSchedule(sportEventId, shiftMs);
       await this.deps.contests.recheckReminders({ sportEventId }, this.now());
@@ -1066,7 +1085,7 @@ export class SportEventService {
   /**
    * "Release for contests" (#431): DRAFT → SCHEDULED, after which commissioners can build
    * contests on the event and its tiers and prices are locked for good; its status then follows
-   * its slots (`refresh-released-event-status`), so an event released late lands where its slots
+   * its slots, derived with the release (#3111), so an event released late lands where its slots
    * are (#2049). 409 SPORT_EVENT_NOT_DRAFT once released; 422 SPORT_EVENT_NOT_READY while a ready
    * check that holds every release fails: its field is empty, any active participant has no tier,
    * any tier has no active participant (no entry could pick from it), its prices are not assigned
@@ -1074,7 +1093,7 @@ export class SportEventService {
    * incomplete (#698), or inside its league's automatic release window a slot that pairs by seed
    * lacks seeds. A late release is allowed: it loses only the slots already under way.
    */
-  async releaseEvent(sportEventId: string): Promise<SportEventAdminSummary> {
+  async releaseEvent(sportEventId: string): Promise<SportEventReleaseResult> {
     const summary = await this.requireAdminSummary(sportEventId);
     const { event } = summary;
     if (event.status !== SportEventStatus.DRAFT) {
@@ -1086,8 +1105,10 @@ export class SportEventService {
       );
     }
     // The checks only the automatic release waits for, and warnings, leave the root admin's judgement alone.
-    const failed = manualReleaseBlockers(await this.releaseChecksFor(summary));
-    if (failed.length > 0) {
+    const checks = await this.releaseChecksFor(summary);
+    const consequence = this.releaseConsequenceOf(summary, checks);
+    if (consequence === null) {
+      const failed = manualReleaseBlockers(checks);
       this.deps.logger?.warn(
         { sportEventId, failedChecks: failed.map((check) => ({ key: check.key, value: check.value })) },
         'Refused to release a sport event that is not ready',
@@ -1099,11 +1120,37 @@ export class SportEventService {
       );
     }
     // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
-    // clears it with the status.
-    const released = await this.release(sportEventId, { type: 'ROOT_ADMIN' }, null);
-    // A release moves only the status (its follow-ups are jobs), so the counts and slots read for
-    // its checks still hold: the answer is the released event with them, not a second read.
-    return { ...summary, event: { ...released, autoReleaseCheck: undefined } };
+    // clears it with the status. A release moves the status and then its event follows its slots in
+    // the same unit of work (#3117), as the consequence worked out from the draft as read says.
+    await this.release(event, { type: 'ROOT_ADMIN' }, null);
+    return { sportEventId, consequence };
+  }
+
+  /**
+   * What a root admin's release of the event does (#3300), or null when it may not be released:
+   * not a draft, or a ready check that holds every release fails. The one function that decides
+   * whether the release is allowed: the event's root admin read carries its answer and the release
+   * answers it. Worked out from the summary and checks already read, so it adds no statement.
+   * The event lands at SCHEDULED, then follows its slots when its automatic lifecycle is on (the
+   * release's own derivation, #3117). No route takes an event back to DRAFT, so it cannot be
+   * undone.
+   */
+  private releaseConsequenceOf(summary: SportEventAdminSummary, checks: readonly ReleaseCheck[]): EventReleaseConsequence | null {
+    const { event, slots, tierSetSlot } = summary;
+    if (event.status !== SportEventStatus.DRAFT || manualReleaseBlockers(checks).length > 0) return null;
+    const now = this.now();
+    const released = { ...event, status: SportEventStatus.SCHEDULED };
+    const playable = slots.filter((slot) => slot.status !== SeasonSlotStatus.CANCELLED);
+    const slotsStarted = playable.filter((slot) => hasSeasonSlotStarted(slot, event, now)).length;
+    const followed = event.autoLifecycleEnabled ? sportEventStatusStepsOfSlots(released.status, slots.map((slot) => slot.status)).at(-1) : undefined;
+    return {
+      eventBecomes: followed ?? released.status,
+      slotsToStart: playable.length - slotsStarted,
+      slotsStarted,
+      locksTiers: tierSetSlot !== null && isTierSetEditable(event, tierSetSlot, now) && !isTierSetEditable(released, tierSetSlot, now),
+      locksSeeds: !areEventSeedsLocked(event) && areEventSeedsLocked(released),
+      undoable: false,
+    };
   }
 
   /**
@@ -1116,7 +1163,8 @@ export class SportEventService {
    * it was.
    */
   async autoReleaseEvent(sportEventId: string): Promise<ReleaseAttemptResult> {
-    const skipReason = await this.autoReleaseSkipReason(await this.requireEvent(sportEventId));
+    const event = await this.requireEvent(sportEventId);
+    const skipReason = await this.autoReleaseSkipReason(event);
     if (skipReason !== null) {
       this.deps.logger?.info({ action: 'events.autoRelease.skipped', data: { sportEventId, reason: skipReason } }, 'Skipped an automatic event release');
       return { outcome: ReleaseAttemptOutcome.SKIPPED, reason: skipReason };
@@ -1137,7 +1185,7 @@ export class SportEventService {
       );
       return { outcome: ReleaseAttemptOutcome.HELD, checks, sameHoldAsBefore };
     }
-    await this.release(sportEventId, { type: 'SYSTEM' }, { checkedAt, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
+    await this.release(event, { type: 'SYSTEM' }, { checkedAt, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
     this.deps.logger?.info({ action: 'events.autoRelease.released', data: { sportEventId } }, 'Released a sport event automatically');
     return { outcome: ReleaseAttemptOutcome.RELEASED, checks };
   }
@@ -1161,17 +1209,21 @@ export class SportEventService {
   /**
    * DRAFT → SCHEDULED through the one status path, whether a root admin (ROOT_ADMIN) or the sweep
    * (SYSTEM) released it, with the automatic release check it leaves as the event's latest;
-   * answers the event as the release left it.
+   * runs its derivation (#3117).
    */
-  private async release(sportEventId: string, actor: SportEventStatusTransitionActor, autoReleaseCheck: AutoReleaseCheck | null): Promise<SportEvent> {
+  private async release(held: SportEvent, actor: SportEventStatusTransitionActor, autoReleaseCheck: AutoReleaseCheck | null): Promise<void> {
+    const sportEventId = held.id;
     const { sportEvent } = await this.deps.lifecycle.applySportEventStatusTransition({
       sportEventId,
       toStatus: SportEventStatus.SCHEDULED,
       actor,
       release: { autoReleaseCheck },
+      held,
     });
+    // A draft does not follow its slots, so a late release catches up with the Matches played
+    // while it was held (#2049), in the release's unit of work (#3111).
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED], [sportEvent]);
     this.deps.logger?.info({ sportEventId }, 'Released sport event for contests');
-    return sportEvent;
   }
 
   /**
@@ -1246,7 +1298,8 @@ export class SportEventService {
   /** A root admin's summary, with a DRAFT event's ready checks. */
   private async withReleaseChecks(summary: SportEventAdminSummary): Promise<SportEventAdminSummary> {
     if (summary.event.status !== SportEventStatus.DRAFT) return summary;
-    return { ...summary, releaseChecks: await this.releaseChecksFor(summary) };
+    const releaseChecks = await this.releaseChecksFor(summary);
+    return { ...summary, releaseChecks, releaseConsequence: this.releaseConsequenceOf(summary, releaseChecks) };
   }
 
   /** A released event with the counts a reader of it needs: a DRAFT is not found, as only a root admin sees drafts (#431). */
@@ -1321,17 +1374,14 @@ export class SportEventService {
   ): Promise<SportEventAdminSummary[]> {
     if (editions.length === 0) return [];
     let events: SportEvent[];
-    // Each new event's slots and Games lock once the lock-time job works them out (#3078): its job
-    // is written with the events, so it needs their ids first.
+    // Each new event's slots and Games lock once its creator derives it (`EventWrite.EVENT_CREATED`, #3078, #3111).
     const ids = editions.map(() => randomUUID());
-    const created = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ids });
     try {
-      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids, jobs: created.jobs });
+      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids });
     } catch (error) {
       if (isSlotConflict(error)) throw new SportEventError('That slot already has an event.', 'SEASON_SLOT_TAKEN', 409);
       throw error;
     }
-    created.queued();
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({
@@ -1362,6 +1412,27 @@ export class SportEventService {
           emptyTierNumbers: tiers.map((tier) => tier.tierNumber),
           contestCount: 0,
         },
+      };
+    });
+  }
+
+  /**
+   * New events' summaries with their slots as they stand after the write's derivation (#3117): one
+   * read of the events' Season slots, whose locks the tier-set slots carry too, as a read of the
+   * summary gives them.
+   */
+  private async withSlotsNow(summaries: readonly SportEventAdminSummary[]): Promise<SportEventAdminSummary[]> {
+    if (summaries.length === 0) return [];
+    const slotsByEvent = await this.deps.sportEvents.findSlots(summaries.map(({ event }) => event.id));
+    return summaries.map((summary) => {
+      const slots = slotsByEvent.get(summary.event.id) ?? [];
+      const locksAt = new Map(slots.map((slot) => [slot.id, slot.locksAt]));
+      const withLock = (slot: SportEventTierSlot): SportEventTierSlot => ({ ...slot, locksAt: locksAt.get(slot.seasonSlotId) ?? slot.locksAt });
+      return {
+        ...summary,
+        slots,
+        tierSetSlot: summary.tierSetSlot === null ? null : withLock(summary.tierSetSlot),
+        tierSets: summary.tierSets.map((set) => ({ ...set, slot: withLock(set.slot) })),
       };
     });
   }

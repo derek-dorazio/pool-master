@@ -17,6 +17,7 @@ import {
   type SportLeagueIssueTarget,
   type SportLeagueOverview,
   type SportLeagueParticipantOverview,
+  type SportLeagueProviderMapping,
   type SportLeagueSeasonDetail,
   type SportLeagueSeasonSlot,
   type SportLeagueConference,
@@ -24,6 +25,7 @@ import {
   type SportLeaguePositionProviderCode,
   type SportLeagueStructure,
   type SportLeagueSync,
+  type SportLeagueSyncs,
   slotNeedsDates,
   testEventSlotRefusal,
 } from '@poolmaster/shared/domain';
@@ -31,7 +33,9 @@ import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
 import type {
   SportDto,
   SportLeagueDto,
+  SportLeagueProviderMappingDto,
   SportLeagueListResponse,
+  SportLeagueSyncListResponse,
   SportLeagueIssueDto,
   SportLeagueEventOverviewDto,
   SportEventOverviewDto,
@@ -47,8 +51,9 @@ import type {
   SportLeagueSyncDto,
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
+  SyncProviderChangeDto,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
-import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague } from '../modules/sport-catalog/sport-league-service';
+import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
 
 export function mapSportToDto(sport: SportConfig): SportDto {
   return {
@@ -66,6 +71,12 @@ export function mapSportContestTypesToDto(offer: SportContestTypes): SportLeague
   return { sport: offer.sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered };
 }
 
+/** A sport league's provider mapping as the web reads it: its Provider row id stays on the server. */
+function toSportLeagueProviderMappingDto(mapping: SportLeagueProviderMapping): SportLeagueProviderMappingDto {
+  const { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName, providerId } = mapping;
+  return { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName, providerId };
+}
+
 export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagueDto {
   return {
     id: sportLeague.id,
@@ -80,7 +91,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     currentSeasonId: sportLeague.currentSeasonId,
     timeZone: sportLeague.timeZone,
     isActive: sportLeague.isActive,
-    selectedProviderMapping: sportLeague.selectedProviderMapping === null ? null : { ...sportLeague.selectedProviderMapping },
+    syncProviders: sportLeague.syncProviders.map(({ syncKind, mapping }) => ({ syncKind, mapping: toSportLeagueProviderMappingDto(mapping) })),
     autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
     autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,
@@ -141,12 +152,31 @@ export function mapSyncableProviderLeagueToDto(league: SyncableProviderLeague): 
   return { providerLeagueId: league.providerLeagueId, providerLeagueName: league.providerLeagueName, providerName: league.providerName, remapTarget: league.remapTarget };
 }
 
-export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {
+export function mapSportLeagueSyncsToResponse({ provider, offersIdentityMappings, syncs }: SportLeagueSyncs): SportLeagueSyncListResponse {
+  return {
+    provider: provider === null
+      ? null
+      : {
+        providerId: provider.providerId,
+        providerLeagueId: provider.providerLeagueId,
+        name: provider.name,
+        loadExpectations: provider.loadExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
+        offersIdentityMappings,
+      },
+    syncs: syncs.map(mapSportLeagueSyncToDto),
+  };
+}
+
+function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {
   return {
     kind: sync.kind,
     health: sync.health,
     mode: sync.mode,
     offReason: sync.offReason,
+    providerName: sync.providerName,
+    action: sync.action,
+    expectedGapMinutes: sync.expectedGapMinutes,
+    offersLastLoadedDocument: sync.offersLastLoadedDocument,
     lastRun: sync.lastRun === null
       ? null
       : {
@@ -402,4 +432,22 @@ function toSlotWindowDto(window: SlotWindow): SeasonSlotWindowResponse['window']
 /** A Season slot's window after a root admin set it (#2149). */
 export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWindow): SeasonSlotWindowResponse {
   return { seasonSlotId, window: toSlotWindowDto(window) };
+}
+
+/** What a change of a sport league's sync providers will do (#3288), field by field. */
+export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProviderChangeDto {
+  return {
+    state: change.state,
+    syncKinds: [...change.syncKinds],
+    switching: [...change.switching],
+    covered: [...change.covered],
+    uncovered: [...change.uncovered],
+    blockers: [...change.blockers],
+    openErrorFindings: change.openErrorFindings,
+    strandedRankedContests: change.strandedRankedContests.map(({ id, name, rankedTopN }) => ({ contestId: id, name, rankedTopN })),
+    remapOffered: change.remapOffered,
+    overrides: change.overrides.map(({ adminOverrideId, fact, sportEventId, sportEventName, gameId, sideNumber, outcome, newProviderValue }) => ({
+      adminOverrideId, fact, sportEvent: { id: sportEventId, name: sportEventName.name, weekName: sportEventName.weekName }, gameId, sideNumber, outcome, newProviderValue,
+    })),
+  };
 }

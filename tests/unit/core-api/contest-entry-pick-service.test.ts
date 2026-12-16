@@ -4,6 +4,7 @@
  * writes themselves are tested against Postgres in the writer's repository suite and the selection
  * integration suites.
  */
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWriter, EntryEventUnderLock } from '@poolmaster/shared/db';
 import {
@@ -60,7 +61,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const { writer, calls } = fakeWriter();
     const { service, logger } = serviceOver(writer);
     const settle = jest.fn(() => ContestEntryStatus.SUBMITTED);
-    const jobs = [contestRebuildJob('contest-1')];
+    const jobs = [contestRebuildJob('contest-1', TEST_JOB_START)];
 
     const result = await service.changeEntryPick({
       entryId: 'entry-1',

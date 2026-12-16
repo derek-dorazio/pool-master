@@ -9,7 +9,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
-import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart, ProviderCode } from '@poolmaster/shared/domain';
+import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, type BackgroundJobPayload } from './background-job-payloads';
 
 /**
@@ -42,17 +42,6 @@ export interface BackgroundJobOptions {
    * whose payload differs per request and whose second run does no harm; the call says why.
    */
   dedupeKey: string | null;
-  /**
-   * The provider a sync job reads, by its Provider code (#2040), where its payload does not name
-   * one (`BACKGROUND_JOB_SCOPES`). The queue keys the job to that Provider row.
-   */
-  providerCode?: ProviderCode;
-  /**
-   * What started it (#1861). Omitted, it is what the entry point in progress says: the queue's
-   * `currentStart`, which in the app reads the request, sweep or job's handler under way
-   * (`currentJobStart`) and throws when there is none.
-   */
-  start?: JobStart;
 }
 
 export class InvalidBackgroundJobPayloadError extends Error {
@@ -73,6 +62,16 @@ export interface JobRequests {
 }
 
 /**
+ * Wakes the runner once a write that carried jobs into its own transaction has committed (#3152):
+ * held with `JobRequests` by what writes its jobs with its cause (the domain events, an import that
+ * writes its rows and their jobs together). It writes nothing.
+ */
+export interface JobWake {
+  /** A job the caller wrote in its own transaction has committed: run it now. */
+  queued(): void;
+}
+
+/**
  * Writes job requests (#3152): held only by what starts work with no write behind it, which is a
  * sweep, an admin or webhook route that starts work on request, and the job runner. A service
  * raises a domain event instead, and a job answers `QueuesJobs`.
@@ -82,22 +81,19 @@ export interface JobStarter {
   enqueueRequestReturning(request: BackgroundJobRequest): Promise<BackgroundJob>;
   /** Queues jobs built with `request` in one write and wakes the runner; resolves to how many were written. */
   enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number>;
+  /** A root admin's retry of a FAILED job (#2432): queued again, due now, and the runner woken. */
+  requeueFailed(jobId: string): Promise<BackgroundJobRequeue>;
 }
 
 /** The one way to queue a background job; checks the payload against its type's schema first. */
-export class BackgroundJobQueue implements JobRequests, JobStarter {
+export class BackgroundJobQueue implements JobRequests, JobStarter, JobWake {
   private runner?: { wake(): void };
 
   constructor(private readonly options: {
     jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed'>;
-    /** What started the work in progress, for a job queued without its own `start` (#1861). */
+    /** What started the work in progress: the entry point's scope (#1861, #3152). */
     currentStart: () => JobStart;
     now: Clock;
-    /**
-     * The Provider row of a code (#2040), read from the provider settings the task holds, so a sync
-     * job is keyed to its Provider without a read; omitted, no job names a Provider.
-     */
-    providerIdOf?: (code: ProviderCode) => string | undefined;
   }) {}
 
   /**
@@ -118,16 +114,17 @@ export class BackgroundJobQueue implements JobRequests, JobStarter {
     if (!parsed.success) throw new InvalidBackgroundJobPayloadError(type, parsed.error.message);
     // The registries are exhaustive over the type, so the scope for `type` reads this payload.
     const scopeOf = BACKGROUND_JOB_SCOPES[type] as (payload: unknown) => ReturnType<(typeof BACKGROUND_JOB_SCOPES)[T]>;
-    const { providerCode = options.providerCode, ...scope } = scopeOf(parsed.data);
-    const providerId = providerCode === undefined ? undefined : this.options.providerIdOf?.(providerCode);
+    const scope = scopeOf(parsed.data);
     return {
       type,
       payload: parsed.data,
       runAt: options.runAt,
       ...(options.dedupeKey !== null && { dedupeKey: options.dedupeKey }),
-      start: options.start ?? this.options.currentStart(),
+      // What started it (#1861, #3152) is the entry point's scope, never the caller's say: the
+      // request, webhook delivery, sweep or job handler under way (`JobStarts.current`), which
+      // throws when there is none.
+      start: this.options.currentStart(),
       ...scope,
-      ...(providerId !== undefined && { providerId }),
     };
   }
 

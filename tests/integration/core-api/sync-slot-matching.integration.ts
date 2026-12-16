@@ -1,5 +1,9 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
+import { createEventOnSlots } from '../../support/slotted-events';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,8 +14,8 @@ import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/
 import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
-import { BALLDONTLIE_TEST_LEAGUES, BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventSyncJobs, integrationLockTimes, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -20,7 +24,7 @@ import { calendarWeekSlotFor, nameSlotDefinitionFor, syncSlotsFor, type TestSlot
 import { post, reg, vendor } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
-import { JobTrigger, LockSource, MatchStatus, ProviderSyncKind, SlotWindowStatus, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { JobTrigger, LockSource, MatchStatus, ProviderSyncKind, ProviderSyncRunStatus, SlotWindowStatus, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -34,8 +38,7 @@ import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import type { TestUserResult } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
-import { SyncedFieldFollowUps } from '../../../packages/core-api/src/modules/events/synced-field-follow-ups';
-import { SyncEventGamesAndTiersJobPayloadSchema } from '../../../packages/core-api/src/modules/events/synced-field-follow-up-job';
+import { ValueSyncedFieldJobPayloadSchema } from '../../../packages/core-api/src/modules/events/value-synced-field-job';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
@@ -45,11 +48,14 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
+
 // The events sync matching a provider's games to Season slots by the code the provider names their
 // place by (league model slice 8, #2005), against real Postgres. The provider's slate is the one
 // stand-in: how the adapter reduces each league's games to codes is tested on its own.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -115,6 +121,18 @@ async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; cover
   return { league, seasonId, slotIdOf, sportLeagueProviderMappingId };
 }
 
+/**
+ * Switches off the provider league the sport league syncs from, as a root admin does on the
+ * Providers page while the task runs; answers what switches it back on.
+ */
+async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() => Promise<void>> {
+  const prisma = getPrisma();
+  const { sportLeagueProviderMapping } = await prisma.sportLeagueSyncProvider.findUniqueOrThrow({ where: { sportLeagueId_syncKind: { sportLeagueId, syncKind: ProviderSyncKind.EVENTS } }, select: { sportLeagueProviderMapping: { select: { providerLeagueId: true } } } });
+  const id = sportLeagueProviderMapping.providerLeagueId;
+  await prisma.providerLeague.update({ where: { id }, data: { isEnabled: false } });
+  return async () => { await prisma.providerLeague.update({ where: { id }, data: { isEnabled: true } }); };
+}
+
 /** The league's events sync over `slate`, a list the test can change between runs. */
 function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>, now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
@@ -136,7 +154,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+  endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 
 /**
  * A football league whose regular season makes an event per week (#2182), with a WEEK slot for each
@@ -180,6 +198,12 @@ async function eventsWithSlots(sportLeagueId: string) {
   return events.map((event) => ({ name: event.name, startDate: event.startDate, endDate: event.endDate, slotIds: event.slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId).sort() }));
 }
 
+/** The NFL's provider league with its provider, as a feed scope's read joins the rows (#3383): each switched on, the provider with its connection. */
+const NFL_WITH_ITS_PROVIDER = {
+  league: expect.objectContaining({ code: 'nfl', sport: Sport.FOOTBALL, isEnabled: true }),
+  provider: expect.objectContaining({ code: ProviderCode.BALLDONTLIE, isEnabled: true, connection: expect.objectContaining({ baseUrl: expect.any(String), requestsPerMinute: expect.any(Number) }) }),
+};
+
 describe('The events sync matches games to Season slots by provider code (#2005)', () => {
   it('puts a week\'s games on the slot its PROVIDER_CODE mapping names, linking the event to that slot and giving the slot its games\' dates', async () => {
     const { league, slotIdOf } = await footballLeague([{ place: reg(5) }]);
@@ -198,8 +222,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotIdOf(reg(5)) }, select: { sportEventId: true } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeagueCode: 'nfl', providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
-    await expect(events.findFeedScope(randomUUID(), providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toBeNull();
+    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS)).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [], gameExternalIds: [] });
+    await expect(events.findFeedScope(randomUUID(), providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS)).resolves.toBeNull();
   });
 
   describe('REFRESH_SEASON_SLOT_DATES job: a slot whose event placed a Game is dated from its Games alone (#2689)', () => {
@@ -225,38 +249,67 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     /** The job, as the runner runs it. */
     const slotDates = () => {
       const prisma = getAppPrisma();
-      return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }) });
+      return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma) });
     };
 
-    it('[late-data] moves the dated slot, and so its cutoff, to its Games\' kickoff when a game sync moves a kickoff later, with a lock refresh (which rechecks reminders when a lock moves) and a tiebreaker refresh, and moves nothing run again', async () => {
+    /** The derivation a write of the event's games runs in its own unit (#3117). */
+    const gamesChanged = (sportEventId: string) => integrationEventDerivations().afterWrite([sportEventId], [EventWrite.GAMES_CHANGED]);
+
+    it('[late-data] moves the dated slot, and so its cutoff, to its Games\' kickoff when a game sync moves a kickoff later, with its lock in the same derivation (which rechecks reminders when a lock moves) and no lock or tiebreaker job, and moves nothing run again', async () => {
       const { slotId, sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-07T03:30:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
 
-      await expect(slotDates().refreshFromGames(sportEventId)).resolves.toEqual({ changedCount: 1 });
-      await expect(expectSecondRunWritesNothing(() => slotDates().refreshFromGames(sportEventId))).resolves.toEqual({ changedCount: 0 });
-
+      await expect(slotDates().refreshFromGames([sportEventId])).resolves.toEqual({ changedCount: 1 });
+      await expect(expectSecondRunWritesNothing(() => slotDates().refreshFromGames([sportEventId]))).resolves.toEqual({ changedCount: 0 });
       expect(await datesOf(slotId)).toEqual([new Date('2027-10-07T03:30:00Z'), new Date('2027-10-07T03:30:00Z')]);
-      expect(await jobsOf(sportEventId)).toEqual(['REFRESH_EVENT_LOCKS', 'REFRESH_SLOT_TIEBREAKERS']);
+      // The dating queues no lock or tiebreaker job: the derivation it runs in works both out.
+      expect(await jobsOf(sportEventId)).not.toEqual(expect.arrayContaining(['REFRESH_EVENT_LOCKS']));
+      expect(await jobsOf(sportEventId)).not.toEqual(expect.arrayContaining(['REFRESH_SLOT_TIEBREAKERS']));
+
+      await expect(gamesChanged(sportEventId)).resolves.toMatchObject({ dates: 0, locks: 2 });
+      await expect(expectSecondRunWritesNothing(() => gamesChanged(sportEventId))).resolves.toMatchObject({ changedCount: 0 });
+      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS']);
     });
 
-    it('[run-twice] refreshes the event\'s locks and tiebreakers when a Game\'s kickoff moves earlier, and a second run moves nothing and queues nothing', async () => {
-      const { sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
+    it('[run-twice] dates the slot and works out the event\'s locks in one derivation when a Game\'s kickoff moves earlier, and a second run moves nothing and queues nothing', async () => {
+      const { slotId, sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-06T20:00:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
 
-      await expect(slotDates().refreshFromGames(sportEventId)).resolves.toEqual({ changedCount: 1 });
-      await expect(expectSecondRunWritesNothing(() => slotDates().refreshFromGames(sportEventId))).resolves.toEqual({ changedCount: 0 });
+      await expect(gamesChanged(sportEventId)).resolves.toMatchObject({ dates: 1, locks: 2 });
+      await expect(expectSecondRunWritesNothing(() => gamesChanged(sportEventId))).resolves.toMatchObject({ changedCount: 0 });
 
-      expect(await jobsOf(sportEventId)).toEqual(['REFRESH_EVENT_LOCKS', 'REFRESH_SLOT_TIEBREAKERS']);
+      expect(await datesOf(slotId)).toEqual([new Date('2027-10-06T20:00:00Z'), new Date('2027-10-06T20:00:00Z')]);
+      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS']);
+    });
+
+    it('dates each of several events\' slots from its own Games in one pass, reading their kickoffs in the same statements as one event\'s, each event answering only its own slots', async () => {
+      const one = await weekWithGame('2027-10-07T00:15:00Z');
+      const two = await weekWithGame('2027-10-07T00:15:00Z');
+      await getPrisma().sportEventRoundMatch.update({ where: { id: one.match.id }, data: { scheduledDate: new Date('2027-10-07T03:30:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+      await getPrisma().sportEventRoundMatch.update({ where: { id: two.match.id }, data: { scheduledDate: new Date('2027-10-06T20:00:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+      const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+      const single = await recordStatements(() => seasons.findEventSlotKickoffs([one.sportEventId]));
+      const both = await recordStatements(() => seasons.findEventSlotKickoffs([one.sportEventId, two.sportEventId]));
+
+      expect(single.result.map((slot) => [slot.sportEventId, slot.seasonSlotId])).toEqual([[one.sportEventId, one.slotId]]);
+      expect(both.result.map((slot) => [slot.sportEventId, slot.seasonSlotId])).toEqual(expect.arrayContaining([[one.sportEventId, one.slotId], [two.sportEventId, two.slotId]]));
+      expect(both.result).toHaveLength(2);
+      expect(statementCounts(both.statements)).toEqual(statementCounts(single.statements));
+      await expect(seasons.findEventSlotKickoffs([])).resolves.toEqual([]);
+      await expect(slotDates().refreshFromGames([one.sportEventId, two.sportEventId])).resolves.toEqual({ changedCount: 2 });
+      expect(await datesOf(one.slotId)).toEqual([new Date('2027-10-07T03:30:00Z'), new Date('2027-10-07T03:30:00Z')]);
+      expect(await datesOf(two.slotId)).toEqual([new Date('2027-10-06T20:00:00Z'), new Date('2027-10-06T20:00:00Z')]);
     });
 
     it('leaves the slot to its Games when an events sync\'s plays date it otherwise: the sync moves nothing and queues nothing, so the two never flap', async () => {
       const { league, slotId, sportEventId } = await weekWithGame('2027-10-07T00:15:00Z');
-      await slotDates().refreshFromGames(sportEventId);
+      await slotDates().refreshFromGames([sportEventId]);
       const dated = await datesOf(slotId);
       const before = await jobsOf(sportEventId);
 
       await runSync(buildSync({ events: [weekAt('2027-10-09T00:15:00Z')] }), league.id);
-      await slotDates().refreshFromGames(sportEventId);
+      await slotDates().refreshFromGames([sportEventId]);
 
       expect(await datesOf(slotId)).toEqual(dated);
       expect(await jobsOf(sportEventId)).toEqual(before);
@@ -284,7 +337,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       const { id: mappingId } = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: week.league.id }, select: { id: true } });
 
       const syncSlot = expectDefined((await seasons.findSyncSlots(week.seasonId, mappingId)).find((slot) => slot.seasonSlotId === week.slotId));
-      const jobSlot = expectDefined((await seasons.findEventSlotKickoffs(week.sportEventId)).find((slot) => slot.seasonSlotId === week.slotId));
+      const jobSlot = expectDefined((await seasons.findEventSlotKickoffs([week.sportEventId])).find((slot) => slot.seasonSlotId === week.slotId));
 
       expect(syncSlot.datedByGames).toBe(dated);
       expect(slotDatesFromKickoffs(jobSlot.kickoffs) !== null).toBe(dated);
@@ -298,14 +351,17 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: test.slotId }, data: { isTestData: true, label: 'Test week' } });
       await getPrisma().sportEventRoundMatch.update({ where: { id: test.match.id }, data: { scheduledDate: new Date('2027-10-08T00:15:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
 
-      await expect(slotDates().refreshFromGames(completed.sportEventId)).resolves.toEqual({ changedCount: 0 });
-      await expect(slotDates().refreshFromGames(test.sportEventId)).resolves.toEqual({ changedCount: 0 });
+      await expect(slotDates().refreshFromGames([completed.sportEventId])).resolves.toEqual({ changedCount: 0 });
+      await expect(slotDates().refreshFromGames([test.sportEventId])).resolves.toEqual({ changedCount: 0 });
       expect(await datesOf(completed.slotId)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-12T00:15:00Z')]);
     });
   });
 
   describe('REFRESH_EVENT_LOCKS job: each slot and Game locks five minutes before its start, and a passed lock never moves (#3077)', () => {
-    /** The week's event, with one placed match whose Game 1 kicks off at `kickoff`, its lock-time job queued and not yet run. */
+    /**
+     * The week's event, its slot locked by its start in the sync that created it (#3117), with one
+     * placed match whose Game 1 kicks off at `kickoff`, written by hand and not locked yet.
+     */
     async function weekWithGame(kickoff: string) {
       const { league, slotIdOf } = await footballLeague([{ place: reg(5) }]);
       await runSync(buildSync({ events: [slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), '2027-10-07T00:15:00Z', '2027-10-12T00:15:00Z')])] }), league.id);
@@ -316,7 +372,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id, gameNumber: 1 }, select: { id: true } });
       return { slotId, sportEventId: eventSlot.sportEventId, match, gameId: game.id };
     }
-    const lockTimes = (now: Date) => new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), domainEvents: testDomainEvents(), now: () => now });
+    // The lock-time job's refresh, as that job runs it.
+    const lockTimes = (now: Date) => calledVia(new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), domainEvents: testDomainEvents(), now: () => now }), viaJobHandler);
     const locksOf = async (slotId: string, gameId: string) => {
       const [slot, game] = await Promise.all([
         getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } }),
@@ -326,26 +383,27 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     };
     const BEFORE = new Date('2027-10-01T00:00:00Z');
 
-    it('[run-twice] locks the Game and its slot five minutes before the kickoff, and a second run writes nothing', async () => {
+    it('[run-twice] locks the Game five minutes before the kickoff, its slot already locked there by the sync that created it, and a second run writes nothing', async () => {
       const { slotId, sportEventId, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
-
-      await expect(lockTimes(BEFORE).refreshEventLocks(sportEventId)).resolves.toEqual({ changedCount: 2 });
-      await expect(expectSecondRunWritesNothing(() => lockTimes(BEFORE).refreshEventLocks(sportEventId))).resolves.toEqual({ changedCount: 0 });
-
       const lock = { locksAt: new Date('2027-10-07T00:10:00Z'), lockSource: LockSource.START_TIME };
+      expect((await locksOf(slotId, gameId)).slot).toEqual(lock);
+
+      await expect(lockTimes(BEFORE).refreshEventLocks([sportEventId])).resolves.toEqual({ changedCount: 1 });
+      await expect(expectSecondRunWritesNothing(() => lockTimes(BEFORE).refreshEventLocks([sportEventId]))).resolves.toEqual({ changedCount: 0 });
+
       expect(await locksOf(slotId, gameId)).toEqual({ slot: lock, game: lock });
     });
 
     it('[late-data] follows a kickoff the feed moves later before the lock, and keeps the lock once it has passed when the game is then postponed to another day', async () => {
       const { slotId, sportEventId, match, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
-      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      await lockTimes(BEFORE).refreshEventLocks([sportEventId]);
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-07T03:30:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      await lockTimes(BEFORE).refreshEventLocks([sportEventId]);
       const moved = { locksAt: new Date('2027-10-07T03:25:00Z'), lockSource: LockSource.START_TIME };
       expect(await locksOf(slotId, gameId)).toEqual({ slot: moved, game: moved });
 
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-09T00:15:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-      await expect(lockTimes(new Date('2027-10-07T03:26:00Z')).refreshEventLocks(sportEventId)).resolves.toEqual({ changedCount: 0 });
+      await expect(lockTimes(new Date('2027-10-07T03:26:00Z')).refreshEventLocks([sportEventId])).resolves.toEqual({ changedCount: 0 });
 
       expect(await locksOf(slotId, gameId)).toEqual({ slot: moved, game: moved });
     });
@@ -353,8 +411,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     it('[leaves-others] PrismaSportLeagueSeasonRepository.writeLocks writes only locks still ahead, leaving a lock that has passed and another event\'s locks as they were', async () => {
       const passed = await weekWithGame('2027-10-07T00:15:00Z');
       const other = await weekWithGame('2027-10-14T00:15:00Z');
-      await lockTimes(BEFORE).refreshEventLocks(passed.sportEventId);
-      await lockTimes(BEFORE).refreshEventLocks(other.sportEventId);
+      await lockTimes(BEFORE).refreshEventLocks([passed.sportEventId]);
+      await lockTimes(BEFORE).refreshEventLocks([other.sportEventId]);
       const otherBefore = await locksOf(other.slotId, other.gameId);
       const later = { locksAt: new Date('2027-10-20T00:10:00Z'), lockSource: LockSource.START_TIME };
 
@@ -370,19 +428,28 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       expect(await locksOf(other.slotId, other.gameId)).toEqual(otherBefore);
     });
 
-    it('reads an event\'s sport league time zone and lock profile, and its slot and Game with their kickoff and locks, in a fixed number of reads', async () => {
+    it('reads the events\' sport league time zones and lock profiles, and each one\'s slots and Games with their kickoff and locks, in the same number of reads for one event as for two, each event answering only its own', async () => {
       const { slotId, sportEventId, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
+      const other = await weekWithGame('2027-10-14T00:15:00Z');
       const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
 
-      const { result, statements } = await recordStatements(() => seasons.findEventLocks(sportEventId));
+      const { result, statements } = await recordStatements(() => seasons.findEventLocks([sportEventId]));
 
-      expect(result).toEqual({
+      expect(result).toEqual([{
+        sportEventId,
         timeZone: 'UTC',
         profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 720 },
-        slots: [expect.objectContaining({ seasonSlotId: slotId, lock: null, games: [{ gameId, status: MatchStatus.SCHEDULED, moved: false, kickoff: { at: new Date('2027-10-07T00:15:00Z'), precision: StartPrecision.DATE_TIME }, lock: null }] })],
-      });
+        slots: [expect.objectContaining({ seasonSlotId: slotId, lock: { locksAt: new Date('2027-10-07T00:10:00Z'), lockSource: LockSource.START_TIME }, games: [{ gameId, status: MatchStatus.SCHEDULED, moved: false, kickoff: { at: new Date('2027-10-07T00:15:00Z'), precision: StartPrecision.DATE_TIME }, lock: null }] })],
+      }]);
       expect(statements.length).toBe(7);
-      await expect(seasons.findEventLocks(randomUUID())).resolves.toBeNull();
+      const both = await recordStatements(() => seasons.findEventLocks([sportEventId, other.sportEventId]));
+      expect(both.result.map((event) => ({ sportEventId: event.sportEventId, slots: event.slots.map((slot) => slot.seasonSlotId) }))).toEqual(expect.arrayContaining([
+        { sportEventId, slots: [slotId] },
+        { sportEventId: other.sportEventId, slots: [other.slotId] },
+      ]));
+      expect(both.result).toHaveLength(2);
+      expect(both.statements.length).toBe(statements.length);
+      await expect(seasons.findEventLocks([randomUUID()])).resolves.toEqual([]);
     });
 
     it('[late-data] locks a series slot at its earliest Game still to be played: each Game follows its own kickoff, and a Game cancelled before its lock hands the slot to the next one', async () => {
@@ -394,14 +461,14 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       });
       const gameLock = (id: string) => getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id }, select: { locksAt: true, lockSource: true } });
 
-      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      await lockTimes(BEFORE).refreshEventLocks([sportEventId]);
       const game1Lock = { locksAt: new Date('2027-10-07T00:10:00Z'), lockSource: LockSource.START_TIME };
       expect(await locksOf(slotId, gameId)).toEqual({ slot: game1Lock, game: game1Lock });
       expect(await gameLock(game2.id)).toEqual({ locksAt: new Date('2027-10-09T00:10:00Z'), lockSource: LockSource.START_TIME });
 
       await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.CANCELLED } });
       await getPrisma().sportEventRoundMatchGame.update({ where: { id: game2.id }, data: { scheduledDate: new Date('2027-10-08T00:15:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      await lockTimes(BEFORE).refreshEventLocks([sportEventId]);
 
       const game2Lock = { locksAt: new Date('2027-10-08T00:10:00Z'), lockSource: LockSource.START_TIME };
       expect(await locksOf(slotId, gameId)).toEqual({ slot: game2Lock, game: game1Lock });
@@ -409,22 +476,28 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     });
 
     it('locks a slot with no start yet by its sports league\'s profile in the league\'s own time zone (an early-start league\'s Thursday window locks at midnight Eastern going into it), then by the start once the feed sends one', async () => {
-      const { slotId, sportEventId, match, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
-      const sportLeagueId = (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } })).sportLeagueId;
-      const earlyStart = await getPrisma().platformLockProfile.findUniqueOrThrow({ where: { code: 'EARLY_START' }, select: { id: true } });
-      await getPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { timeZone: 'America/New_York', platformLockProfileId: earlyStart.id } });
-      // poolmaster-allow-computed-write: stands in for a whole-field slot the feed has dated only by its window, with no start yet; the test is about the lock, not the slot dating
-      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: null, endsAt: null, windowStartsAt: new Date('2027-10-07T11:00:00Z'), windowEndsAt: new Date('2027-10-11T00:00:00Z'), windowStatus: SlotWindowStatus.CONFIRMED } });
-      await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: null, scheduledDatePrecision: null } });
+      const prisma = getPrisma();
+      const { league, seasonId } = await footballLeague([]);
+      const earlyStart = await prisma.platformLockProfile.findUniqueOrThrow({ where: { code: 'EARLY_START' }, select: { id: true } });
+      await prisma.sportLeague.update({ where: { id: league.id }, data: { timeZone: 'America/New_York', platformLockProfileId: earlyStart.id } });
+      // An event whose later slot is a whole-field slot the feed has dated only by its window, with no
+      // start yet, and its game with no kickoff.
+      const dated = await testSlotIdIn(prisma, league.id, seasonId, new Date('2027-10-01T00:15:00Z'), new Date('2027-10-01T03:15:00Z'), false);
+      const slotId = await undatedSyncedSlotIdIn(prisma, league.id, seasonId);
+      await new PrismaSportLeagueSeasonRepository(prisma).setSlotWindow(slotId, { startsAt: new Date('2027-10-07T11:00:00Z'), endsAt: new Date('2027-10-11T00:00:00Z'), status: SlotWindowStatus.CONFIRMED });
+      const { id: sportEventId } = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: `Window Week ${randomUUID().slice(0, 8)}`, seasonSlotIds: [dated, slotId], rounds: 2 });
+      const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId, eventSlot: { sportLeagueSeasonCompetitionSlotId: slotId } } });
+      const match = await createMatchRow(prisma, { sportEventId, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: false });
+      const { id: gameId } = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
 
-      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      await lockTimes(BEFORE).refreshEventLocks([sportEventId]);
       expect(await locksOf(slotId, gameId)).toEqual({
         slot: { locksAt: new Date('2027-10-07T04:00:00Z'), lockSource: LockSource.WINDOW },
         game: { locksAt: null, lockSource: null },
       });
 
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-07T11:45:00Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      await lockTimes(BEFORE).refreshEventLocks([sportEventId]);
       const timed = { locksAt: new Date('2027-10-07T11:40:00Z'), lockSource: LockSource.START_TIME };
       expect(await locksOf(slotId, gameId)).toEqual({ slot: timed, game: timed });
     });
@@ -458,24 +531,24 @@ describe('The events sync matches games to Season slots by provider code (#2005)
         expect({ sport: league.sport.sport, code: league.platformLockProfile.code }).toEqual({ sport: league.sport.sport, code: early ? 'EARLY_START' : 'STANDARD' });
       }
       const { slotId } = await weekWithGame('2027-10-07T00:15:00Z');
-      await expect(getPrisma().$executeRawUnsafe(`UPDATE "sport_league_season_competition_slots" SET "locks_at" = now() WHERE "id" = '${slotId}'`)).rejects.toThrow();
+      await expect(getPrisma().$executeRawUnsafe(`UPDATE "sport_league_season_competition_slots" SET "locks_at" = now(), "lock_source" = NULL WHERE "id" = '${slotId}'`)).rejects.toThrow();
     });
   });
 
-  it('queues a tiebreaker refresh and a lock refresh when a sync moves a slot earlier, and the lock refresh, moving the lock earlier, queues the reminder recheck and the go-live (#2689, #3078)', async () => {
+  it('moves the slot\'s lock earlier in the sync\'s own write when a sync moves a slot earlier, which queues the reminder recheck and the go-live, and no lock or tiebreaker job (#2689, #3078, #3117)', async () => {
     const { league, slotIdOf } = await footballLeague([{ place: reg(5) }]);
     const week = (start: string) => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), start, '2027-10-12T00:15:00Z')]);
     await runSync(buildSync({ events: [week('2027-10-07T00:15:00Z')] }), league.id);
-    const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotIdOf(reg(5)) }, select: { sportEventId: true } });
+    const slotId = expectDefined(slotIdOf(reg(5)));
+    const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotId }, select: { sportEventId: true } });
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
 
     await runSync(buildSync({ events: [week('2027-10-06T00:15:00Z')] }), league.id);
 
     const typesQueued = async () => (await getPrisma().backgroundJob.findMany({ where: { sportEventId, type: { in: ['ACTIVATE_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS', 'REFRESH_EVENT_LOCKS', 'REFRESH_SLOT_TIEBREAKERS'] }, status: 'QUEUED' }, select: { type: true } })).map((job) => job.type).sort();
-    expect(await typesQueued()).toEqual(['REFRESH_EVENT_LOCKS', 'REFRESH_SLOT_TIEBREAKERS']);
-
-    // The lock refresh job, as the runner runs it.
-    await integrationLockTimes().refreshEventLocks(sportEventId);
-    expect(await typesQueued()).toEqual(['ACTIVATE_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS', 'REFRESH_EVENT_LOCKS', 'REFRESH_SLOT_TIEBREAKERS']);
+    expect(await typesQueued()).toEqual(['ACTIVATE_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS']);
+    const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } });
+    expect(slot).toEqual({ locksAt: new Date('2027-10-06T00:10:00Z'), lockSource: LockSource.START_TIME });
   });
 
   it('keeps a COMPLETED week\'s dates when the feed still codes a late game to it, and raises one WARNING SLOT_CHANGED_AFTER_COMPLETED naming the slot and its event, seen again on the next sync (#2351)', async () => {
@@ -624,7 +697,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const [{ id: sportEventId }] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeagueCode: 'nfl', providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
+    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS)).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [], gameExternalIds: [] });
   });
 
   it('reads a fixed few statements to sync a Season\'s slate over its existing week events, however many weeks there are (#2338)', async () => {
@@ -689,6 +762,27 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, ProviderSyncFindingSeverity.INFO, null, ProviderSeasonType.POSTSEASON, 4, 'NFL Playoffs', ProviderSyncFindingStatus.OPEN, 2],
     ]);
     expect((await eventsWithSlots(league.id)).map((event) => event.name)).toEqual(['NFL Playoffs']);
+  });
+
+  it('raises and resolves a run\'s findings under the Provider row the sync read with its league, reading providers no more for each finding it raises (#3406)', async () => {
+    const { league } = await footballLeague([{ place: post(1) }]);
+    // Unmapped places and a playoff dated after the Season: findings of several kinds, each raised
+    // and the league's others resolved, as every run does.
+    const sync = buildSync({ events: [
+      slateEvent('nfl-2027-postseason', 'NFL Playoffs', [play(post(1), '2028-01-08T21:30:00Z'), play(post(4), '2028-02-01T20:00:00Z')]),
+      slateEvent('nfl-2027-week-1', 'NFL Week 1', [play(reg(1), '2027-09-10T00:20:00Z')]),
+      slateEvent('nfl-2027-week-2', 'NFL Week 2', [play(reg(2), '2027-09-17T00:20:00Z')]),
+    ] });
+
+    const run = await recordStatements(() => runSync(sync, league.id));
+
+    const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
+    expect(new Set(raised.map((finding) => finding.kind))).toEqual(new Set([ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]));
+    expect(new Set(raised.map((finding) => finding.providerId))).toEqual(new Set([PROVIDER_ROW_ID]));
+    // The run's own reads of the league's selected mapping join its provider league and Provider
+    // (#3366): those are its only reads of providers. Before #3406 each findings call read its
+    // Provider again by the feed's code, 13 more here.
+    expect(Object.fromEntries(statementCounts(run.statements))['SELECT providers']).toBe(11);
   });
 
   it('deletes nothing when a later page lists fewer events or games: the event keeps its slots and the missing event stays', async () => {
@@ -883,7 +977,7 @@ describe('The events sync places games with no code by their Season slot\'s date
 
     // A root admin enters each slot's window, and the sync confirms it once it places a game there.
     const seasons = new PrismaSportLeagueSeasonRepository(prisma);
-    await Promise.all([...slotIds.values()].map((seasonSlotId) => seasons.setSlotWindow(seasonSlotId, { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-20T12:00:00Z'), status: SlotWindowStatus.TENTATIVE }, [])));
+    await Promise.all([...slotIds.values()].map((seasonSlotId) => seasons.setSlotWindow(seasonSlotId, { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-20T12:00:00Z'), status: SlotWindowStatus.TENTATIVE })));
     await seasons.recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: [...slotIds.values()] });
     await runSync(sync, league.id);
 
@@ -920,8 +1014,8 @@ describe('The events sync places games with no code by their Season slot\'s date
     expect(await datesNeeded()).toEqual([...slotIds.values()].map((seasonSlotId) => [seasonSlotId, ProviderSyncFindingSeverity.WARNING, null, null, ProviderSyncFindingStatus.OPEN]).sort(bySlotId));
 
     const dated = expectDefined(slotIds.get('tournament-0'));
-    // poolmaster-allow-computed-write: stands in for the root admin confirming this one slot's window; the test is about the sync's findings, not the window route
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: dated }, data: { windowStartsAt: new Date('2027-12-18T10:00:00Z'), windowEndsAt: new Date('2027-12-20T12:00:00Z'), windowStatus: 'CONFIRMED' } });
+    // A root admin sets and confirms this one slot's window, as the window route writes it.
+    await new PrismaSportLeagueSeasonRepository(prisma).setSlotWindow(dated, { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-20T12:00:00Z'), status: SlotWindowStatus.CONFIRMED });
     await runSync(sync, league.id);
 
     expect(await datesNeeded()).toEqual([...slotIds.values()].map((seasonSlotId) => [seasonSlotId, ProviderSyncFindingSeverity.WARNING, null, null, seasonSlotId === dated ? ProviderSyncFindingStatus.RESOLVED : ProviderSyncFindingStatus.OPEN]).sort(bySlotId));
@@ -1218,7 +1312,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
   it('raises one SEASON_TEAMS_UNSOURCED warning for a Season whose slate and regular season name none of the listed teams, writing them no row, and resolves it on the sync whose regular-season read names one (#2907)', async () => {
     const prisma = getPrisma();
     const { league, seasonId } = await weekLeague();
-    const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+    const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
     const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; teams: readonly [string, string] }> = [];
     const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason });
     const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
@@ -1301,7 +1395,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('ACC') } } }, select: { id: true } });
     const span = { startsAt: new Date('2027-03-10T10:00:00Z'), endsAt: new Date('2027-03-16T12:00:00Z') };
 
-    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(event.id, providerSourceIdOf(ProviderCode.BALLDONTLIE));
+    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(event.id, providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS);
 
     expect(scope?.dateWindow).toEqual({ span });
     await expect(readSeasonDateWindow(getAppPrisma(), sportLeagueProviderMappingId, '2027')).resolves.toEqual(span);
@@ -1334,7 +1428,7 @@ class SeasonFeedProvider implements SportDataProvider {
   readonly providerCode = ProviderCode.BALLDONTLIE;
   events: SportEvent[] = [];
 
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
 
@@ -1344,10 +1438,6 @@ class SeasonFeedProvider implements SportDataProvider {
 
   async getEventDetails(): Promise<SportEventDetail | null> {
     return null;
-  }
-
-  async getParticipants(): Promise<ProviderParticipant[]> {
-    return [];
   }
 
   async getLiveScores(eventId: string): Promise<LiveScoreResult> {
@@ -1372,7 +1462,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
   const put = (seasonSlotId: string | undefined, gameIds: readonly string[], viewer: TestUserResult) =>
     getApp().inject({ method: 'PUT', url: `/api/v1/events/season-slots/${seasonSlotId ?? ''}/games`, headers: viewer.headers, payload: { gameIds } });
   const game = (id: string, home: string, away: string) => ({ games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(new Date('2027-12-04T21:00:00Z')) });
-  const team = (externalId: string) => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+  const team = (externalId: string) => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
 
   it('lists the Season\'s feed games with no code, proposing those in the slot\'s window, confirms the one listed, and the events sync then the field sync hand the slot\'s event exactly that game', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
@@ -1397,15 +1487,15 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const afterSync = SeasonSlotGamesResponseSchema.parse((await get(`/api/v1/events/season-slots/${slotIds.get('titles') ?? ''}/games`, rootAdmin)).json()).slot;
     expect(afterSync.findings.map((finding) => [finding.kind, finding.status])).toEqual([['GAMES_UNPLACED', 'OPEN']]);
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
-    await persistence.persistEventDetailWithDiagnostics({
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
+    const { games } = await persistence.persistEventDetailWithDiagnostics({
       ...feedSlate(slate), providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, venue: undefined, endDate: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
       games: [game('sec-title', 'sec-1', 'sec-2'), game('army-navy', 'army', 'navy'), game('quarterfinal', 'seed-1', 'seed-4')],
-    }, { sportEventId: event.id });
+    }, { sportEventId: event.id, providerRowId: PROVIDER_ROW_ID });
 
-    const [job] = await getPrisma().backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId: event.id } });
-    expect((job.payload as { games: Array<{ games: Array<{ providerGameId: string }> }> }).games.map((each) => each.games[0].providerGameId)).toEqual(['sec-title']);
+    // The games the field sync hands its event's slate, in the same unit of work (#3061).
+    expect((games ?? []).map((each) => each.games[0].providerGameId)).toEqual(['sec-title']);
   });
 
   it('refuses a game that is not one of the Season\'s feed games with no code (422), and a slot placed by seats rather than confirmation (409), changing nothing', async () => {
@@ -1596,16 +1686,17 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     await runSync(sync, league.sportLeagueId);
     await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: secondRoundId }, select: { startsAt: true } })).resolves.toEqual({ startsAt: null });
 
-    // The first round's winners advance into the second round's match, as the results sync does.
+    // The second round's match holds the first round's winners, as a bracket load writes it.
     const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
-    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, eventSlot: { sportLeagueSeasonCompetitionSlotId: secondRoundId } }, select: { id: true } });
-    // poolmaster-allow-computed-write: the fixture's first round links to no later match, so no result advances into this one; it holds the winners as the results sync would
-    const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 } });
-    for (const [index, externalId] of ['1', '2'].entries()) {
-      const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: league.participantOf.get(externalId) ?? '' } });
-      // poolmaster-allow-computed-write: a winner's seat in the hand-made match above
-      await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sideNumber: index + 1, sportEventParticipantId: row.id } });
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, eventSlot: { sportLeagueSeasonCompetitionSlotId: secondRoundId } }, select: { id: true, sportEventSlotId: true } });
+    const winners = [];
+    for (const externalId of ['1', '2']) {
+      winners.push((await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: league.participantOf.get(externalId) ?? '' } })).id);
     }
+    await createMatchRow(prisma, {
+      sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, isNeutralSite: false,
+      teams: [winners[0] ?? null, winners[1] ?? null],
+    });
     await runSync(sync, league.sportLeagueId);
 
     await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: secondRoundId }, select: { startsAt: true, endsAt: true } }))
@@ -1656,9 +1747,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       const registry = new ProviderRegistry();
       registry.register(new BalldontlieAdapter({
         now: () => new Date(),
-        connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
         apiKey: 'test-api-key',
-        leagues: BALLDONTLIE_TEST_LEAGUES,
       }));
       await new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry).listSeasonEvents(sportLeagueId, '2027');
     } finally {
@@ -1688,7 +1777,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       where: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } },
       select: { id: true, providerLeague: { select: { code: true } }, sportLeague: { select: { sport: { select: { sport: true } } } } },
     });
-    const adapter = new BalldontlieAdapter({ now: () => new Date(), connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }), apiKey: 'test-api-key', leagues: BALLDONTLIE_TEST_LEAGUES });
+    const adapter = new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' });
     const requestsOf = async (mapping: (typeof mappings)[number]) => {
       const requests: string[] = [];
       const originalFetch = global.fetch;
@@ -1699,7 +1788,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       try {
         const seasonTypes = await readMappedSeasonTypes(prisma, mapping.id);
         // A read whose empty answer a league's schema refuses still asked: the asking is what is checked.
-        await adapter.getUpcomingEvents(mapping.sportLeague.sport.sport, undefined, { providerLeagueCode: mapping.providerLeague.code, providerSeasonId: '2027', seasonTypes }).catch(() => undefined);
+        await adapter.getUpcomingEvents(mapping.sportLeague.sport.sport, undefined, { providerLeague: balldontlieLeague(mapping.providerLeague.code), providerSeasonId: '2027', seasonTypes }).catch(() => undefined);
       } finally {
         global.fetch = originalFetch;
       }
@@ -1721,27 +1810,24 @@ describe('The season types a league\'s games are read by follow its slot mapping
 });
 
 describe('The events sync reads only a league its provider reads (#2005)', () => {
-  it('raises one PROVIDER_LEAGUE_UNKNOWN ERROR finding against the Provider row, and the failed run\'s SYNC_FAILED finding, reads nothing and fails the job for good, when the provider has no enabled league with the mapping\'s code', async () => {
+  it('raises one PROVIDER_LEAGUE_UNKNOWN ERROR finding against the Provider row, and the failed run\'s SYNC_FAILED finding, reads nothing and fails the job for good, when the mapping\'s provider league is switched off as the sync runs', async () => {
     const prisma = getPrisma();
     const { league } = await footballLeague([{ place: reg(5) }]);
-    // BALLDONTLIE with golf alone enabled: the league's mapping names the NFL, which it does not read.
+    // The league's mapping names BALLDONTLIE's NFL league, whose row is switched off while the sync runs: the read finds it off.
     const requests: string[] = [];
     const originalFetch = global.fetch;
     global.fetch = (input) => { requests.push(String(input instanceof Request ? input.url : input)); return Promise.reject(new Error('no request expected')); };
+    const restoreLeague = await switchOffMappedProviderLeague(league.id);
     try {
       const registry = new ProviderRegistry();
-      registry.register(new BalldontlieAdapter({
-        now: () => new Date(),
-        connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
-        apiKey: 'test-api-key',
-        leagues: BALLDONTLIE_TEST_LEAGUES.filter((row) => row.code === 'pga'),
-      }));
+      registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
       const sync = buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry));
 
       await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError', message: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') as unknown });
       await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
     } finally {
       global.fetch = originalFetch;
+      await restoreLeague();
     }
 
     const provider = await prisma.provider.findFirstOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } });
@@ -1759,13 +1845,13 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     const { league } = await footballLeague([{ place: reg(5) }]);
     const provider = await prisma.provider.findFirstOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } });
     const registry = new ProviderRegistry();
-    registry.register(new BalldontlieAdapter({
-      now: () => new Date(),
-      connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
-      apiKey: 'test-api-key',
-      leagues: BALLDONTLIE_TEST_LEAGUES.filter((row) => row.code === 'pga'),
-    }));
-    await expect(runSync(buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
+    registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
+    const restoreLeague = await switchOffMappedProviderLeague(league.id);
+    try {
+      await expect(runSync(buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
+    } finally {
+      await restoreLeague();
+    }
 
     await runSync(buildSync({ events: [] }), league.id);
 
@@ -1924,7 +2010,7 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
  */
 describe('the sync jobs run twice over the same feed', () => {
   const weekFive = (start = '2027-10-07T00:15:00Z') => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), start, '2027-10-12T00:15:00Z')]);
-  const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+  const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
   /** Week 5's detail as the feed sends it: four teams and two games coded to the week. */
   const weekFiveDetail = (externalId: string): SportEventDetail => ({
     ...weekFive(), idKind: ProviderEventIdKind.EVENT, externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: 'NFL Week 5', venue: undefined, endDate: undefined,
@@ -1948,7 +2034,7 @@ describe('the sync jobs run twice over the same feed', () => {
       const { league } = await weekLeague([reg(5), reg(6)]);
       const sync = buildSync({ events: [weekFive(), slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')])] });
       const jobId = randomUUID();
-      const run = (attempt: number) => endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+      const run = (attempt: number) => endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 
       await run(1);
       expect((await eventsWithSlots(league.id)).map((event) => event.startDate)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')]);
@@ -1958,45 +2044,103 @@ describe('the sync jobs run twice over the same feed', () => {
   });
 
   describe('SYNC_EVENT_FIELD job', () => {
-    it('[run-twice] a retry that reads the same field writes no field row, team or mapping again, and queues no second games job', async () => {
-      const { sportEventId, externalId } = await syncedWeek();
-      const provider = fakeSportDataProvider({ providerId: SYNCED_PROVIDER_ID, getEventDetails: jest.fn(async () => weekFiveDetail(externalId)) });
-      const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date(), undefined, undefined, undefined, integrationSyncFindings(getAppPrisma()));
+    /** The field sync job over a provider that sends each detail in turn, its write the app's (#3061). */
+    function fieldSync(details: SportEventDetail[], options: Parameters<typeof integrationEventDetailWrite>[1] = {}) {
+      let reads = 0;
+      const getEventDetails = jest.fn(async () => details[Math.min(++reads, details.length) - 1]);
+      const provider = fakeSportDataProvider({ providerId: SYNCED_PROVIDER_ID, getEventDetails });
+      const write = integrationEventDetailWrite(getAppPrisma(), options);
       const jobs = integrationEventSyncJobs(registryWith(provider), {
-        onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
+        onEventDetail: (detail, scope) => write.write(detail, scope),
         onLiveScores: () => Promise.reject(new Error('a field job reads no live scores')),
       }, { findings: integrationSyncFindings(getAppPrisma()) });
+      return (sportEventId: string, jobId = randomUUID(), attempt = 1) => jobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { jobId, attempt, trigger: JobTrigger.SCHEDULE });
+    }
+    const kickoffsOf = async (sportEventId: string) => (await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId }, select: { scheduledDate: true }, orderBy: { scheduledDate: 'asc' } })).map((match) => match.scheduledDate);
+    const gamesNotSynced = (sportEventId: string) => getPrisma().providerSyncFinding.findMany({ where: { sportEventId, kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED }, select: { status: true } });
+    const lastRunStatus = async (sportEventId: string) => (await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportEventId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { status: true } })).status;
+
+    it('[run-twice] a retry that reads the same field writes no field row, team, mapping or Game again, and queues no second tiers and prices job', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+      const run = fieldSync([weekFiveDetail(externalId)]);
       const jobId = randomUUID();
-      const run = (attempt: number) => jobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { jobId, attempt, trigger: JobTrigger.SCHEDULE });
 
-      await run(1);
+      await run(sportEventId, jobId, 1);
       await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(4);
-      await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, sportEventId } })).resolves.toBe(1);
+      await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(2);
+      await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId } })).resolves.toBe(1);
 
-      await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY, ignoreColumns: { participant_provider_mappings: LAST_LISTED } });
+      await expectSecondRunWritesNothing(() => run(sportEventId, jobId, 2), { addsOnly: SYNC_RUN_PER_TRY, ignoreColumns: { participant_provider_mappings: LAST_LISTED } });
+    });
+
+    it('stores the newer games when the event syncs again before the tiers and prices job runs: each sync writes its own games, none wait in a job', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+      const first = weekFiveDetail(externalId);
+      const moved = new Date('2027-10-07T20:20:00Z');
+      const second = { ...first, games: (first.games ?? []).map((each) => (each.games[0].providerGameId === 'g-kc-buf' ? { ...each, scheduledAt: timed(moved) } : each)) };
+      const run = fieldSync([first, second]);
+
+      await run(sportEventId);
+      await run(sportEventId);
+
+      await expect(kickoffsOf(sportEventId)).resolves.toEqual([moved, new Date('2027-10-10T17:00:00Z')]);
+      await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId } })).resolves.toBe(1);
+    });
+
+    it('writes neither the field nor its games when writing the games throws, and fails the sync\'s run so the next sync writes both', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+      const { providerGames } = integrationSportEventServices(getAppPrisma());
+      const run = fieldSync([weekFiveDetail(externalId)], {
+        providerGames: { syncGames: async (input) => { await providerGames.syncGames(input); throw new Error('The connection dropped after the games were written'); } },
+      });
+
+      await run(sportEventId);
+
+      await expect(lastRunStatus(sportEventId)).resolves.toBe(ProviderSyncRunStatus.FAILED);
+      await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(0);
+      await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(0);
+      await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId } })).resolves.toBe(0);
+    });
+
+    it('raises one GAMES_NOT_SYNCED finding in the same commit as the field while a domain rule refuses the games, keeping the field and undoing every game write, and resolves it on the sync that takes them', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+      const detail = weekFiveDetail(externalId);
+      // A game that pairs a team with itself: no bracket takes it (BRACKET_INVALID).
+      const refused = { ...detail, games: [...(detail.games ?? []), { games: [{ providerGameId: 'g-kc-kc', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'kc', awayExternalId: 'kc' }, scheduledAt: timed(new Date('2027-10-11T00:15:00Z')) }] };
+
+      await fieldSync([refused])(sportEventId);
+
+      await expect(lastRunStatus(sportEventId)).resolves.toBe(ProviderSyncRunStatus.COMPLETED);
+      await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(4);
+      await expect(getPrisma().sportEventRoundMatch.count({ where: { sportEventId } })).resolves.toBe(0);
+      await expect(gamesNotSynced(sportEventId)).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
+
+      // A second refused sync sees the same finding again, raising no second one (#2686).
+      await fieldSync([refused])(sportEventId);
+      await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(4);
+      await expect(getPrisma().sportEventRoundMatch.count({ where: { sportEventId } })).resolves.toBe(0);
+      await expect(gamesNotSynced(sportEventId)).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
+
+      // The next sync whose games are taken resolves it.
+      await fieldSync([detail])(sportEventId);
+      await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(2);
+      await expect(gamesNotSynced(sportEventId)).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
     });
   });
 
-  describe('SYNC_EVENT_GAMES_AND_TIERS job', () => {
-    it('[run-twice] a second run over the same games makes no second match or Game and rewrites no tier or price', async () => {
+  describe('VALUE_SYNCED_FIELD job', () => {
+    it('[run-twice] a second run over the same field rewrites no tier or price', async () => {
       const { sportEventId, externalId } = await syncedWeek();
-      await new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date())
-        .persistEventDetailWithDiagnostics(weekFiveDetail(externalId), { sportEventId });
-      const [job] = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, sportEventId }, select: { payload: true } });
+      await integrationEventDetailWrite(getAppPrisma()).write(weekFiveDetail(externalId), { sportEventId, providerRowId: PROVIDER_ROW_ID });
+      const [job] = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId }, select: { payload: true } });
       const services = integrationSportEventServices(getAppPrisma());
-      const followUps = new SyncedFieldFollowUps({
-        providerGames: services.providerGames,
-        valuation: new SyncedFieldValuationService({ sportEvents: new PrismaSportEventRepository(getAppPrisma()), tiers: services.tiers }),
-        sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-        findings: integrationSyncFindings(getAppPrisma()),
-      });
-      const payload = SyncEventGamesAndTiersJobPayloadSchema.parse(job.payload);
+      const valuation = calledVia(new SyncedFieldValuationService({ sportEvents: new PrismaSportEventRepository(getAppPrisma()), tiers: services.tiers, findings: integrationSyncFindings(getAppPrisma()) }), viaJobHandler);
+      const payload = ValueSyncedFieldJobPayloadSchema.parse(job.payload);
 
-      await followUps.run(payload);
-      await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(2);
+      await valuation.run(payload);
 
       // A field the feed gives no odds, seeds or ranks is raised as FIELD_HAS_NO_ORDER again, as each run checks it afresh.
-      await expectSecondRunWritesNothing(() => followUps.run(payload), { ignoreColumns: FINDING_SEEN_AGAIN });
+      await expectSecondRunWritesNothing(() => valuation.run(payload), { ignoreColumns: FINDING_SEEN_AGAIN });
     });
   });
 });

@@ -1,5 +1,5 @@
-import { sportWord } from '@poolmaster/shared/display-strings';
-import { ContestType, Sport } from '@poolmaster/shared/domain';
+import { sportWord } from '@poolmaster/contract/display-strings';
+import { ContestType, Sport } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { FORMAT_GUIDES } from './format-guides';
 

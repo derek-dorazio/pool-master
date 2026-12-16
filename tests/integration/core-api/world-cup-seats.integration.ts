@@ -6,12 +6,14 @@
  */
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { bracketFromSeats, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
+import { bracketFromSeats, CompetitionFieldSource, LeaguePhase, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport, type ProviderLeagueWithProvider } from '@poolmaster/shared/domain';
+import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { okBody } from '../list-route-seeds';
+import { selectSyncProvider } from '../../support/league-sync';
 
 /** The FIFA World Cup league the baseline seeds. */
 const WORLD_CUP = '1015d5a8-22d1-482d-ba6a-d41c672e32b8';
@@ -38,7 +40,7 @@ const FIFA_FEEDERS: ReadonlyMap<number, readonly [number, number]> = new Map([
 ]);
 
 let providerSeeds: { externalId: string; seed: number; groupValue: string | null }[] = [];
-const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeagueCode: string; providerSeasonId: string }) => Promise.resolve(providerSeeds));
+const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeague: ProviderLeagueWithProvider; providerSeasonId: string }) => Promise.resolve(providerSeeds));
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -227,9 +229,9 @@ describe('a root admin\'s load of the World Cup\'s seeds (10h.3a)', () => {
   beforeEach(async () => {
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: WORLD_CUP, providerLeague: { code: 'worldcup' } }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: WORLD_CUP }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, WORLD_CUP, mapping.id);
   });
-  afterEach(() => getPrisma().sportLeague.update({ where: { id: WORLD_CUP }, data: { selectedProviderMappingId: null } }));
+  afterEach(() => selectSyncProvider(getPrisma(), WORLD_CUP, null));
   const load = (seasonSlotId: string, viewer: { headers: Record<string, string> }) => getApp().inject({
     method: 'POST', url: `/api/v1/events/season-slots/${seasonSlotId}/bracket-seats/provider-seeds`, headers: viewer.headers, payload: {},
   });
@@ -263,6 +265,46 @@ describe('a root admin\'s load of the World Cup\'s seeds (10h.3a)', () => {
     providerSeeds = providerSeeds.filter((seed) => seed.groupValue === 'A');
     await load(slot.id, await createTestUser({ isRootAdmin: true }));
     expect(await prisma.providerSyncFinding.count({ where: { sportLeagueId: WORLD_CUP, kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, status: ProviderSyncFindingStatus.OPEN } })).toBe(0);
-    expect(getPlayoffSeeds).toHaveBeenCalledWith(Sport.SOCCER, { providerLeagueCode: 'worldcup', providerSeasonId: '2026' });
+    expect(getPlayoffSeeds).toHaveBeenCalledWith(Sport.SOCCER, { providerLeague: expect.objectContaining({ league: expect.objectContaining({ code: 'worldcup', isEnabled: true }), provider: expect.objectContaining({ code: 'BALLDONTLIE', isEnabled: true }) }), providerSeasonId: '2026' });
+  });
+
+  it('files an unmapped group value under the loading competition: raises none for a value another competition of the league maps, resolves its own finding for that value, and leaves another competition\'s finding open', async () => {
+    const prisma = getPrisma();
+    const { id: worldCupCompetitionId } = await postseason();
+    const slot = await roundOf32();
+    const [winnerA] = [await team('wc-a1'), await team('wc-q1')];
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: WORLD_CUP, providerLeague: { code: 'worldcup' } }, select: { id: true, providerLeague: { select: { providerId: true } } } });
+    const phase = await prisma.sportLeaguePhase.findFirstOrThrow({ where: { sportLeagueId: WORLD_CUP, phase: LeaguePhase.POSTSEASON }, select: { id: true, phase: true } });
+    const other = await prisma.sportLeagueCompetition.create({
+      data: { sportLeagueId: WORLD_CUP, sportLeaguePhaseId: phase.id, leaguePhase: phase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'OTHER_CUP', orderIndex: 900 },
+      select: { id: true },
+    });
+    try {
+      const group = await prisma.sportLeagueCompetitionSeedGroup.create({ data: { sportLeagueId: WORLD_CUP, sportLeagueCompetitionId: other.id, code: 'GROUP_Q', name: 'Group Q', description: 'The other competition\'s group.', orderIndex: 1, namedPerSeason: false }, select: { id: true } });
+      await prisma.sportLeagueCompetitionSeedGroupProviderMapping.create({ data: { sportLeagueId: WORLD_CUP, sportLeagueCompetitionId: other.id, seedGroupId: group.id, sportLeagueProviderMappingId: mapping.id, providerValue: 'Q' } });
+      const raise = (sportLeagueCompetitionId: string, providerValue: string) => new PrismaProviderSyncFindingRepository(prisma).raise([{
+        kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: WORLD_CUP, sportEventId: null, providerId: mapping.providerLeague.providerId,
+        providerValue, providerValueName: null, sportLeagueCompetitionId,
+      }], new Date('2026-06-01T00:00:00.000Z'));
+      // The World Cup's own finding for Q, raised before the other competition mapped it; the other competition's finding for R, which its own loads raised.
+      await raise(worldCupCompetitionId, 'Q');
+      await raise(other.id, 'R');
+      providerSeeds = [
+        { externalId: 'wc-a1', seed: 1, groupValue: 'A' },
+        { externalId: 'wc-q1', seed: 1, groupValue: 'Q' },
+      ];
+
+      const response = await load(slot.id, await createTestUser({ isRootAdmin: true }));
+
+      const seated = okBody(response, SeasonSlotBracketSeatsResponseSchema).slot.seats.filter((seat) => seat.participantId !== null);
+      expect(seated.map((seat) => seat.participantId)).toEqual([winnerA]);
+      const findings = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: WORLD_CUP, kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED }, select: { sportLeagueCompetitionId: true, providerValue: true, status: true } });
+      expect(new Set(findings.map((row) => [row.sportLeagueCompetitionId === other.id ? 'other' : 'world cup', row.providerValue, row.status].join(' ')))).toEqual(new Set([
+        `world cup Q ${ProviderSyncFindingStatus.RESOLVED}`,
+        `other R ${ProviderSyncFindingStatus.OPEN}`,
+      ]));
+    } finally {
+      await prisma.sportLeagueCompetition.delete({ where: { id: other.id } });
+    }
   });
 });

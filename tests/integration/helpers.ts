@@ -18,6 +18,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -44,6 +45,7 @@ import {
   buildLockTimeService,
   buildParticipantService,
   buildPredictionService,
+  buildProviderDocumentService,
   buildProviderSettingsService,
   buildProviderSyncFindingService,
   buildProviderSyncRunLedger,
@@ -53,6 +55,7 @@ import {
   buildSelectionService,
   buildSlotResettleService,
   buildSlotStatusService,
+  buildAdminSlotStatusService,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildSquaresService,
@@ -77,10 +80,11 @@ import {
 } from '../../packages/core-api/src/modules/email';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { ProviderCode, SeasonCompetitionStatus, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
-import { createEntryReceipts, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
-import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
+import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
+import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
+import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
@@ -95,7 +99,6 @@ import { submittedSyncRunIdsOf } from '../../packages/core-api/src/modules/inges
 import { EventFeedSync, type IngestionCallbacks } from '../../packages/core-api/src/modules/ingestion/core';
 import { type ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
-import { ProviderSettingsStore } from '../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../../packages/core-api/src/modules/ingestion/provider-lookup';
 import {
@@ -113,22 +116,29 @@ import { type PredictionService } from '../../packages/core-api/src/modules/sele
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
 import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
-import type { EmailChangeTransaction, UserRepository } from '@poolmaster/shared/db';
+import type { EmailChangeTransaction, ProviderSettingsRepository, UserRepository } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
 import { type ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
 import { type ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { IngestionPersistence } from '../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
+import { EventDetailWrite } from '../../packages/core-api/src/modules/ingestion/persistence/event-detail-write';
+import type { ProviderGameSlateService } from '../../packages/core-api/src/modules/events/provider-game-slate';
 import { type SlotResettleService } from '../../packages/core-api/src/modules/events/slot-resettle-service';
 import type { ContestSettlementService } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { type SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
+import { type AdminSlotStatusService } from '../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
+import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
+import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
+import { SlotTiebreakerService } from '../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { releaseSeasonChampions } from '../support/teardown-writes';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -185,6 +195,7 @@ const integrationSns = snsSigner();
 const confirmedSnsSubscriptions: string[] = [];
 /** The shared app's job runner, and whether a test holds its jobs back. */
 let backgroundJobRunner: BackgroundJobRunner | undefined;
+let everyJobRunner: BackgroundJobRunner | undefined;
 let backgroundJobsHeld = false;
 
 /**
@@ -273,6 +284,7 @@ export function integrationContestService(prisma: PrismaClient = getAppPrisma(),
     fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
+    leaderboardRebuildJobs: integrationBackgroundJobs(prisma).queue,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });
@@ -301,21 +313,51 @@ export function integrationSelectionService(prisma: PrismaClient, wiring: Integr
   });
 }
 
-/** The draw receipts sweep and handler (#1171, #2853), as index.ts builds them. */
-export function integrationDrawReceipts(prisma: PrismaClient, wiring: IntegrationSelectionWiring & { jobs: BackgroundJobQueue }): DrawReceipts {
-  return buildDrawReceipts(integrationAdapters(prisma), { selections: integrationSelectionService(prisma, wiring), jobs: wiring.jobs, logger: wiring.logger ?? fakeLogger() });
+/** The draw receipts job's handler (#1171, #2853), as index.ts builds it. */
+export function integrationDrawReceipts(prisma: PrismaClient, wiring: IntegrationSelectionWiring): DrawReceipts {
+  return buildDrawReceipts(integrationAdapters(prisma), { selections: integrationSelectionService(prisma, wiring), logger: wiring.logger ?? fakeLogger() });
+}
+
+/**
+ * Every clock-driven email's sweep (#845, #3415), by kind, as the app builds them: from their due
+ * reads and the job starter only, apart from their job handlers.
+ */
+export function integrationDueSweeps(prisma: PrismaClient, wiring: {
+  jobs: BackgroundJobQueue;
+  email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
+  readConfig: () => EmailConfig;
+  logger?: FastifyBaseLogger;
+}): Record<DueNotificationKind, DueNotifications> {
+  const adapters = integrationAdapters(prisma);
+  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationOfferings(prisma) });
+  const all = [...sweeps, { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: wiring.jobs, logger: wiring.logger }) }];
+  const of = (kind: DueNotificationKind): DueNotifications => {
+    const found = all.find((due) => due.kind === kind);
+    if (found === undefined) throw new Error(`No ${kind} sweep was built`);
+    // As the app's sweep loop runs it, in a sweep's job start scope (#3414).
+    return calledVia(found.notifications, viaSweep);
+  };
+  return {
+    [DueNotificationKind.ENTRY_REMINDERS]: of(DueNotificationKind.ENTRY_REMINDERS),
+    [DueNotificationKind.COMMISSIONER_NOTICES]: of(DueNotificationKind.COMMISSIONER_NOTICES),
+    [DueNotificationKind.DRAFT_EVENT_NOTICES]: of(DueNotificationKind.DRAFT_EVENT_NOTICES),
+    [DueNotificationKind.MEMBER_JOINED_NOTICES]: of(DueNotificationKind.MEMBER_JOINED_NOTICES),
+    [DueNotificationKind.PLAN_PREVIEW_NOTICES]: of(DueNotificationKind.PLAN_PREVIEW_NOTICES),
+    [DueNotificationKind.DRAW_RECEIPTS]: of(DueNotificationKind.DRAW_RECEIPTS),
+  };
 }
 
 /** The prediction service (#716), as index.ts builds it. */
 export function integrationPredictionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): PredictionService {
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, wiring);
-  return buildPredictionService(adapters, {
+  // As its entry points call it (#3414): a member's pick requests, and the void jobs.
+  return calledVia(buildPredictionService(adapters, {
     now: () => new Date(),
     ...(receipts && { receipts }),
     domainEvents: wiring.domainEvents,
     logger: wiring.logger ?? fakeLogger(),
-  });
+  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
 }
 
 /** The squares service (#1760), as index.ts builds it. */
@@ -342,14 +384,14 @@ export function integrationPlayerFieldRows(domainEvents: Pick<DomainEvents, 'col
 /** The services the events routes are given, as index.ts builds them (#3004). */
 export function integrationEventsModuleServices(
   prisma: PrismaClient,
-  wiring: { providerRegistry: ProviderRegistry; webhookProviderIds: () => readonly string[]; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
+  wiring: { providerRegistry: ProviderRegistry; webhooks: Pick<ProviderWebhookSwitch, 'isOn'>; domainEvents: DomainEvents; sportEventServices?: SportEventServices },
 ) {
   const adapters = integrationAdapters(prisma);
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
-    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhookProviderIds: wiring.webhookProviderIds }),
+    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
-    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents }),
+    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
 }
 
@@ -391,7 +433,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     runWith(handlers, abandonedRuns = buildProviderSyncRunLedger(adapters, { now: () => new Date() })) {
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
-      const runner = new BackgroundJobRunner({ now: () => new Date(),
+      const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
         jobs: adapters.backgroundJobs,
         handlers: jobHandlers(handlers),
@@ -414,18 +456,19 @@ export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma(),
   const lifecycle = createEventLifecycleService(integrationAdapters(prisma), { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
   // The go-live job, called directly, ends as the runner ends it: its next run is written to the job table.
   const answerGoLive = lifecycle.activateEventContests.bind(lifecycle);
-  lifecycle.activateEventContests = (payload) => endJobAnswer(answerGoLive(payload));
-  return lifecycle;
+  lifecycle.activateEventContests = (payload) => endJobAnswer(() => answerGoLive(payload));
+  // Its settle jobs run as the runner runs them (#3414); a status move opens the entry point the test stands for.
+  return calledVia(lifecycle, { settleFinishedGameContests: viaJobHandler, settleGameContest: viaJobHandler, settleSlotContests: viaJobHandler, sportEventRescheduledJobs: viaJobHandler });
 }
 
 /**
- * A job handler's answer, ended as the app's runner ends it (#3152): the jobs it queues are
- * written to the job table, and its end is told how many were. For a test that calls a handler
- * directly rather than through the runner.
+ * A job handler's run, answered and ended as the app's runner runs and ends it (#3152, #3414):
+ * under the job handler's start, the jobs it answers are written to the job table, and its end is
+ * told how many were. For a test that calls a handler directly rather than through the runner.
  */
-export async function endJobAnswer(answer: Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
+export async function endJobAnswer(run: () => Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
   const jobs = integrationAdapters().backgroundJobs;
-  return endOfAnswer(await answer, (requests) => jobs.enqueueAll(requests));
+  return viaJobHandler(async () => endOfAnswer(await run(), (requests) => jobs.enqueueAll(requests)));
 }
 
 /**
@@ -440,7 +483,7 @@ export function integrationSlotResettles(
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: jobs });
   return buildSlotResettleService(integrationAdapters(prisma), {
     now: () => new Date(),
-    settlement: wiring.settlement ?? createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }),
+    settlement: wiring.settlement ?? calledVia(createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }), viaJobHandler),
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
@@ -449,8 +492,8 @@ export function integrationSlotResettles(
 }
 
 /**
- * The slot status service (#2013) as index.ts builds it: the refresh jobs' and a root admin's slot
- * status, over the event lifecycle and the sync findings.
+ * The slot status service (#2013) as index.ts builds it: the system's slot status from Matches,
+ * over the event lifecycle and the sync findings.
  */
 export function integrationSlotStatuses(
   prisma: PrismaClient = getAppPrisma(),
@@ -461,13 +504,57 @@ export function integrationSlotStatuses(
     eventLifecycle: wiring.eventLifecycle ?? integrationEventLifecycle(prisma),
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
-    locks: integrationLockTimes(prisma),
+    competitions: integrationSeasonCompetitionStatuses(prisma),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   });
+}
+
+/** A root admin's slot status move by hand (#2013) as index.ts builds it, derived through the event derivations (#3389). */
+export function integrationAdminSlotStatuses(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
+): AdminSlotStatusService {
+  const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
+  // Its methods are a root admin's routes (#3414): a test that names its signed-in admin opens
+  // `viaAdmin` with that person around the call.
+  return calledVia(buildAdminSlotStatusService(integrationAdapters(prisma), {
+    now: () => new Date(),
+    domainEvents,
+    derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
+  }), viaRootAdminRequest);
+}
+
+/** The slot tiebreaker game rule (#2048) as index.ts builds it. */
+export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
+  // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
+  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobHandler, chooseTiebreakerGame: viaRootAdminRequest });
+}
+
+/**
+ * An event's derived facts (#3111) as index.ts builds them: slot dates, lock times, tiebreaker
+ * games, and slot, event, competition and phase status, written in the unit of work of the write
+ * they follow.
+ */
+export function integrationEventDerivations(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
+): EventDerivations {
+  const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
+  // A write's derivation runs in the writer's entry point; one a test runs directly stands for the feed's sync job (#3414).
+  return calledVia(new EventDerivations({
+    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons }),
+    locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
+    tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
+    slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
+    competitions: integrationSeasonCompetitionStatuses(prisma),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
+  }), { afterWrite: viaJobHandler });
 }
 
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
 export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): LockTimeService {
-  return buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), now: () => new Date() });
+  // Its one method is the lock-time job's (#3414).
+  return calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), now: () => new Date() }), viaJobHandler);
 }
 
 /**
@@ -476,12 +563,22 @@ export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): Loc
  */
 export function integrationSeasonCompetitionStatuses(
   prisma: PrismaClient = getAppPrisma(),
-  wiring: { domainEvents?: DomainEvents } = {},
 ): SeasonCompetitionStatusService {
   return buildSeasonCompetitionStatusService(integrationAdapters(prisma), {
-    domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
   });
+}
+
+/**
+ * The box score writer's scoring as index.ts wires it (#3118): the one scorer of players' Game
+ * points, run in the stat write's unit of work.
+ */
+export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork } {
+  const ports = integrationAdapters(prisma);
+  return {
+    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, domainEvents }),
+    unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
+  };
 }
 
 /** EMAIL_CONFIG's defaults, for event services a test builds with no settings of its own (#1735). */
@@ -490,40 +587,73 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache);
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents)));
 }
 
 /**
- * The Provider rows as the app wires them (#1997): the store read once, BALLDONTLIE's webhook
- * switch with the test secret, the lookup a sport league's sync is checked against, and the
- * Providers page's saves. No adapter is built from the rows: a test registers its own providers.
+ * A field sync's write as the app builds it (#3061): the event's field, then the games its detail
+ * lists, in one unit of work, run as the SYNC_EVENT_FIELD job runs it. `providerGames` stands in for
+ * the slate where a test needs its games step to fail.
  */
-export async function integrationProviderSettings(prisma: PrismaClient, registry: ProviderRegistry) {
-  const adapters = integrationAdapters(prisma);
-  const store = new ProviderSettingsStore(adapters.providerSettings);
-  await store.load();
-  const webhooks = new ProviderWebhookSwitch(store, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
+export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
+  const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, undefined, undefined, integrationSyncFindings(prisma));
+  const providerGames = options.providerGames ?? integrationSportEventServices(prisma).providerGames;
+  return calledVia(new EventDetailWrite({ unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
+}
+
+/**
+ * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
+ * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
+ * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it
+ * queues names that person. The games sync runs in the field sync's unit of work as `EventDetailWrite`
+ * opens it (#3061), since it undoes a refused slate as one step of that unit.
+ */
+function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): SportEventServices {
+  const inFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(prisma, work, JOB_UNIT_OF_WORK));
   return {
-    store,
-    webhooks,
-    webhookProviderIds: () => webhooks.onProviderIds(),
-    providers: providerLookupOf(store, registry),
-    settingsService: buildProviderSettingsService(adapters, { store, webhooks }),
+    ...services,
+    sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
+    matchResults: calledVia(services.matchResults, { recordResult: viaJobHandler }),
+    strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
+    raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
+    providerGames: calledVia(services.providerGames, inFieldSyncUnit),
+    seats: calledVia(services.seats, { followLoadedBracket: viaJobHandler }),
+    field: calledVia(services.field, { followSeats: viaJobHandler }),
   };
 }
 
 /**
- * The sync findings service (#1999) as index.ts builds it, over the Provider rows the store holds;
- * by default a fresh read of them, as a live-score write's tests pass it.
+ * The Provider rows as the app wires them (#1997, #3383): the table's reads, BALLDONTLIE's webhook
+ * switch with the test secret, the lookup a sport league's sync is checked against, and the
+ * Providers page's saves. No adapter is built from the rows: a test registers its own providers.
  */
-/** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
-export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
-  return new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+export function integrationProviderSettings(prisma: PrismaClient, registry: ProviderRegistry) {
+  const adapters = integrationAdapters(prisma);
+  const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
+  return {
+    /** The Provider table's reads, as the services that read rows each time are given them (#3383). */
+    rows: adapters.providerSettings,
+    webhooks,
+    providers: providerLookupOf(adapters.providerSettings, registry),
+    settingsService: buildProviderSettingsService(adapters, { webhooks, allowsTestData: true }),
+    documentService: buildProviderDocumentService(adapters, { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), allowsTestData: true, now: () => new Date() }),
+  };
 }
 
+/** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
+export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
+  return calledVia(new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
+}
+
+/** The seeded Provider row's id (`providers.id`) for a provider code: what a sync's findings are raised under (#3406). */
+export async function providerRowIdOf(code: ProviderCode, prisma: PrismaClient = getAppPrisma()): Promise<string> {
+  return (await prisma.provider.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
+}
+
+/** The sync findings service (#1999) as index.ts builds it; a test may pass Provider rows of its own. */
 export function integrationSyncFindings(
   prisma: PrismaClient = getAppPrisma(),
-  providers: { all(): readonly ProviderSettings[] } = sharedProviderSettings ?? { all: () => [] },
+  providers: Pick<ProviderSettingsRepository, 'findAll'> = integrationAdapters(prisma).providerSettings,
   /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
   now?: () => Date,
 ): ProviderSyncFindingService {
@@ -563,9 +693,6 @@ export function integrationEventSyncJobs(
   });
 }
 
-/** The shared app's Provider rows, once it is built. */
-let sharedProviderSettings: { all(): readonly ProviderSettings[] } | undefined;
-
 /** Get the shared Fastify app instance (created once per test suite). */
 export function getApp(): FastifyInstance {
   return app;
@@ -604,6 +731,7 @@ const TEST_APP_JOB_TYPES = [
   'REFRESH_EVENT_LOCKS',
   'SPORT_EVENT_LIVE_STANDINGS',
   'CONTEST_LIVE_STANDINGS',
+  'CONTEST_STANDINGS_MOMENT',
   'CONTEST_STARTED_EMAILS',
   'CONTEST_SETTLED_EMAILS',
   'CONTEST_EVENT_CHANGED_EMAILS',
@@ -625,8 +753,6 @@ const TEST_APP_JOB_TYPES = [
   'YEAR_IN_REVIEW_EMAILS',
   'CROWN_DUE_CUPS',
   'FLAG_CROWNED_CUP_CORRECTION',
-  'REFRESH_SEASON_COMPETITION_STATUS',
-  'REFRESH_SEASON_PHASE_STATUS',
   'SCORE_GAME_PLAYERS',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
@@ -645,7 +771,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     prisma,
     now,
     env: process.env,
-    currentJobStart: testCurrentJobStart,
+    jobStarts: testJobStarts,
     role: taskRolePlan(readTaskRole(process.env)),
     providerRegistry,
     // BALLDONTLIE's webhooks are signed with the test secret (#1498).
@@ -665,19 +791,16 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     eventFieldCache: integrationEventFieldCache,
     leagueMembershipCache,
   });
-  // Settings and the Provider rows are read before the app serves, as the app reads them when it
-  // is ready; neither starts its refresh timer. No adapter is built from the rows: a test
-  // registers the providers it needs.
+  // Settings are read before the app serves, as the app reads them when it is ready, with no
+  // refresh timer. No adapter is built here: a test registers the providers it needs.
   await parts.appSettings.load();
   appSettings = parts.appSettings;
-  await parts.providerSettings.load();
-  sharedProviderSettings = parts.providerSettings;
   // The outbox's sender has no timer here: a queued email wakes it, as in the app, and
   // deliverQueuedIntegrationEmail() waits for it to reach the sink.
   emailSender = parts.emailSender;
   // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
   const expected: Partial<BackgroundJobHandlers> = Object.fromEntries(TEST_APP_JOB_TYPES.map((type) => [type, parts.jobHandlers[type]]));
-  const runner = new BackgroundJobRunner({
+  const runner = new BackgroundJobRunner({ starts: testJobStarts, 
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,
@@ -686,6 +809,14 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     abandonedRuns: { failRunsOfJob: (job) => parts.providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
   });
   backgroundJobRunner = runner;
+  // The same runner over every handler the app has, for a test that follows a whole chain of jobs.
+  everyJobRunner = new BackgroundJobRunner({ starts: testJobStarts, 
+    now,
+    unitOfWork: parts.jobUnitOfWork,
+    jobs: adapters.backgroundJobs,
+    handlers: parts.jobHandlers,
+    abandonedRuns: { failRunsOfJob: (job) => parts.providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
+  });
   parts.backgroundJobs.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
 
   await testApp.ready();
@@ -750,6 +881,19 @@ export async function deliverQueuedIntegrationEmail(): Promise<void> {
 /** Runs every due background job the app has queued, and resolves once none is left. */
 export async function drainBackgroundJobs(): Promise<void> {
   await backgroundJobRunner?.drain();
+}
+
+/**
+ * Runs `call` and then every job it queued, and every job those queue in turn, each by the app's
+ * own handler whatever its type: for a test about a whole chain of jobs. The shared runner, which
+ * fails a job of a type no test app expects, is held meanwhile.
+ */
+export async function runningEveryBackgroundJob<Result>(call: () => Promise<Result>): Promise<Result> {
+  return holdingBackgroundJobs(async () => {
+    const result = await call();
+    await everyJobRunner?.drain();
+    return result;
+  });
 }
 
 /**
@@ -862,6 +1006,22 @@ export interface TestUserResult {
 /**
  * Create a real user in Postgres and return a valid JWT for authenticated requests.
  */
+/**
+ * Runs `work` as a root admin's request runs it (#3414), signed in as a root admin made for it, so
+ * the jobs it queues name that person: for a test that calls a root admin's service directly.
+ */
+export async function asRootAdminRequest<T>(work: () => Promise<T>): Promise<T> {
+  const admin = await createTestUser({ isRootAdmin: true });
+  return viaAdmin(admin.user.id)(work);
+}
+
+/**
+ * {@link asRootAdminRequest} as an entry point for `calledVia`, for a service whose methods a root
+ * admin's routes call: each call is a request of its own, by a root admin made for it. It opens
+ * only around async work, so `calledVia` takes it only for methods that answer a Promise.
+ */
+export const viaRootAdminRequest: AsyncTestEntryPoint = (work) => asRootAdminRequest(work);
+
 export async function createTestUser(overrides: {
   email?: string;
   username?: string;
@@ -1213,11 +1373,7 @@ export async function cleanupTestData(): Promise<void> {
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.
   await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeamId: { not: null } }, data: { seasonTeamId: null } });
   // A Season competition's champion restricts its participant's delete (#2158): the competitions let go first.
-  await prisma.sportLeagueSeasonCompetition.updateMany({
-    where: { championParticipantId: { not: null } },
-    // poolmaster-allow-computed-write: teardown, not test data: the migrations' competitions outlive the test's participants, so their champion link is let go before those are deleted
-    data: { championParticipantId: null },
-  });
+  await releaseSeasonChampions(prisma);
   // A week's poll row restricts its team's delete (#2165): the polls go first.
   await prisma.sportLeagueSeasonCompetitionSlotPollRank.deleteMany();
   await prisma.participant.deleteMany();

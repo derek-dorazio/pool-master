@@ -73,7 +73,7 @@ export const GamePickPreviewPickDtoSchema = GamePickDtoSchema.pick({
 export type GamePickPreviewPickDto = z.infer<typeof GamePickPreviewPickDtoSchema>;
 
 export const GamePickPreviewGameDtoSchema = GamePickGameDtoSchema.omit({ pick: true, revealed: true }).extend({
-  locked: z.boolean().describe('Whether the game\'s pick would already be closed once the contest opens: it has kicked off, or in a bracket the event has started.'),
+  locked: z.boolean().describe('Whether the game\'s pick would already be closed once the contest opens: its lock (`locksAt`) has passed or it has none yet.'),
   pick: GamePickPreviewPickDtoSchema.nullable().describe('The trial pick on the game; null when there is none, or it no longer stands (in a bracket, a later pick whose team an earlier trial pick knocked out).'),
 }).describe('One game of the event with the trial pick on it.');
 export type GamePickPreviewGameDto = z.infer<typeof GamePickPreviewGameDtoSchema>;

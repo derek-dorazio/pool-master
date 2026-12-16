@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   listProviderSyncFindingSlotChoices: vi.fn(),
   linkProviderSyncFindingSlot: vi.fn(),
   rerunProviderSyncFindingRatings: vi.fn(),
+  writeSportLeagueProviderIdentityMappings: vi.fn(),
   previewEventSlotResettle: vi.fn(),
   resettleEventSlot: vi.fn(),
   getAdminOverride: vi.fn(),
@@ -55,6 +56,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     participant: null,
     seasonSlot: null,
     cup: null,
+    competition: null,
     adminOverride: null,
     reason: null,
     reasonCount: null,
@@ -89,6 +91,10 @@ const SLOT_CHOICES = [
 const RATING_HISTORY = finding({
   id: 'finding-6', kind: 'PLAYER_RATING_HISTORY_MISSING', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
   provider: null, providerValue: null, providerValueName: null, participant: { id: 'team-chiefs', name: 'Kansas City Chiefs' }, actions: ['RERUN_RATINGS', 'RESOLVE', 'WAIVE'],
+});
+const SLOT_VALUE_UNMAPPED = finding({
+  id: 'finding-9', kind: 'SLOT_VALUE_UNMAPPED', sportLeague: { id: 'tour', name: 'Harbor Tour', sport: 'GOLF', sportUrlSegment: 'golf' },
+  providerValue: 'major-three', providerValueName: null, actions: ['WRITE_IDENTITY_MAPPINGS', 'RESOLVE', 'WAIVE'],
 });
 const RESULT_CHANGED = finding({
   id: 'finding-7', kind: 'RESULT_CHANGED_AFTER_SETTLEMENT', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
@@ -300,6 +306,24 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(cupLine).toHaveTextContent('Office Golfers');
   });
 
+  it('names the competition an unmapped seed group finding is filed under by its name', async () => {
+    const named = finding({ id: 'finding-1', kind: 'SEED_GROUP_UNMAPPED', providerValue: 'Q', competition: { id: 'competition-1', code: 'EAST_CUP', name: 'East Cup' } });
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [named, WEBHOOK] } });
+    mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: named } });
+    renderPage();
+
+    expect(within(await openFinding('finding-1')).getByTestId(`${DIALOG}-competition`)).toHaveTextContent('East Cup');
+  });
+
+  it('names an unnamed competition by its code', async () => {
+    const unnamed = finding({ id: 'finding-1', kind: 'SEED_GROUP_UNMAPPED', providerValue: 'Q', competition: { id: 'competition-2', code: 'WEST_CUP', name: null } });
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [unnamed, WEBHOOK] } });
+    mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: unnamed } });
+    renderPage();
+
+    expect(within(await openFinding('finding-1')).getByTestId(`${DIALOG}-competition`)).toHaveTextContent('WEST_CUP');
+  });
+
   it('shows a re-map finding\'s reason as its code and words beside the feed value, with no feed name of ours', async () => {
     const unmatched = finding({
       id: 'finding-1', kind: 'REMAP_GAME_UNMATCHED', severity: 'ERROR', providerValue: 'game-9', providerValueName: null,
@@ -321,13 +345,14 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(within(await openFinding('finding-1')).queryByTestId(`${DIALOG}-reason`)).not.toBeInTheDocument();
   });
 
-  it('shows no Sync or Cup line for a finding about neither a failed sync nor a cup', async () => {
+  it('shows no Sync, Cup or Competition line for a finding about neither a failed sync, a cup nor a competition', async () => {
     renderPage();
 
     const dialog = within(await openFinding('finding-1'));
 
     expect(dialog.queryByTestId(`${DIALOG}-sync`)).not.toBeInTheDocument();
     expect(dialog.queryByTestId(`${DIALOG}-cup`)).not.toBeInTheDocument();
+    expect(dialog.queryByTestId(`${DIALOG}-competition`)).not.toBeInTheDocument();
   });
 
   it('offers no Map participant for a finding whose kind has no fix in the app', async () => {
@@ -349,6 +374,33 @@ describe('RootAdminSyncFindingsPage', () => {
 
     await waitFor(() => expect(mocks.rerunProviderSyncFindingRatings).toHaveBeenCalledWith(expect.objectContaining({ path: { findingId: 'finding-6' } })));
     expect(screen.queryByTestId(`${DIALOG}-error`)).not.toBeInTheDocument();
+  });
+
+  it('maps a league\'s definitions from an unmapped value finding with one click, by the finding\'s sports league', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [SLOT_VALUE_UNMAPPED] } });
+    mocks.writeSportLeagueProviderIdentityMappings.mockResolvedValue({ data: { added: { slots: 1, positions: 0, conferences: 0, divisions: 0, seedGroups: 0 } } });
+    renderPage();
+
+    await openFinding('finding-9');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-WRITE_IDENTITY_MAPPINGS`));
+
+    await waitFor(() => expect(mocks.writeSportLeagueProviderIdentityMappings).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'tour' } })));
+    expect(screen.queryByTestId(`${DIALOG}-error`)).not.toBeInTheDocument();
+  });
+
+  it('shows why when mapping a league\'s definitions is refused, keeping the finding open', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [SLOT_VALUE_UNMAPPED] } });
+    mocks.writeSportLeagueProviderIdentityMappings.mockResolvedValue({
+      error: { error: { code: 'PROVIDER_NAMES_ITS_OWN_VALUES', message: 'Harbor Tour syncs from a provider whose values are its own.' } },
+      response: { status: 422 },
+    });
+    renderPage();
+
+    await openFinding('finding-9');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-WRITE_IDENTITY_MAPPINGS`));
+
+    expect(await screen.findByTestId(`${DIALOG}-error`)).toBeInTheDocument();
+    expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
   });
 
   it('shows why when a re-run of the ratings is refused, keeping the finding open', async () => {

@@ -13,7 +13,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
 const slot = (seasonSlotId: string, status: SeasonSlotStatus): SlotStatusState => ({
-  seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
+  sportEventId: 'event-1', seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
 });
 
 function setup(slots: SlotStatusState[], settledSquaresGameIds: readonly string[] = []) {
@@ -28,7 +28,7 @@ function setup(slots: SlotStatusState[], settledSquaresGameIds: readonly string[
         return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, squaresGame: { sportEventRoundMatchGameId: id } }) as Contest));
       },
     },
-    slots: { findBySportEvent: (sportEventId) => { reads.push(sportEventId); return Promise.resolve(slots); } },
+    slots: { findBySportEvents: (sportEventIds) => { reads.push(...sportEventIds); return Promise.resolve(slots); } },
     findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
   });
   return { step, reads, raised, logger };
@@ -86,7 +86,7 @@ describe('SettledSlotCorrections', () => {
     const raised: ProviderSyncFindingRaise[] = [];
     const step = new SettledSlotCorrections({
       contests: { findSquaresOnGames: () => Promise.resolve([{ id: 'contest-without-game' } as Contest]) },
-      slots: { findBySportEvent: (sportEventId) => { reads.push(sportEventId); return Promise.resolve([slot('finals', SeasonSlotStatus.IN_PROGRESS)]); } },
+      slots: { findBySportEvents: (sportEventIds) => { reads.push(...sportEventIds); return Promise.resolve([slot('finals', SeasonSlotStatus.IN_PROGRESS)]); } },
       findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
     });
 
@@ -108,7 +108,7 @@ describe('SettledSlotCorrections', () => {
   it('stops before the write when the raise fails, so the failure reaches the writer', async () => {
     const step = new SettledSlotCorrections({
       contests: { findSquaresOnGames: () => Promise.resolve([]) },
-      slots: { findBySportEvent: () => Promise.resolve([slot('week-1', SeasonSlotStatus.COMPLETED)]) },
+      slots: { findBySportEvents: () => Promise.resolve([slot('week-1', SeasonSlotStatus.COMPLETED)]) },
       findings: { raise: () => Promise.reject(new Error('findings write failed')) },
     });
 

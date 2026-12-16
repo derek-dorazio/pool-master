@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import * as RadixPopover from "@radix-ui/react-popover";
 import { Funnel, Info } from "lucide-react";
 import { type KeyboardEvent, type ReactNode } from "react";

@@ -5,8 +5,8 @@
  * regions meet (a Final Four, a Super Bowl), carry no region, so they read as one group after the
  * regional rounds. Everything here is derived from the game-pick read; nothing is stored.
  */
-import { PickOutcome } from '@poolmaster/shared/domain';
-import { enumLabel, roundLabels, displayString } from '@poolmaster/shared/display-strings';
+import { PickOutcome } from '@poolmaster/contract';
+import { enumLabel, roundLabels, displayString } from '@poolmaster/contract/display-strings';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { PickEmGame } from './pick-em-week';
 
@@ -89,17 +89,6 @@ export function buildBracketRounds(games: readonly BracketGame[]): BracketRound[
     region.games.push(game);
   }
   return [...rounds.values()];
-}
-
-/**
- * When the bracket's picks close, for a sentence: the event's start ("the opening tip-off") for a
- * full bracket, or for a second-chance bracket, whose games start at a later round (#721), that
- * round's first game ("the first game of the Sweet 16"). Which round is the API's
- * (`picksCloseInRound`, #3076); this names it.
- */
-export function describeBracketClose(rounds: readonly BracketRound[], picksCloseInRound: number | null, eventStart: string): string {
-  const closing = picksCloseInRound === null ? undefined : rounds.find((round) => round.roundNumber === picksCloseInRound);
-  return closing ? displayString('page.contests.layoutFirstGameOf', { round: closing.label }) : displayString('page.contests.layoutThe', { eventStart });
 }
 
 /**

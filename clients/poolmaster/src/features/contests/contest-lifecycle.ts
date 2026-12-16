@@ -1,5 +1,5 @@
-import { ContestStatusOrder, explicitOrderValues, type ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { ContestStatusOrder, explicitOrderValues, type ContestStatus } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 
 /**
  * A contest's lifecycle as its commissioner follows it on Manage contest: set up, open for

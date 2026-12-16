@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import type { Prisma } from '@prisma/client';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../../support/domain-events';
@@ -23,6 +24,9 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
 import { timed } from '../../support/timed-starts';
+
+/** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
+const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
 
 /** The ports the persistence writes through, built over a Prisma double as the composition root builds them (#3004). */
 const portsOver = (prisma: object) => buildAdapters(asPrismaClient(prisma), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
@@ -54,7 +58,6 @@ function linkedRow(overrides: Record<string, unknown> & { sport?: Sport } = {}) 
     releaseAt: new Date('2026-05-01T20:00:00.000Z'),
     fieldLocksAt: new Date('2026-05-02T19:00:00.000Z'),
     providerSlots: [],
-    metadata: {},
     // The event's sport league, which the sync's new participants belong to (#1853).
     sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport } } },
     ...rest,
@@ -87,7 +90,7 @@ function jobEventRead(rows: ReadonlyArray<Record<string, unknown>>, linked?: Rec
 }
 
 /** A field sync's job, about the event every double here stores. */
-const JOB_SCOPE = { sportEventId: 'sport-event-1' };
+const JOB_SCOPE = { sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_ID };
 
 /**
  * A Prisma double for one event's field sync: the event's two reads, one provider participant
@@ -149,7 +152,6 @@ describe('IngestionPersistence', () => {
           ranking: 7,
           seed: 1,
           odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' },
-          metadata: {},
         },
       ],
     };
@@ -181,7 +183,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger());
+    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobHandler);
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -229,7 +231,6 @@ describe('IngestionPersistence', () => {
         // A new ranking makes the row change either way, so the seed it is written with shows.
         ranking: 5,
         seed: 1,
-        metadata: {},
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -250,7 +251,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger());
+    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobHandler);
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -273,7 +274,6 @@ describe('IngestionPersistence', () => {
         status: SportEventParticipantStatus.ACTIVE,
         // A new ranking makes the row change, so the seed it is written with shows.
         ranking: 5,
-        metadata: {},
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -293,7 +293,7 @@ describe('IngestionPersistence', () => {
         seedNumber: 3,
       },
     });
-    const persistence = new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger());
+    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobHandler);
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -308,7 +308,7 @@ describe('IngestionPersistence', () => {
     const NOW = new Date('2026-10-28T20:00:00.000Z');
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
-      participants: [{ externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1, metadata: {} }],
+      participants: [{ externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1 }],
     };
 
     function syncedEvent(createField: jest.Mock) {
@@ -337,7 +337,7 @@ describe('IngestionPersistence', () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache), viaJobHandler).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(await readsAfresh(fieldCache)).toBe(true);
     });
@@ -346,7 +346,7 @@ describe('IngestionPersistence', () => {
       const cdn = new RecordingCdnInvalidator();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), undefined, cdn).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), undefined, cdn), viaJobHandler).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
     });
@@ -366,10 +366,11 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      await new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      const written = await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).toHaveBeenCalled();
-      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
+      expect(written.games).toEqual(games);
+      expect(domainEvents.collected).toContainEqual({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, sportEvent: { id: 'sport-event-1', status: 'DRAFT' }, providerRowId: PROVIDER_ROW_ID });
     });
 
     it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync the feed\'s games, which date the matches its seated teams play', async () => {
@@ -384,17 +385,17 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      await new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
+      const written = await calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).not.toHaveBeenCalled();
-      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
+      expect(written.games).toEqual(games);
     });
 
     it('forgets it too when writing the field fails partway, since some rows may have been written', async () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockRejectedValue(new Error('connection reset')));
 
-      await expect(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
+      await expect(calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger(), fieldCache), viaJobHandler).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
         .rejects.toThrow('connection reset');
 
       expect(await readsAfresh(fieldCache)).toBe(true);
@@ -415,7 +416,6 @@ describe('IngestionPersistence', () => {
           ranking: 7,
           seed: 1,
           odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' },
-          metadata: {},
         },
       ],
     };
@@ -448,15 +448,15 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger());
+    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler);
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
       data: [
-        expect.objectContaining({ type: eventRebuildJob('sport-event-1').type, dedupeKey: eventRebuildJob('sport-event-1').dedupeKey }),
+        expect.objectContaining({ type: eventRebuildJob('sport-event-1', SYSTEM_START).type, dedupeKey: eventRebuildJob('sport-event-1', SYSTEM_START).dedupeKey }),
         expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:sport-event-1` }),
-        expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, dedupeKey: `${BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS}:sport-event-1` }),
+        expect.objectContaining({ type: BackgroundJobType.VALUE_SYNCED_FIELD, dedupeKey: `${BackgroundJobType.VALUE_SYNCED_FIELD}:sport-event-1` }),
       ],
     }));
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledTimes(1);
@@ -469,7 +469,7 @@ describe('IngestionPersistence', () => {
       externalId: 'golf-open-2026',
       participants: [{
         externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
-        seed: 1, odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' }, metadata: {},
+        seed: 1, odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' },
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -481,14 +481,14 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger());
+    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler);
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
     expect(result.writeDiagnostics.rows.filter((row) => row.entityType === 'SportEventParticipant').map((row) => row.disposition)).toEqual(['UNCHANGED']);
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledTimes(1);
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: [expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS })],
+      data: [expect.objectContaining({ type: BackgroundJobType.VALUE_SYNCED_FIELD })],
     }));
     expect(domainEvents.handedOutSportEventIds).toEqual([]);
   });
@@ -499,7 +499,7 @@ describe('IngestionPersistence', () => {
       externalId: 'golf-open-2026',
       participants: [{
         externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
-        seed: 1, metadata: {},
+        seed: 1,
       }],
     };
     const prisma = fieldSyncPrisma({
@@ -511,7 +511,7 @@ describe('IngestionPersistence', () => {
       },
     });
     const domainEvents = new RecordingDomainEvents();
-    const persistence = new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger());
+    const persistence = calledVia(new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()), viaJobHandler);
 
     const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
@@ -533,12 +533,12 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   const EVENT_LEAGUE = { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } };
 
   function golfer(externalId: string, name: string, providerId = 'balldontlie'): ProviderParticipant {
-    return { externalId, providerId, sport: Sport.GOLF, name, status: SportEventParticipantStatus.ACTIVE, metadata: {} };
+    return { externalId, providerId, sport: Sport.GOLF, name, status: SportEventParticipantStatus.ACTIVE };
   }
 
-  /** A college basketball team as a provider sends it, naming its league by match keyword. */
-  function collegeTeam(externalId: string, name: string, tour: string): ProviderParticipant {
-    return { externalId, providerId: 'balldontlie', sport: Sport.BASKETBALL, name, status: SportEventParticipantStatus.ACTIVE, metadata: { tour } };
+  /** A college basketball team as a provider sends it. */
+  function collegeTeam(externalId: string, name: string): ProviderParticipant {
+    return { externalId, providerId: 'balldontlie', sport: Sport.BASKETBALL, name, status: SportEventParticipantStatus.ACTIVE };
   }
 
   function unmappedPrisma(siteParticipants: SiteParticipant[] = [], linked = true) {
@@ -559,6 +559,8 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
         createMany: jest.fn(({ data }: { data: Prisma.ParticipantCreateManyInput[] }) => Promise.resolve({ count: data.length })),
       },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
+      // The league reads no provider naming our keys, so a new participant gains no row there (#3288).
+      sportLeagueSyncProvider: { findMany: jest.fn().mockResolvedValue([]) },
       participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn((_args: { data: Prisma.ParticipantProviderMappingCreateManyInput[] }) => Promise.resolve({ count: 0 })), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       // The field write carries the event's leaderboard rebuild (#1466).
       backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
@@ -572,7 +574,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
   async function sync(prisma: ReturnType<typeof unmappedPrisma>, participants: ProviderParticipant[]) {
     const logger = fakeLogger();
-    await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
+    await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger), viaJobHandler).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
     const [{ data: mappings }] = expectDefined(prisma.participantProviderMapping.createMany.mock.calls[0]);
     return { mappings, logger };
   }
@@ -607,17 +609,17 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('reads the feed ids\' mappings within the synced event\'s sport league only, and no participant by name', async () => {
     const prisma = unmappedPrisma([{ id: 'site-scheffler', sportLeagueId: EVENT_LEAGUE.id, name: 'Scottie Scheffler' }]);
 
-    await sync(prisma, [golfer('bdl-1', 'Scottie Scheffler'), collegeTeam('ncaab-team-150', 'Duke Blue Devils', 'NCAAM')]);
+    await sync(prisma, [golfer('bdl-1', 'Scottie Scheffler'), collegeTeam('ncaab-team-150', 'Duke Blue Devils')]);
 
     expect(prisma.participant.findMany).not.toHaveBeenCalled();
     expect(prisma.participantProviderMapping.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.participantProviderMapping.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ sportLeagueId: EVENT_LEAGUE.id }) }));
   });
 
-  it('creates every participant in the synced event\'s sport league, of its sport\'s kind, whatever tour the feed names, reading no league by keyword', async () => {
+  it('creates every participant in the synced event\'s sport league, of its sport\'s kind, reading no league by keyword', async () => {
     const prisma = unmappedPrisma();
 
-    await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils', 'NCAAM'), collegeTeam('ncaaw-team-150', 'Duke Blue Devils', 'NCAAW')]);
+    await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils'), collegeTeam('ncaaw-team-150', 'Duke Blue Devils')]);
 
     expect(createdRows(prisma).map((row) => [row.sportLeagueId, row.participantType])).toEqual([[EVENT_LEAGUE.id, 'INDIVIDUAL'], [EVENT_LEAGUE.id, 'INDIVIDUAL']]);
     expect(prisma.sportLeague.findMany).not.toHaveBeenCalled();
@@ -626,7 +628,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates each of two teams the feed sends under one name, one per feed id, and holds neither aside', async () => {
     const prisma = unmappedPrisma([{ id: 'site-duke', sportLeagueId: EVENT_LEAGUE.id, name: 'Duke Blue Devils' }]);
 
-    const { mappings } = await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils', 'NCAAM'), collegeTeam('ncaab-team-999', 'Duke Blue Devils', 'NCAAM')]);
+    const { mappings } = await sync(prisma, [collegeTeam('ncaab-team-150', 'Duke Blue Devils'), collegeTeam('ncaab-team-999', 'Duke Blue Devils')]);
 
     expect(createdNames(prisma)).toEqual(['Duke Blue Devils', 'Duke Blue Devils']);
     const [first, second] = createdIds(prisma);
@@ -637,7 +639,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates no participant for a feed event no event is linked to, there being no sport league for them to belong to', async () => {
     const prisma = unmappedPrisma([], false);
 
-    const result = await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger())
+    const result = await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobHandler)
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('bdl-1', 'Scottie Scheffler')] }, JOB_SCOPE);
 
     expect(result.value.participantsPersisted).toBe(0);
@@ -666,7 +668,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     const prisma = unmappedPrisma();
     const logger = fakeLogger();
 
-    const result = await new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger)
+    const result = await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger), viaJobHandler)
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), providerId: 'no-such-feed', participants: [golfer('x-1', 'Tom Kim', 'no-such-feed')] }, JOB_SCOPE);
 
     expect(result.value.sportEventParticipantsPersisted).toBe(0);
@@ -677,7 +679,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   it('creates no participant for a feed whose provider has no Provider row, since its mappings could be keyed to none', async () => {
     const prisma = unmappedPrisma();
 
-    await expect(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger())
+    await expect(calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobHandler)
       .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', 'mock-contest-feed')] }, JOB_SCOPE))
       .rejects.toThrow('mock-contest-feed has no Provider row');
     expect(prisma.participant.createMany).not.toHaveBeenCalled();
@@ -693,7 +695,6 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       name: `Team ${externalId}`,
       status: SportEventParticipantStatus.ACTIVE,
       ...(conference === undefined ? {} : { conference: { providerCode: conference } }),
-      metadata: {},
     };
   }
 
@@ -702,6 +703,7 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       sportLeagueSeason: { findUnique: jest.fn().mockResolvedValue(participantType === null ? null : { sportLeague: { id: 'league-1', participantType } }) },
       participant: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
+      sportLeagueSyncProvider: { findMany: jest.fn().mockResolvedValue([]) },
       participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
       sportLeagueConference: { findMany: jest.fn().mockResolvedValue([
@@ -715,32 +717,32 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     return { ...double, $transaction };
   }
 
-  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (_source: string, _input: unknown) => 0) }) =>
-    new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_providerRowId: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_providerRowId: string, _input: unknown) => 0) }) =>
+    calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');
-    const findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (_source: string, _input: unknown) => 0) };
+    const findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_providerRowId: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_providerRowId: string, _input: unknown) => 0) };
 
-    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) }))
+    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) }))
       .resolves.toEqual({ created: 1 });
 
     const created = prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ name: z.string(), sportLeagueId: z.string(), participantType: z.string() })).parse(data));
     expect(created.map((row) => [row.name, row.sportLeagueId, row.participantType])).toEqual([['Team 1', 'league-1', 'TEAM'], ['Team 2', 'league-1', 'TEAM']]);
     const rows = prisma.sportLeagueSeasonTeam.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ sportLeagueSeasonId: z.string(), conferenceId: z.string() })).parse(data));
     expect(rows.map((row) => [row.sportLeagueSeasonId, row.conferenceId])).toEqual([['season-1', 'conf-afc']]);
-    expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [expect.objectContaining({ providerValue: 'UFL' })]);
-    expect(findings.resolveValuesWithoutEventOfSource).toHaveBeenCalledWith('balldontlie', { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', providerValues: ['AFC'] });
-    expect(findings.resolveValuesWithoutEventOfSource).toHaveBeenCalledTimes(1);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, [expect.objectContaining({ providerValue: 'UFL' })]);
+    expect(findings.resolveValuesWithoutEventOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', providerValues: ['AFC'] });
+    expect(findings.resolveValuesWithoutEventOfProvider).toHaveBeenCalledTimes(1);
   });
 
   it('reads and writes nothing for no teams, and writes nothing for a league whose participants are not teams or a Season that is gone', async () => {
     const none = seasonPrisma('TEAM');
-    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
     expect(none.sportLeagueSeason.findUnique).not.toHaveBeenCalled();
 
     for (const prisma of [seasonPrisma('INDIVIDUAL'), seasonPrisma(null)]) {
-      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
       expect(prisma.participant.createMany).not.toHaveBeenCalled();
       expect(prisma.sportLeagueSeasonTeam.createMany).not.toHaveBeenCalled();
     }

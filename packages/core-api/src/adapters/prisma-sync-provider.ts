@@ -1,41 +1,303 @@
 /**
- * A sport league's sync provider as a narrow read needs it (#1997): the id its selected provider
- * mapping's provider gives its events and that provider's name, or null when the league is not synced.
- * The read selects only the mapping's provider league id; the names come from the provider rows
- * the task holds (#2063).
+ * A sport league's sync providers as a narrow read needs them (#1997, #3288): for each sync kind,
+ * the id the kind's provider mapping's provider gives its facts and that provider's name, or null
+ * when the kind is not synced. The read joins each mapping's provider league and its provider
+ * (#3366), so a provider league added after the task started reads the same as one a migration added.
  */
 import type { Prisma } from '@prisma/client';
-import { providerSourceIdOf } from '@poolmaster/shared/domain';
-import { catalogProviderLeague, type CatalogProviderLeague } from './provider-catalog';
+import { ProviderSyncKind, type ParticipantType } from '@poolmaster/contract';
+import type { RepositoryTransactionClient } from '../core/repository-client';
+import { providerSourceIdOf, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 
-/** Select it beside a sport league's other columns. */
-export const SYNC_PROVIDER_SELECT = {
-  selectedProviderMapping: { select: { providerLeagueId: true } },
-} satisfies Prisma.SportLeagueSelect;
+/** A sport league's provider mapping with its provider league and that league's provider. */
+export const SELECTED_MAPPING_SELECT = {
+  id: true,
+  providerLeagueId: true,
+  providerLeague: {
+    select: { id: true, code: true, name: true, statCorrectionHours: true, provider: { select: { id: true, code: true, name: true, isEnabled: true, hasPlayerStats: true, syncStart: true } } },
+  },
+} satisfies Prisma.SportLeagueProviderMappingSelect;
 
-export type SyncProviderRow = Prisma.SportLeagueGetPayload<{ select: typeof SYNC_PROVIDER_SELECT }>;
+export type SelectedMappingRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof SELECTED_MAPPING_SELECT }>;
 
-/** The league's sync provider league with its provider; null when the league is not synced. */
-function syncProviderLeagueOf(row: SyncProviderRow): CatalogProviderLeague | null {
-  const mapping = row.selectedProviderMapping;
-  return mapping === null ? null : catalogProviderLeague(mapping.providerLeagueId);
-}
-
-/** The provider id the league's synced events carry; null when the league is not synced. */
-export function syncProviderIdOf(row: SyncProviderRow): string | null {
-  const synced = syncProviderLeagueOf(row);
-  return synced === null ? null : providerSourceIdOf(synced.provider.code);
+/** A sport league's provider mapping as the domain reads it. */
+export function toSelectedProviderMapping(mapping: SelectedMappingRow): SportLeagueProviderMapping {
+  const { providerLeague: league } = mapping;
+  return {
+    id: mapping.id,
+    providerLeagueId: league.id,
+    providerLeagueCode: league.code,
+    providerLeagueName: league.name,
+    providerCode: league.provider.code,
+    providerName: league.provider.name,
+    providerRowId: league.provider.id,
+    providerIsEnabled: league.provider.isEnabled,
+    providerSyncStart: league.provider.syncStart,
+    providerHasPlayerStats: league.provider.hasPlayerStats,
+    providerLeagueStatCorrectionHours: league.statCorrectionHours,
+    providerId: providerSourceIdOf(league.provider.code),
+  };
 }
 
 /**
- * How long after a completed event its provider still corrects it, in hours (#2357): the league's
- * provider league's `statCorrectionHours`; null when the league is not synced.
+ * A provider league with its provider, whole (#3383): what a read that will call the provider
+ * joins, so the call works for the rows as they are now and nothing is held between two reads.
+ * Two statements beside the read's own: the league's sport and its provider.
  */
-export function syncCorrectionHoursOf(row: SyncProviderRow): number | null {
-  return syncProviderLeagueOf(row)?.league.statCorrectionHours ?? null;
+export const PROVIDER_LEAGUE_WITH_PROVIDER_SELECT = {
+  id: true,
+  providerId: true,
+  code: true,
+  name: true,
+  sport: { select: { sport: true } },
+  webhookEventSet: true,
+  quietAfterMinutes: true,
+  typicalGameMinutes: true,
+  statCorrectionHours: true,
+  isEnabled: true,
+  provider: {
+    select: {
+      id: true, code: true, name: true, syncStart: true, baseUrl: true, requestsPerMinute: true, webhookPollMinutes: true,
+      webhookRoundPollMinutes: true, webhooksEnabled: true, hasPlayerStats: true, namesOurKeys: true, isEnabled: true,
+    },
+  },
+} satisfies Prisma.ProviderLeagueSelect;
+
+type ProviderLeagueWithProviderRow = Prisma.ProviderLeagueGetPayload<{ select: typeof PROVIDER_LEAGUE_WITH_PROVIDER_SELECT }>;
+
+/** A Provider row's four connection columns. */
+type ProviderConnectionColumns = { [K in keyof ProviderConnection]: ProviderConnection[K] | null };
+
+/**
+ * A Provider row's connection: its four columns are all set or all null (a CHECK holds the group
+ * whole), so one of them null means the provider has none. The one place a row's columns become
+ * its connection.
+ */
+export function providerConnectionOf({ baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes }: ProviderConnectionColumns): ProviderConnection | null {
+  if (baseUrl === null || requestsPerMinute === null || webhookPollMinutes === null || webhookRoundPollMinutes === null) return null;
+  return { baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes };
 }
 
-/** That provider's name (#1999), so no reader looks it up by id; null when the league is not synced. */
-export function syncProviderNameOf(row: SyncProviderRow): string | null {
-  return syncProviderLeagueOf(row)?.provider.name ?? null;
+export function toProviderLeagueWithProvider(row: ProviderLeagueWithProviderRow): ProviderLeagueWithProvider {
+  const { provider, sport, ...league } = row;
+  const { baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes, ...columns } = provider;
+  return {
+    league: { ...league, sport: sport.sport },
+    provider: { ...columns, connection: providerConnectionOf({ baseUrl, requestsPerMinute, webhookPollMinutes, webhookRoundPollMinutes }) },
+  };
+}
+
+/** A provider mapping with its provider league and provider whole, for a read that will call the provider (#3383). */
+export const FEED_MAPPING_SELECT = {
+  id: true,
+  providerLeagueId: true,
+  providerLeague: { select: PROVIDER_LEAGUE_WITH_PROVIDER_SELECT },
+} satisfies Prisma.SportLeagueProviderMappingSelect;
+
+type FeedMappingRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof FEED_MAPPING_SELECT }>;
+
+export function toFeedMapping(mapping: FeedMappingRow): SportLeagueFeedMapping {
+  const providerLeague = toProviderLeagueWithProvider(mapping.providerLeague);
+  const { provider, league } = providerLeague;
+  return {
+    id: mapping.id,
+    providerLeagueId: league.id,
+    providerLeagueCode: league.code,
+    providerLeagueName: league.name,
+    providerCode: provider.code,
+    providerName: provider.name,
+    providerRowId: provider.id,
+    providerIsEnabled: provider.isEnabled,
+    providerSyncStart: provider.syncStart,
+    providerHasPlayerStats: provider.hasPlayerStats,
+    providerLeagueStatCorrectionHours: league.statCorrectionHours,
+    providerId: providerSourceIdOf(provider.code),
+    providerLeague,
+  };
+}
+
+/** Select (or include) them beside a sport league's other columns: one row per kind synced. */
+export const SYNC_PROVIDER_SELECT = {
+  syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: SELECTED_MAPPING_SELECT } }, orderBy: { syncKind: 'asc' } },
+} satisfies Prisma.SportLeagueSelect & Prisma.SportLeagueInclude;
+
+export type SyncProviderRow = Prisma.SportLeagueGetPayload<{ select: typeof SYNC_PROVIDER_SELECT }>;
+
+/** Each synced kind's provider mapping as the domain reads it (`syncProviderOf`). */
+export function toSyncProviders(row: SyncProviderRow): SportLeagueSyncKindProvider[] {
+  return row.syncProviders.map((each) => ({ syncKind: each.syncKind, mapping: toSelectedProviderMapping(each.sportLeagueProviderMapping) }));
+}
+
+/**
+ * Each synced kind's provider mapping with its provider league and provider whole, for a read
+ * that will call the provider (#3383, #3288).
+ */
+export const FEED_SYNC_PROVIDERS_SELECT = {
+  syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: FEED_MAPPING_SELECT } }, orderBy: { syncKind: 'asc' } },
+} satisfies Prisma.SportLeagueSelect;
+
+type FeedSyncProvidersRow = Prisma.SportLeagueGetPayload<{ select: typeof FEED_SYNC_PROVIDERS_SELECT }>;
+
+export function toFeedSyncProviders(row: FeedSyncProvidersRow): SportLeagueSyncKindProvider<SportLeagueFeedMapping>[] {
+  return row.syncProviders.map((each) => ({ syncKind: each.syncKind, mapping: toFeedMapping(each.sportLeagueProviderMapping) }));
+}
+
+/**
+ * The mapping row a kind's sync reads, as the league's sync rows were selected; null when that kind
+ * is not synced. Asks `syncProviderOf`, the one kind lookup (#3288).
+ */
+export function syncMappingRowOf<MappingRow>(
+  row: { syncProviders: ReadonlyArray<{ syncKind: ProviderSyncKind; sportLeagueProviderMapping: MappingRow }> },
+  kind: ProviderSyncKind,
+): MappingRow | null {
+  return syncProviderOf({ syncProviders: row.syncProviders.map(({ syncKind, sportLeagueProviderMapping }) => ({ syncKind, mapping: sportLeagueProviderMapping })) }, kind);
+}
+
+/** The provider league a kind's sync reads, with its provider; null when that kind is not synced. */
+function syncProviderLeagueOf(row: SyncProviderRow, kind: ProviderSyncKind): SelectedMappingRow['providerLeague'] | null {
+  return syncMappingRowOf(row, kind)?.providerLeague ?? null;
+}
+
+/** The provider id a kind's synced facts carry; null when that kind is not synced. */
+export function syncProviderIdOf(row: SyncProviderRow, kind: ProviderSyncKind): string | null {
+  const synced = syncProviderLeagueOf(row, kind);
+  return synced === null ? null : providerSourceIdOf(synced.provider.code);
+}
+
+/** The provider each synced kind reads, by its adapter id (#3288): an event's `kindSyncProviders`. */
+export function kindSyncProvidersOf(row: SyncProviderRow): { syncKind: ProviderSyncKind; providerId: string }[] {
+  return Object.values(ProviderSyncKind).flatMap((syncKind) => {
+    const providerId = syncProviderIdOf(row, syncKind);
+    return providerId === null ? [] : [{ syncKind, providerId }];
+  });
+}
+
+/**
+ * How long after a completed event its provider still corrects it, in hours (#2357): the
+ * `statCorrectionHours` of the provider league its scores sync reads; null when scores are not synced.
+ */
+export function syncCorrectionHoursOf(row: SyncProviderRow): number | null {
+  return syncProviderLeagueOf(row, ProviderSyncKind.SCORES)?.statCorrectionHours ?? null;
+}
+
+/** A kind's provider's name (#1999), so no reader looks it up by id; null when that kind is not synced. */
+export function syncProviderNameOf(row: SyncProviderRow, kind: ProviderSyncKind): string | null {
+  return syncProviderLeagueOf(row, kind)?.provider.name ?? null;
+}
+
+/**
+ * A where on a sport league (#3288): its sync of `kind` reads a provider mapping matching
+ * `mapping` (any mapping when left out).
+ */
+export function syncsKindFrom(kind: ProviderSyncKind, mapping: Prisma.SportLeagueProviderMappingWhereInput = {}): Prisma.SportLeagueWhereInput {
+  return { syncProviders: { some: { syncKind: kind, sportLeagueProviderMapping: mapping } } };
+}
+
+/**
+ * Select on a sport league's `syncProviders` the provider mapping its sync of `kind` reads, with
+ * `select` (#3288); read it back with `kindMappingOf`.
+ */
+export function kindSyncSelect<Select extends Prisma.SportLeagueProviderMappingSelect>(kind: ProviderSyncKind, select: Select) {
+  return { where: { syncKind: kind }, select: { sportLeagueProviderMapping: { select } } };
+}
+
+/** The provider mapping a `kindSyncSelect` read found; null when that kind is not synced. */
+export function kindMappingOf<Mapping>(rows: readonly { sportLeagueProviderMapping: Mapping }[]): Mapping | null {
+  // The key (league, kind) holds at most one row.
+  return rows.at(0)?.sportLeagueProviderMapping ?? null;
+}
+
+/** The id of the provider mapping a `kindSyncSelect(kind, { id: true })` read found; null when that kind is not synced. */
+export function kindMappingIdOf(rows: readonly { sportLeagueProviderMapping: { id: string } }[]): string | null {
+  return kindMappingOf(rows)?.id ?? null;
+}
+
+/**
+ * Select on a sport league's `syncProviders` every mapping its syncs read, each with its provider's
+ * row id, code and whether it names our own keys (`Provider.namesOurKeys`, #3288 slice c). Read the
+ * events one back with `kindMappingOf` after `syncRowsOfKind`, and those at a provider naming our keys with
+ * `ourKeysMappingsOf`.
+ */
+export const SYNC_MAPPINGS_WITH_PROVIDER_SELECT = {
+  select: { syncKind: true, sportLeagueProviderMapping: { select: { id: true, providerLeague: { select: { provider: { select: { id: true, code: true, namesOurKeys: true } } } } } } },
+} as const satisfies Prisma.SportLeague$syncProvidersArgs;
+
+type SyncMappingWithProviderRow = Prisma.SportLeagueSyncProviderGetPayload<typeof SYNC_MAPPINGS_WITH_PROVIDER_SELECT>;
+
+/** The rows of one kind of a `SYNC_MAPPINGS_WITH_PROVIDER_SELECT` read, for `kindMappingOf`. */
+export function syncRowsOfKind(rows: readonly SyncMappingWithProviderRow[], kind: ProviderSyncKind): SyncMappingWithProviderRow[] {
+  return rows.filter((row) => row.syncKind === kind);
+}
+
+/** A league's sync rows in the sync kinds' own order: the one order every reader of them goes by. */
+export function inSyncKindOrder<Row extends { syncKind: ProviderSyncKind }>(rows: readonly Row[]): Row[] {
+  const kindOrder = Object.values(ProviderSyncKind);
+  return [...rows].sort((left, right) => kindOrder.indexOf(left.syncKind) - kindOrder.indexOf(right.syncKind));
+}
+
+/** A mapping some sync of a league reads at a provider that names our keys, with that provider's row id. */
+export interface OurKeysSyncMapping {
+  sportLeagueProviderMappingId: string;
+  providerRowId: string;
+}
+
+/**
+ * The mappings of a `SYNC_MAPPINGS_WITH_PROVIDER_SELECT` read at a provider that names our keys:
+ * a provider whose documents name an event by our own event id. One per provider, since an event
+ * holds one id per provider: the one the earliest sync kind reads, in the kinds' own order.
+ */
+export function ourKeysMappingsOf(rows: readonly SyncMappingWithProviderRow[]): OurKeysSyncMapping[] {
+  const byProvider = new Map<string, OurKeysSyncMapping>();
+  for (const row of inSyncKindOrder(rows.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys))) {
+    const providerRowId = row.sportLeagueProviderMapping.providerLeague.provider.id;
+    if (!byProvider.has(providerRowId)) byProvider.set(providerRowId, { sportLeagueProviderMappingId: row.sportLeagueProviderMapping.id, providerRowId });
+  }
+  return [...byProvider.values()];
+}
+
+/**
+ * Every mapping of a `SYNC_MAPPINGS_WITH_PROVIDER_SELECT` read at a provider that names our keys,
+ * once each: where a Game gets its row named by our own id. Unlike `ourKeysMappingsOf`, not one per
+ * provider, since a Game holds one id per mapping: two sync kinds reading two provider leagues of one
+ * such provider each read the Game at their own mapping.
+ */
+export function ourKeysGameMappingsOf(rows: readonly SyncMappingWithProviderRow[]): OurKeysSyncMapping[] {
+  const byMapping = new Map<string, OurKeysSyncMapping>();
+  for (const row of inSyncKindOrder(rows.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys))) {
+    const mapping = row.sportLeagueProviderMapping;
+    if (!byMapping.has(mapping.id)) byMapping.set(mapping.id, { sportLeagueProviderMappingId: mapping.id, providerRowId: mapping.providerLeague.provider.id });
+  }
+  return [...byMapping.values()];
+}
+
+/**
+ * The mappings at a provider naming our keys that some sync of a league reads (#3288 slice c3), in
+ * one read: where a participant the league gains gets its row named by our own id.
+ */
+export async function ourKeysMappingsOfLeague(prisma: Pick<RepositoryTransactionClient, 'sportLeagueSyncProvider'>, sportLeagueId: string): Promise<OurKeysSyncMapping[]> {
+  return ourKeysMappingsOf(await prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId }, ...SYNC_MAPPINGS_WITH_PROVIDER_SELECT }));
+}
+
+/** A participant a league gains, as its mapping rows name it. */
+interface OurKeysParticipant {
+  participantId: string;
+  sportLeagueId: string;
+  participantType: ParticipantType;
+}
+
+/**
+ * The rows that name each participant by its own id at every provider of `mappings` but the one
+ * whose feed made it (`madeBy`): a provider naming our keys that made it from its own document holds
+ * its row already, and an event's own provider is never given a second.
+ */
+export function ourKeysParticipantRows(mappings: readonly OurKeysSyncMapping[], participants: readonly OurKeysParticipant[], madeBy: string | null) {
+  return mappings.filter((mapping) => mapping.providerRowId !== madeBy).flatMap(({ providerRowId }) => participants.map((participant) => ({ ...participant, providerId: providerRowId, externalId: participant.participantId })));
+}
+
+/**
+ * The rows that name each Game by its own id at every mapping of `mappings` but the one whose feed
+ * made it (`madeAt`). The table's key (one id per Game per mapping) leaves one a Game holds as it is.
+ */
+export function ourKeysGameRows(sportLeagueId: string, mappings: readonly OurKeysSyncMapping[], gameIds: readonly string[], madeAt: string | null) {
+  return mappings.filter((mapping) => mapping.sportLeagueProviderMappingId !== madeAt).flatMap(({ sportLeagueProviderMappingId }) => gameIds.map((gameId) => ({ sportEventRoundMatchGameId: gameId, sportLeagueId, sportLeagueProviderMappingId, externalId: gameId })));
 }

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderSettingRangesDto, ProviderSummaryDto } from '@/lib/api';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { bindApiMocks } from '@/test/msw-api';
 import { ProviderDialog } from './provider-dialog';
 import { providerSettingsFixture, providerSummaryFixture } from './sport-test-fixtures';
@@ -17,6 +18,7 @@ const RANGES: ProviderSettingRangesDto = {
   pollMinutes: { min: 1, max: 240 },
   leagueMinutes: { min: 1, max: 1440 },
   statCorrectionHours: { min: 1, max: 720 },
+  loadGapMinutes: { min: 1, max: 43200 },
 };
 
 function renderDialog(provider: ProviderSummaryDto, overrides: { isChecking?: boolean; onCheckNow?: () => void; onClose?: () => void } = {}) {
@@ -63,11 +65,13 @@ describe('ProviderDialog', () => {
     await waitFor(() => expect(mocks.updateProviderSettings).toHaveBeenCalledWith(expect.objectContaining({
       path: { providerId: settings.id },
       body: {
-        baseUrl: 'https://feed.example.com/v2',
-        requestsPerMinute: 600,
+        connection: {
+          baseUrl: 'https://feed.example.com/v2',
+          requestsPerMinute: 600,
+          webhookPollMinutes: 30,
+          webhookRoundPollMinutes: 5,
+        },
         webhooksEnabled: true,
-        webhookPollMinutes: 30,
-        webhookRoundPollMinutes: 5,
         hasPlayerStats: true,
         isEnabled: false,
       },
@@ -89,11 +93,33 @@ describe('ProviderDialog', () => {
     expect(mocks.updateProviderSettings).not.toHaveBeenCalled();
   });
 
-  it('offers no Edit for a provider running without a Provider row, and shows Check now as checking while it runs', () => {
-    renderDialog(providerSummaryFixture({ settings: null, requestsPerMinute: null, webhooksEnabled: false }), { isChecking: true });
+  it('shows a provider that is never called as Not called, and its Edit offers no base URL, rate, webhook or poll input', async () => {
+    const settings = providerSettingsFixture({ code: 'POOLMASTER', name: 'PoolMaster', syncStart: 'ON_LOAD', connection: null, webhooksEnabled: false });
+    mocks.updateProviderSettings.mockResolvedValue({ data: { provider: settings } });
+    renderDialog(providerSummaryFixture({ settings, requestsPerMinute: null, webhooksEnabled: false }));
 
-    expect(screen.queryByTestId('root-admin-provider-dialog-edit')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-provider-dialog-base-url')).not.toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-provider-dialog-base-url')).toHaveTextContent('Not called');
+    expect(screen.getByTestId('root-admin-provider-dialog-sync-start')).toHaveTextContent(enumLabel('ProviderSyncStart', 'ON_LOAD'));
+    expect(screen.queryByTestId('root-admin-provider-dialog-poll')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId('root-admin-provider-dialog-edit'));
+    expect(screen.queryByTestId('root-admin-provider-dialog-base-url-input')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-provider-dialog-rate-input')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-provider-dialog-webhooks-input')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-provider-dialog-poll-input')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByTestId('root-admin-provider-dialog-player-stats-input'), 'yes');
+    await waitFor(() => expect(screen.getByTestId('root-admin-provider-dialog-save')).toBeEnabled());
+    await userEvent.click(screen.getByTestId('root-admin-provider-dialog-save'));
+
+    await waitFor(() => expect(mocks.updateProviderSettings).toHaveBeenCalledWith(expect.objectContaining({
+      path: { providerId: settings.id },
+      body: { hasPlayerStats: true },
+    })));
+  });
+
+  it('shows Check now as checking, and not pressable, while the check runs', () => {
+    renderDialog(providerSummaryFixture(), { isChecking: true });
+
     expect(screen.getByTestId('root-admin-provider-dialog-check')).toHaveTextContent('Checking...');
     expect(screen.getByTestId('root-admin-provider-dialog-check')).toBeDisabled();
   });

@@ -1,10 +1,13 @@
+import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
+import { recordingDerivations } from '../../support/event-derivations';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
-import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderSyncKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -33,7 +36,7 @@ import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/eve
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
@@ -48,6 +51,8 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg, vendor } from '../../support/provider-places';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { ProviderPlace } from '@poolmaster/shared/domain';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
@@ -84,7 +89,10 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     NO_SETTLE_JOBS,
     () => new Date(),
   );
-  const service = new SportEventService({
+  const derivations = recordingDerivations();
+  const service = calledVia(new SportEventService({
+    derivations,
+    unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
     sports: store.sportRepo(),
@@ -92,7 +100,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -108,8 +116,8 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     domainEvents: domainEvents ?? testDomainEvents(),
     logger,
     now: () => NOW,
-  });
-  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts };
+  }), viaAdmin(), { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler });
+  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations };
 }
 
 const MANUAL_INPUT = {
@@ -164,12 +172,13 @@ describe('SportEventService.createEvent', () => {
     expect(created.tierCount).toBe(6);
   });
 
-  it('writes the new event\'s lock-time job with it, so its slot locks once the job runs (#3078)', async () => {
-    const { store, service, sportLeague } = setup();
+  it('derives the new event as created with it, so its slot\'s locks are worked out in the same write, and queues no lock job (#3078, #3117)', async () => {
+    const { store, service, sportLeague, derivations } = setup();
 
     const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
 
-    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload)).toEqual([{ sportEventId: created.event.id }]);
+    expect(derivations.calls).toEqual([{ sportEventId: created.event.id, wrote: [EventWrite.EVENT_CREATED] }]);
+    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS)).toEqual([]);
   });
 
   it('puts each event in its sport league\'s current Season, the league\'s own, so a year later the same event goes in the new Season', async () => {
@@ -460,28 +469,29 @@ describe('SportEventService.importProviderSeason', () => {
     expect(created[0].event).toEqual(expect.objectContaining({ startDate: slate[0].startDate, endDate: slate[0].endDate }));
   });
 
-  it('writes a new event\'s lock-time job with its slot\'s first dates, so a lock job that ran before the dates were written works the lock out again and entries open', async () => {
-    // The created event's own lock job is written with the event, before its slot's dates: a worker
-    // may run it in between, find no start, and write no lock. The dates' write must queue it again.
-    const datedWrites: Array<{ slotIds: string[]; lockJobs: unknown[] }> = [];
-    const { store, service, sportLeague } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
+  it('derives a new event as created only once its slot\'s first dates are written, in the same write, so its lock is worked out from them and entries open', async () => {
+    // The created event's locks need its slot's dates: the import writes the events and their
+    // slots' dates, then derives each event it created (#3117).
+    const datedWrites: Array<{ slotIds: string[]; derivedBefore: number }> = [];
+    let derivedSoFar = () => 0;
+    const { store, service, sportLeague, derivations } = setup(Sport.GOLF, undefined, undefined, undefined, (inMemory) => {
       const seasons = inMemory.seasonRepo();
       return {
         ...seasons,
         recordSyncedSlots: async (record) => {
-          datedWrites.push({
-            slotIds: record.slotDates.map((dated) => dated.seasonSlotId),
-            lockJobs: (record.jobs ?? []).filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload),
-          });
+          datedWrites.push({ slotIds: record.slotDates.map((dated) => dated.seasonSlotId), derivedBefore: derivedSoFar() });
           return seasons.recordSyncedSlots(record);
         },
       };
     });
+    derivedSoFar = () => derivations.calls.length;
     const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
 
     const { created } = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
 
-    expect(datedWrites).toEqual([{ slotIds: [slotId], lockJobs: [{ sportEventId: created[0].event.id }] }]);
+    expect(datedWrites).toEqual([{ slotIds: [slotId], derivedBefore: 0 }]);
+    // Created, and its slot's dates written by the same sync: one derivation of both.
+    expect(derivations.calls).toEqual([{ sportEventId: created[0].event.id, wrote: [EventWrite.EVENT_CREATED, EventWrite.SLOTS_RESCHEDULED] }]);
   });
 
   it('takes an event\'s dates from the slots its games matched, leaving out games whose code no mapping includes', async () => {
@@ -1089,7 +1099,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'], membersToldRecently: false }]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate }));
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: moved.startDate }, { kind: 'RESCHEDULED', previousStart: listed.startDate });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(eventId, { kind: 'RESCHEDULED' });
   });
 
   it('moves a start the feed moved again inside the gap after members were told, but tells nobody and says so; it asks only of the events whose start moved (#1735)', async () => {
@@ -1123,7 +1133,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const answer = await service.tellSettledStart(eventId);
     await expect(endOfAnswer(answer)).resolves.toEqual({ changedCount: 1 });
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(eventId, { kind: 'RESCHEDULED' });
     expect(jobsOfAnswer(answer).filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toHaveLength(1);
     expect(noticeJobs(store)).toEqual([]);
   });
@@ -1161,7 +1171,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     expect([toldItsStart.settledStartEventIds, neverTold.settledStartEventIds, movedNow.settledStartEventIds]).toEqual([[], [], []]);
     expect(lastToldStarts).not.toHaveBeenCalled();
-    expect(notice.sportEventChangedJobs.mock.calls.map(([, change]) => change)).toEqual([{ kind: 'RESCHEDULED', previousStart: listed.startDate }]);
+    expect(notice.sportEventChangedJobs.mock.calls.map(([, change]) => change)).toEqual([{ kind: 'RESCHEDULED' }]);
   });
 
   it('tells nothing from a settled start\'s job, and leaves no row, when members were since told the start, were never told of a move, or the event is gone (#3150)', async () => {
@@ -1273,7 +1283,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(await sportEvents.findById(testEvent.id)).toEqual(before);
   });
 
-  it('logs an event whose update fails and still keeps the league\'s other events current', async () => {
+  it('logs an event whose update a domain rule refuses and still keeps the league\'s other events current', async () => {
     const logger = fakeLogger();
     const { store, service, sportLeague, sportEvents } = setup(Sport.GOLF, undefined, undefined, logger);
     const second = providerEvent('pga-2026-b', 'Bravo Classic', 'A Links', new Date('2026-04-09T12:00:00.000Z'), new Date('2026-04-12T23:00:00.000Z'));
@@ -1282,7 +1292,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const [failing, kept] = created.map(({ event }) => event.id);
     const realUpdate = sportEvents.update.bind(sportEvents);
     jest.spyOn(sportEvents, 'update').mockImplementation(async (id, updates, options) => {
-      if (id === failing) throw new Error('round shift refused');
+      if (id === failing) throw new SportEventError('round shift refused', 'ROUND_BEYOND_SCHEDULE', 422);
       return realUpdate(id, updates, options);
     });
 
@@ -1298,6 +1308,26 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       expect.objectContaining({ sportEventId: failing, externalId: 'pga-2026-a', error: 'round shift refused' }),
       'Could not keep a synced event current with its provider',
     );
+  });
+
+  it('fails the sync when an event\'s update fails for any reason but a domain rule\'s refusal, carrying on with no other event (#3069)', async () => {
+    const { store, service, sportLeague, sportEvents } = setup(Sport.GOLF);
+    const second = providerEvent('pga-2026-b', 'Bravo Classic', 'A Links', new Date('2026-04-09T12:00:00.000Z'), new Date('2026-04-12T23:00:00.000Z'));
+    slotsFor(store, sportLeague, [listed, second]);
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [listed, second]));
+    const [failing, other] = created.map(({ event }) => event.id);
+    const realUpdate = sportEvents.update.bind(sportEvents);
+    jest.spyOn(sportEvents, 'update').mockImplementation(async (id, updates, options) => {
+      if (id === failing) throw new Error('database unavailable');
+      return realUpdate(id, updates, options);
+    });
+
+    await expect(service.keepProviderEventsCurrent({
+      sportLeagueId: sportLeague.id,
+      providerId: FEED,
+      providerEvents: [{ ...listed, name: 'Alpha Renamed' }, { ...second, name: 'Bravo Renamed' }],
+    })).rejects.toThrow('database unavailable');
+    expect((await sportEvents.findById(expectDefined(other)))?.name).toBe('Bravo Classic');
   });
 
   it('never touches an event of another sport league linked to the same provider event', async () => {
@@ -1345,14 +1375,31 @@ describe('SportEventService.releaseEvent (#431)', () => {
     return event;
   }
 
-  it('releases a draft with a loaded, fully tiered field before its start: DRAFT becomes SCHEDULED', async () => {
-    const { store, service } = setup();
+  it('releases a draft with a loaded, fully tiered field before its start: DRAFT becomes SCHEDULED, and its statuses are derived with the release so it catches up with its slots', async () => {
+    const { store, service, derivations } = setup();
     const event = await draftWithField(store, 3, 3);
 
+    const offered = (await service.requireAdminSummaryWithReleaseChecks(event.id)).releaseConsequence;
     const released = await service.releaseEvent(event.id);
 
-    expect(released.event.status).toBe(SportEventStatus.SCHEDULED);
+    // The release answers what the event's root admin read offered (#3300), and the event lands there.
+    expect(released).toEqual({ sportEventId: event.id, consequence: offered });
+    expect(released.consequence).toMatchObject({ eventBecomes: SportEventStatus.SCHEDULED, locksTiers: true, locksSeeds: false, undoable: false });
     expect(store.events[0].status).toBe(SportEventStatus.SCHEDULED);
+    expect(derivations.calls).toEqual([{ sportEventId: event.id, wrote: [EventWrite.LIFECYCLE_RESUMED] }]);
+  });
+
+  it('offers no release consequence on the read exactly when the release is refused, and none once released', async () => {
+    const { store, service } = setup();
+    const unready = await draftWithField(store, 3, 2);
+
+    expect((await service.requireAdminSummaryWithReleaseChecks(unready.id)).releaseConsequence).toBeNull();
+    await expect(service.releaseEvent(unready.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422 });
+
+    const fresh = setup();
+    const ready = await draftWithField(fresh.store, 3, 3);
+    await fresh.service.releaseEvent(ready.id);
+    expect((await fresh.service.requireAdminSummaryWithReleaseChecks(ready.id)).releaseConsequence).toBeUndefined();
   });
 
   it('refuses a basketball draft whose bracket is not loaded with 422 SPORT_EVENT_NOT_READY, though its field is tiered and priced', async () => {
@@ -1374,10 +1421,10 @@ describe('SportEventService.releaseEvent (#431)', () => {
     await store.matchRepo().replaceBracket(event.id, [{
       id: 'final', roundNumber: 1, matchNumber: 1,
       sides: [{ sideNumber: 1, sportEventParticipantId: away.id, homeAway: HomeAway.NONE }, { sideNumber: 2, sportEventParticipantId: home.id, homeAway: HomeAway.NONE }],
-      isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+      isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
     }]);
 
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('lists what a draft still needs before release in the refusal\'s words, a bracket sport\'s bracket included, and nothing once it is ready', async () => {
@@ -1467,7 +1514,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const withdrawn = store.addToField(event.id, 'participant-withdrawn');
     withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
 
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('refuses an event that is already released with 409 SPORT_EVENT_NOT_DRAFT, and an unknown one with 404', async () => {
@@ -1558,21 +1605,6 @@ describe('SportEventService — read, update, delete', () => {
     expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([released.id, draft.id].sort());
   });
 
-  it('lists a Season\'s events that can run the chosen sync now, and leaves out unsynced events and those the sync kind rules out', async () => {
-    const { store, service } = setup();
-    // A draft's field syncs but it takes no scores yet; an event in play takes both.
-    const draft = store.addEvent({ status: SportEventStatus.DRAFT, syncProviderId: 'balldontlie' });
-    const inPlay = store.addEvent({ status: SportEventStatus.IN_PROGRESS, syncProviderId: 'balldontlie' });
-    store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.addEvent({ status: SportEventStatus.SCHEDULED, syncProviderId: 'balldontlie', sportLeagueSeasonId: 'another-season' });
-
-    const field = await service.listSyncableEvents(IN_MEMORY_SEASON_ID, ProviderSyncKind.FIELD);
-    const scores = await service.listSyncableEvents(IN_MEMORY_SEASON_ID, ProviderSyncKind.SCORES);
-
-    expect(field.map(({ event }) => event.id).sort()).toEqual([draft.id, inPlay.id].sort());
-    expect(scores.map(({ event }) => event.id)).toEqual([inPlay.id]);
-  });
-
   it('lists one sport league\'s events in every status', async () => {
     const { store, service } = setup();
     const sportId = store.sports[0]?.id ?? 'sport-golf';
@@ -1630,17 +1662,16 @@ describe('SportEventService — read, update, delete', () => {
     expect(updated.event).toMatchObject({ name: 'Renamed', venue: undefined });
   });
 
-  it('queues a refresh of an event\'s status with the edit that switches its automatic lifecycle back on, so it catches up with its slots, and none while it stays on or goes off', async () => {
-    const { store, service } = setup();
+  it('derives an event\'s statuses with the edit that switches its automatic lifecycle back on, so it catches up with its slots, and not while it stays on or goes off', async () => {
+    const { store, service, derivations } = setup();
     const off = store.addEvent({ autoLifecycleEnabled: false });
-    const refreshes = () => store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_STATUS);
 
     await service.updateEvent(off.id, { autoLifecycleEnabled: true });
-    expect(refreshes()).toEqual([expect.objectContaining({ payload: { sportEventId: off.id } })]);
+    expect(derivations.calls).toEqual([{ sportEventId: off.id, wrote: [EventWrite.LIFECYCLE_RESUMED] }]);
 
     await service.updateEvent(off.id, { autoLifecycleEnabled: true });
     await service.updateEvent(off.id, { autoLifecycleEnabled: false });
-    expect(refreshes()).toHaveLength(1);
+    expect(derivations.calls).toHaveLength(1);
   });
 
   it('edits an event the provider has an id for, and 404s an unknown one', async () => {
@@ -1714,13 +1745,13 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     expect(noticeJobs(built.store)).toEqual([]);
   });
 
-  it('tells nobody, and moves nothing, when telling the leagues a released event moved fails before the edit is written', async () => {
+  it('tells nobody, and moves nothing, when telling the leagues a released event moved fails before the edit is written, failing the sync', async () => {
     const notice = recordingSportEventChangedNotice();
     notice.sportEventChangedJobs.mockRejectedValueOnce(new Error('database unavailable'));
     const built = await feedEvent(SportEventStatus.SCHEDULED, notice);
     const before = roundsOf(built.store, built.eventId);
 
-    await feedMovesStart(built, 7);
+    await expect(feedMovesStart(built, 7)).rejects.toThrow('database unavailable');
 
     expect(expectDefined(await built.store.sportEventRepo().findById(built.eventId)).startDate).toEqual(listed.startDate);
     expect(roundsOf(built.store, built.eventId)).toEqual(before);
@@ -1756,7 +1787,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open' });
     await feedMovesStart(built, 1);
 
-    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId)]);
+    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId, adminStart()), eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId, SYSTEM_START), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
 });
@@ -1796,10 +1827,11 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
-      slotStatuses: stubInstance(SlotStatusService, {}),
+      slotStatuses: stubInstance(AdminSlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
       slotWindows: stubInstance(SeasonSlotWindowService, {}),
+      jobs: { enqueueAll: async () => 0 },
     });
     const countContests = jest.spyOn(context.sportEvents, 'countContests');
     return { ...context, handlers, listBracket, countContests };

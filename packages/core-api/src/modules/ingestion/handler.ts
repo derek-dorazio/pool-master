@@ -4,17 +4,26 @@
  */
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type {
-  EventSyncRequest,
-  UpdateProviderLeagueRequest,
-  UpdateProviderRequest,
+import {
+  ProviderDocumentHeaderSchema,
+  ProviderDocumentSchema,
+  UpdateProviderLeagueRequestSchema,
+  type CreateProviderLeagueRequest,
+  type ProviderCreatedResponse,
+  type ProviderDocumentLoadResponse,
+  type NewestProviderDocumentQuery,
+  type ProviderDocumentWire,
+  type EventSyncRequest,
+  type UpdateProviderLeagueRequest,
+  type UpdateProviderRequest,
 } from '@poolmaster/shared/dto';
 import { type ProviderSettingsService } from './provider-settings-service';
+import { requireCurrentShapeVersion, type ProviderDocumentService } from './provider-document-service';
 import type { IngestionService } from './ingestion-service';
 import {
   ProviderSyncRunNotFoundError,
 } from './ingestion-service';
-import { sendError } from '../../core/error-handler';
+import { issueDetails, sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import {
   toProviderLeagueDto,
@@ -24,15 +33,23 @@ import {
   toProviderSyncRunDetailDto,
 } from '../../mappers';
 
+import type { NewestProviderDocumentReader } from './newest-provider-document';
+
 /** The ingestion route handlers; each calls its service. */
 export function createIngestionHandlers(
   ingestionService: IngestionService,
   providerSettings: ProviderSettingsService,
+  providerDocuments: Pick<ProviderDocumentService, 'load'>,
+  newestProviderDocuments: Pick<NewestProviderDocumentReader, 'read'>,
 ) {
   return {
     listProviders,
     updateProvider,
     updateProviderLeague,
+    createProviderLeague,
+    createTestDataProvider,
+    loadProviderDocument,
+    getNewestProviderDocument,
     getSyncRun,
     submitEventSync,
   };
@@ -53,11 +70,54 @@ export function createIngestionHandlers(
     return reply.send({ provider: toProviderSettingsDto(saved.provider, saved.webhookSecretSet) });
   }
 
+  async function createTestDataProvider(_request: FastifyRequest, reply: FastifyReply) {
+    const response: ProviderCreatedResponse = await providerSettings.createTestDataProvider();
+    return reply.send(response);
+  }
+
+  async function createProviderLeague(
+    request: FastifyRequest<{ Params: { providerId: string }; Body: CreateProviderLeagueRequest }>,
+    reply: FastifyReply,
+  ) {
+    const saved = await providerSettings.createLeague(request.params.providerId, request.body);
+    return reply.code(201).send({ league: toProviderLeagueDto(saved) });
+  }
+
+  /**
+   * The body is checked here against the document schema, the one definition of a document: the
+   * route attaches the published schema's own verdict instead of answering with it, so a document
+   * in another shape version is refused by its code before its content is read.
+   */
+  async function loadProviderDocument(request: FastifyRequest<{ Body: ProviderDocumentWire }>, reply: FastifyReply) {
+    const header = ProviderDocumentHeaderSchema.safeParse(request.body);
+    if (header.success) requireCurrentShapeVersion(header.data);
+    const parsed = ProviderDocumentSchema.safeParse(request.body);
+    if (!parsed.success) {
+      // The issues ride as details, so the load screen lists where each problem is in the document.
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '), issueDetails(parsed.error));
+    }
+    const loaded = await providerDocuments.load(parsed.data, requireAuthUser(request).userId);
+    const response: ProviderDocumentLoadResponse = loaded;
+    return reply.code(202).send(response);
+  }
+
+  async function getNewestProviderDocument(request: FastifyRequest<{ Querystring: NewestProviderDocumentQuery }>, reply: FastifyReply) {
+    const { sportLeagueId, kind, sportEventId, sportLeagueSeasonId } = request.query;
+    const response: ProviderDocumentWire = await newestProviderDocuments.read({ sportLeagueId, kind, sportEventId: sportEventId ?? null, sportLeagueSeasonId: sportLeagueSeasonId ?? null });
+    return reply.send(response);
+  }
+
   async function updateProviderLeague(
     request: FastifyRequest<{ Params: { providerId: string; providerLeagueId: string }; Body: UpdateProviderLeagueRequest }>,
     reply: FastifyReply,
   ) {
-    const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, request.body);
+    // Fastify has checked the structure against the published schema; what is left for zod is the
+    // rules that schema cannot carry: at least one setting, and one expected gap a sync kind.
+    const parsed = UpdateProviderLeagueRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '));
+    }
+    const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, parsed.data);
     return reply.send({ league: toProviderLeagueDto(saved) });
   }
 

@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Check, X } from "lucide-react";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";

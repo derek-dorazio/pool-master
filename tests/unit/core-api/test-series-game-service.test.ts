@@ -1,3 +1,4 @@
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 /**
  * A test event's per-Game write (27.2b): which series Games it takes, what it writes through the
  * feed's own Game write, and the follow-ups it collects. The route and its 409 on a real event
@@ -11,6 +12,7 @@ import { TestSeriesGameService } from '../../../packages/core-api/src/modules/ev
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { legacyMatch } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
+import { recordingDerivations } from '../../support/event-derivations';
 
 const GAME_ONE_AT = new Date('2026-05-22T00:00:00Z');
 const DECIDED_AT = new Date('2026-05-24T02:30:00Z');
@@ -23,14 +25,17 @@ function seriesMatch(seriesGames = 7): SportEventRoundMatch {
 function harness(match: SportEventRoundMatch) {
   const writes: SportEventRoundMatchGameSync[] = [];
   const collected: DomainEvent[] = [];
-  const service = new TestSeriesGameService({
+  // What the write had stored when each derivation ran: the event derives after the write (#3111).
+  const writesAtDerive: number[] = [];
+  const derivations = recordingDerivations(() => writesAtDerive.push(writes.length));
+  const service = new TestSeriesGameService({ derivations,
     matches: { findBySportEvent: () => Promise.resolve([match]) },
     games: { applySync: (sync) => { writes.push(sync); return Promise.resolve(); } },
     domainEvents: { collect: (event) => { collected.push(event); return Promise.resolve({ jobs: [], queued: () => undefined }); } },
     now: () => DECIDED_AT,
   });
   const write = (gameNumber: number, body: TestSeriesGameRequest, place = { roundNumber: 1, matchNumber: 1 }) => service.write({ sportEventId: 'event-1', ...place, gameNumber, body });
-  return { write, writes, collected };
+  return { write, writes, collected, derivations, writesAtDerive };
 }
 
 const gameTwo: TestSeriesGameRequest = {
@@ -98,6 +103,8 @@ describe('TestSeriesGameService.write', () => {
 
     expect(decided.writes).toHaveLength(2);
     expect(decided.collected.map((event) => event.type)).toEqual([DomainEventType.GAME_DECIDED, DomainEventType.MATCH_GAME_DECIDED]);
+    // The resend changes no Game, so derives its event's statuses only; the score change decides it again (#3117).
+    expect(decided.derivations.calls.map((call) => call.wrote)).toEqual([[], [EventWrite.GAME_DECIDED]]);
   });
 
   it('refuses a match the event lacks with 404, and with 422 a single game, a Game past the series, a Game out of turn, a status and completion time that disagree, sides not the match\'s and a new time for a Game already made, writing nothing', async () => {
@@ -115,5 +122,35 @@ describe('TestSeriesGameService.write', () => {
     expect(await refusal(write(2, { ...gameTwo, sides: [gameTwo.sides[0], { ...gameTwo.sides[1], sideNumber: 3 }] }))).toEqual(['TEST_SERIES_GAME_INVALID', 422]);
     expect(await refusal(write(1, { ...gameTwo, scheduledAt: '2026-05-23T00:00:00.000Z' }))).toEqual(['TEST_SERIES_GAME_INVALID', 422]);
     expect([writes, single.writes]).toEqual([[], []]);
+  });
+
+  it('derives the event once, after the Game is written, and nothing for a refused Game (#3111)', async () => {
+    const { write, derivations, writesAtDerive } = harness(seriesMatch());
+
+    await refusal(write(3, gameTwo));
+    expect(derivations.derived).toEqual([]);
+
+    await write(2, gameTwo);
+    expect(derivations.derived).toEqual(['event-1']);
+    expect(writesAtDerive).toEqual([1]);
+    // A new Game that is final: the event's games changed and a game was decided (#3117).
+    expect(derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAMES_CHANGED, EventWrite.GAME_DECIDED] }]);
+  });
+
+  it('reports a Game set to CANCELLED, and one set back out of it, as a cancelled Game, which its slot\'s lock reads; a Game played reports none', async () => {
+    const cancelled = { ...gameTwo, status: MatchStatus.CANCELLED, completedAt: null };
+    const { write, derivations } = harness(seriesMatch());
+    await write(1, { ...cancelled, scheduledAt: GAME_ONE_AT.toISOString() });
+
+    const match = seriesMatch();
+    const [gameOne] = match.games;
+    const uncancelled = harness({ ...match, games: [{ ...gameOne, status: MatchStatus.CANCELLED }] });
+    await uncancelled.write(1, { ...gameTwo, scheduledAt: GAME_ONE_AT.toISOString() });
+    const played = harness(seriesMatch());
+    await played.write(1, { ...gameTwo, scheduledAt: GAME_ONE_AT.toISOString() });
+
+    expect(derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAMES_CANCELLED] }]);
+    expect(uncancelled.derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED] }]);
+    expect(played.derivations.calls).toEqual([{ sportEventId: 'event-1', wrote: [EventWrite.GAME_DECIDED] }]);
   });
 });

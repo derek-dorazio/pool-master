@@ -9,7 +9,7 @@
  * missing keeps the last lock. A cancelled slot or Game keeps whatever lock it had. Test slots go
  * the same way, from their own starts.
  */
-import type { EventLockGame, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { earliestLock, lockStartOf, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
@@ -19,7 +19,7 @@ import { DomainEventType } from '../domain-events/domain-event';
 export interface LockTimeServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
   /** What follows locks moving (`CONTEST_LOCKS_MOVED`): contests' go-live and reminders are worked out again. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collectAll'>;
   logger?: Pick<FastifyBaseLogger, 'info'>;
   /** The clock a lock is judged passed by (one clock, #3082). */
   now: Clock;
@@ -29,20 +29,25 @@ export class LockTimeService {
   constructor(private readonly deps: LockTimeServiceDeps) {}
 
   /**
-   * The REFRESH_EVENT_LOCKS job: one read, then one write of every lock that moved, with
-   * `CONTEST_LOCKS_MOVED`'s follow-ups when any did.
+   * Works out the events' locks (#3117: one read and one write however many events, as an events
+   * sync derives every event it made): one write of every lock that moved, with each moved event's
+   * `CONTEST_LOCKS_MOVED` follow-ups. A single event is a set of one.
    */
-  async refreshEventLocks(sportEventId: string): Promise<BackgroundJobOutcome> {
-    const event = await this.deps.seasons.findEventLocks(sportEventId);
-    if (event === null) return { changedCount: 0 };
-    const writes = locksToWrite(event, this.deps.now());
-    const changedCount = writes.slots.length + writes.games.length;
-    if (changedCount === 0) return { changedCount };
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId });
-    await this.deps.seasons.writeLocks({ ...writes, jobs: followUps.jobs });
+  async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
+    const events = await this.deps.seasons.findEventLocks(sportEventIds);
+    const now = this.deps.now();
+    const moved = events.map((event) => ({ sportEventId: event.sportEventId, writes: locksToWrite(event, now) }))
+      .filter(({ writes }) => writes.slots.length + writes.games.length > 0);
+    if (moved.length === 0) return { changedCount: 0 };
+    const followUps = await this.deps.domainEvents.collectAll(moved.map(({ sportEventId }) => ({ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId })));
+    const slots = moved.flatMap(({ writes }) => writes.slots);
+    const games = moved.flatMap(({ writes }) => writes.games);
+    await this.deps.seasons.writeLocks({ slots, games, now, jobs: followUps.jobs });
     followUps.queued();
-    this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
-    return { changedCount };
+    for (const { sportEventId, writes } of moved) {
+      this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
+    }
+    return { changedCount: slots.length + games.length };
   }
 }
 
@@ -55,9 +60,7 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
     const gameLocks: LockTime[] = [];
     for (const game of slot.games) {
       if (!takesLock(game)) continue;
-      // A kickoff fed as a day only locks by the profile's fallback on that day, not at its midnight (#3068).
-      const candidate = game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), event.profile, event.timeZone);
-      const next = nextLock(game.lock, candidate, now);
+      const next = gameLockOf(game, event, now);
       if (next !== null) games.push({ gameId: game.gameId, ...next });
       const lock = next ?? game.lock;
       if (lock !== null) gameLocks.push(lock);
@@ -68,13 +71,26 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
   return { slots, games, now };
 }
 
+/**
+ * The one rule of a Game's lock (#3077): the lock it moves to at `now`, or null when it keeps the
+ * one it has (`nextLock`), or takes none (cancelled or moved). Its league's lead before its
+ * kickoff; a kickoff fed as a day only locks by the profile's fallback on that day, not at its
+ * midnight (#3068). `refreshEventLocks` writes it over stored Games, and a bracket write puts it
+ * in each new Game's insert (#3376), so both paths lock a Game alike.
+ */
+export function gameLockOf(game: Pick<EventLockGame, 'status' | 'moved' | 'kickoff' | 'lock'>, rule: EventLockRule, now: Date): LockTime | null {
+  if (!takesLock(game)) return null;
+  const candidate = game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), rule.profile, rule.timeZone);
+  return nextLock(game.lock, candidate, now);
+}
+
 /** A Game takes a lock unless it was cancelled or moved to another. */
-function takesLock(game: EventLockGame): boolean {
+function takesLock(game: Pick<EventLockGame, 'status' | 'moved'>): boolean {
   return !game.moved && game.status !== MatchStatus.CANCELLED;
 }
 
 /** The lock a slot's Games, else its posted start, else its window give it now; null with none of them. */
-function slotCandidate(slot: EventLockSlot, gameLocks: readonly LockTime[], event: Pick<EventLocks, 'profile' | 'timeZone'>): LockTime | null {
+function slotCandidate(slot: EventLockSlot, gameLocks: readonly LockTime[], event: EventLockRule): LockTime | null {
   const fromGames = earliestLock(gameLocks);
   if (fromGames !== null) return fromGames;
   if (slot.startsAt !== null) return lockTimeOf({ kind: LockSource.START_TIME, startsAt: slot.startsAt }, event.profile, event.timeZone);

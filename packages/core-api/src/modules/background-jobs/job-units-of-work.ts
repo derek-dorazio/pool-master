@@ -27,7 +27,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.SETTLE_GAME_CONTEST]: false,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: false,
   [BackgroundJobType.REBUILD_LEADERBOARDS]: false,
-  [BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS]: false,
+  [BackgroundJobType.VALUE_SYNCED_FIELD]: false,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: false,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: false,
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: false,
@@ -35,10 +35,6 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.REFRESH_EVENT_LOCKS]: false,
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: false,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: false,
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: false,
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: false,
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: false,
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: false,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: false,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: false,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: false,
@@ -60,9 +56,12 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: false,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: false,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: false,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: false,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: false,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: false,
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /** The reason the runner gives for a job that commits each write. */

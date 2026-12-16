@@ -34,7 +34,7 @@ import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
 import { PickEmRulesMissingError } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
@@ -101,7 +101,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   // with a committed week (#1946).
   const jobQueue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
-  const service = new PredictionService({
+  const service = calledVia(new PredictionService({
     seats: NO_BRACKET_SEATS,
     polls: pollRanksOf(polls),
     contests: world.contestRepo(),
@@ -125,7 +125,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     receipts: { gamePicksSubmitted: async (view, submitted) => { receipts.push(view); receiptWeeks.push(submitted); } },
     domainEvents: testDomainEvents({ queue: jobQueue }),
     now: () => now,
-  });
+  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
 
   const input = { contestId: contest.id, entryId: aliceEntry.id, contestSeasonSlotId: entrySlotId, actorUserId: alice.id };
   const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryRoundMatchPredictionWrite => ({
@@ -495,10 +495,14 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
   });
 });
 
-describe('PredictionService.getGamePicks — the round picks close in', () => {
-  it('names no close round for a pick\'em week: only a bracket that starts after its event\'s first round closes in a later round', async () => {
+describe('PredictionService.getGamePicks — when each pick locks', () => {
+  it('gives each pick\'em game its own Game 1 lock as when its pick locks, apart from its kickoff', async () => {
     const context = setup();
-    expect((await context.service.getGamePicks(context.input)).picksCloseInRound).toBeNull();
+    const view = await context.service.getGamePicks(context.input);
+    expect(view.games.some((game) => game.locksAt !== null)).toBe(true);
+    for (const game of view.games) {
+      expect(game.locksAt).toEqual(game.match.games.find((each) => each.gameNumber === 1)?.locksAt ?? null);
+    }
   });
 });
 
@@ -668,7 +672,7 @@ const eventRebuildJob = (sportEventId: string) => ({
   dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:EVENT:${sportEventId}`,
   sportEventId,
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: SYSTEM_START,
 });
 
 const reopenVoidedWeeksJob = (sportEventId: string, contestId: string) => ({
@@ -677,7 +681,7 @@ const reopenVoidedWeeksJob = (sportEventId: string, contestId: string) => ({
   dedupeKey: `${BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS}:${sportEventId}:${contestId}`,
   sportEventId,
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: SYSTEM_START,
 });
 
 const eventLiveStandingsJob = (sportEventId: string) => ({
@@ -686,7 +690,7 @@ const eventLiveStandingsJob = (sportEventId: string) => ({
   dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:${sportEventId}`,
   sportEventId,
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: SYSTEM_START,
 });
 
 const contestRebuildJob = (contestId: string) => ({
@@ -694,7 +698,7 @@ const contestRebuildJob = (contestId: string) => ({
   payload: { subject: 'CONTEST', id: contestId },
   dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:CONTEST:${contestId}`,
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: SYSTEM_START,
 });
 
 describe('PredictionService — what follows a week that moves status, from the domain event map (#1435, #1946)', () => {

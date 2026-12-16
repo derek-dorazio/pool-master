@@ -7,7 +7,7 @@ import type {
   LeagueContextResponse,
 } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind } from '@poolmaster/contract';
 import { neutralSides } from './game-pick-sides';
 import { TOURNAMENT_ROUND_SLOTS } from './round-slots';
 
@@ -38,6 +38,8 @@ export const TEAMS = {
 
 /** Far enough ahead that "has not started" holds whatever day the suite runs. */
 export const BRACKET_START = '2099-03-19T16:00:00.000Z';
+/** The bracket's one lock, five minutes before its start, as a lock profile seeds it (#3079). */
+export const BRACKET_LOCK = '2099-03-19T15:55:00.000Z';
 
 /**
  * Each fixture round's slot: rounds 1 to 3 are the seven-game bracket's (an Elite Eight on), its
@@ -66,6 +68,7 @@ export function bracketGame(overrides: Partial<Game> & Pick<Game, 'matchNumber' 
     isFinal: FIXTURE_ROUND_SLOTS[roundNumber].slotKind === SlotKind.FINAL,
     kickoff: BRACKET_START,
     kickoffScheduled: true,
+    locksAt: BRACKET_LOCK,
     status: 'SCHEDULED',
     isNeutralSite: true,
     seedGroupId: null,
@@ -163,7 +166,6 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     survivor: null,
     voidedPicks: [],
     status: 'DRAFT',
-    picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
     missedWeek: false,
@@ -197,6 +199,9 @@ export function bracketContestFixture(overrides: Partial<ContestDto> = {}): Cont
     myEntryIds: ['entry-1'],
     // The API's answer (#2881) for an Open contest still to start: it takes entries.
     entriesOpen: (overrides.status ?? 'OPEN') === 'OPEN' && !overrides.drawnAt,
+    // The contest's lock and first start, as the API gives them (#3079).
+    locksAt: BRACKET_LOCK,
+    startsAt: BRACKET_START,
     sportEvents: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: BRACKET_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,
   });

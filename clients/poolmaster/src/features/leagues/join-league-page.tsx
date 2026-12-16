@@ -1,7 +1,8 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { formText } from '@/features/shared/ui/form-text';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/contract';
 import { acceptInvitation } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { getLogger } from '@/lib/logger';
@@ -91,7 +92,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
 
   const acceptMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const nextTeamName = teamName.trim();
+      const nextTeamName = formText().parse(teamName);
       // One request (#3131): the join, the team's name and its icon commit together, so a refused
       // name refuses the join and the viewer can change it and try again.
       const response = await acceptInvitation({
@@ -113,7 +114,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
           action: 'leagueInvite.accept.started',
           data: {
             inviteCode,
-            hasTeamName: Boolean(teamName.trim()),
+            hasTeamName: Boolean(formText().parse(teamName)),
             selectedIconKey,
           },
         },
@@ -249,7 +250,20 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
       <div className="space-y-5">
         {invitationState}
         {invitationCard}
-        {acceptMutation.isError ? (
+        {/* The API refuses a join by someone already in the league (#3436): say which league, and go there. */}
+        {acceptMutation.isError && invitationQuery.data && hasErrorCode(acceptMutation.error, 'LEAGUE_ALREADY_MEMBER') ? (
+          <Notice
+            action={(
+              <LinkButton size="sm" to={buildLeaguePath(invitationQuery.data.league.leagueCode)} variant="secondary">
+                {displayString('page.leagues.joinLeagueGoToLeague', { name: invitationQuery.data.league.name })}
+              </LinkButton>
+            )}
+            data-testid="join-league-already-member"
+            tone="info"
+          >
+            {displayString('page.leagues.joinLeagueAlreadyMember', { name: invitationQuery.data.league.name })}
+          </Notice>
+        ) : acceptMutation.isError ? (
           <Notice data-testid="join-league-accept-error" tone="danger">
             {extractErrorMessage(acceptMutation.error, { fallback: displayString('page.leagues.joinLeagueAcceptFailed') })}
           </Notice>

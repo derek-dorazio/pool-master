@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 /**
  * Redirects kept for deep-links to routes that have since moved.
  *
@@ -102,14 +102,21 @@ export function LegacyEditLeagueRedirect() {
 }
 
 /**
- * The sync run history page at /manage/sync became Activity, and its Run event sync and Unmapped
- * participants pages moved under Providers (#1887): an old link opens where its page went,
- * keeping its query. Unmapped participants then became Findings (#1999), which its old path opens.
+ * The sync run history page at /manage/sync became Activity, and its Unmapped participants page
+ * moved under Providers (#1887): an old link opens where its page went, keeping its query.
+ * Unmapped participants then became Findings (#1999), which its old path opens. Run event sync
+ * moved the same way and was then removed (#3282): an event's own Syncs rows run its syncs, so
+ * its old paths open Providers.
  */
 export function LegacyManageSyncRedirect() {
   const { pathname, search } = useLocation();
   const rest = pathname.slice(LEGACY_SYNC_PATH.length).replace(/\/$/, '');
   return <Navigate replace to={rest === '' ? ACTIVITY_PATH : `${PROVIDERS_PATH}${rest}${search}`} />;
+}
+
+/** Run event sync was removed (#3282): its old address opens Providers. */
+export function LegacyRunEventSyncRedirect() {
+  return <Navigate replace to={PROVIDERS_PATH} />;
 }
 
 /** A user's old Manage page now opens their dialog on Customers › Users (#1883). */

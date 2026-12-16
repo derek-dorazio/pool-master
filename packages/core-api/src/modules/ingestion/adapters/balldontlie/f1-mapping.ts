@@ -60,7 +60,6 @@ export function toF1Driver(sport: Sport, driver: F1DriverWithTeam, ranking?: num
     lastName: driver.last_name ?? undefined,
     nationality: driver.country_name ?? undefined,
     ranking,
-    metadata: {},
   };
 }
 

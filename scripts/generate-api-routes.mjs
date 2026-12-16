@@ -1,5 +1,5 @@
 /**
- * Generates `packages/shared/api-routes.ts` from the committed OpenAPI spec (#212).
+ * Generates `packages/contract/generated/api-routes.ts` from the committed OpenAPI spec (#212).
  *
  * The table used to be written by hand, above a comment calling itself "the single source of
  * truth". It was not: the Fastify registrations are, and `openapi.json` is generated from them.
@@ -23,7 +23,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const SPEC_PATH = resolve('packages/contract/generated/openapi.json');
-const OUTPUT_PATH = resolve('packages/shared/api-routes.ts');
+const OUTPUT_PATH = resolve('packages/contract/generated/api-routes.ts');
 
 /**
  * **Adding an entry needs the repo owner's explicit approval.** The default answer is the
@@ -233,7 +233,7 @@ if (process.argv.includes('--check')) {
   const current = readFileSync(OUTPUT_PATH, 'utf8');
   if (current !== generated) {
     console.error(
-      'packages/shared/api-routes.ts is out of date with the OpenAPI spec.\n' +
+      'packages/contract/generated/api-routes.ts is out of date with the OpenAPI spec.\n' +
         'Run `npm run api:refresh` (or `node scripts/generate-api-routes.mjs`) and commit the result.',
     );
     process.exit(1);

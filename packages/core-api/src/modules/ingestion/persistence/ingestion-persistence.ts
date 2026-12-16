@@ -15,7 +15,7 @@ import {
   type ProviderCode,
   ParticipantType,
   SportEventStatus,
-  eventPlaysMatches,
+  areEventSeedsLocked,
   type MatchFormat,
   providerSourceIdOf,
   providerCodeOfSourceId,
@@ -75,7 +75,7 @@ export class IngestionPersistence {
      * A released rest-of-phase event's teams with no game left in its slots are a finding (#2223),
      * and so is a team's conference or division code the league has no row for (#2052).
      */
-    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource' | 'resolveValuesWithoutEventOfSource'>,
+    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfProvider' | 'raiseOfProvider' | 'resolveValuesWithoutEventOfProvider'>,
   ) {}
 
   /**
@@ -90,7 +90,7 @@ export class IngestionPersistence {
    */
   async persistSeasonTeams(
     teams: readonly ProviderParticipant[],
-    scope: { sportLeagueSeasonId: string; providerId: string; playing: ReadonlySet<string> },
+    scope: { sportLeagueSeasonId: string; providerId: string; providerRowId: string; playing: ReadonlySet<string> },
   ): Promise<{ created: number }> {
     if (teams.length === 0) return { created: 0 };
     const season = await this.ports.sportLeagueSeasons.findLeagueOfSeason(scope.sportLeagueSeasonId);
@@ -107,7 +107,7 @@ export class IngestionPersistence {
         return participantId === undefined ? [] : [{ participantId, participant }];
       }),
     });
-    await this.settleSeasonTeamFindings(scope.providerId, sportLeague.id, written);
+    await this.settleSeasonTeamFindings(scope.providerRowId, sportLeague.id, written);
     return { created: written.created };
   }
 
@@ -120,14 +120,14 @@ export class IngestionPersistence {
    * Raises the codes a Season team write could not place, and settles the open CONFERENCE_UNMAPPED
    * and DIVISION_UNMAPPED findings about codes it did place: a code placed now is mapped (#2621).
    */
-  private async settleSeasonTeamFindings(providerId: string, sportLeagueId: string, written: SeasonTeamWrite): Promise<void> {
-    if (written.findings.length > 0) await this.findings?.raiseOfSource(providerId, written.findings);
+  private async settleSeasonTeamFindings(providerRowId: string, sportLeagueId: string, written: SeasonTeamWrite): Promise<void> {
+    if (written.findings.length > 0) await this.findings?.raiseOfProvider(providerRowId, written.findings);
     const placed = [
       { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, codes: written.placedCodes.conference },
       { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, codes: written.placedCodes.division },
     ];
     for (const { kind, codes } of placed) {
-      if (codes.length > 0) await this.findings?.resolveValuesWithoutEventOfSource(providerId, { kind, sportLeagueId, providerValues: codes });
+      if (codes.length > 0) await this.findings?.resolveValuesWithoutEventOfProvider(providerRowId, { kind, sportLeagueId, providerValues: codes });
     }
   }
 
@@ -230,11 +230,16 @@ export class IngestionPersistence {
     return rows.map((mapping) => ({ ...mapping, providerId: providerSourceIdOf(mapping.providerCode) }));
   }
 
-  async persistEventDetailWithDiagnostics(detail: SportEventDetail, scope: { sportEventId: string }): Promise<PersistenceDiagnosticsResult<{
+  /**
+   * Writes an event's field from the provider's detail. Answers, beside what it wrote, the games of
+   * the event the detail lists, when it lists any: the event's own, not every game the provider's
+   * event reaches (`feedOfEvent`), which the caller syncs in the same unit of work (#3061).
+   */
+  async persistEventDetailWithDiagnostics(detail: SportEventDetail, scope: { sportEventId: string; providerRowId: string }): Promise<PersistenceDiagnosticsResult<{
     eventsPersisted: number;
     participantsPersisted: number;
     sportEventParticipantsPersisted: number;
-  }>> {
+  }> & { games?: SportEventDetail['games'] }> {
     this.logger?.debug({
       providerId: detail.providerId,
       externalId: detail.externalId,
@@ -280,18 +285,17 @@ export class IngestionPersistence {
           return participantId === undefined ? [] : [{ participantId, participant }];
         }),
       });
-      await this.settleSeasonTeamFindings(detail.providerId, sportLeague.id, seasonTeams);
+      await this.settleSeasonTeamFindings(scope.providerRowId, sportLeague.id, seasonTeams);
     }
     const seedsLocked = seedsLockedOn(persistedEvent);
-    // What follows the field (#1952): the provider's games, then the tiers and prices, in a job
-    // written with the field, so a task that stops after the write still has them run.
+    // What follows the field (#1952): its tiers and prices, in a job written with the field, so a
+    // task that stops after the write still has them run. Its games are the caller's to write, in
+    // the same unit of work (`EventDetailWrite`, #3061).
     const feed = feedOfEvent(detail, persistedEvent.slots);
     const followUps = await this.domainEvents.collect({
       type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
       sportEvent: { id: persistedEvent.id, status: persistedEvent.status },
-      providerId: detail.providerId,
-      externalId: detail.externalId,
-      ...(feed.games !== undefined && { games: feed.games }),
+      providerRowId: scope.providerRowId,
     });
 
     // A draft's field is its placed games' teams alone (#2221): a team whose game left its slots
@@ -319,11 +323,11 @@ export class IngestionPersistence {
         }, this.domainEvents);
       }
       if (unlisted === UnlistedTeams.REPORT) {
-        await this.findings?.checkEventParticipantsOfSource({
+        await this.findings?.checkEventParticipantsOfProvider({
           kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
           sportLeagueId: sportLeague.id,
           sportEventId: persistedEvent.id,
-          providerSourceId: detail.providerId,
+          providerRowId: scope.providerRowId,
           found: written.unlistedTeams,
         });
       }
@@ -351,6 +355,7 @@ export class IngestionPersistence {
       count: sportEventParticipantsPersisted,
       value,
       writeDiagnostics: summarizeSyncWriteRows(detailRows),
+      ...(feed.games !== undefined && { games: feed.games }),
     };
   }
 
@@ -507,9 +512,9 @@ function feedOfEvent(
   return { participants: detail.participants.filter((participant) => teams.has(participant.externalId)), games, fieldFromFeed: true, fromPlacedGames: true };
 }
 
-/** Whether an event's seeds are locked: a released bracket's are (#698), since the upset bonus reads them as they stood at release. */
+/** Whether an event's seeds are locked, by the one rule (`areEventSeedsLocked`). */
 function seedsLockedOn(event: { status: SportEventStatus; slots: ReadonlyArray<{ matchFormat: MatchFormat }> }): boolean {
-  return eventPlaysMatches({ slotDefinitions: event.slots.map(({ matchFormat }) => ({ matchFormat })) }) && event.status !== SportEventStatus.DRAFT;
+  return areEventSeedsLocked({ status: event.status, slotDefinitions: event.slots.map(({ matchFormat }) => ({ matchFormat })) });
 }
 
 /** The sport league an event's participants belong to (#1853), and the kind of participant it holds. */

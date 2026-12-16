@@ -27,6 +27,7 @@ const league: ProviderLeagueRow = {
   quietAfterMinutes: 210,
   typicalGameMinutes: 180,
   statCorrectionHours: 120,
+  loadExpectations: [],
   isEnabled: false,
 };
 

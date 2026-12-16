@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
 import {
-  ErrorEnvelopeSchema,
   ProviderManualSyncSubmissionResponseSchema,
   type ErrorEnvelope,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
@@ -60,8 +60,11 @@ async function buildIngestionSyncApp() {
     prefix: '/api/v1/ingestion',
     ingestionService: stubInstance(IngestionService, providerService),
     providerRegistry: stubInstance(ProviderRegistry, {}),
-    leagueEventsSync: { syncNow: jest.fn() },
-    providerRemap: { queue: jest.fn() },
+    providerDocuments: { load: jest.fn() },
+    newestProviderDocuments: { read: jest.fn() },
+    leagueEventsSync: { syncNowJob: jest.fn() },
+    providerRemap: { remapJob: jest.fn() },
+    jobs: { enqueueRequestReturning: jest.fn() },
     activity: { present: jest.fn() },
     providerSettings: stubInstance(ProviderSettingsService, providerSettings),
   });
@@ -100,7 +103,7 @@ describe('pool-master-rop.68.4.1 ingestion sync route authorization', () => {
     });
 
     expect(res.statusCode).toBe(403);
-    expect(ErrorEnvelopeSchema.safeParse(res.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
     expect(res.json<ErrorEnvelope>().error.code).toBe('ROOT_ADMIN_ACCESS_REQUIRED');
     expect(providerService.syncSportEvent).not.toHaveBeenCalled();
 
@@ -155,7 +158,7 @@ describe('pool-master-rop.68.4.1 ingestion sync route authorization', () => {
   it('refuses with 400 a provider rate outside the range a provider may be set to, before it is saved', async () => {
     const { app, providerSettings } = await buildIngestionSyncApp();
 
-    const res = await app.inject({ method: 'PATCH', url: '/api/v1/ingestion/provider-settings/00000000-0000-4000-8000-000000000001', headers: authHeaders('root-admin-user', true), payload: { requestsPerMinute: 0 } });
+    const res = await app.inject({ method: 'PATCH', url: '/api/v1/ingestion/provider-settings/00000000-0000-4000-8000-000000000001', headers: authHeaders('root-admin-user', true), payload: { connection: { requestsPerMinute: 0 } } });
 
     expect(res.statusCode).toBe(400);
     expect(providerSettings.updateProvider).not.toHaveBeenCalled();

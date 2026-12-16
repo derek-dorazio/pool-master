@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";

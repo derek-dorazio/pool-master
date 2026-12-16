@@ -73,9 +73,10 @@ const settingRanges = {
   pollMinutes: { min: 1, max: 240 },
   leagueMinutes: { min: 5, max: 600 },
   statCorrectionHours: { min: 1, max: 720 },
+  loadGapMinutes: { min: 1, max: 43200 },
 };
 
-function seed({ providers = [provider(), provider({ providerId: 'mock', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
+function seed({ providers = [provider(), provider({ providerId: 'mock', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...providerSettingsFixture({ webhooksEnabled: false }), id: 'provider-mock', name: 'Mock feed', connection: null, leagues: [] } })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
   mocks.listProviders.mockResolvedValue({ data: { providers, settingRanges } });
   mocks.getSettingsGroup.mockResolvedValue({ data: group });
   mocks.getIngestionSchedule.mockResolvedValue({ data: schedule });
@@ -104,11 +105,11 @@ describe('RootAdminProvidersPage', () => {
     expect(await screen.findByTestId('root-admin-providers-counts')).toHaveTextContent('2 providers · 1 up');
   });
 
-  it('links Run event sync from the header, to its page under Providers, and no longer Findings, which is its own menu item', async () => {
+  it('links Load a document from the header, to its page under Providers, and no longer Findings, which is its own menu item', async () => {
     seed();
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-open-run-event-sync-page')).toHaveAttribute('href', '/manage/providers/run-event-sync');
+    expect(await screen.findByTestId('root-admin-open-load-document-page')).toHaveAttribute('href', '/manage/providers/load-document');
     expect(screen.queryByTestId('root-admin-open-sync-findings-page')).not.toBeInTheDocument();
   });
 
@@ -169,7 +170,7 @@ describe('RootAdminProvidersPage', () => {
 
   it('saves only the provider settings changed on Edit, then shows the view again', async () => {
     seed();
-    mocks.updateProviderSettings.mockResolvedValue({ data: { provider: providerSettingsFixture({ requestsPerMinute: 600 }) } });
+    mocks.updateProviderSettings.mockResolvedValue({ data: { provider: providerSettingsFixture({ connection: { baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600, webhookPollMinutes: 15, webhookRoundPollMinutes: 2 } }) } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-provider-balldontlie'));
@@ -181,7 +182,7 @@ describe('RootAdminProvidersPage', () => {
 
     await waitFor(() => expect(mocks.updateProviderSettings).toHaveBeenCalledWith(expect.objectContaining({
       path: { providerId: providerSettingsFixture().id },
-      body: { requestsPerMinute: 600 },
+      body: { connection: { requestsPerMinute: 600 } },
     })));
     expect(await screen.findByTestId('root-admin-provider-dialog-edit')).toBeInTheDocument();
   });
@@ -228,16 +229,6 @@ describe('RootAdminProvidersPage', () => {
     expect(row.getAllByText('No runs').length).toBe(2);
     await userEvent.click(screen.getByTestId('root-admin-provider-balldontlie'));
     expect(await screen.findByTestId('root-admin-provider-dialog-webhooks')).toHaveTextContent('Off: switched on, but its signing secret is not set');
-  });
-
-  it('offers no Edit for a provider with no Provider row', async () => {
-    seed();
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-provider-mock'));
-    const dialog = within(await screen.findByTestId('root-admin-provider-dialog'));
-    expect(dialog.queryByRole('button', { name: 'Change provider settings' })).not.toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Check now' })).toBeInTheDocument();
   });
 
   it('lists each provider league with its sport, switch and lengths, and Edit saves only what changed', async () => {

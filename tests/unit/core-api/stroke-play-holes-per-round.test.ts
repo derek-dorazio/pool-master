@@ -1,5 +1,5 @@
-import { MatchFormat, PeriodUnit, SlotKind } from '@poolmaster/shared/domain';
-import { holesPerRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/unplayed-rounds';
+import { MatchFormat, PeriodUnit, SlotKind, SportEventStatus } from '@poolmaster/shared/domain';
+import { buildUnplayedRoundContext, holesPerRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/unplayed-rounds';
 
 // A stroke-play round's holes are the period count of the slot its rounds are played in (#2047).
 function slot(id: string, count: number | null) {
@@ -16,5 +16,19 @@ describe('holesPerRound', () => {
     expect(holesPerRound({ slotDefinitions: [] })).toBeNull();
     expect(holesPerRound({ slotDefinitions: [slot('open', null)] })).toBeNull();
     expect(holesPerRound({ slotDefinitions: [slot('open', 18), slot('par-3', 9)] })).toBeNull();
+  });
+});
+
+describe('buildUnplayedRoundContext scheduled rounds', () => {
+  const rounds = (roundCount: number, status: SportEventStatus) =>
+    buildUnplayedRoundContext([], { roundCount, status, slotDefinitions: [slot('open', 18)] }, 8).scheduledRoundNumbers;
+
+  it('schedules every round of an event under way, and only the rounds the field played for an event with no rounds set', () => {
+    expect(rounds(4, SportEventStatus.IN_PROGRESS)).toEqual([1, 2, 3, 4]);
+    expect(rounds(0, SportEventStatus.IN_PROGRESS)).toEqual([]);
+  });
+
+  it('schedules no round for a completed event whose field reached none, so a called-off round penalises nobody (#2384)', () => {
+    expect(rounds(4, SportEventStatus.COMPLETED)).toEqual([]);
   });
 });

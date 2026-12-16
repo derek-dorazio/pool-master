@@ -85,7 +85,7 @@ Required implications:
 ### Route Source of Truth
 
 - **The generated SDK is the route source of truth**, for frontend runtime code and for tests alike. Do not add manual path-building code when a generated operation exists.
-- `packages/shared/api-routes.ts` is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
+- `packages/contract/generated/api-routes.ts` (`API_ROUTES`, exported from `@poolmaster/contract/sdk`) is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
 - **Do not add entries to it without the repo owner's explicit approval.** An entry is for a caller that genuinely cannot use the SDK — today the client-log transport, which needs `fetch` with `keepalive` and a `sendBeacon` fallback, and integration suites building `inject()` URLs. Entries are added to the manifest in the generator, never to the generated file.
 - `clients/poolmaster/src/test/msw-api.ts` likewise derives its map from the committed spec; it is not a hand-maintained table either.
 
@@ -143,15 +143,21 @@ Rules:
   The same sync jobs read it, so a loaded league gets the same writers, findings, runs, events
   and audit as a fed one, and no code may tell the two apart. It is chosen only by a
   model row, with no default and no fallback. It is never all or nothing: a later provider may
-  take some leagues or some kinds of data, so a league is to select one provider per sync kind
-  (events, field, scores, roster, box scores), with no priority order and no merging of two
-  providers' values. Selection per sync kind is decided and not yet built; today a league
-  selects one provider. Its provider rows are named
+  take some leagues or some kinds of data, so a league selects one provider per sync kind
+  (events, field, scores, roster, box scores; one `sport_league_sync_providers` row each), with
+  no priority order and no merging of two providers' values. A root admin chooses it per sync,
+  or one provider for every sync it offers, through `PUT /sport-leagues/{id}/sync-providers`
+  (#3288); every other sync needs an events provider, and code asks a kind's provider only
+  through `syncProviderOf(league, kind)`. Its provider rows are named
   for who stands behind the data (data we curate from published sources; test data), never for
   a sport or a kind of data. **Production holds no test data of any kind** (Derek,
   2026-12-14): test data lives only on QA and test environments. The test data provider's row
-  is not seeded in production, and the API is to refuse there both a load for it and the
-  creation of a test slot (decided, not yet built). This is what the mock provider was not: it
+  is not seeded in production, and the API refuses there the making of its row, a load for it
+  and the creation of a test slot (403 `TEST_DATA_NOT_ALLOWED`; which environments allow test
+  data is `allowsTestData`, one answer per named environment). A start-up refusal when
+  production holds such a row is decided and not yet built. The provider for data we curate is built
+  (#3282): its rows, documents and load route are described in `docs/LIVE-SPORTS-DATA-SYNC.md`
+  §1 *A provider of loaded documents*. This is what the mock provider was not: it
   takes real data from a person, generates nothing, and the core knows nothing about it.
 - **Replays of a feed live in test code.** Recorded provider payloads, fake provider servers
   and fixture catalogs are test infrastructure under `tests/` (`rules/testing-rules.md` §1B
@@ -273,9 +279,22 @@ webhook route, that the composition root handed a job starter; or a running job'
 value, its next run and its fan-out, which the runner queues. A job that splits into one job per
 contest or league raises a domain event or returns the fan-out; it does not call the queue.
 
-Until #3152 lands, `poolmaster/follow-ups-via-domain-events` (ESLint, #1951) still polices this
-and the existing `// poolmaster-allow-direct-job:` markers still stand. **No new marker is
-added**: new code uses one of the three ways above, and #3152 deletes the rule and its markers.
+The types hold it (#3152): a service is given `JobRequests` at most, which builds a job and
+queues nothing, and answers the job to the route or runner that starts it; only the composition
+root hands `JobStarter` (`enqueueAll`, `enqueueRequestReturning`, `requeueFailed`), to the sweeps,
+the admin and webhook routes and the runner. No lint rule or marker stands in for this. The one
+service still handed a queue, the contest service's stale-board rebuild, waits on #3114.
+
+**A sweep finds and queues; it writes nothing else** (#3415). Each clock-driven kind is two parts
+the composition root builds apart: the sweep, given only its due reads and `JobRequests &
+Pick<JobStarter, 'enqueueAll'>`, which works out what is due and queues one job for each; and the
+job's handler, given the writers and the email sender, which goes only into the runner's handler
+table. A sweep's types hold no writer and no sender, and where a sweep and its job ask the same
+question (who is due) they share one read-only finder rather than one class with both parts
+(`CommissionerNoticesDue`). A write that comes due on the clock is a job of its own the sweep
+queues (`MOVE_ENDED_PLANS_TO_FREE`). The one named exception is the nightly cleanup: each
+`NightlyCleanupStep.purge` deletes what its retention no longer keeps, its delete port handed to the
+step explicitly by the root.
 
 The map is static and typed. There is no runtime subscription, no string topic and no handler
 that a reader of the map cannot see. A domain event type names a model entity and its change,
@@ -285,42 +304,82 @@ is the `background_jobs` table, the transactional outbox; moving it out of proce
 delivery, not the map (`docs/BACKGROUND-JOBS.md` *Scaling out*). The bus #261 deleted had
 publishers and no subscriber; this map exists because its handlers do.
 
-### Status bubbles up through the handler map
+### Derived facts are not follow-ups
 
-A status flows up Game → Match → Season slot → event (#2013), each step a guarded write whose
-domain event queues the next step's refresh job:
+A fact derived from a write, bounded by the write's subject and needing no call outside the
+process, is written in that write's own unit of work, never by a follow-up job (#3111). A reader
+then sees a result and everything it moves together or not at all, and no chain of refresh jobs
+can leave a slot finished under an event still in progress. For sport events the one owner of
+these facts is `EventDerivations.afterWrite(sportEventIds, wrote)`
+(`modules/events/event-derivations.ts`), which takes a set of events and what the write changed
+in them (`EventWrite`), and runs in order: the slot dates, lock times and tiebreaker games that
+change can move (its one exhaustive `STEPS_FOR` table, each step once, in that order), then the
+slot statuses, the events' statuses (from the events and slots the slot step read), and the Season
+competitions (each with its phase) that its moved slots are in or, after a result in an event
+that plays a FINAL, whose FINAL it plays. The statuses always run, and run last. Each step reads
+once for the whole set and writes only what moved, by its owner's guarded write. A writer already
+holding an event as its write left it passes it in, and no step reads it again.
+
+- **The writer derives, and says what it wrote.** A writer names its change from its write's
+  result (a Game moved into or out of CANCELLED is `GAMES_CANCELLED`, any other status move
+  `MATCH_STATUS_MOVED`), never the steps it wants: `STEPS_FOR` alone says what each change moves.
+  An admin result, a correction, a cancel, a kickoff, an event's creation, a slot window or a
+  release derives in its own service method, after its write. A feed batch derives once per batch,
+  in the score publisher or the schedule sync, for the events whose writes reported a change; a
+  batch that changed nothing derives nothing.
+- **A Game's player points follow its box score in the same unit.** The box score writer
+  (`GamePlayerStatWriter`) scores the Games whose stat rows it changed, and those of a final read,
+  through `GamePlayerScoreService.scoreGames`, the one writer of player points, in its own unit of
+  work (#3118). The `SCORE_GAME_PLAYERS` job stays only for a rating run's Games scored under an
+  older composite, which is league-wide.
+- **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
+  `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
+  rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
+- **In transition.** A root admin's bracket write (`SportEventBracketService`) writes each new
+  Game's lock in its insert (`gameLockOf`, the owner `refreshEventLocks` also uses, #3376), but
+  still dates its slots, works out its slot locks and tiebreaker games, and moves the locks of
+  Games it re-times, by job (`SPORT_EVENT_BRACKET_WRITTEN`): those are writes per round, which the
+  request budget cannot hold; #2833 owns them. A sync
+  that still commits each write (#3005) derives in a unit of its own. No status is moved by a job:
+  #3119 dropped the status refresh job types.
+
+### Status bubbles up in the writer's unit of work
+
+A status flows up Game → Match → Season slot → event (#2013), each step a guarded write by its
+owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
 
 - **Game → Match** is the result writer's own: a Match's status is written with its Games in
   one transaction (a head-to-head result, a series rolled up from its Games, a FIELD round or
-  race), because a Match result is validated as it is written. Every such write raises
-  `MATCH_STATUS_CHANGED`.
-- **Match → Season slot** is `REFRESH_SLOT_STATUS`, one waiting per event. Its handler
-  (`SlotStatusService.refreshSlots`) computes each slot from its Matches with
-  `seasonSlotStatusOf`: one completion rule per scoring family (every Match decided for matches
-  and races; the feed's final call for stroke play, whose last round is not known in advance).
-  COMPLETED and CANCELLED are final; nothing reopens them on its own. A slot that moves raises
-  `SEASON_SLOT_STATUS_CHANGED`.
-- **Season slot → event** is `REFRESH_EVENT_STATUS`, one waiting per event. Its handler moves
-  the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an
-  event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one
-  (`SPORT_EVENT_STATUS_CHANGED` from `DRAFT`) queues the refresh once.
-- **Season slot → Season competition → Season phase** is `REFRESH_SEASON_COMPETITION_STATUS`,
-  one waiting per competition, then `REFRESH_SEASON_PHASE_STATUS`, one waiting per phase (#2158).
-  `SeasonCompetitionStatusService` is the one writer of both: a competition takes
-  `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and a phase
-  `seasonPhaseStatusOf` over its competitions that have one. Both move either way, as their slots
-  do. A COMPLETED competition's champion is its FINAL slot's winner as the feed states it
-  (`seasonChampionOf`); a `MATCH_STATUS_CHANGED` refreshes the competitions whose FINAL the event
-  plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL naming no single
-  winner leaves it null (`CHAMPION_UNDETERMINED`). Each move raises
-  `SEASON_COMPETITION_STATUS_CHANGED` or `SEASON_PHASE_STATUS_CHANGED`; a phase completing queues
-  the championship year close.
+  race), because a Match result is validated as it is written. The write tells `afterWrite` what
+  it wrote (`EventWrite`), and raises no domain event of its own: nothing but the derivation
+  follows a Match's status.
+- **Match → Season slot** is `SlotStatusService.refreshSlots`, which computes each slot from its
+  Matches with `seasonSlotStatusOf`: one completion rule per scoring family (every Match decided
+  for matches and races; the feed's final call for stroke play, whose last round is not known in
+  advance). COMPLETED and CANCELLED are final; nothing reopens them on its own. A slot that moves
+  raises `SEASON_SLOT_STATUS_CHANGED`.
+- **Season slot → event** is the `followEvents` step of `SlotStatusService.refreshSlots`, which
+  moves the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of
+  an event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; its release
+  derives its status in the release's own unit of work.
+- **Season slot → Season competition → Season phase** is
+  `SeasonCompetitionStatusService.refreshOfEvents` (#2158), the one writer of both: a competition
+  takes `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and
+  its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. Both
+  move either way, as their slots do. A COMPLETED competition's champion is its FINAL slot's
+  winner as the feed states it (`seasonChampionOf`); a derivation refreshes the competitions whose
+  FINAL the event plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL
+  naming no single winner leaves it null (`CHAMPION_UNDETERMINED`). A move raises no domain
+  event, since nothing follows it; a championship year closes by the hourly year check.
 - **`autoLifecycleEnabled` off holds the slots and the event.** The slot refresh and the event
   refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
-  (`setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`, audited with
-  `statusSetAt` and `statusSetByUserId`) moves a slot then, and the event follows that slot at
-  once, through the same lifecycle writer with the `ROOT_ADMIN` actor. Switching it back on raises
-  `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON`, which queues both refreshes to catch up. There is no
+  (`AdminSlotStatusService.setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`,
+  audited with `statusSetAt` and `statusSetByUserId`) moves a slot then. It derives through
+  the one derivation (`EventDerivations.afterAdminSlotSet`, which takes the move and the slot it set together): the slot step
+  leaves the event's slots as they stand, the set one as set, the event follows its slots at once through the same lifecycle writer
+  with the `ROOT_ADMIN` actor, and its competition with it. A later derivation recomputes the slot
+  from its Matches as usual (`ADMIN_SLOT_STATUS_MOVES`). Switching it back on derives
+  the event's statuses in the edit's own unit of work, so it catches up at once. There is no
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
 - **Season slot → contests**: a contest's window closes at its first covered slot's lock
   (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest lock of the slots it covers on the event,
@@ -396,16 +455,22 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   asked. It holds no feed data and no fact a row already holds: the job reads those as it runs.
   No field is optional: a job that answers more than one question names its case with a typed
   `of` (`z.discriminatedUnion('of', ...)`, as `CROWN_DUE_CUPS` does), each case with its own
-  required fields. `poolmaster/job-payload-shape` (ESLint) refuses an optional, nullable,
-  defaulted or partial field (or `z.null()` in a union), a `z.boolean()`, a list of anything but
-  ids and an open value in any `<Name>JobPayloadSchema` and the same-file sub-schemas it names. A payload changed in shape has a migration that rewrites the rows
-  already written.
-- **Every job records what started it** (`JobTrigger`, #1861), from the entry point under way:
-  a root admin route (`ROOT_ADMIN` access) is ADMIN and a `COMMISSIONER` route COMMISSIONER, each
-  with the person; a `LockedSweep` or the ingestion scheduler SCHEDULE; a job's handler SYSTEM
-  for what it queues; the webhook receiver passes WEBHOOK itself. The queue reads it from
-  `core/job-start.ts` and throws when nothing set it, rather than guess; work started somewhere
-  new opens its own start with `runWithJobStart`.
+  required fields. The type holds it (#3416): `PayloadShapesHeld` in `background-job-payloads.ts`
+  walks every schema in `BACKGROUND_JOB_PAYLOADS` (`payload-shape.ts`) and fails typecheck on an
+  optional, nullable, defaulted or partial field (or `z.null()` in a union), a `z.boolean()`, a
+  list of anything but ids, an open value or any other schema kind, its message the job type, the
+  field and why. A payload changed in shape has a migration that rewrites the rows already
+  written, or says why the jobs already queued still parse.
+- **Every job records what started it** (`JobTrigger`, #1861), stamped by the entry point's
+  scope and never by the caller (#3152): a root admin route (`ROOT_ADMIN` access) is ADMIN and a
+  `COMMISSIONER` route COMMISSIONER, each with the person; a `WEBHOOK_SIGNED` route WEBHOOK; a
+  `LockedSweep` SCHEDULE; a job's handler SYSTEM for what it queues, never the start of the job
+  that runs. `BackgroundJobOptions` has no `start`. The scope is one `JobStarts` instance
+  (`core/job-start.ts`) the composition root makes and hands only to those entry points (the
+  request plugin, `lockedSweeps`, the runner) and, as `current`, to the queue; nothing a service
+  can import opens one. The queue throws `JobStartMissingError` when no scope says, rather than
+  guess. The scope travels with the async context: work begun inside it carries it, while a
+  timer or callback registered outside it does not, so a job queued from one throws.
 - **A table that grows without end gets a retention period and a nightly cleanup step**
   (`core/nightly-cleanup.ts`, #1175). The step lives in the module that owns the table, deletes
   in bounded batches with plain Prisma (`deleteInBatches`), and is added to the one
@@ -430,7 +495,8 @@ rewritten by the slices of #1917 as they land.
 What the code does **today**, while the follow-up tickets of #1723 land:
 
 - A sport league is synced once a root admin selects its provider league
-  (`SportLeague.selectedProviderMapping`, a `SportLeagueProviderMapping`, #1997; first #1725). On the Event list interval the sync tick (`SyncTick`, #2009) runs the admin's year import for each
+  (a `SportLeagueProviderMapping`, #1997; first #1725), read per sync kind through
+  `syncProviderOf(league, kind)` (`SportLeagueSyncProvider`, #3288). On the Event list interval the sync tick (`SyncTick`, #2009) runs the admin's year import for each
   synced league, this calendar year and the next, so its events appear as linked drafts, then
   writes the provider's name, venue and dates over the league's linked events through
   `updateEvent` (#1727): every one before play, name, venue and end while in progress, nothing once
@@ -606,21 +672,37 @@ layer is forbidden to know.
   (`@poolmaster/contract/sdk`).
 - **The contract package.** `packages/contract` (`@poolmaster/contract`) is what the API and
   the web app both name, and nothing else (`architecture-principles.md` principle 4):
-  - It has exactly four entries: `.` (enums and their order lists, the API's error codes, the
+  - It has exactly six entries: `.` (enums and their order lists, the API's error codes, the
     brand, static image paths, and formatters that only word a code or a number the API sent),
-    `./display-strings`, `./sdk` (the generated SDK, its types and its fetch client) and
-    `./sdk/query-options` (the generated query options, apart so that a caller of the SDK
-    outside the browser never loads React's query library). It has no wildcard entry, so a
-    file inside it cannot be imported on its own.
+    `./display-strings`, `./sdk` (the generated SDK, its types, its fetch client and the
+    generated `API_ROUTES` table), `./sdk/query-options` (the generated query options, apart so
+    that a caller of the SDK outside the browser never loads React's query library),
+    `./sdk/schemas` (the generated zod definitions of the published components, and nothing
+    else, which a form reads its bounds from; they carry no refine, custom message or string
+    rewrite, so a cross-field rule is the API's refusal on submit and a form trims its text
+    through one `formText`) and `./sdk/openapi.json` (the generated spec, read only by the web
+    app's test set-up). It has no wildcard entry, so a file inside it cannot be imported on its
+    own. Everything under `./sdk` is generated; a new entry outside `.`, `./display-strings` and
+    `./sdk/*` needs an architecture review.
   - It holds nothing that decides, limits, filters, sorts or derives: no status group, no
     default, no bound, no rule over an enum. Such a fact lives with its owner in
     `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
     here takes resolved values, typed by what it words (`ContestRulesWords`), and has no
-    default, fallback or derivation.
-  - It imports only itself and `i18next`. `packages/shared` depends on it; it never imports
-    `packages/shared` or `packages/core-api`.
-  - `packages/shared/domain` and `packages/shared/display-strings` re-export it, so the API's
-    imports stay as they were. The web app imports the contract itself, never those re-exports.
+    default, fallback or derivation. The one exception is `englishLocaleFor` (#3347), which
+    works out the locale dates are worded in from a reader's locale, with an `en-US` default and
+    an `en-150` fallback: it only words dates, the API (for a member's `displayLocale`) and a
+    signed-out page (from the browser's locale) both need it, and it decides nothing a member's
+    data could change, so it has one home here rather than a copy on each side.
+  - It imports only itself, `i18next` and `zod` (for `./sdk/schemas`). `packages/shared` depends on it; it never imports
+    `packages/shared` or `packages/core-api`, and lint refuses either, by package name or by a
+    relative path out of the package (`eslint.config.js`).
+  - `packages/shared/domain`, `packages/shared/display-strings` and `packages/shared/api-routes`
+    re-export it, so the API's imports stay as they were. The web app imports the contract
+    itself, never those re-exports: its only workspace dependency is the contract, and lint
+    refuses an import of `@poolmaster/shared`, the API, an undeclared package or a relative path
+    into another package, with no exception. A config file or script imports it by its package name, never
+    by a relative path into `packages/`; `turbo` builds it before `dev`, and the web's own
+    aliases point the app and its tests at its source.
 - Do not create parallel handwritten clients when the shared generated client can be extended with thin app-specific configuration.
 
 ### The two rules that hold the layering together
@@ -848,12 +930,31 @@ when it answers and roll back together when it throws, so no failure leaves half
   runs in `mayFailOnConstraint`, a savepoint, because Postgres aborts the whole transaction on a
   failed statement. Never run two at once within one unit of work (a `Promise.all` over such
   writes): one started beside another open one throws.
+- **A step a domain rule may refuse after it began writing** runs in `UnitOfWork.runOrUndo`, the
+  one savepoint a service reaches through a port (#3061; a field sync's games, refused, beside the
+  field it keeps). A refusal undoes that step only, and the unit carries on to record it. The
+  caller catches only the typed domain refusal (a `SportEventError`) and re-throws everything
+  else; no provider call or other network wait happens inside the step; never two at once. An
+  undone step leaves the unit as it was when the step began: its `afterCommit` hooks are dropped
+  and the request's read memo forgets the reads made inside it (`afterUnitOfWork` hooks and kept
+  records stay, by their own promise). With no unit open it throws: a write route or job always
+  has one.
+- **Independent items in a job are one job each** (a fan-out answer, #3069); a loop never catches
+  an item's error and carries on writing. `runOrUndo` is for one step a typed refusal may undo.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.
-- **Limits.** A write route's transaction may stay open 30 seconds and wait 10 for a connection
-  (`ROUTE_UNIT_OF_WORK`); a job's or sweep's 120 and 10 (`JOB_UNIT_OF_WORK`). Work longer than
-  that splits into batches.
+- **Limits.** A write route's transaction may stay open 30 seconds, wait 10 for a connection and
+  wait 5 for any one row lock (`ROUTE_UNIT_OF_WORK`); a job's or sweep's 120, 10 and 30
+  (`JOB_UNIT_OF_WORK`). The lock wait is the unit's first statement, set for its transaction alone
+  (`lock_timeout`, #3071); no other code sets a timeout. Work longer than that splits into batches.
+- **A write that cannot get its lock or its connection in time answers `BUSY_TRY_AGAIN`** (503,
+  `Retry-After: 2`; a job's attempt fails and is tried again): today that is a lock read
+  (`RowLocks`, the due-row claims) that waited past the limit, and a unit that got no pooled
+  connection before its work began. A unit that runs past its own time limit answers a 500. A
+  model write that meets a lock also gives up at the limit but answers a 500, and writes nothing,
+  until the client reports the Postgres code (#1308); where that shows up, the unit takes its lock
+  with a `RowLocks` read first.
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.
@@ -935,7 +1036,7 @@ those differences were decisions — they are what happens when "who is asking" 
   `GET /leagues/{id}/squads/{squadId}` would answer a request for
   `GET /leagues/{id}/squads/owner-invitations`. Handlers are sorted most-specific-first: a
   literal segment beats a parameter at the first position two paths differ.
-- **Neither route map is hand-written.** `packages/shared/api-routes.ts` is generated from
+- **Neither route map is hand-written.** `packages/contract/generated/api-routes.ts` is generated from
   the spec and the MSW map derives from the committed spec at test-setup time. Both were
   hand-maintained once and both had drifted — ten paths missing a trailing slash, four
   pointing at deleted routes, and `/account/*` entries outliving the routes themselves. The

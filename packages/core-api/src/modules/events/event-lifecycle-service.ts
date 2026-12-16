@@ -36,6 +36,7 @@ import {
   isRosterContestType,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
+  ProviderSyncKind,
   SeasonSlotStatus,
   ContestType,
   SportEventStatus,
@@ -79,7 +80,7 @@ export interface EventSettlementDeps {
   /** Reads whether the event's go-live job is still to run (#2927): a read of the job table, never the queue (#3152). */
   activeJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
-  slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
+  slots: Pick<SlotStatusRepository, 'findBySportEvents'>;
 }
 
 /** Who drove the transition: an admin by hand, or the lifecycle scheduler. */
@@ -103,6 +104,12 @@ export interface SportEventStatusTransitionInput {
    * another server task already has (#1159).
    */
   fromStatus?: SportEventStatus;
+  /**
+   * The event as the caller read it in this unit of work, when it holds one: the change starts
+   * from it and reads it no second time. The write is guarded by its from-status all the same, so
+   * an event moved since is found as it now stands.
+   */
+  held?: SportEvent;
 }
 
 export interface SportEventStatusTransitionResult {
@@ -174,7 +181,7 @@ export class EventLifecycleService {
   async applySportEventStatusTransition(
     input: SportEventStatusTransitionInput,
   ): Promise<SportEventStatusTransitionResult> {
-    const before = await this.sportEvents.findById(input.sportEventId);
+    const before = input.held?.id === input.sportEventId ? input.held : await this.sportEvents.findById(input.sportEventId);
     if (!before) {
       throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
     }
@@ -254,20 +261,18 @@ export class EventLifecycleService {
   }
 
   /**
-   * The follow-ups of an admin's edit that moves a released event's start from `previousStart`
-   * to `sportEvent.startDate` (#1464), for the edit to write with the new start, and the wake to
+   * The follow-ups of an admin's edit that moves a released event's start to
+   * `sportEvent.startDate` (#1464), for the edit to write with the new start, and the wake to
    * call once it has committed. A live contest never reopens: its lock passed and is frozen (#3078).
    * `membersToldRecently` holds back only the change email (#1735).
    */
   async sportEventRescheduledJobs(
     sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>,
-    previousStart: Date,
     options: { membersToldRecently: boolean },
   ): Promise<JobsForWrite> {
     return this.domainEvents.collect({
       type: DomainEventType.SPORT_EVENT_RESCHEDULED,
       sportEvent: { id: sportEvent.id, startDate: sportEvent.startDate, status: sportEvent.status },
-      previousStart,
       membersToldRecently: options.membersToldRecently,
     });
   }
@@ -319,7 +324,7 @@ export class EventLifecycleService {
   async settleSlotContests(payload: SettleSlotContestsJobPayload): Promise<BackgroundJobAnswer> {
     const now = this.now();
     const settleAt = new Date(payload.settleAt);
-    const slot = (await this.settlement.slots.findBySportEvent(payload.sportEventId)).find((row) => row.seasonSlotId === payload.seasonSlotId);
+    const slot = (await this.settlement.slots.findBySportEvents([payload.sportEventId])).find((row) => row.seasonSlotId === payload.seasonSlotId);
     // A slot is settled once it is COMPLETED or CANCELLED, and stays so: only a completed slot's
     // contests wait for their go-live (a cancelled one voids them, live or not).
     if (slot?.status !== SeasonSlotStatus.COMPLETED && slot?.status !== SeasonSlotStatus.CANCELLED) {
@@ -495,7 +500,7 @@ export class EventLifecycleService {
         const logged = {
           contestId: contest.id,
           sportEventId: sportEvent.id,
-          eventFeedRef: eventFeedRef(sportEvent) ?? null,
+          eventFeedRef: eventFeedRef(sportEvent, ProviderSyncKind.SCORES) ?? null,
         };
         if (!activated.has(contest.id)) {
           this.logger?.debug(logged, 'Skipped contest started email because contest was already active');

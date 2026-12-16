@@ -496,9 +496,6 @@ export async function setEventSlotsStatus(client: Client, eventId: string, toSta
     // The move answers what it did; the event as it stands after is read through its own route.
     response = await getEvent({ client, path: { eventId } });
   }
-  for (let attempt = 0; attempt < 50 && response.data.event.status !== toStatus; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    response = await getEvent({ client, path: { eventId } });
-  }
+  // The event follows its slots in the move's own unit of work (#3111), so the read above is final.
   return response;
 }

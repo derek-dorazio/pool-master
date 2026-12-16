@@ -3,7 +3,7 @@ import {
   changeProviderSyncFindingStatus,
   mapProviderSyncFindingParticipant,
   queueProviderRemap,
-  updateSportLeague,
+  selectSyncProviders,
 } from '@poolmaster/contract/sdk';
 import {
   BackgroundJobStatus,
@@ -16,7 +16,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
-import { syncLeagueTo } from '../support/league-sync';
+import { syncLeagueTo, syncMappingIdOf } from '../support/league-sync';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
 
@@ -97,16 +97,15 @@ describe('SDK Functional: Provider switch', () => {
     await awaitRemap(league.id);
     const [error] = await database.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, status: ProviderSyncFindingStatus.OPEN }, select: { id: true, kind: true, severity: true } });
 
-    const refused = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
+    const refused = await selectSyncProviders({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { providerLeagueId: league.nextProviderLeagueId } });
     const resolved = await changeProviderSyncFindingStatus({ throwOnError: false, client: admin.client, path: { findingId: error.id }, body: { action: 'RESOLVE' } });
-    const switched = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
+    const switched = await selectSyncProviders({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { providerLeagueId: league.nextProviderLeagueId } });
 
     expect(error).toEqual(expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, severity: ProviderSyncFindingSeverity.ERROR }));
     expectFunctionalError(refused, { status: 409, code: 'PROVIDER_SWITCH_NOT_READY' });
     expect(resolved.response?.status).toBe(200);
     expect(switched.response?.status).toBe(200);
-    const after = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } });
-    expect(after.selectedProviderMappingId).toBe(league.nextMappingId);
+    expect(await syncMappingIdOf(database, league.id)).toBe(league.nextMappingId);
   });
 
   it('refuses to queue a re-map onto the provider league the league already syncs from with 422', async () => {

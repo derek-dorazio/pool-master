@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -84,7 +84,7 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
     >
       <div className="grid gap-4">
         <OnOffField
-          help="Switching a league on or off takes effect when the servers next start."
+          help="Switching a league on or off takes effect at the provider's next sync."
           label="Status"
           registration={form.register('isEnabled')}
           testId={`${testId}-enabled-input`}

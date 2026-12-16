@@ -1,8 +1,10 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncKind, SportLeagueSyncHealth, type EventSyncKind } from '@poolmaster/shared/domain';
-import { refreshEventParticipants, submitEventSync, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncKind, SportLeagueSyncAction } from '@poolmaster/contract';
+import type { EventSyncKind, SportEventDto, SportEventOverviewDto } from '@/lib/api';
+import { refreshEventParticipants, submitEventSync, getEventOverviewQueryKey } from '@/lib/api';
 import {
   Button,
+  LinkButton,
   LoadingState,
   SectionCard,
   SectionRow,
@@ -14,9 +16,9 @@ import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { lastRunText, syncModeText } from './league-syncs-text';
+import { buildLoadDocumentPath } from './manage-navigation';
 import { SyncHealthChip } from './sync-health-chip';
 import { fieldWriteKeys } from './use-sport-event';
-import { getEventOverviewQueryKey } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 
 const logger = getLogger().child({ feature: 'root-admin-event-page' });
@@ -39,10 +41,13 @@ export function EventSyncsCard({
   event,
   kind,
   overview,
+  sportLeagueId,
 }: {
   event: SportEventDto;
   kind: EventSyncKind;
   overview: SportEventOverviewDto | undefined;
+  /** The event's sport league, which the load screen's download asks by; undefined until it has loaded. */
+  sportLeagueId: string | undefined;
 }) {
   const preferences = useDisplayPreferences();
   const sync = overview?.syncs.find((candidate) => candidate.kind === kind);
@@ -63,17 +68,31 @@ export function EventSyncsCard({
       ) : (
         <SectionRows>
           <SectionRow
-            actions={sync.health === SportLeagueSyncHealth.OFF ? undefined : (
-              <Button
-                data-testid={`root-admin-event-sync-now-${kind}`}
-                // The API says which syncs the event can run now (#2238): live scores only while in play.
-                disabled={syncNow.isPending || !event.syncKinds.includes(kind)}
-                onClick={() => syncNow.mutate()}
-                size="sm"
-                variant="secondary"
-              >
-                Sync now
-              </Button>
+            actions={(
+              <>
+                {sync.action === SportLeagueSyncAction.SYNC_NOW ? (
+                  <Button
+                    data-testid={`root-admin-event-sync-now-${kind}`}
+                    // The API says which syncs the event can run now (#2238): live scores only while in play.
+                    disabled={syncNow.isPending || !event.syncKinds.includes(kind)}
+                    onClick={() => syncNow.mutate()}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    {enumLabel('SportLeagueSyncAction', sync.action)}
+                  </Button>
+                ) : null}
+                {sync.action === SportLeagueSyncAction.LOAD_DOCUMENT && sportLeagueId !== undefined ? (
+                  <LinkButton
+                    data-testid={`root-admin-event-load-document-${kind}`}
+                    size="sm"
+                    to={buildLoadDocumentPath(sync, { sportLeagueId, sportEventId: event.id })}
+                    variant="secondary"
+                  >
+                    {enumLabel('SportLeagueSyncAction', sync.action)}
+                  </LinkButton>
+                ) : null}
+              </>
             )}
             aside={<SyncHealthChip health={sync.health} />}
             facts={lastRunText(sync, preferences)}

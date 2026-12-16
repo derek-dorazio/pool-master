@@ -13,10 +13,11 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SlotTiebreakerRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, EmailMessageRepository, SlotTiebreakerRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { ContestEventChangeKind, ContestStatus, SportEventStatus, type BackgroundJobOutcome, type SportEvent } from '@poolmaster/shared/domain';
+import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../contests/final-standings';
-import type { ContestNotices } from './contest-notices';
+import type { ContestNotices, ToldSportEventChange } from './contest-notices';
 import { contestClosesAt } from './contest-summary';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -34,7 +35,9 @@ export interface ContestEmailJobDeps {
   /** The event's games, for a squares grid's cutoff: a reopened contest is checked against its computed start (#2015). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
-  slots: Pick<SlotTiebreakerRepository, 'findBySportEvent'>;
+  slots: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
+  /** The start a contest's members were last told its event moved to, for whether a move still stands (#3039). */
+  messages: Pick<EmailMessageRepository, 'findLastToldStartOfContest'>;
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger?: FastifyBaseLogger;
   /** The clock a reopened contest's close is judged at (`contestClosesAt`); the real one by default. */
@@ -99,14 +102,13 @@ export class ContestEmailJobs {
   }
 
   /**
-   * C6 or C7 for one contest on the event. The event is read again for its name and details, at
-   * the start the change left it (a later move queues its own job). The contest's status is not
-   * checked: a cancellation's job may run after settlement finished a contest that went on.
-   * The change itself is checked (#3112): a move is told only while the event's start still differs
-   * from the start it left, a cancellation only while the event is still cancelled, and a replaced
-   * tiebreaker game only while it is still its slot's.
+   * C6 or C7 for one contest on the event. The job carries ids only (#3039): the event is read
+   * again, and the email tells its start as it is now, and a replaced tiebreaker game's start as
+   * its Game has it. The contest's status is not checked: a cancellation's job may run after
+   * settlement finished a contest that went on. The change itself is checked (#3112): see
+   * `toldChange`.
    */
-  async contestEventChanged(payload: ContestEventChangedEmailsJobPayload): Promise<BackgroundJobOutcome> {
+  async contestEventChanged(payload: ContestEventChangedEmailsJobPayload, context: Pick<BackgroundJobContext, 'jobId'>): Promise<BackgroundJobOutcome> {
     const [contest, sportEvent] = await Promise.all([
       this.deps.contests.findById(payload.contestId),
       this.deps.sportEvents.findById(payload.sportEventId),
@@ -115,14 +117,12 @@ export class ContestEmailJobs {
       this.skipped('email.sportEventChanged.skipped', payload.contestId, 'Skipped the event changed email because its contest or event is gone');
       return NOTHING_SENT;
     }
-    const { change } = payload;
-    if (!(await this.changeStands(sportEvent, change))) {
+    const told = await this.toldChange(contest.id, sportEvent, payload.change, context.jobId);
+    if (told === null) {
       this.skipped('email.sportEventChanged.skipped', payload.contestId, 'Skipped the event changed email because the change no longer stands');
       return NOTHING_SENT;
     }
-    // A move or a cancellation is told with the start it left; a replaced tiebreaker game left the start alone.
-    const told = change.kind === ContestEventChangeKind.TIEBREAKER_GAME_CHANGED ? sportEvent : { ...sportEvent, startDate: new Date(change.startsAt) };
-    return { changedCount: await this.deps.notices.contestEventChanged(contest, told, change) };
+    return { changedCount: await this.deps.notices.contestEventChanged(contest, sportEvent, told) };
   }
 
   /**
@@ -148,16 +148,32 @@ export class ContestEmailJobs {
     return { changedCount: await this.deps.notices.contestReopened(contest, sportEvent, payload) };
   }
 
-  /** Whether the event's change is still true as the job runs: undone changes are not told. */
-  private async changeStands(sportEvent: SportEvent, change: ContestEventChangedEmailsJobPayload['change']): Promise<boolean> {
+  /**
+   * The change as the job tells it, or null when it no longer stands and is not told. A move is
+   * told while the event's start differs from the start this contest's members were last told it
+   * moved to by any other job, so a move told already, or undone, is not told again; this job's own
+   * earlier try is left out, so a retry tells whom it missed. A cancellation is told while the
+   * event is still cancelled, and a replaced tiebreaker game while it is still its slot's.
+   */
+  private async toldChange(
+    contestId: string,
+    sportEvent: SportEvent,
+    change: ContestEventChangedEmailsJobPayload['change'],
+    jobId: string,
+  ): Promise<ToldSportEventChange | null> {
     switch (change.kind) {
-      case ContestEventChangeKind.RESCHEDULED:
-        return sportEvent.startDate.getTime() !== new Date(change.previousStart).getTime();
+      case ContestEventChangeKind.RESCHEDULED: {
+        const toldStart = await this.deps.messages.findLastToldStartOfContest({ contestId, sportEventId: sportEvent.id, exceptBackgroundJobId: jobId });
+        return toldStart?.getTime() === sportEvent.startDate.getTime() ? null : { kind: change.kind, jobId };
+      }
       case ContestEventChangeKind.CANCELLED:
-        return sportEvent.status === SportEventStatus.CANCELLED;
-      case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
-        return (await this.deps.slots.findBySportEvent(sportEvent.id))
-          .some((slot) => slot.seasonSlotId === change.seasonSlotId && slot.tiebreakerGameId === change.tiebreakerGameId);
+        return sportEvent.status === SportEventStatus.CANCELLED ? { kind: change.kind } : null;
+      case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
+        const slot = (await this.deps.slots.findBySportEvents([sportEvent.id]))
+          .find((read) => read.seasonSlotId === change.seasonSlotId && read.tiebreakerGameId === change.tiebreakerGameId);
+        const game = slot?.games.find((read) => read.id === change.tiebreakerGameId);
+        return game === undefined ? null : { ...change, gameStartsAt: game.scheduledDate };
+      }
     }
   }
 

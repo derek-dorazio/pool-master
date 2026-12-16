@@ -1,11 +1,12 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { selectionStateAsked, useSelectionStateQuery } from './use-selection-state';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getLogger } from '@/lib/logger';
 import { ErrorState, formatDateTimeDisplay, LoadingState, Notice, refetchFailed, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
@@ -24,10 +25,9 @@ import {
 import { TiebreakerField } from './contest-entry-selection';
 import { ContestEntryFrame } from './contest-header';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestEventStart, contestRosterParticipantNoun } from './contest-sport';
+import { contestRosterParticipantNoun } from './contest-sport';
 import { entryTiebreakerUi } from './contest-tiebreaker';
 import { contestEntryReads, entryWriteReads, useContestEntryQuery } from './use-contest-entries';
-import { contestSchedule } from './use-contest-schedule';
 import { ContestEventSwitcher } from './contest-event-switcher';
 import { entryEventStatus, entrySlotIdOfEvent } from './contest-events';
 import { RosterContestEntryLineupSection, type PickChange } from './roster-contest-entry-lineup-section';
@@ -70,9 +70,6 @@ export function RosterContestEntryPage() {
 
   // The league is the URL's: every contest page lives under its league (#1393).
   const leagueCode = useContestLeagueCode();
-  // The event's start is the entry cutoff (#431); the contest's status follows the event's own
-  // move to in progress, which can lag the start, and the server refuses picks from the start on.
-  const schedule = contestSchedule(contestQuery.data);
   const savedDetails = selectionStateQuery.data;
   const selectableGroups = useMemo(
     () => selectionStateQuery.data?.selectionGroups ?? [],
@@ -166,8 +163,8 @@ export function RosterContestEntryPage() {
 
   const saveEntryDetailsMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const trimmedName = entryNameDraft.trim();
-      const normalizedTiebreaker = tiebreakerDraft.trim();
+      const trimmedName = formText().parse(entryNameDraft);
+      const normalizedTiebreaker = formText().parse(tiebreakerDraft);
       const body: { name?: string; tiebreakerValue?: number } = {};
 
       if (
@@ -275,8 +272,8 @@ export function RosterContestEntryPage() {
       await queryClient.cancelQueries({ queryKey: selectionStateQueryKey });
       const previousSelectionState = queryClient.getQueryData<SelectionState>(selectionStateQueryKey);
 
-      const lineupRules = previousSelectionState ? lineupRulesFor(previousSelectionState.contestType) : null;
-      if (previousSelectionState && lineupRules) {
+      if (previousSelectionState) {
+        const lineupRules = lineupRulesFor(previousSelectionState.contestType);
         queryClient.setQueryData<SelectionState>(
           selectionStateQueryKey,
           lineupRules.applySelection(previousSelectionState, participantId, entryId),
@@ -422,8 +419,8 @@ export function RosterContestEntryPage() {
     completionStats.requiredSelections > 0
     && completionStats.totalSelections >= completionStats.requiredSelections;
   const selectedTiebreakerValue =
-    tiebreakerDraft.trim().length > 0
-      ? Number.parseInt(tiebreakerDraft.trim(), 10)
+    formText().parse(tiebreakerDraft).length > 0
+      ? Number.parseInt(formText().parse(tiebreakerDraft), 10)
       : null;
   const hasSelectedTiebreaker =
     tiebreaker !== null
@@ -434,7 +431,7 @@ export function RosterContestEntryPage() {
   const lineupSummary = picksHidden ? null : selectionState.lineupSummary ?? null;
   const submitBlockedReason = picksHidden
     ? null
-    : lineupRulesFor(contest.contestType)?.submitBlockedReason(selectionState) ?? null;
+    : lineupRulesFor(selectionState.contestType).submitBlockedReason(selectionState);
   const finalSubmitDisabled =
     !isMyEntry
     || !isEditable
@@ -467,8 +464,8 @@ export function RosterContestEntryPage() {
     }
   }
 
-  // When picks close, in the words the status line and the card use.
-  const closes = schedule?.startsAt ? formatDateTimeDisplay(schedule.startsAt, displayPreferences) : displayString('page.contests.entryTheEventStart', { eventStart: contestEventStart(contest.sport) });
+  // When picks close: the contest's lock, as the API gives it (#3079), in the words the status line and the card use.
+  const closes = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
   const drawnAt = contest.drawnAt ?? selectionState.drawnAt ?? null;
   const drawnAtText = drawnAt ? formatDateTimeDisplay(drawnAt, displayPreferences) : null;
   const statusLine = isRandomDraw
@@ -488,8 +485,8 @@ export function RosterContestEntryPage() {
     ?? (saveEntryDetailsMutation.isError ? errorText(saveEntryDetailsMutation.error, displayString('page.contests.rosterSaveFailed')) : null);
   const isFinishing = saveEntryDetailsMutation.isPending || submitEntryMutation.isPending;
   const finishAction = isRandomDraw
-    ? editedEntryName !== null && entryNameDraft.trim() !== (selectionState.selectedEntryName ?? '') ? {
-      disabled: !entryNameDraft.trim() || isFinishing,
+    ? editedEntryName !== null && formText().parse(entryNameDraft) !== (selectionState.selectedEntryName ?? '') ? {
+      disabled: !formText().parse(entryNameDraft) || isFinishing,
       isBusy: isFinishing,
       label: displayString('page.contests.entrySave'),
       onClick: () => void saveEntryDetails(),
@@ -502,7 +499,7 @@ export function RosterContestEntryPage() {
       onClick: () => void submitEntry(),
       testId: 'contest-entry-submit',
     } : detailsEditable && isDraftChanged ? {
-      disabled: !entryNameDraft.trim() || isFinishing,
+      disabled: !formText().parse(entryNameDraft) || isFinishing,
       isBusy: isFinishing,
       label: displayString('page.contests.entrySave'),
       onClick: () => void saveEntryDetails(),
@@ -516,7 +513,7 @@ export function RosterContestEntryPage() {
       leagueCode={leagueCode}
       phaseLabel={getContestPhaseLabel(contest, isEditable)}
       status={picksHidden ? null : entryStatus}
-      statusFacts={[{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? displayString('page.contests.rosterCloseAtStart') : displayString('page.contests.rosterClosed') }]}
+      statusFacts={[{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? (contest.locksAt ? displayString('page.contests.rosterCloseAt', { when: closes }) : closes) : displayString('page.contests.rosterClosed') }]}
       statusLine={statusLine}
       title={selectedEntry?.name ?? entrySummary?.name ?? displayString('page.contests.rosterContestEntry')}
     >

@@ -5,18 +5,17 @@
  */
 import type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from '@poolmaster/shared/db';
 import {
-  BackgroundJobType,
+  MatchFormat,
   MatchSideOutcome,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   SeasonCompetitionStatus,
   SeasonSlotStatus,
-  type BackgroundJobRequest,
+  SlotKind,
   type ProviderSyncFindingRaise,
+  type SportEvent,
 } from '@poolmaster/shared/domain';
-import { SeasonCompetitionRefreshOf } from '../../../packages/core-api/src/modules/events/season-competition-status-job-requests';
 import { SeasonCompetitionStatusService } from '../../../packages/core-api/src/modules/events/season-competition-status-service';
-import { testDomainEvents } from '../../support/domain-events';
 
 const decidedFinal = (winner: string, seasonSlotId = 'final') => ({
   seasonSlotId,
@@ -33,7 +32,7 @@ function competition(overrides: Partial<SeasonCompetitionStatusState> = {}): Sea
 
 /** Competitions and phases in memory, with guarded writes that can be told another writer moved a row first. */
 function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhaseStatusState[] = []) {
-  const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; jobs: BackgroundJobRequest[]; to: { status: SeasonCompetitionStatus; championParticipantId: string | null } }> = [];
+  const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; to: { status: SeasonCompetitionStatus; championParticipantId: string | null } }> = [];
   const phaseMoves: Array<{ id: string; to: SeasonCompetitionStatus }> = [];
   const movedElsewhere = new Set<string>();
   const repo: SeasonCompetitionStatusRepository = {
@@ -41,14 +40,14 @@ function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhase
       const row = competitions.find((each) => each.seasonCompetitionId === id);
       return row === undefined ? null : { ...row };
     },
-    findCompetitionIdsOfEventFinals: async (sportEventId) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId === sportEventId)).map((each) => each.seasonCompetitionId),
+    findCompetitionIdsOfEventFinals: async (sportEventIds) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId !== null && sportEventIds.includes(slot.sportEventId))).map((each) => each.seasonCompetitionId),
     // Guarded by the move's statuses and the champion it was read with, as the adapter is.
-    moveCompetitionStatus: async (id, move, jobs) => {
+    moveCompetitionStatus: async (id, move) => {
       const row = competitions.find((each) => each.seasonCompetitionId === id);
       const from: readonly SeasonCompetitionStatus[] = 'keeps' in move.status ? [move.status.keeps] : move.status.from;
       if (row === undefined || movedElsewhere.has(id) || !from.includes(row.status) || row.championParticipantId !== move.champion.from) return false;
       Object.assign(row, { ...('to' in move.status && { status: move.status.to }), championParticipantId: move.champion.to });
-      competitionMoves.push({ id, move, jobs: [...jobs], to: { status: row.status, championParticipantId: row.championParticipantId } });
+      competitionMoves.push({ id, move, to: { status: row.status, championParticipantId: row.championParticipantId } });
       return true;
     },
     findPhase: async (id) => {
@@ -72,7 +71,6 @@ function service(competitions: SeasonCompetitionStatusState[], phases: SeasonPha
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotId: string }> = [];
   const statuses = new SeasonCompetitionStatusService({
     statuses: rows.repo,
-    domainEvents: testDomainEvents(),
     findings: {
       raise: async (raises) => { raised.push(...raises); },
       resolveOfSeasonSlot: async (filter) => { resolved.push(filter); return 0; },
@@ -82,8 +80,10 @@ function service(competitions: SeasonCompetitionStatusState[], phases: SeasonPha
 }
 
 describe('SeasonCompetitionStatusService.refreshCompetition', () => {
-  it('moves a competition its slots have moved, with its phase\'s refresh in the same write, and writes nothing when nothing moved or the competition is gone', async () => {
-    const { statuses, competitionMoves } = service([competition({ realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS] })]);
+  it('moves a competition its slots have moved, and its phase with it in the same call, queuing no refresh job, and writes nothing when nothing moved or the competition is gone', async () => {
+    // The phase as it reads once the competition has moved: its one played competition in progress.
+    const postseason: SeasonPhaseStatusState = { seasonPhaseId: 'postseason', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', status: SeasonCompetitionStatus.SCHEDULED, playedCompetitionStatuses: [SeasonCompetitionStatus.IN_PROGRESS] };
+    const { statuses, competitionMoves, phaseMoves } = service([competition({ realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS] })], [postseason]);
 
     await expect(statuses.refreshCompetition('playoffs')).resolves.toEqual({ changedCount: 1 });
     await expect(statuses.refreshCompetition('playoffs')).resolves.toEqual({ changedCount: 0 });
@@ -93,8 +93,8 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
       id: 'playoffs',
       move: { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } },
       to: { status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null },
-      jobs: [expect.objectContaining({ type: BackgroundJobType.REFRESH_SEASON_PHASE_STATUS, payload: { sportLeagueId: 'league-1', seasonPhaseId: 'postseason' } })],
     }]);
+    expect(phaseMoves).toEqual([{ id: 'postseason', to: SeasonCompetitionStatus.IN_PROGRESS }]);
   });
 
   it('writes nothing when another writer moved the competition first', async () => {
@@ -122,7 +122,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     await expect(statuses.refreshCompetition('playoffs')).resolves.toEqual({ changedCount: 1 });
 
-    expect(competitionMoves.map(({ to, jobs }) => ({ to, jobs }))).toEqual([{ to: { status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'corrected' }, jobs: [] }]);
+    expect(competitionMoves.map(({ to }) => to)).toEqual([{ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'corrected' }]);
     expect(raised).toEqual([{
       kind: ProviderSyncFindingKind.CHAMPION_CHANGED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: 'league-1', sportEventId: 'final-event',
       providerId: null, providerValue: null, providerValueName: null, seasonSlotId: 'final',
@@ -150,15 +150,26 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
   });
 });
 
-describe('SeasonCompetitionStatusService.refreshCompetitions', () => {
+/** An event as its writer read it, playing one slot of the given kind. */
+function eventPlaying(id: string, slotKind: SlotKind): Pick<SportEvent, 'id' | 'slotDefinitions'> {
+  return { id, slotDefinitions: [{ id: `${id}-slot`, slotKind, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }] };
+}
+
+describe('SeasonCompetitionStatusService.refreshCompetition and refreshOfEvents', () => {
   it('refreshes the one competition named, or those whose FINAL the event plays, adding up what moved', async () => {
     const competitions = () => [
       competition({ realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS], finalSlots: [decidedFinal('a')] }),
       competition({ seasonCompetitionId: 'regular', realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS] }),
     ];
 
-    await expect(service(competitions()).statuses.refreshCompetitions({ of: SeasonCompetitionRefreshOf.COMPETITION, sportLeagueId: 'league-1', seasonCompetitionId: 'regular' })).resolves.toEqual({ changedCount: 1 });
-    await expect(service(competitions()).statuses.refreshCompetitions({ of: SeasonCompetitionRefreshOf.EVENT_FINALS, sportEventId: 'final-event' })).resolves.toEqual({ changedCount: 1 });
+    await expect(service(competitions()).statuses.refreshCompetition('regular')).resolves.toEqual({ changedCount: 1 });
+    await expect(service(competitions()).statuses.refreshOfEvents([eventPlaying('final-event', SlotKind.FINAL)], [])).resolves.toEqual({ changedCount: 1 });
+  });
+
+  it('reads no FINAL competition for an event that plays no FINAL slot, refreshing only the competitions named', async () => {
+    const { statuses } = service([competition({ realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS], finalSlots: [decidedFinal('a')] })]);
+
+    await expect(statuses.refreshOfEvents([eventPlaying('final-event', SlotKind.SEMIFINAL)], [])).resolves.toEqual({ changedCount: 0 });
   });
 });
 

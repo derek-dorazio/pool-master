@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { AutoAssignSportEventPricesRequest } from '@poolmaster/shared/dto';
+import type { AutoAssignSportEventPricesRequest } from '@/lib/api';
 import { previewEventSlotPricesOptions } from '@/lib/api';
 
 /**

@@ -154,7 +154,7 @@ describe('pool-master-98i system email templates', () => {
     expect(message.text).toContain('- Bills at Chiefs: Chiefs -3.5 (2)');
     expect(message.text).toContain('- Bears at Lions: Bears +7 (1)');
     expect(message.text).toContain('Tiebreaker: 45 total points (Bills at Chiefs)');
-    expect(message.text).toContain('You can change each pick until its game starts.');
+    expect(message.text).toContain('You can change each pick until it locks, just before its game starts.');
   });
 
   it('renders a bracket receipt round by round, the final first, with when the bracket locks', () => {
@@ -301,7 +301,7 @@ describe('pool-master-98i system email templates', () => {
     expect(message.html).toContain('Not affiliated with PGA Tour or any sports league.');
   });
 
-  it('says picks close when the first game starts in the new contest email for a round not scheduled yet, with no date (#2013)', () => {
+  it('says picks close just before the first game, once its time is set, in the new contest email for a round with no lock yet (#2013)', () => {
     const message = renderSystemEmailTemplate('CONTEST_OPENED', {
       userName: 'Morgan Member',
       leagueName: 'Mathworks',
@@ -315,8 +315,9 @@ describe('pool-master-98i system email templates', () => {
       contestUrl: 'https://app.primetimecommissioner.com/league/MATHWORKS/contests/contest-1',
     }, UTC);
 
-    expect(message.text).toContain('Picks close: When the first game starts');
-    expect(message.html).toContain('When the first game starts');
+    expect(message.text).toContain('Picks close: Just before the first game, once its time is set');
+    expect(message.html).toContain('Just before the first game, once its time is set');
+    expect(message.text).not.toContain('When the first game starts');
   });
 
   it('says a lineup or bracket can change until the first game starts on a receipt for a round not scheduled yet (#2013)', () => {
@@ -331,8 +332,8 @@ describe('pool-master-98i system email templates', () => {
       receipt: { kind: EntryReceiptKind.BRACKET, eventName: 'NCAA Tournament', rounds: [{ name: 'Championship', picks: ['Duke'] }], changeUntil: null },
     }, UTC);
 
-    expect(lineup.text).toContain('You can change your picks until the first game starts.');
-    expect(bracket.text).toContain('You can change your bracket until the first game starts.');
+    expect(lineup.text).toContain('You can change your picks until entries close, just before the first game starts.');
+    expect(bracket.text).toContain('You can change your bracket until entries close, just before the first game starts.');
   });
 
   it('lists a multi-event contest\'s events after the first in the new contest email, and says when the first picks close', () => {
@@ -433,23 +434,12 @@ describe('pool-master-98i system email templates', () => {
     expect(message.text).not.toContain('7:40 AM');
   });
 
-  it('gives a moved event\'s old and new days, and their times when it moved within the same day', () => {
+  it('tells only the start a moved event is rescheduled to, with its time, never the start it left (#3039)', () => {
     const moved = EMAIL_TEMPLATE_FIXTURES.CONTEST_EVENT_CHANGED;
-    const eastern = { timeZone: 'America/New_York' };
-    const sameDay = {
-      ...moved,
-      change: {
-        kind: ContestEventChangeKind.RESCHEDULED,
-        previousStart: new Date('2027-04-08T12:00:00.000Z'),
-        newStart: new Date('2027-04-08T15:30:00.000Z'),
-        picksOpen: true,
-      },
-    };
+    const text = renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', moved, { timeZone: 'America/New_York' }).text;
 
-    expect(renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', moved, eastern).text)
-      .toContain('The Masters has moved from Thu, Apr 8, 2027 to Thu, Apr 15, 2027.');
-    expect(renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', sameDay, eastern).text)
-      .toContain('The Masters has moved from Apr 8, 2027, 8:00 AM EDT to Apr 8, 2027, 11:30 AM EDT.');
+    expect(text).toContain('The Masters has been rescheduled to Apr 15, 2027, 8:00 AM EDT.');
+    expect(text).not.toContain('moved from');
   });
 
   it('tells a reader with a draft entry that it won\'t count until submitted', () => {
@@ -759,7 +749,7 @@ describe('pool-master-98i system email templates', () => {
       }, UTC);
 
       expect(message.subject).toBe('Boxes close soon: Office Pool');
-      expect(message.text).toContain('You haven\'t claimed a box on the Office Pool grid yet. Boxes close when the game starts, or sooner if the numbers are drawn first.');
+      expect(message.text).toContain('You haven\'t claimed a box on the Office Pool grid yet. Boxes close just before the game starts, or sooner if the numbers are drawn first.');
       expect(message.text).toContain('Game starts in 3 hours: Apr 9, 2026');
       expect(message.text).toContain(`Claim your boxes: ${base.contestUrl}`);
     });

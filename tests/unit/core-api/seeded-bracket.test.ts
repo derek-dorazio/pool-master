@@ -5,8 +5,8 @@
  */
 import { expect } from '@jest/globals';
 import type { EventBracketSeats, EventSeedGroup, SeasonSeedGroup, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, HomeAway, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
-import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
+import { CompetitionFieldSource, HomeAway, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
+import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
 /** When the seats' teams were set: Selection Sunday. */
 const SEATED_AT = new Date('2025-12-07T17:00:00Z');
@@ -116,7 +116,7 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     providerSeasonId: '2025',
     seasonGroupSeatIds,
     providerId: 'provider',
-    providerGroupValues: new Map(),
+    providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('accepts seats set to Season teams of their groups, and a seat emptied', () => {
@@ -143,6 +143,36 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     expect(seasonSeatChangeProblem(held, [{ seatId: 'SF-EAST-2', participantId: 'bos', seedGroupId: null }])?.code).toBe('BRACKET_SEAT_TEAM_TAKEN');
     expect(seasonSeatChangeProblem(held, [{ seatId: 'SF-EAST-1', participantId: 'nyk', seedGroupId: null }, { seatId: 'SF-EAST-2', participantId: 'bos', seedGroupId: null }])).toBeNull();
   });
+
+  /** Each of the slot's seats with the ids of the teams it offers. */
+  const offered = (data: SeasonSlotBracketSeats): [string, string[]][] => [...seatChoicesOf(data)].map(([seatId, teams]) => [seatId, teams.map((team) => team.participantId)]);
+
+  it('offers each seat its conference\'s Season teams that hold no other seat of the competition, and the team it holds itself (#3295)', () => {
+    // Boston holds the east 1 seat; Denver holds a seat of the final, another slot of the competition.
+    const data = season([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2), seat('F', 'WEST', 3, 1, 1, 'den')]);
+    expect(offered(data)).toEqual([['SF-EAST-1', ['bos', 'nyk']], ['SF-EAST-2', ['nyk']], ['SF-WEST-1', ['okc']], ['SF-WEST-2', ['okc']]]);
+    // Every choice offered is one the write takes.
+    for (const [seatId, teams] of offered(data)) {
+      for (const participantId of teams) expect(seasonSeatChangeProblem(data, [{ seatId, participantId, seedGroupId: null }])).toBeNull();
+    }
+  });
+
+  it('offers a seat whose group the Season sets any free Season team, whatever group it holds now, and a seat a play-in link fills none', () => {
+    const data = {
+      ...season([seat('SF', 'EAST', 1, 1, 1), seat('SF', 'EAST', 2, 1, 2), seat('SF', 'WEST', 1, 2, 1, 'okc')], playoff().seedGroups, new Set(['SF-EAST-2'])),
+      playInLinks: [{ slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'SF-EAST-1' } }],
+    } satisfies SeasonSlotBracketSeats;
+    expect(offered(data)).toEqual([['SF-EAST-1', []], ['SF-EAST-2', ['bos', 'nyk', 'den']], ['SF-WEST-1', ['okc', 'den']]]);
+    // Every choice offered is one the write takes: on the seat whose group the Season sets, sent with a group that holds the team.
+    const conferenceOf = new Map(data.teams.map((team) => [team.participantId, team.conferenceId]));
+    const groupHolding = (participantId: string) => data.seedGroups.find((group) => group.conferenceId === conferenceOf.get(participantId))?.id ?? null;
+    for (const [seatId, teams] of offered(data)) {
+      for (const participantId of teams) {
+        const seedGroupId = data.seasonGroupSeatIds.has(seatId) ? groupHolding(participantId) : null;
+        expect(seasonSeatChangeProblem(data, [{ seatId, participantId, seedGroupId }])).toBeNull();
+      }
+    }
+  });
 });
 
 describe('a provider\'s seeds loaded into a Season slot\'s seats (10h.2c.4)', () => {
@@ -152,7 +182,7 @@ describe('a provider\'s seeds loaded into a Season slot\'s seats (10h.2c.4)', ()
   ];
   const slot = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups, seasonGroupSeatIds: ReadonlySet<string> = new Set()): SeasonSlotBracketSeats => ({
     seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
-    seasonGroupSeatIds, providerId: 'provider', providerGroupValues: new Map(),
+    seasonGroupSeatIds, providerId: 'provider', providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('puts each seeded team into the slot\'s seat of its seed in its own conference\'s group', () => {
@@ -202,7 +232,7 @@ describe('a seat whose group the Season sets (10h.3a)', () => {
     sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition',
     seats: [{ ...seat('R32', 'A', 1, 1, 1), slotId: 'R32' }, { ...seat('R32', 'B', 2, 2, 1), slotId: 'R32' }, ...thirds],
     seasonGroupSeatIds: new Set(['T1', 'T2']),
-    seedGroups: groups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', providerId: 'provider', providerGroupValues,
+    seedGroups: groups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', providerId: 'provider', providerGroupValues, providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('takes a third\'s team with its group, a correction of that group, and both cleared together', () => {

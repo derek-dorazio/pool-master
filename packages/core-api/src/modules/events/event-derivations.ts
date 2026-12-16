@@ -1,0 +1,218 @@
+/**
+ * The one owner of an event's derived facts (epic #3111): what follows from a write to its Games
+ * or results is written in that write's own unit of work, before it commits, so a reader sees the
+ * result and everything it moves together or not at all. No refresh job carries a status up a
+ * level any more (`rules/architecture-rules.md` §4 *Derived facts are not follow-ups*).
+ *
+ * A derivation runs over a set of events at once (one for a writer of one event, every event of a
+ * sync's batch together), in the order each step reads the last:
+ * 1. the facts the writers' changes can move (`EventWrite`, `STEPS_FOR`): the Season slots' dates
+ *    from their placed Games (`SeasonSlotDatesService`), slot and Game lock times
+ *    (`LockTimeService`, #3074), and the slots' tiebreaker games (`SlotTiebreakerService`), each for
+ *    the events whose changes reach it;
+ * 2. the events' Season slots' statuses from their Matches (`SlotStatusService.refreshSlots`),
+ *    except a slot a root admin just set by hand, which stays as the admin set it (#3389);
+ * 3. each event's own status from its slots, through `EventLifecycleService`, from the events and
+ *    slots step 2 read (`SlotRefreshResult.followEvents`), as the admin's move for an event one of
+ *    whose slots the admin set;
+ * 4. the Season competitions the moved slots are in, and, after a result, those whose FINAL an
+ *    event plays (the champion follows a corrected final), each once, with its phase
+ *    (`SeasonCompetitionStatusService`).
+ *
+ * Each step reads once for all the events, writes only what moved (grouped by value where one write
+ * can carry many rows), and raises the same domain events as before, whose action handlers
+ * (settling, going live, crowning) stay jobs. A step's reads do not grow with the events in the set;
+ * its writes grow only with what moved. None calls outside the process.
+ */
+import type { UnitOfWork } from '@poolmaster/shared/db';
+import type { SportEvent } from '@poolmaster/shared/domain';
+import type { LockTimeService } from './lock-time-service';
+import type { SeasonCompetitionStatusService } from './season-competition-status-service';
+import type { SeasonSlotDatesService } from './season-slot-dates-service';
+import type { SlotSetByAdmin, SlotStatusService } from './slot-status-service';
+import type { SlotTiebreakerService } from './slot-tiebreaker-service';
+
+/**
+ * What a write changed in the event, as its writer reports it from the write itself. A writer names
+ * what it wrote, never which facts to derive: `STEPS_FOR` alone says what each change can move.
+ */
+export const EventWrite = {
+  /** Games loaded, given a kickoff, paired or moved into the event. */
+  GAMES_CHANGED: 'GAMES_CHANGED',
+  /** The event's Season slots dated or moved by the events sync, or a test slot started now. */
+  SLOTS_RESCHEDULED: 'SLOTS_RESCHEDULED',
+  /** A Game postponed, or moved out of the event. */
+  GAMES_POSTPONED_OR_MOVED: 'GAMES_POSTPONED_OR_MOVED',
+  /** A root admin set a slot's window. */
+  SLOT_WINDOW_SET: 'SLOT_WINDOW_SET',
+  /** The event was created with its slots and Games. */
+  EVENT_CREATED: 'EVENT_CREATED',
+  /** A Game was decided, or cancelled by a result. */
+  GAME_DECIDED: 'GAME_DECIDED',
+  /** A Match's or Game's status moved. */
+  MATCH_STATUS_MOVED: 'MATCH_STATUS_MOVED',
+  /** A Game moved to CANCELLED, or out of it (a result the feed sends after cancelling it). */
+  GAMES_CANCELLED: 'GAMES_CANCELLED',
+  /** The event's own status may lag its slots: its automatic lifecycle was switched on, or it was released from draft. */
+  LIFECYCLE_RESUMED: 'LIFECYCLE_RESUMED',
+} as const;
+export type EventWrite = (typeof EventWrite)[keyof typeof EventWrite];
+
+/**
+ * A root admin set one of the event's slots' status by hand (#2013). Not an `EventWrite`: no
+ * writer names it to `afterWrite`, which would derive the admin's slot from its Matches and undo the
+ * move; only `afterAdminSlotSet` adds it, with the slot the admin set (#3389).
+ */
+const SLOT_STATUS_SET = 'SLOT_STATUS_SET';
+type DerivedWrite = EventWrite | typeof SLOT_STATUS_SET;
+
+/** A fact the derivation can move before the statuses, in the order each reads the last. */
+type ScheduleStep = 'dates' | 'locks' | 'tiebreakers';
+const STEP_ORDER: readonly ScheduleStep[] = ['dates', 'locks', 'tiebreakers'];
+
+/**
+ * What a change can move besides the statuses of the slots, the event and the competitions its
+ * moved slots are in, which every derivation runs last: the schedule steps, and `champion`, the
+ * Season competitions whose FINAL the event plays, read for their champion though no slot moved
+ * (a result corrected in a FINAL, #3111). One row per change, each the handlers that queued its
+ * jobs before #3117; only a result can move a champion.
+ */
+const STEPS_FOR = {
+  GAMES_CHANGED: ['dates', 'locks', 'tiebreakers'],
+  SLOTS_RESCHEDULED: ['locks', 'tiebreakers'],
+  GAMES_POSTPONED_OR_MOVED: ['locks'],
+  SLOT_WINDOW_SET: ['locks'],
+  EVENT_CREATED: ['locks'],
+  GAME_DECIDED: ['tiebreakers', 'champion'],
+  // The lock rule reads one status fact: whether a Game is CANCELLED (`LockTimeService`,
+  // `takesLock`). A move between any other statuses moves no lock, so it runs the statuses alone.
+  MATCH_STATUS_MOVED: ['champion'],
+  GAMES_CANCELLED: ['locks', 'champion'],
+  LIFECYCLE_RESUMED: [],
+  // A slot set COMPLETED or CANCELLED by hand can finish a FINAL its competition crowns from.
+  SLOT_STATUS_SET: ['champion'],
+} as const satisfies Record<DerivedWrite, ReadonlyArray<ScheduleStep | 'champion'>>;
+
+/** The schedule steps a set of changes runs, each once, in plan order. */
+function stepsFor(wrote: readonly DerivedWrite[]): ScheduleStep[] {
+  const wanted = new Set<ScheduleStep | 'champion'>(wrote.flatMap((kind) => STEPS_FOR[kind]));
+  return STEP_ORDER.filter((step) => wanted.has(step));
+}
+
+/** Whether a set of changes can move a champion with no slot moving. */
+function movesChampion(wrote: readonly DerivedWrite[]): boolean {
+  return wrote.some((kind) => (STEPS_FOR[kind] as ReadonlyArray<ScheduleStep | 'champion'>).includes('champion'));
+}
+
+/** What a write changed in one event: a writer that reaches several events (a Game moved between them) reports each. */
+export interface EventChange {
+  sportEventId: string;
+  wrote: readonly EventWrite[];
+}
+
+export interface EventDerivationsDeps {
+  dates: Pick<SeasonSlotDatesService, 'refreshFromGames'>;
+  locks: Pick<LockTimeService, 'refreshEventLocks'>;
+  tiebreakers: Pick<SlotTiebreakerService, 'refresh'>;
+  slotStatuses: Pick<SlotStatusService, 'refreshSlots'>;
+  competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvents'>;
+  /**
+   * The writer's unit of work, joined. Built with the job limits: a route always has its unit open
+   * when it derives, so this unit only opens for a job, and the feed's batch it holds with its
+   * derivation (`writeAndDerive`) is a job's.
+   */
+  unitOfWork: UnitOfWork;
+}
+
+/** What one derivation moved: how many rows of each fact, and of all of them. */
+export interface EventDerivation {
+  changedCount: number;
+  dates: number;
+  locks: number;
+  tiebreakers: number;
+  slotStatuses: number;
+  eventStatus: number;
+  competitions: number;
+}
+
+export class EventDerivations {
+  constructor(private readonly deps: EventDerivationsDeps) {}
+
+  /**
+   * Derives what the writer's change can move in the events, in the writer's unit of work: the facts
+   * `wrote` reaches (dates, then locks, then tiebreakers), then every status. A writer of one event
+   * passes `[sportEventId]`; a writer already holding an event as its write left it passes it as
+   * `held`, so the status steps read no event of their own for it. Run again, it moves nothing.
+   */
+  async afterWrite(sportEventIds: readonly string[], wrote: readonly EventWrite[], held: readonly SportEvent[] = []): Promise<EventDerivation> {
+    return this.derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })), held);
+  }
+
+  /**
+   * Derives what a root admin's slot move moves (#2013, #3389), in the request's unit of work: the
+   * slot set stays as the admin set it and the event's other slots as they stand, the event follows
+   * its slots as the admin's move (its automatic lifecycle on or off), and the slot's competition
+   * follows it, with its champion if the slot finished a FINAL. A test slot started now is also a
+   * reschedule (its locks and tiebreaker games). The move and the slot it set come only together,
+   * so no derivation can see the one without the other.
+   */
+  async afterAdminSlotSet(set: SlotSetByAdmin, event: SportEvent, { startsNow }: { startsNow: boolean }): Promise<EventDerivation> {
+    const wrote: DerivedWrite[] = startsNow ? [SLOT_STATUS_SET, EventWrite.SLOTS_RESCHEDULED] : [SLOT_STATUS_SET];
+    return this.derive([{ sportEventId: set.sportEventId, wrote }], [event], [set]);
+  }
+
+  /**
+   * Runs a writer that is not in a unit of work of its own (a sync's batch, while its job still
+   * commits each write, #3005) and the derivation of every event it changed in one unit: a
+   * derivation that fails rolls the batch back, so the next tick writes it again and derives it
+   * then. The batch's events derive together, each with every change reported for it; one with none
+   * derives nothing.
+   */
+  async writeAndDerive<Written extends { changed: readonly EventChange[] }>(write: () => Promise<Written>): Promise<Written> {
+    return this.deps.unitOfWork.run(async () => {
+      const written = await write();
+      await this.derive(written.changed.filter(({ wrote }) => wrote.length > 0));
+      return written;
+    });
+  }
+
+  /**
+   * The one derivation, of a set of events at once (#3117): each step runs once for every event
+   * whose changes reach it, and reads once for all of them, so a batch of many events costs what
+   * one does. The steps keep their order; the statuses run for every event that changed.
+   */
+  private async derive(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[], held: readonly SportEvent[] = [], setByAdmin: readonly SlotSetByAdmin[] = []): Promise<EventDerivation> {
+    const wroteBy = new Map<string, DerivedWrite[]>();
+    for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, [...(wroteBy.get(sportEventId) ?? []), ...wrote]);
+    const sportEventIds = [...wroteBy.keys()];
+    if (sportEventIds.length === 0) return NOTHING_DERIVED;
+    return this.deps.unitOfWork.run(async () => {
+      const ran = { dates: 0, locks: 0, tiebreakers: 0 };
+      for (const step of STEP_ORDER) {
+        const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));
+        if (reached.length > 0) ran[step] = (await this.runStep(step, reached)).changedCount;
+      }
+      const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds, held, setByAdmin);
+      const events = await slots.followEvents();
+      const championEvents = slots.events.filter((event) => movesChampion(wroteBy.get(event.id) ?? []));
+      const competitions = await this.deps.competitions.refreshOfEvents(championEvents, slots.movedCompetitionIds);
+      const moved = {
+        ...ran,
+        slotStatuses: slots.changedCount,
+        eventStatus: events.changedCount,
+        competitions: competitions.changedCount,
+      };
+      return { changedCount: Object.values(moved).reduce((total, count) => total + count, 0), ...moved };
+    });
+  }
+
+  private runStep(step: ScheduleStep, sportEventIds: readonly string[]): Promise<{ changedCount: number }> {
+    switch (step) {
+      case 'dates': return this.deps.dates.refreshFromGames(sportEventIds);
+      case 'locks': return this.deps.locks.refreshEventLocks(sportEventIds);
+      case 'tiebreakers': return this.deps.tiebreakers.refresh(sportEventIds);
+    }
+  }
+}
+
+const NOTHING_DERIVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0 };

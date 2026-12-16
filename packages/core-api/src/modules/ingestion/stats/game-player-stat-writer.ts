@@ -23,27 +23,29 @@
  * truth, and raises one STATS_CHANGED_AFTER_SETTLEMENT warning per Game for a root admin to look
  * at: nothing re-scores a settled contest.
  *
- * The first read of a Game begun after it was final (#2670) has its players scored whether or not
- * its rows changed, and the scoring marks the Game as having its final box score
- * (`SportEventRoundMatchGame.finalBoxScoreAt`): a contest picking players settles only once every
- * Game it covers has one. A read that sent no line for the Game is not one.
+ * The Games whose rows changed have their players scored in the same unit of work (#3118), so a
+ * Game's points never lag its box score. The first read of a Game begun after it was final (#2670)
+ * has its players scored whether or not its rows changed, and the scoring marks the Game as having
+ * its final box score (`SportEventRoundMatchGame.finalBoxScoreAt`): a contest picking players
+ * settles only once every Game it covers has one. A read that sent no line for the Game is not one.
  *
  * It reads in a fixed few queries however many Games and players there are, and writes only the
- * Games whose rows changed, in one transaction.
+ * Games whose rows changed, and their scores, in one unit of work.
  */
 
-import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, UnitOfWork } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderCode, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
-import { DomainEventType } from '../../domain-events/domain-event';
-import type { DomainEvents } from '../../domain-events/domain-events';
+import type { GamePlayerScoreService } from '../../player-scores/game-player-score-service';
 import type { ProviderSyncFindingService, UnmappedFeedParticipant } from '../findings/provider-sync-finding-service';
 
 export interface GamePlayerStatWriterOptions {
   stats: GamePlayerStatRepository;
-  /** Collects the jobs that follow a box score change (#2027: its players are scored again). */
-  domainEvents: Pick<DomainEvents, 'collect'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
+  /** The one writer of players' composite Game scores, which scores the Games a write changed (#2027). */
+  scores: Pick<GamePlayerScoreService, 'scoreGames'>;
+  /** Holds the stat rows and their scores in one unit of work (#3118). */
+  unitOfWork: UnitOfWork;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>;
 }
 
 /** What one write did. */
@@ -142,8 +144,8 @@ export class GamePlayerStatWriter {
   async write(input: {
     sportLeagueId: string;
     providerCode: ProviderCode;
-    /** The feed's provider id, as its findings are raised against it. */
-    providerSourceId: string;
+    /** The Provider row the sync read, as its findings are raised against it. */
+    providerRowId: string;
     games: readonly StatGame[];
     lines: readonly ProviderPlayerGameStats[];
     /** When the read began: a Game final before it, read for the first time since, gets its final box score (#2670). */
@@ -186,12 +188,12 @@ export class GamePlayerStatWriter {
       else notInGameTeamUnmapped.delete(key);
     }
 
-    await this.options.findings.raiseUnmappedParticipants({ sportLeagueId: input.sportLeagueId, providerSourceId: input.providerSourceId, participants: [...unmapped.values()] });
+    await this.options.findings.raiseUnmappedParticipants({ sportLeagueId: input.sportLeagueId, providerRowId: input.providerRowId, participants: [...unmapped.values()] });
     const changedAfterSettlement = written.changedAfterSettlement.map((game) => statsChangedAfterSettlementFinding(input.sportLeagueId, game));
     // A player's finding names the team their line gave, so a line whose team changed since the
     // last sync (most often a team mapped since) closes the finding naming the old one, rather
     // than leaving two open for one player and event (#2388).
-    await this.options.findings.resolveMovedSubjectsOfSource(input.providerSourceId, {
+    await this.options.findings.resolveMovedSubjectsOfProvider(input.providerRowId, {
       kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
       sportLeagueId: input.sportLeagueId,
       subjects: [...notInGame.values()].flatMap((finding) => (finding.sportEventId == null || finding.providerValue == null ? [] : [{
@@ -200,7 +202,7 @@ export class GamePlayerStatWriter {
         participantId: finding.participantId ?? null,
       }])),
     });
-    await this.options.findings.raiseOfSource(input.providerSourceId, [...notInGame.values(), ...changedAfterSettlement]);
+    await this.options.findings.raiseOfProvider(input.providerRowId, [...notInGame.values(), ...changedAfterSettlement]);
     // A player whose line placed this time is in the Game now (a team mapped since, say): their
     // open finding that they were not closes (#2621), one call per event.
     const placedByEvent = new Map<string, Set<string>>();
@@ -211,7 +213,7 @@ export class GamePlayerStatWriter {
       placedByEvent.set(game.sportEventId, placed);
     }
     for (const [sportEventId, placed] of placedByEvent) {
-      await this.options.findings.resolveOfEventValuesOfSource(input.providerSourceId, {
+      await this.options.findings.resolveOfEventValuesOfProvider(input.providerRowId, {
         kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
         sportLeagueId: input.sportLeagueId,
         sportEventId,
@@ -245,9 +247,9 @@ export class GamePlayerStatWriter {
 
   /**
    * The one write of resolved lines: each placed on its side, only the players whose lines place
-   * rewritten, and only the Games whose rows changed written, with their follow-ups, in one
-   * transaction. Reads the Games' stored rows once. The Games of a final read (#2670) are scored
-   * with them, changed or not.
+   * rewritten, and only the Games whose rows changed written and scored, in one unit of work (#3118).
+   * Reads the Games' stored rows once. The Games of a final read (#2670) are scored with them,
+   * changed or not, in the same scoring.
    */
   private async writeResolved<Source>(
     sportLeagueId: string,
@@ -287,28 +289,22 @@ export class GamePlayerStatWriter {
     ));
     const rows = changed.flatMap((gameId) => [...(rowsByGame.get(gameId)?.values() ?? [])]);
     const finalRead = new Set(finalReadGameIds);
-    const byEvent = new Map<string, { sportEventRoundMatchGameIds: string[]; finalBoxScoreGameIds: string[] }>();
-    for (const game of games) {
-      const gameId = game.sportEventRoundMatchGameId;
-      const isChanged = changed.includes(gameId);
-      if (!isChanged && !finalRead.has(gameId)) continue;
-      const event = byEvent.get(game.sportEventId) ?? { sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: [] };
-      if (isChanged) event.sportEventRoundMatchGameIds.push(gameId);
-      if (finalRead.has(gameId)) event.finalBoxScoreGameIds.push(gameId);
-      byEvent.set(game.sportEventId, event);
-    }
-    const followUps = byEvent.size === 0 ? null : await this.options.domainEvents.collect({
-      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
-      sportLeagueId,
-      events: [...byEvent].map(([sportEventId, event]) => ({ sportEventId, ...event })),
+    const changedIds = new Set(changed);
+    const scored = games.filter((game) => changedIds.has(game.sportEventRoundMatchGameId) || finalRead.has(game.sportEventRoundMatchGameId));
+    await this.options.unitOfWork.run(async () => {
+      await this.options.stats.replaceGameStats({ sportLeagueId, sportEventRoundMatchGameIds: changed, rows });
+      if (scored.length === 0) return;
+      await this.options.scores.scoreGames({
+        sportLeagueId,
+        sportEventRoundMatchGameIds: scored.map((game) => game.sportEventRoundMatchGameId),
+        finalBoxScoreGameIds: scored.filter((game) => finalRead.has(game.sportEventRoundMatchGameId)).map((game) => game.sportEventRoundMatchGameId),
+      });
     });
-    await this.options.stats.replaceGameStats({ sportLeagueId, sportEventRoundMatchGameIds: changed, rows, jobs: followUps?.jobs ?? [] });
-    followUps?.queued();
     return {
       changedGameIds: changed,
       rowsWritten: rows.length,
       notInGame,
-      changedAfterSettlement: games.filter((game) => game.coveredBySettledPlayerPickContest && changed.includes(game.sportEventRoundMatchGameId)),
+      changedAfterSettlement: games.filter((game) => game.coveredBySettledPlayerPickContest && changedIds.has(game.sportEventRoundMatchGameId)),
     };
   }
 }

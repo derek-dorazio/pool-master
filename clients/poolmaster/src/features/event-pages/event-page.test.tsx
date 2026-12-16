@@ -68,6 +68,17 @@ describe('Event page', () => {
     expect(await screen.findByTestId('event-page-when')).toHaveTextContent('Date to be set');
   });
 
+  it('says the offer opens once the game time is set while its slot has no lock yet, never a start in its place', async () => {
+    const fixture = championshipWeekendFixture();
+    const unlocked = { ...fixture, offers: fixture.offers.map((offer) => ({ ...offer, state: 'NOT_YET' as const, closesAt: null })) };
+    getEventPageMock.mockResolvedValue({ data: { eventPage: unlocked, nextUp: null } });
+    listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
+    renderPage();
+
+    expect(await screen.findByTestId('event-page-closes')).toHaveTextContent('Opens once the game time is set');
+    expect(screen.getByTestId('event-page-when')).not.toHaveTextContent('Entries close');
+  });
+
   it('shows Championship Weekend\'s hook, its date, and a card per way to play, the bracket saying when it opens', async () => {
     getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
@@ -75,7 +86,7 @@ describe('Event page', () => {
 
     expect(await screen.findByTestId('event-page-name')).toHaveTextContent('Championship Weekend');
     expect(screen.getByTestId('event-page-hook')).toHaveTextContent('Four teams, two games, one Sunday.');
-    expect(screen.getByTestId('event-page-when')).toHaveTextContent('Picks close at the first kickoff');
+    expect(screen.getByTestId('event-page-when')).toHaveTextContent('Entries close 1/9/2027, 6:00 PM UTC');
     expect(getEventPageMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } }));
 
     expect(screen.getByTestId('event-page-offer-nfl-bracket-doubling')).toHaveTextContent('Bracket');

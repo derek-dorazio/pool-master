@@ -332,9 +332,10 @@ describe('an offering on the wire', () => {
     opening: ContestOpening.OPEN,
     openingReason: null,
     teams: [{ participantId: 'team-kc', name: 'Chiefs' }],
+    existingContestId: 'contest-running',
   } as const;
 
-  it('sends its dates as ISO strings and every other fact as offeringsOf computed it, but not why it is not open yet, which only the commissioner notice reads', () => {
+  it('sends its dates as ISO strings, the league\'s contest running it, and every other fact as offeringsOf computed it, but not why it is not open yet, which only the commissioner notice reads', () => {
     const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams] });
     expect(dto).not.toHaveProperty('openingReason');
     expect(dto).toEqual({

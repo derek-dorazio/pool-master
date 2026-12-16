@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { Table } from "@tanstack/react-table";
 import { Funnel } from "lucide-react";
 import { Button } from "./button";

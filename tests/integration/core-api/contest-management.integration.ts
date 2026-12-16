@@ -13,8 +13,8 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
-import { ContestManagementResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { ContestManagementResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
 import type {
   ContestConfigTemplateListResponse,
   ContestEntryResponse,
@@ -69,6 +69,17 @@ describe('Contest management integration', () => {
   let contestId: string;
   let topParticipantId: string;
   let secondParticipantId: string;
+
+  /**
+   * A league runs one contest of a format on an event (#3460), and these tests each make one on
+   * the same event: a test that makes one starts with the league's earlier contests deleted.
+   */
+  async function withoutEarlierContests(): Promise<void> {
+    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    for (const { id } of await getPrisma().contest.findMany({ where: { leagueId }, select: { id: true } })) {
+      await contests.delete(id);
+    }
+  }
 
   async function addContestReadyGolfField(targetSize: number) {
     const prisma = getPrisma();
@@ -248,7 +259,7 @@ describe('Contest management integration', () => {
     expect(updatedContest.configuration.maxEntriesPerSquad).toBeNull();
 
     // A rules change that sends no scoring keeps the contest's (#2018).
-    expect(updatedContest.scoring).toEqual({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } });
+    expect(updatedContest.configuration.scoring).toEqual({ scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } });
 
     const openRes = await getApp().inject({
       method: 'POST',
@@ -306,7 +317,7 @@ describe('Contest management integration', () => {
       },
     });
     expect(lockedUpdateRes.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.safeParse(lockedUpdateRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(lockedUpdateRes.json()).success).toBe(true);
     expect(lockedUpdateRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_CONFIGURATION_LOCKED');
     const locked = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { contestId } });
     await expect(storedRulesOf(getPrisma(), locked.rulesConfigurationId)).resolves.toMatchObject({ countedScores: 5 });
@@ -321,7 +332,7 @@ describe('Contest management integration', () => {
     expect(reopenRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_NOT_DRAFT');
   });
 
-  it('lists seeded templates and creates a contest from a selected template', async () => {
+  it('lists seeded templates, creates a contest from a selected template, names it on the offering, and refuses a second of its format on the same event with 409 CONTEST_ALREADY_RUNNING', async () => {
     // pool-master-9y6: default tiered templates require a contest-ready field.
     await addContestReadyGolfField(80);
 
@@ -341,6 +352,7 @@ describe('Contest management integration', () => {
     );
     if (!defaultTemplate) throw new Error('No default contest template is seeded');
 
+    await withoutEarlierContests();
     const createRes = await getApp().inject({
       method: 'POST',
       url: API_ROUTES.leagues.contests(leagueId),
@@ -366,6 +378,22 @@ describe('Contest management integration', () => {
       picksPerTier: defaultTemplate.configuration.contestType === ContestType.TIERED ? defaultTemplate.configuration.picksPerTier : undefined,
     });
     expect(configuration.templateId).toBe(defaultTemplate.id);
+
+    // A league runs one contest of a format on the same slots (#3460): the offering names it, and a second is refused.
+    const offeringsRes = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/contest-management/offerings`, headers: ownerHeaders });
+    expect(offeringsRes.statusCode).toBe(200);
+    const running = expectDefined(ContestOfferingListResponseSchema.parse(offeringsRes.json()).offerings
+      .find((offering) => offering.templateId === defaultTemplate.id && offering.sportEventId === sportEventId));
+    expect(running.existingContestId).toBe(createdContest.id);
+    const secondRes = await getApp().inject({
+      method: 'POST',
+      url: API_ROUTES.leagues.contests(leagueId),
+      headers: ownerHeaders,
+      payload: { name: 'Masters Template Contest Again', sportEventIds: [sportEventId], contestType: 'TIERED', templateId: defaultTemplate.id },
+    });
+    expect(secondRes.statusCode).toBe(409);
+    expect(secondRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_ALREADY_RUNNING', message: expect.stringContaining('"Masters Template Contest"') as unknown });
+    expect(await getPrisma().contest.count({ where: { leagueId, name: 'Masters Template Contest Again' } })).toBe(0);
   });
 
   it('rejects unsupported legacy contest-management payloads', async () => {
@@ -386,7 +414,7 @@ describe('Contest management integration', () => {
 
     expect(createRes.statusCode).toBe(400);
     const body = createRes.json<unknown>();
-    expect(ErrorEnvelopeSchema.safeParse(body).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(body).success).toBe(true);
   });
   // #245 — the empty state is a documented 400, not a generic validation failure.
   it('refuses a create naming neither a template nor a configuration with CONTEST_CONFIGURATION_REQUIRED', async () => {
@@ -403,7 +431,7 @@ describe('Contest management integration', () => {
 
     expect(createRes.statusCode).toBe(400);
     const body = createRes.json<ErrorEnvelope>();
-    expect(ErrorEnvelopeSchema.safeParse(body).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(body).success).toBe(true);
     expect(body.error.code).toBe('CONTEST_CONFIGURATION_REQUIRED');
   });
 
@@ -423,7 +451,7 @@ describe('Contest management integration', () => {
     });
 
     expect(createRes.statusCode).toBe(400);
-    expect(ErrorEnvelopeSchema.safeParse(createRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(createRes.json()).success).toBe(true);
   });
 
   it('refuses PICK_EM sent with a tiered template as a ROSTER contest with 422 CONTEST_CONFIGURATION_INVALID, the template being for another contest type, creating nothing', async () => {
@@ -441,7 +469,7 @@ describe('Contest management integration', () => {
     });
 
     expect(createRes.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(createRes.json()).error.code).toBe('CONTEST_CONFIGURATION_INVALID');
+    expect(zErrorEnvelope.parse(createRes.json()).error.code).toBe('CONTEST_CONFIGURATION_INVALID');
     await expect(getPrisma().contest.count({ where: { leagueId, name: 'Pick Em As Roster' } })).resolves.toBe(0);
   });
 
@@ -543,6 +571,7 @@ describe('Contest management integration', () => {
     );
     if (!defaultTemplate) throw new Error('No default contest template is seeded');
 
+    await withoutEarlierContests();
     const createRes = await getApp().inject({
       method: 'POST',
       url: API_ROUTES.leagues.contests(leagueId),
@@ -577,6 +606,7 @@ describe('Contest management integration', () => {
     let memberHeaders: Record<string, string>;
 
     async function createDraft(name: string): Promise<string> {
+      await withoutEarlierContests();
       const createRes = await getApp().inject({
         method: 'POST',
         url: API_ROUTES.leagues.contests(leagueId),
@@ -675,6 +705,8 @@ describe('Contest management integration', () => {
       const draftId = await createDraft('Shape To Copy');
       const prisma = getPrisma();
       const draft = await prisma.contest.findUniqueOrThrow({ where: { id: draftId }, include: { seasonSlots: true } });
+      // The copy is the league's only contest on its slots, so it is refused for its configuration alone.
+      await withoutEarlierContests();
       const contestCount = await prisma.contest.count({ where: { leagueId } });
       const repo = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
@@ -693,7 +725,7 @@ describe('Contest management integration', () => {
           scoring: TEST_SCORING,
           tiebreaker: null,
         },
-      }, { sportLeaguesPerYear: null })).rejects.toThrow();
+      }, { sportLeaguesPerYear: null }, new Date())).rejects.toThrow();
 
       await expect(prisma.contest.count({ where: { leagueId } })).resolves.toBe(contestCount);
     });

@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { formatParticipantCount, type SportNoun } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { formatParticipantCount, type SportNoun } from '@poolmaster/contract';
 import { useState } from 'react';
 import { runContestDraw } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';

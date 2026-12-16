@@ -73,7 +73,6 @@ import {
   type SeasonSlotPoll,
   MatchStatus,
   openingRoundNumber,
-  laterBracketFirstRound,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
@@ -97,7 +96,7 @@ import type {
   SportEventRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
-import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, type EventTiming } from '../contests/entry-window';
+import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, matchPickLocksAt, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
 import { reseedByesOf } from '../events/seeded-bracket';
@@ -195,6 +194,8 @@ export interface GamePickGame {
   kickoffScheduled: boolean;
   /** The game's sides, side 1 first. */
   sides: GamePickSide[];
+  /** When the game's pick locks (#3079), by the rule `locked` applies (`matchPickLocksAt`); null while it has none. */
+  locksAt: Date | null;
   locked: boolean;
   /**
    * Whether the game is in the week's slate (#2165): every game of an unranked pool, and in a
@@ -231,12 +232,6 @@ export interface GamePicksView {
   submittedAt: Date | null;
   /** When the entry's picks for the event close as a whole: its first covered Game's start; null while that slot is not scheduled yet (#2013). */
   picksCloseAt: Date | null;
-  /**
-   * A bracket that starts after the event's opening round (a second-chance bracket, #721): its
-   * first round, whose first game closes the picks. Null for a bracket that starts with the event,
-   * whose picks close at the event's start, and in the other pools (#3076).
-   */
-  picksCloseInRound: number | null;
   ownEntry: boolean;
   canSubmit: boolean;
   /** Whether the caller can still change the entry's picks for the week (#2633). */
@@ -544,6 +539,7 @@ function gameRow(
         pollRank: setup.slate === null ? null : pollRankOf(setup.slate.polls, match, matchSide?.sportEventParticipantId ?? null),
       };
     }),
+    locksAt: matchPickLocksAt(setup.engine.pickWindow, setup.window, match),
     locked: !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now),
     inSlate: setup.games.some((game) => game.id === match.id),
   };
@@ -1241,7 +1237,7 @@ export class PredictionService {
   }
 
   private async buildView(context: WeekContext): Promise<GamePicksView> {
-    const { contest, engine, sportEvent, window, openingRound, entry, games, weekGames, now, ownEntry, field } = context;
+    const { contest, engine, sportEvent, window, entry, games, weekGames, now, ownEntry, field } = context;
     const teams = await this.teamLookup(field);
     const predictionByMatchId = new Map(context.predictions.map((prediction) => [prediction.sportEventRoundMatchId, prediction]));
     const resolved = this.resolvePicks(context, context.predictions);
@@ -1295,7 +1291,6 @@ export class PredictionService {
       status,
       submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,
       picksCloseAt: window.startDate,
-      picksCloseInRound: context.contestType === ContestType.BRACKET ? laterBracketFirstRound(games, openingRound) : null,
       ownEntry,
       canSubmit,
       missedWeek,

@@ -1,6 +1,5 @@
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
-import type { BackgroundJobRequeue } from '@poolmaster/shared/db';
+import { ACTIVITY_ATTENTION, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, BACKGROUND_JOB_KINDS, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 
@@ -15,9 +14,9 @@ function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEven
   return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, trigger: JobTrigger.SCHEDULE, createdAt: NOW, ...scope };
 }
 
-function build(jobs: BackgroundJob[] = [], requeue: BackgroundJobRequeue = { outcome: 'NOT_FOUND' }) {
+function build(jobs: BackgroundJob[] = []) {
   const findActivity = jest.fn().mockResolvedValue(jobs);
-  const requeueFailed = jest.fn().mockResolvedValue(requeue);
+  const findAttentionActivity = jest.fn().mockResolvedValue(jobs);
   const findByBackgroundJobIds = jest.fn().mockResolvedValue([
     { id: 'run-2', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'COMPLETED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
@@ -29,17 +28,39 @@ function build(jobs: BackgroundJob[] = [], requeue: BackgroundJobRequeue = { out
     [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],
   ));
   const service = new ActivityService({
-    jobs: { findActivity },
-    retries: { requeueFailed },
+    jobs: { findActivity, findAttentionActivity },
     syncRuns: { findByBackgroundJobIds },
     sportEvents: { findLinks: findEvents },
     sportLeagues: { findByIds: findLeagues },
     now: () => NOW,
   });
-  return { service, findActivity, findByBackgroundJobIds, findEvents, findLeagues, requeueFailed };
+  return { service, findActivity, findAttentionActivity, findByBackgroundJobIds, findEvents, findLeagues };
 }
 
 describe('ActivityService', () => {
+  it('reads what a root admin acts on through the attention read, with the one rule (failed, syncs, started by a person) and the same window', async () => {
+    const { service, findActivity, findAttentionActivity } = build([job('job-1')]);
+
+    const listed = await service.listAttention({ sportLeagueId: 'league-1' });
+
+    expect(findActivity).not.toHaveBeenCalled();
+    expect(findAttentionActivity).toHaveBeenCalledWith(
+      { sportLeagueId: 'league-1', sportEventId: undefined, createdFrom: new Date(NOW.getTime() - 30 * 24 * HOUR), createdTo: NOW },
+      ACTIVITY_ATTENTION,
+    );
+    expect(ACTIVITY_ATTENTION.statuses).toEqual([BackgroundJobStatus.FAILED]);
+    expect(ACTIVITY_ATTENTION.types).toEqual((Object.keys(BACKGROUND_JOB_KINDS) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_KINDS[type] === BackgroundJobKind.SYNC));
+    expect(ACTIVITY_ATTENTION.triggers).toEqual([JobTrigger.ADMIN, JobTrigger.COMMISSIONER]);
+    expect(listed.map((row) => row.job.id)).toEqual(['job-1']);
+  });
+
+  it('refuses an attention read whose from is after its to with ACTIVITY_WINDOW_INVALID, reading nothing', async () => {
+    const { service, findAttentionActivity } = build();
+
+    await expect(service.listAttention({ from: NOW, to: new Date(NOW.getTime() - HOUR) })).rejects.toMatchObject({ code: 'ACTIVITY_WINDOW_INVALID' });
+    expect(findAttentionActivity).not.toHaveBeenCalled();
+  });
+
   it('reads the last 24 hours when no league or event narrows the read', async () => {
     const { service, findActivity } = build();
 
@@ -125,17 +146,16 @@ describe('ActivityService', () => {
 
   it('answers a retried job as its Activity row, queued again (#2432)', async () => {
     const requeued = { ...job('job-1', { sportLeagueId: 'league-1' }), status: BackgroundJobStatus.QUEUED, attempts: 0 };
-    const { service, requeueFailed } = build([], { outcome: 'REQUEUED', job: requeued });
+    const { service } = build([]);
 
-    const retried = await service.retry('job-1');
+    const retried = await service.retried('job-1', { outcome: 'REQUEUED', job: requeued });
 
-    expect(requeueFailed).toHaveBeenCalledWith('job-1');
     expect(retried).toMatchObject({ job: requeued, sportLeague: { id: 'league-1', name: 'NBA' }, canRetry: false });
   });
 
   it('refuses to retry a job that is not FAILED with 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist with 404 ACTIVITY_JOB_NOT_FOUND (#2432)', async () => {
-    await expect(build([], { outcome: 'NOT_FAILED' }).service.retry('job-1')).rejects.toMatchObject({ statusCode: 409, code: 'ACTIVITY_JOB_NOT_FAILED' });
-    await expect(build([], { outcome: 'NOT_FOUND' }).service.retry('job-1')).rejects.toMatchObject({ statusCode: 404, code: 'ACTIVITY_JOB_NOT_FOUND' });
+    await expect(build([]).service.retried('job-1', { outcome: 'NOT_FAILED' })).rejects.toMatchObject({ statusCode: 409, code: 'ACTIVITY_JOB_NOT_FAILED' });
+    await expect(build([]).service.retried('job-1', { outcome: 'NOT_FOUND' })).rejects.toMatchObject({ statusCode: 404, code: 'ACTIVITY_JOB_NOT_FOUND' });
   });
 
   it('answers a job whose league or event is gone with no name rather than failing', async () => {

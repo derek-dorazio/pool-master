@@ -10,6 +10,7 @@
  *
  * Test code only.
  */
+import { viaJobHandler } from './in-memory-background-jobs';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { testDomainEvents } from './domain-events';
@@ -20,17 +21,18 @@ import { adaptersOver } from './adapters-over';
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
 
 /** Test data's locks are inputs to the test, not a change it watches: no follow-up jobs. */
-const SEEDING_QUEUES_NO_FOLLOW_UPS = { collect: async () => NO_JOBS_FOR_WRITE };
+const SEEDING_QUEUES_NO_FOLLOW_UPS = { collectAll: async () => NO_JOBS_FOR_WRITE };
 
 /**
- * Runs the lock-time job for each event at `now` (by default before any lock has passed), as a write
+ * Works out the events' locks at `now`, all in one go as a derivation does (by default before any lock has passed), as a write
  * to its starts queues it. With `followUps: 'queued'` it writes the jobs a moved lock asks for too.
  */
 export async function refreshEventLockRows(prisma: PrismaClient | Prisma.TransactionClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK, followUps: 'none' | 'queued' = 'none'): Promise<void> {
   if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
   const domainEvents = followUps === 'queued' ? testDomainEvents() : SEEDING_QUEUES_NO_FOLLOW_UPS;
   const service = buildLockTimeService(adaptersOver(prisma), { domainEvents, now: () => now });
-  for (const sportEventId of sportEventIds) await service.refreshEventLocks(sportEventId);
+  // The lock-time job runs it.
+  await viaJobHandler(() => service.refreshEventLocks(sportEventIds));
 }
 
 /** The earliest lock of the event's Season slots, as the job wrote it: when entries on a contest of the event close. */

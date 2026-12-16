@@ -30,6 +30,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestCutoffKind, contestCutoff, cutoffTiming } from '../contests/entry-window';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
+import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
 export interface ContestSummaryDeps {
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
@@ -37,7 +38,7 @@ export interface ContestSummaryDeps {
   /** The first event's sport league, for its name. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  tiers: Pick<SportEventTierService, 'getEffectiveTiersForSportEvent' | 'salaryCaps'>;
+  tiers: Pick<SportEventTierService, 'listTiers' | 'salaryCaps'>;
 }
 
 export interface ContestSummary {
@@ -91,8 +92,9 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     deps.sportLeagues.findById(first.sportLeagueId),
   ]);
   const tierCount = picksByTier(rules.contestType)
-    // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
-    ? (await deps.tiers.getEffectiveTiersForSportEvent(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
+    // The set the contest picks from: the first slot it covers holding one (#2044, #2030). Only
+    // its tiers are counted, so only its tier rows are read, never who is placed in them.
+    ? (await deps.tiers.listTiers(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
     : 0;
   const sportDefinition = eventSportDefinition(first);
   // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.
@@ -103,7 +105,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     sportEvents,
     firstEvent: first,
     sportLeagueName: sportLeague?.name ?? '',
-    rules: (locale) => formatContestRules(rules, configuration.scoring, contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
+    rules: (locale) => formatContestRules(withScoringOfType(rules, configuration.scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad, locale),
     closesAt,
   };

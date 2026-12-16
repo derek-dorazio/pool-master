@@ -4,6 +4,7 @@ import type {
   SportEventOverviewDto,
   ParticipantDto,
   PlatformPricingProfileDto,
+  EventReleaseConsequenceDto,
   ReleaseCheckDto,
   SettingsGroup,
   SportDto,
@@ -20,7 +21,7 @@ import type {
 } from '@/lib/api';
 import { listSportsQueryKey } from '@/lib/api';
 import { QueryClient } from '@tanstack/react-query';
-import { SlotKind, TierSetKind } from '@poolmaster/shared/domain';
+import { SlotKind, TierSetKind } from '@poolmaster/contract';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 /** The Standard pricing profile's id, which `sportLeagueFixture` names. */
@@ -90,15 +91,21 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     slots: [seasonSlotFixture()],
     autoLifecycleEnabled: true,
     tierCount: 6,
-    tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]),
+    tieredRosterChoices: tieredChoices(6, 5),
     adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     releaseChecks: passingReleaseChecks(),
+    releaseConsequence: releaseConsequenceFixture(),
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T10:00:00.000Z',
     updatedAt: '2026-04-01T11:00:00.000Z',
     ...overrides,
   };
+}
+
+/** What releasing a draft does as the server answers it (#3300): a test event of one slot still to start, its tiers locking. */
+export function releaseConsequenceFixture(overrides: Partial<EventReleaseConsequenceDto> = {}): EventReleaseConsequenceDto {
+  return { eventBecomes: 'SCHEDULED', slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false, ...overrides };
 }
 
 /**
@@ -211,6 +218,7 @@ export function providerLeagueFixture(overrides: Partial<ProviderLeagueDto> = {}
     quietAfterMinutes: 360,
     typicalGameMinutes: 360,
     statCorrectionHours: 120,
+    loadExpectations: [],
     isEnabled: true,
     ...overrides,
   };
@@ -222,13 +230,17 @@ export function providerSettingsFixture(overrides: Partial<ProviderSettingsDto> 
     id: '00000000-0000-4000-8000-0000000000d1',
     code: 'BALLDONTLIE',
     name: 'BALLDONTLIE',
-    baseUrl: 'https://api.balldontlie.io',
-    requestsPerMinute: 5,
+    syncStart: 'SCHEDULED',
+    connection: {
+      baseUrl: 'https://api.balldontlie.io',
+      requestsPerMinute: 5,
+      webhookPollMinutes: 15,
+      webhookRoundPollMinutes: 2,
+    },
     webhooksEnabled: true,
     webhookSecretSet: true,
-    webhookPollMinutes: 15,
-    webhookRoundPollMinutes: 2,
     hasPlayerStats: false,
+    namesOurKeys: false,
     isEnabled: true,
     leagues: [
       providerLeagueFixture(),
@@ -258,6 +270,11 @@ export function providerSummaryFixture(overrides: Partial<ProviderSummaryDto> = 
 }
 
 /** A sport league's mapping to one of BALLDONTLIE's leagues. */
+/** A league's sync rows as the API sends them (#3288): its events, field and scores read the one mapping. */
+export function syncProvidersFixture(mapping: SportLeagueProviderMappingDto = providerMappingFixture()): SportLeagueDto['syncProviders'] {
+  return (['EVENTS', 'FIELD', 'SCORES'] as const).map((syncKind) => ({ syncKind, mapping }));
+}
+
 export function providerMappingFixture(overrides: Partial<SportLeagueProviderMappingDto> = {}): SportLeagueProviderMappingDto {
   return {
     id: '00000000-0000-4000-8000-0000000000b1',
@@ -365,7 +382,7 @@ export function sportLeagueFixture(overrides: Partial<SportLeagueDto> = {}): Spo
     sportDisplayOrder: sportRow?.displayOrder ?? 5,
     urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
     name: 'PGA Tour',
-    selectedProviderMapping: null,
+    syncProviders: [],
     autoReleaseDaysBeforeStart: 7,
     autoReleaseDaysRange: { min: 1, max: 30 },
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
@@ -393,8 +410,8 @@ export function sportEventOverviewFixture(overrides: Partial<SportEventOverviewD
   return {
     syncHealth: 'OFF',
     syncs: [
-      { kind: 'FIELD', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', lastRun: null },
-      { kind: 'SCORES', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', lastRun: null },
+      { kind: 'FIELD', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null },
+      { kind: 'SCORES', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null },
     ],
     issues: [],
     releaseMode: 'MANUAL',

@@ -1,4 +1,4 @@
-import { ContestEntryStatus, ContestType, PickEmMode } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType, PickEmMode } from '@poolmaster/contract';
 import { withCoverage } from './covered-slots';
 import type {
   ContestDto,
@@ -48,6 +48,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
     isFinal: false,
     kickoff,
     kickoffScheduled: true,
+    locksAt: new Date(Date.parse(kickoff) - 5 * 60_000).toISOString(),
     status: 'SCHEDULED',
     isNeutralSite: false,
     seedGroupId: null,
@@ -115,7 +116,6 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     survivor: null,
     voidedPicks: [],
     status: 'DRAFT',
-    picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
     pickedCount: games.filter((each) => each.pick !== null).length,

@@ -1,6 +1,6 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/contract';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -136,10 +136,11 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     autoLifecycleEnabled: true,
     tierCount: overrides.tierCount ?? 6,
     // The event's tiers hold 8 each: picks per tier up to 8 on as many tiers as it has.
-    tieredRosterChoices: tieredChoices(Array.from({ length: overrides.tierCount ?? 6 }, () => 8)),
+    tieredRosterChoices: tieredChoices(overrides.tierCount ?? 6),
     // A commissioner's read: only a root admin's carries the admin counts (#1198).
     adminCounts: null,
     releaseChecks: null,
+    releaseConsequence: null,
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T00:00:00.000Z',
@@ -172,14 +173,21 @@ export function buildContestSportEvent(
 }
 
 /**
- * A contest as a contest read gives it. Its `startsAt` is the API's computed cutoff (#2015): unless
- * a test names one, its first event's start, as the API answers for an event with no scheduled games.
+ * A contest as a contest read gives it. Its `locksAt` is the API's lock and its `startsAt` the real
+ * first start (#3079): unless a test names them, its first event's start, five minutes earlier for
+ * the lock, as a lock profile seeds it from a timed start.
  */
+/** A timed start's lock as the default lock profile seeds it: five minutes before. */
+function fiveMinutesBefore(start: string | null | undefined): string | null {
+  return start ? new Date(Date.parse(start) - 5 * 60_000).toISOString() : null;
+}
+
 export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
   const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   return withCoverage({
     membersPick: true,
     startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
+    locksAt: 'locksAt' in overrides ? overrides.locksAt : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
     id: 'contest-1',
     name: 'Masters One-and-Done',
     status: 'DRAFT',
@@ -208,7 +216,6 @@ export function buildTier(tierNumber: number, golferCount: number): EffectiveTie
       sportEventParticipantId: `sep-${tierNumber}-${index}`,
       participantId: `golfer-${tierNumber}-${index}`,
       tierOrderIndex: index,
-      price: null,
     })),
   };
 }
@@ -228,7 +235,7 @@ export function buildManagedContest(
       {
         sportEventId: 'event-1',
         effectiveTiers: [buildTier(1, 8), buildTier(2, 12), buildTier(3, 14), buildTier(4, 16), buildTier(5, 18), buildTier(6, 21)],
-        tieredRosterChoices: tieredChoices([8, 12, 14, 16, 18, 21]),
+        tieredRosterChoices: tieredChoices(6),
       },
     ],
     name: 'Masters One-and-Done',
@@ -242,14 +249,15 @@ export function buildManagedContest(
       contestType: ContestType.TIERED,
       picksPerTier: 1,
       countedScores: 4,
+      scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     },
     rulesLimits: RULES_LIMITS,
     fixedEntryLimit: null,
-    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: SCORING_BOUNDS,
     byeCountsAsWin: true,
     salaryCap: null,
     openBlockedBy: null,
+    squadsYetToEnter: [],
     // The API's answer for the fixture's status: a contest's rules change only in Set up.
     canEditRules: (overrides.status ?? 'DRAFT') === 'DRAFT',
     canChangeCoverage: true,
@@ -300,7 +308,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
 
 type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
 type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & { endDate?: string | null };
-type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId' | 'scoring'>;
+type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'>;
 
 /**
  * An offering (#2020) of the template on the event, as the API sends it: covering the event as one
@@ -325,6 +333,8 @@ export function offeringFixture(
     endsAt: event.endDate ?? null,
     opening,
     teams: [],
+    // The league runs no contest of it unless a test says so.
+    existingContestId: null,
   };
 }
 

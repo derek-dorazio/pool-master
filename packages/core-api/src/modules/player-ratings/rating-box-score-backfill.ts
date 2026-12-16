@@ -2,8 +2,8 @@
  * The box score backfill of player rating windows (#2029): the
  * BACKFILL_RATING_BOX_SCORES job. A rating run that finds window Games with no stat rows queues it;
  * each run reads one event's missing Games through `GameBoxScoreSync`, and queues the next run one
- * BOX_SCORES interval later while Games remain. It rates nothing itself: the stat rows a read
- * writes raise GAME_PLAYER_STATS_CHANGED, whose scoring rates the league through the handler map
+ * BOX_SCORES interval later while Games remain. It rates nothing itself: the stat writer scores the
+ * rows a read writes in the same unit of work (#3118), and that scoring rates the league through the handler map
  * (#2918), so the league is rated after every run that writes rows, not once at the end, and a
  * read that writes none rates nothing.
  *
@@ -25,13 +25,11 @@
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, SportLeagueRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
 import {
-  BackgroundJobKind,
-  BackgroundJobType,
+  syncProviderOf,
+  ProviderSyncKind,
   JobErrorType,
-  backgroundJobTypesOfKind,
   syncSeasonStateOf,
   type BackgroundJobRequest,
-  type ProviderCode,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
@@ -43,10 +41,7 @@ import type { GameBoxScoreSync } from '../ingestion/stats/game-box-score-sync';
 import type { PlayerRatingService } from './player-rating-service';
 import { backfillRatingBoxScoresRequest, type BackfillRatingBoxScoresJobPayload } from './rating-box-score-backfill-job';
 
-/** The provider syncs a backfill gives way to: every sync job but its own kind. */
-const PROVIDER_SYNC_TYPES = backgroundJobTypesOfKind(BackgroundJobKind.SYNC).filter((type) => type !== BackgroundJobType.BACKFILL_RATING_BOX_SCORES);
-
-/** A provider sync of the backfill's Provider is due: the backfill runs again later, and the try does not count. */
+/** A provider sync is due: the backfill runs again later, and the try does not count. */
 class RatingBackfillGaveWayError extends Error implements DeferredJobError {
   readonly jobErrorType = JobErrorType.CHECK_FAILED;
 
@@ -61,9 +56,7 @@ export interface RatingBoxScoreBackfillDeps {
   ratings: Pick<PlayerRatingService, 'findMissingWindowGames'>;
   dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES' | 'seasonLeadDays'>> };
-  jobHistory: Pick<BackgroundJobRepository, 'hasDueJob'>;
-  /** The Provider row of a code, as the job queue keys a sync job to it; undefined for a code with no row. */
-  providerIdOf: (code: ProviderCode) => string | undefined;
+  jobHistory: Pick<BackgroundJobRepository, 'hasDueProviderSync'>;
   boxScores: Pick<GameBoxScoreSync, 'syncGames'>;
   jobs: JobRequests;
   now: Clock;
@@ -99,7 +92,7 @@ export class RatingBoxScoreBackfill {
     const nothing = { sportEventId: null, gamesAsked: 0, rowsWritten: 0, continued: false };
     const sportLeague = await this.deps.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
-    const mapping = sportLeague.selectedProviderMapping;
+    const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (mapping === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
     const league = { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: mapping.id };
 
@@ -108,8 +101,8 @@ export class RatingBoxScoreBackfill {
 
     const now = this.now();
     const nextRunAt = new Date(now.getTime() + await this.boxScoreIntervalMs(league, now));
-    const providerId = this.deps.providerIdOf(mapping.providerCode);
-    if (providerId !== undefined && await this.deps.jobHistory.hasDueJob({ providerId, types: PROVIDER_SYNC_TYPES, now })) {
+    // It gives way to any provider's due sync, its own provider's or another's (#3383): a job names no provider.
+    if (await this.deps.jobHistory.hasDueProviderSync(now)) {
       throw new RatingBackfillGaveWayError(nextRunAt);
     }
 
@@ -119,7 +112,7 @@ export class RatingBoxScoreBackfill {
 
     const sportEventId = remaining[0].sportEventId;
     const gameIds = remaining.filter((game) => game.sportEventId === sportEventId).map((game) => game.sportEventRoundMatchGameId);
-    const read = await this.deps.boxScores.syncGames(sportLeague.id, gameIds);
+    const read = await this.deps.boxScores.syncGames(sportLeague.id, sportEventId, gameIds);
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s rating box score backfill`);
     if (!read.planHasStats) return { result: { ...nothing, sportEventId, gamesAsked: gameIds.length, skipped: 'PLAN_HAS_NO_STATS' } };
 

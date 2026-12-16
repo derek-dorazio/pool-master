@@ -1,4 +1,5 @@
-import type { Unvalidated } from '@poolmaster/shared/domain';
+/** A value read from outside the type system: each key may be missing or hold anything. */
+type Unvalidated<T> = { readonly [K in keyof T]?: unknown };
 
 export type AuthRouteMode = 'login' | 'register';
 

@@ -1,8 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ColorScheme } from '@poolmaster/shared/domain';
+import { ColorScheme } from '@poolmaster/contract';
 import { type AuthSessionEntry, AUTH_ME_READ } from '@/features/auth/auth-session-cache';
-import { DEFAULT_DISPLAY_PREFERENCES } from '@/features/shared/ui';
 import { setDeviceDark } from '@/test/device-color-scheme';
 import { mockApi } from '@/test/msw-api';
 import { buildCurrentUser, primeMyAccount, primeMyAccountThenRefetches, renderMyAccount } from '@/test/my-account-harness';
@@ -41,20 +40,20 @@ describe('My account › Preferences', () => {
     expect(screen.getByTestId('my-account-preferences-theme')).toHaveTextContent('Match my device');
   });
 
-  it('opens the dialog on the default time zone and empty choices when the member has none saved', async () => {
+  it('opens the dialog on the zone the API resolves for a member with none saved, and on empty choices', async () => {
     primeMyAccount({ timezone: undefined, locale: undefined, timeFormat: undefined });
 
     renderMyAccount();
 
     await openPreferencesDialog();
-    expect(screen.getByTestId('my-account-time-zone')).toHaveValue(DEFAULT_DISPLAY_PREFERENCES.timeZone);
+    expect(screen.getByTestId('my-account-time-zone')).toHaveValue('America/New_York');
     expect(screen.getByTestId('my-account-locale')).toHaveValue('');
     expect(screen.getByTestId('my-account-clock')).toHaveValue('');
     expect(screen.getByTestId('my-account-theme')).toHaveValue(ColorScheme.DEVICE);
   });
 
   it('saves the time zone and clock picked, then closes, toasts and shows them on the page', async () => {
-    const updated = buildCurrentUser({ timezone: 'America/Chicago', timeFormat: '24H' });
+    const updated = buildCurrentUser({ timezone: 'America/Chicago', displayTimeZone: 'America/Chicago', timeFormat: '24H' });
     primeMyAccountThenRefetches(updated);
     mockApi.updateUserPreferences.mockResolvedValue({ data: { user: updated } });
 

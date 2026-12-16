@@ -8,7 +8,7 @@
  * the points it earned, to a tenth. Nothing is sorted, filtered or added up here.
  */
 
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ScoredContestEntryPickDto } from '@/lib/api';
 import type { LeaderboardDetailColumn, ScoringFamilyUi } from './types';
 

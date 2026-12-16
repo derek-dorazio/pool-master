@@ -1,5 +1,6 @@
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
-import { formatTiebreakerGuess } from '@poolmaster/shared/domain';
+import { formText } from '@/features/shared/ui/form-text';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { formatTiebreakerGuess } from '@poolmaster/contract';
 import type { ContestTiebreakerDto } from '@/lib/api';
 import type { EntryTiebreakerUi } from './scoring-family-ui/types';
 
@@ -11,7 +12,7 @@ export type TiebreakerRange = Pick<ContestTiebreakerDto, 'min' | 'max'>;
  * range is the API's; the page holds none of its own.
  */
 export function parseTiebreakerGuess(text: string, range: TiebreakerRange): number | null {
-  const trimmed = text.trim();
+  const trimmed = formText().parse(text);
   if (!/^-?\d+$/.test(trimmed)) {
     return null;
   }

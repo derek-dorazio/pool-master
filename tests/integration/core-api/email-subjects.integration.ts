@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import { EmailSubjectKind, NO_EMAIL_SUBJECT, emailDay, emailSlotSet, type EmailLeagueSubjectQuery, type EmailSubject } from '@poolmaster/shared/domain';
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
-import { recordStatements, statementShape } from '../statement-log';
+import { LOCK_LIMIT, recordStatements, statementShape } from '../statement-log';
 import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
@@ -209,7 +209,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY, entryId }, { leagueId, contestId, entryId }],
       ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId, sportEventId, submittedAt: new Date('2026-06-01T12:00:00.000Z') }, { leagueId, contestId, entryId }],
       ['CONTEST_STANDINGS', { kind: EmailSubjectKind.CONTEST_ROUND, contestId, sportEventRoundId: rows.sportEventRoundId }, { leagueId, contestId }],
-      ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId, previousStart: rows.startDate, startsAt: new Date(rows.startDate.getTime() + DAY) }, { leagueId, contestId }],
+      ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId, backgroundJobId: randomUUID(), startsAt: new Date(rows.startDate.getTime() + DAY) }, { leagueId, contestId }],
       ['CONTEST_REOPENED', { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId, sportEventId, startsAt: rows.startDate }, { leagueId, contestId }],
       ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_TIEBREAKER_GAME, contestId, seasonSlotId: rows.seasonSlotId, sportEventRoundMatchGameId: rows.gameId }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: rows.contestSeasonSlotId, hoursBefore: 24 }, { leagueId, contestId }],
@@ -245,6 +245,24 @@ describe('email subjects: every kind recorded once', () => {
     const leaguesTold = await Promise.all(leagueScoped.map(({ templateKey, query }) => repository().findLeaguesTold({ templateKey, abouts: [query] })));
     // Other leagues told the same in this database are answered too; this league is always among them.
     expect(leaguesTold.map((answers) => answers.map((leagues) => leagues.has(leagueId)))).toEqual(leagueScoped.map(() => [true]));
+  });
+});
+
+describe('email subjects: a move is told once per telling job (#3039)', () => {
+  it('records a move\'s email once for a retry of its job, and again for another job telling the same start, as a later move back to it is', async () => {
+    const { leagueId, contestId, sportEventId, startDate } = await subjectRows();
+    const startsAt = new Date(startDate.getTime() + DAY);
+    const toldBy = (backgroundJobId: string) => email('CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId, backgroundJobId, startsAt }, `moves-${RUN}@integration.test`, { leagueId, contestId });
+    const [job, laterJob] = [randomUUID(), randomUUID()];
+
+    const first = await repository().record(toldBy(job));
+    const retry = await repository().record(toldBy(job));
+    const later = await repository().record(toldBy(laterJob));
+
+    expect([first.created, retry.created, later.created]).toEqual([true, false, true]);
+    expect(retry.message.id).toBe(first.message.id);
+    await expect(getPrisma().emailSubjectContestEventRescheduled.findMany({ where: { contestId }, select: { backgroundJobId: true, startsAt: true }, orderBy: { createdAt: 'asc' } }))
+      .resolves.toEqual([{ backgroundJobId: job, startsAt }, { backgroundJobId: laterJob, startsAt }]);
   });
 });
 
@@ -286,9 +304,10 @@ describe('email subjects: what the database refuses', () => {
     // The row's kind is held by its table's check, and it must match its email's through the foreign key.
     await expect(prisma.emailSubjectLeagueYear.create({ data: { ...subjectRow, emailMessageId: message.id, subjectKind: 'CONTEST', championshipYear: 2030 } }))
       .rejects.toThrow(/email_subject_league_years_subject_kind_check/);
-    // poolmaster-allow-computed-write: an email row for the subject table's checks under test, not a sent email
-    const twin = await prisma.emailMessage.create({ data: { templateKey: 'YEAR_IN_REVIEW', subjectKind: 'LEAGUE_YEAR', recipientEmail: to, recipientKey: to, leagueId, fromName: 'Subject League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT' } });
-    await expect(prisma.emailSubjectLeagueYear.create({ data: { ...subjectRow, emailMessageId: twin.id, subjectKind: 'LEAGUE_YEAR' } }))
+    // The same email to the same recipient about another year is recorded; its subject row moved
+    // onto the first email's year is a second subject row for the same email, which the key refuses.
+    const { message: twin } = await repository().record(email('YEAR_IN_REVIEW', yearOf(leagueId, 2027), to, { leagueId }));
+    await expect(prisma.emailSubjectLeagueYear.update({ where: { emailMessageId: twin.id }, data: { championshipYear: subjectRow.championshipYear } }))
       .rejects.toMatchObject({ code: 'P2002' });
   });
 
@@ -296,16 +315,15 @@ describe('email subjects: what the database refuses', () => {
     const { id: leagueId } = await league();
     const to = `slots-${RUN}@integration.test`;
     const prisma = getPrisma();
-    // poolmaster-allow-computed-write: an email row for the subject table's checks under test, not a sent email
-    const { id: emailMessageId } = await prisma.emailMessage.create({ data: { templateKey: 'EVENT_COMING_UP', subjectKind: 'LEAGUE_SLOT_SET', recipientEmail: to, recipientKey: to, leagueId, fromName: 'Subject League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT' } });
-    const insert = (seasonSlotIds: string) => prisma.$executeRawUnsafe(
-      `INSERT INTO email_subject_league_slot_sets (email_message_id, subject_kind, template_key, recipient_key, league_id, season_slot_ids)
-       VALUES ($1::uuid, 'LEAGUE_SLOT_SET', 'EVENT_COMING_UP', $2, $3::uuid, ${seasonSlotIds})`, emailMessageId, to, leagueId);
+    // A recorded slot-set email, whose subject row's set is then written as each bad set.
+    const { message } = await repository().record(email('EVENT_COMING_UP', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet([randomUUID()]) }, to, { leagueId }));
+    const writeSet = (seasonSlotIds: string) => prisma.$executeRawUnsafe(
+      `UPDATE email_subject_league_slot_sets SET season_slot_ids = ${seasonSlotIds} WHERE email_message_id = $1::uuid`, message.id);
 
     // A NULL set passes cardinality (NULL is not false) and never matches a unique, so the check names it.
-    await expect(insert('NULL')).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
-    await expect(insert(`'{}'::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
-    await expect(insert(`ARRAY['${randomUUID()}', NULL]::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(writeSet('NULL')).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(writeSet(`'{}'::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(writeSet(`ARRAY['${randomUUID()}', NULL]::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
   });
 });
 
@@ -316,13 +334,14 @@ describe('email subjects: what recording costs', () => {
   it('writes 2 new emails and 5 with the same statements, one per subject kind, and reads only for a repeat', async () => {
     const { id: leagueId } = await league();
     const batch = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => email('YEAR_IN_REVIEW', yearOf(leagueId), `${prefix}-${String(index)}-${RUN}@integration.test`, { leagueId }));
-    const write = ['BEGIN', 'INSERT INTO "public"."email_messages"', 'INSERT INTO "public"."email_subject_league_years"', 'COMMIT'];
+    const write = ['BEGIN', LOCK_LIMIT, 'INSERT INTO "public"."email_messages"', 'INSERT INTO "public"."email_subject_league_years"', 'COMMIT'];
     const five = batch(5, 'five');
 
     expect(await shapes(batch(2, 'two'))).toEqual(write);
     expect(await shapes(five)).toEqual(write);
     expect(await shapes([...five, ...batch(1, 'one')])).toEqual([
       'BEGIN',
+      LOCK_LIMIT,
       'INSERT INTO "public"."email_messages"',
       'INSERT INTO "public"."email_subject_league_years"',
       // The repeats' rows go again, and the emails they repeat are read once.

@@ -1,6 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { type EmailAudience, EmailAudienceOrder, type EmailTemplateStatus, EmailTemplateStatusOrder, explicitOrderValues, LeaguePlanOrder } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { type EmailAudience, EmailAudienceOrder, type EmailTemplateStatus, EmailTemplateStatusOrder, explicitOrderValues, LeaguePlanOrder } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { SystemEmailDto } from '@/lib/api';
 import { EmailStatusChip } from './email-status-chip';
 import { EVERY_PLAN, planText, SYSTEM_EMAIL_LABELS } from './system-email-labels';

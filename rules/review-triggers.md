@@ -34,9 +34,9 @@ Already enforced mechanically, and therefore **not** triggers:
 | Env-var fallbacks | `poolmaster/no-env-fallbacks` (ESLint) |
 | A gate sending its refusal without awaiting it | `poolmaster/no-unawaited-send-error` (ESLint) |
 | A repository or Prisma call per loop iteration or `.map` row in the backend | `poolmaster/no-query-in-loop` (ESLint) |
-| A follow-up job or board rebuild queued by the writer instead of a domain event handler | `poolmaster/follow-ups-via-domain-events` (ESLint) |
+| A follow-up job or board rebuild queued by the writer instead of a domain event handler | the type: a service is given `JobRequests` at most (builds, never queues); only the composition root hands `JobStarter` to sweeps, admin and webhook routes and the runner (#3152) |
 | A background job request with no dedupe key | the type: `BackgroundJobOptions.dedupeKey` is required, and `null` (each request runs) carries its reason at the call |
-| A job payload with an optional field, a flag, a copied fact or feed data | `poolmaster/job-payload-shape` (ESLint) |
+| A job payload with an optional field, a flag, a copied fact or feed data | the type: `PayloadShapesHeld` in `background-job-payloads.ts` (#3416) |
 | A screen keeping one row, a count or an id/status/year slice of a list query | `poolmaster/no-list-lookup` (ESLint) |
 | Direct `fetch`/`axios` in the webapp | `no-restricted-globals` / `no-restricted-imports` in `eslint.config.js` |
 | Frontend types duplicating generated ones | `poolmaster/no-parallel-api-types` (ESLint) |
@@ -48,8 +48,8 @@ Already enforced mechanically, and therefore **not** triggers:
 | A new use of a name a plan retired (the registry's round labels, `eventSeries`, `IngestionFeedType`…) | `rules:check:retired-names` (`scripts/retired-names.json`) |
 | A new field or export in the frozen sport registry | `rules:check:sport-registry-frozen` |
 | A year worked out from a date (`getFullYear`, `getUTCFullYear`), or a `Record`/`Map` keyed by sport, league or Season holding facts (a whole `Record<Sport, …>` passes: the compiler asks it for every sport) | `poolmaster/no-clock-year-or-league-tables` (ESLint, no list; a marker never excuses a table) |
-| A web import from `@poolmaster/shared` or `/domain` that is not contract vocabulary (a sport definition, a limit, a derivation) | `rules:check:web-shared-imports` (`scripts/web-shared-imports-baseline.json`; neither it nor its `$allowed` patterns takes a new entry) until #3162 replaces it with the contract entry |
-| A shared enum value written as a string in a web comparison, `case` label or literal type | `poolmaster/no-enum-string-literals` (ESLint, no list) |
+| A web import of anything but the contract (`@poolmaster/shared*`, `@poolmaster/core-api*`, an undeclared package, or a relative path into another package), or a contract import of the shared package, the API or a path outside the contract | `no-restricted-imports`, `import-x/no-extraneous-dependencies` and `import-x/no-relative-packages` (ESLint, no list, no exception) |
+| A contract enum value written as a string in a web comparison, `case` label or literal type | `poolmaster/no-enum-string-literals` (ESLint, no list) |
 | A web interface or object type copying a generated hey-api type under another name | `poolmaster/no-dto-shaped-local-types` (ESLint; its list only shrinks and takes no new entry) |
 | An enum of the web app's own, declared or as a `const` object of codes | `poolmaster/no-local-enums` (ESLint; its list only shrinks and takes no new entry) |
 | An export nothing else uses, or one only tests, stories or fixtures use (a test-only path in production source) | `rules:check:dead-exports` (`scripts/dead-exports.json`; no allow marker: a test reaches module state through a fresh module per case) |

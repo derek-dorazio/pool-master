@@ -1,7 +1,7 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode, RefObject } from 'react';
 import type { SelectionStateResponse } from '@/lib/api';
-import type { Sport, SportNoun } from '@poolmaster/shared/domain';
+import type { Sport, SportNoun } from '@poolmaster/contract';
 import { Notice, SectionCard } from '@/features/shared/ui';
 import {
   EditableSelectionGroup,

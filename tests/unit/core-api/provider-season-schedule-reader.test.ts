@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ProviderCode, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { StartPrecision, type ProviderCode } from '@poolmaster/shared/domain';
 import {
   ProviderSeasonScheduleError,
   ProviderSeasonScheduleReader,
@@ -7,7 +7,8 @@ import {
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { SeasonSlateScope, SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
-import { setTestProviderCatalog } from '../../support/provider-catalog';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 
 function buildProviderEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -18,7 +19,6 @@ function buildProviderEvent(overrides: Record<string, unknown> = {}) {
     startDate: new Date('2027-04-08T00:00:00.000Z'),
     endDate: new Date('2027-04-11T00:00:00.000Z'),
     status: 'SCHEDULED',
-    metadata: {},
     ...overrides,
   };
 }
@@ -34,19 +34,11 @@ function buildProvider(overrides: Partial<SportDataProvider> = {}): SportDataPro
 /** BALLDONTLIE's id: a league's selected mapping names its provider by its row (#1997). */
 const SYNCED_PROVIDER = 'balldontlie';
 
-/** The provider leagues the rows the task holds list (#2063), each by its own id. */
-const providerLeagueOf = (code: string) => ({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE' as const, name: 'BALLDONTLIE' }, league: { id: `provider-league-${code}`, code, name: code.toUpperCase(), statCorrectionHours: 120 } });
-beforeEach(() => setTestProviderCatalog(providerLeagueOf('pga'), providerLeagueOf('nfl')));
-
 /** A sport league as the reader reads it, with its selected provider mapping; null code: not synced. */
 function leagueRow(providerLeagueCode: string | null, extra: Record<string, unknown> = {}) {
   return {
     name: 'PGA TOUR', sport: 'GOLF', participantType: 'INDIVIDUAL', ...extra,
-    selectedProviderMapping: providerLeagueCode === null ? null : {
-      id: 'mapping-1',
-      providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
-      providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE),
-    },
+    syncProviders: syncedBy(providerLeagueCode === null ? null : feedMappingOf(balldontlieLeague(providerLeagueCode), 'mapping-1')),
   } as SportLeagueFeedSource;
 }
 
@@ -109,7 +101,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
     await service.listSeasonEvents('pga', '2027');
 
-    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
   });
 
   it('asks the provider only for the season types the league mapping\'s slate scope names, read for the selected mapping and the provider\'s Season id, so a mapping change changes what is read', async () => {
@@ -119,7 +111,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027');
 
     expect(prisma.findSeasonSlateScope).toHaveBeenCalledWith('mapping-1', '2027');
-    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: ['REGULAR_SEASON', 'POSTSEASON'], dateWindow: null });
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2027', seasonTypes: ['REGULAR_SEASON', 'POSTSEASON'], dateWindow: null });
   });
 
   it('asks the provider for the games no place names only in the span of the Season\'s date windows the mapping places by, from the earliest start to the latest end (#2155)', async () => {
@@ -129,7 +121,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
     await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('league-1', '2027');
 
-    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: span });
+    expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2027', seasonTypes: [], dateWindow: span });
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED, naming the league, when the provider\'s plan refuses the tour\'s league', async () => {
@@ -239,7 +231,7 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
     const roster = await new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listSeasonRoster('nfl', '2026');
 
     expect(roster).toEqual([PLAYER]);
-    expect(getRoster).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
+    expect(getRoster).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
   });
 
   it('reads no roster from a provider that has no roster read', async () => {
@@ -262,31 +254,31 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
 describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: 'FOOTBALL', participantType: 'TEAM' });
   const prisma = (row: SportLeagueFeedSource | null = nflLeague) => (prismaOf(row));
-  const TEAM = { externalId: '17', providerId: SYNCED_PROVIDER, sport: 'FOOTBALL', name: 'Kansas City Chiefs', status: 'ACTIVE', conference: { providerCode: 'AFC', divisionProviderCode: 'WEST' }, metadata: {} };
+  const TEAM = { externalId: '17', providerId: SYNCED_PROVIDER, sport: 'FOOTBALL', name: 'Kansas City Chiefs', status: 'ACTIVE', conference: { providerCode: 'AFC', divisionProviderCode: 'WEST' } };
 
-  it('asks the league\'s provider for the teams of its provider league, with no Season', async () => {
+  it('asks the league\'s provider for the teams of its provider league, naming the Season', async () => {
     const getLeagueParticipants = jest.fn().mockResolvedValue([TEAM]);
     const provider = buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants });
 
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listLeagueTeams('nfl')).resolves.toEqual([TEAM]);
-    expect(getLeagueParticipants).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'nfl' });
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listLeagueTeams('nfl', '2026')).resolves.toEqual([TEAM]);
+    expect(getLeagueParticipants).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
   });
 
   it('reads no teams for a league whose participants are not teams, and none from a provider with no team list read', async () => {
     const getLeagueParticipants = jest.fn().mockResolvedValue([TEAM]);
     const golf = leagueRow('pga', { participantType: 'INDIVIDUAL' });
 
-    await expect(new ProviderSeasonScheduleReader(prisma(golf), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants }))).listLeagueTeams('pga')).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(prisma(golf), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants }))).listLeagueTeams('pga', '2026')).resolves.toEqual([]);
     expect(getLeagueParticipants).not.toHaveBeenCalled();
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants: undefined }))).listLeagueTeams('nfl')).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants: undefined }))).listLeagueTeams('nfl', '2026')).resolves.toEqual([]);
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the league, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
     const refused = buildProvider({ providerId: SYNCED_PROVIDER, getLeagueParticipants: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
 
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listLeagueTeams('nfl'))
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listLeagueTeams('nfl', '2026'))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
-    await expect(new ProviderSeasonScheduleReader(prisma(null), registryWith(refused)).listLeagueTeams('nope'))
+    await expect(new ProviderSeasonScheduleReader(prisma(null), registryWith(refused)).listLeagueTeams('nope', '2026'))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -301,7 +293,7 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
     const provider = buildProvider({ providerId: SYNCED_PROVIDER, getPlayoffSeeds });
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listPlayoffSeeds('nfl', '2026')).resolves.toEqual([SEED]);
-    expect(getPlayoffSeeds).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
+    expect(getPlayoffSeeds).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
   });
 
   it('reads no seeds from a provider with no seed read, refuses with 422 PROVIDER_LEAGUE_REFUSED when the plan refuses them, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
@@ -319,38 +311,38 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
   const prisma = () => (prismaOf(nflLeague));
   const LINE = { providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', stats: [{ stat: 'PASSING_YARDS', value: 291 }] };
 
-  it('asks the league\'s provider for the box scores of its provider league\'s games by the provider\'s own game ids', async () => {
+  it('asks the league\'s provider for the box scores of its provider league\'s games by the provider\'s own game ids and the id their event is read by', async () => {
     const getBoxScores = jest.fn().mockResolvedValue([LINE]);
     const provider = buildProvider({ providerId: SYNCED_PROVIDER, getBoxScores });
 
-    const lines = await new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listBoxScores('nfl', ['7001']);
+    const lines = await new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listBoxScores('nfl', '2026', ['7001']);
 
     expect(lines).toEqual([LINE]);
-    expect(getBoxScores).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'nfl', providerGameIds: ['7001'] });
+    expect(getBoxScores).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('nfl'), eventReadId: '2026', providerGameIds: ['7001'] });
   });
 
   it('reads no box scores from a provider that has no box score read', async () => {
     const provider = buildProvider({ providerId: SYNCED_PROVIDER, getBoxScores: undefined });
 
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listBoxScores('nfl', ['7001'])).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listBoxScores('nfl', '2026', ['7001'])).resolves.toEqual([]);
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the stats, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
     const refused = buildProvider({ providerId: SYNCED_PROVIDER, getBoxScores: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
     const missing = prismaOf(null);
 
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listBoxScores('nfl', ['7001']))
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listBoxScores('nfl', '2026', ['7001']))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
-    await expect(new ProviderSeasonScheduleReader(missing, registryWith(refused)).listBoxScores('nope', ['7001']))
+    await expect(new ProviderSeasonScheduleReader(missing, registryWith(refused)).listBoxScores('nope', '2026', ['7001']))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
 
 describe('ProviderSeasonScheduleReader at a provider league the league will switch to (#2032)', () => {
   const league = { name: 'NFL', sport: 'FOOTBALL' as const };
-  const mapping = { id: 'mapping-2', providerLeagueId: 'provider-league-2', providerLeagueCode: 'ncaaf', providerLeagueName: 'NCAAF', providerCode: 'BALLDONTLIE' as ProviderCode, providerName: 'BALLDONTLIE', providerId: SYNCED_PROVIDER };
+  const mapping = feedMappingOf(balldontlieLeague('ncaaf'), 'mapping-2');
   const reader = (provider: SportDataProvider) => new ProviderSeasonScheduleReader(prismaOf(null), registryWith(provider));
-  const GAME = { providerGameId: 'g-1', providerEventId: 'w-1', startsAt: new Date('2026-09-10T00:20:00.000Z'), teams: ['17', '12'] };
+  const GAME = { providerGameId: 'g-1', providerEventId: 'w-1', start: { at: new Date('2026-09-10T00:20:00.000Z'), precision: StartPrecision.DATE_TIME }, teams: ['17', '12'] };
   const PLAYER = { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' };
 
   it('asks the mapping\'s provider for that provider league\'s Season games and roster by the provider\'s own Season id, not the league\'s selected one', async () => {
@@ -360,8 +352,8 @@ describe('ProviderSeasonScheduleReader at a provider league the league will swit
 
     await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).resolves.toEqual([GAME]);
     await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).resolves.toEqual([PLAYER]);
-    expect(getSeasonGames).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'ncaaf', providerSeasonId: '2026' });
-    expect(getRoster).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'ncaaf', providerSeasonId: '2026' });
+    expect(getSeasonGames).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('ncaaf'), providerSeasonId: '2026' });
+    expect(getRoster).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('ncaaf'), providerSeasonId: '2026' });
   });
 
   it('reads no games and no roster from a provider with neither read, so a re-map onto it matches nothing', async () => {

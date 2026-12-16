@@ -10,7 +10,7 @@
  * Scaffolding only: no assertions here.
  */
 import { randomUUID } from 'crypto';
-import { ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestType, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { buildCreateLeaguePayload, createTestUser, getApp, getPrisma, withoutJsonBodyHeaders, type TestUserResult } from './helpers';
 import { idsForPath, type RouteTableWorld } from './route-table-fixture';
 import { requestFor, type Route, type SampleValues } from './route-table-requests';
@@ -35,6 +35,9 @@ interface CreateContext {
   defaultCaller: TestUserResult;
   values: SampleValues;
 }
+
+/** The code every provider league a builder's call makes starts with: deleted by it when the suite ends. */
+export const CREATED_PROVIDER_LEAGUE_CODE_PREFIX = 'zz-route-create-';
 
 /** Sport leagues the builders made, deleted when the suite ends. */
 export const createdSportLeagueIds: string[] = [];
@@ -162,6 +165,15 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
     const other = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: { not: 'pga' } }, select: { id: true }, orderBy: { code: 'asc' } });
     await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: other.id } });
     return { caller: world.rootAdmin, url: `/api/v1/sport-leagues/${sportLeagueId}/seasons/${seasonId}/provider-ids`, payload: { providerLeagueId: other.id, providerSeasonId: '2087' } };
+  },
+  createProviderLeague: async ({ world }) => {
+    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+    const code = `${CREATED_PROVIDER_LEAGUE_CODE_PREFIX}${fresh()}`;
+    return {
+      caller: world.rootAdmin,
+      url: `/api/v1/ingestion/provider-settings/${provider.id}/leagues`,
+      payload: { code, name: `Route Create ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 48 },
+    };
   },
   createPlatformTierProfile: ({ world }) => {
     // TEST_ marks it a test profile, which the seeded-profile checks leave out.

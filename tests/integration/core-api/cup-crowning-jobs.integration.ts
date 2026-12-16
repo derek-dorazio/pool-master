@@ -11,12 +11,15 @@ import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { CupCrowningService } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
-import { testSlotIdIn } from '../../support/test-slots';
+import { dateSyncedSlot, testSlotIdIn } from '../../support/test-slots';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { createEventOnSlots } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { recordStatements } from '../statement-log';
 import {
   cleanupTestData,
+  createTestUser,
   drainBackgroundJobs,
   ensureSeasonCupDefinition,
   getAppPrisma,
@@ -26,8 +29,11 @@ import {
   teardownIntegrationTests,
   endJobAnswer,
 } from '../helpers';
+import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 
 const YEAR = 2026;
+/** When the cups' one real slot starts. */
+const SLOT_STARTS_AT = new Date(Date.UTC(YEAR, 3, 9));
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -46,9 +52,9 @@ async function finishedSlotWithCups(leagues: number) {
   const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeague.id }, select: { currentSeasonId: true } });
   if (currentSeasonId === null) throw new Error('fixture: the sport league has no current Season');
   // A real slot: a cup never waits on a test one.
-  const seasonSlotId = await testSlotIdIn(prisma, sportLeague.id, currentSeasonId, new Date(Date.UTC(YEAR, 3, 9)), new Date(Date.UTC(YEAR, 3, 12)), false);
-  // poolmaster-allow-computed-write: the slot's finish is this test's given; its games are not what is tested
-  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+  const seasonSlotId = await testSlotIdIn(prisma, sportLeague.id, currentSeasonId, SLOT_STARTS_AT, new Date(Date.UTC(YEAR, 3, 12)), false);
+  // The slot finished, as a root admin's move completes it.
+  await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
   const cupDefinitionId = await ensureSeasonCupDefinition(sportLeague.id, prisma);
   const cups = new PrismaCupRepository(getAppPrisma());
   const cupIds: string[] = [];
@@ -68,11 +74,8 @@ async function contestHolding(cupId: string, seasonSlotId: string): Promise<void
   const prisma = getPrisma();
   const cup = await prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { leagueId: true } });
   const slot = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueId: true, sportLeagueSeasonId: true, startsAt: true } });
-  const event = await prisma.sportEvent.create({
-    // poolmaster-allow-computed-write: an event on the finished slot, starting when the slot does
-    data: { name: `Held Open ${randomUUID().slice(0, 8)}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, startDate: slot.startsAt ?? new Date(Date.UTC(YEAR, 3, 9)) },
-  });
-  await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+  // An event on the finished slot, dated from it as an event's creation dates it.
+  const event = await createEventOnSlots(prisma, { name: `Held Open ${randomUUID().slice(0, 8)}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [seasonSlotId] });
   const contest = await prisma.contest.create({
     data: { leagueId: cup.leagueId, ...(await contestOnEvents(prisma, [event.id])), name: 'Held Open', status: 'ACTIVE', contestType: ContestType.TIERED },
   });
@@ -101,7 +104,7 @@ async function cupJobsOf(sportLeagueId: string) {
 /** Queues the slot's CROWN_DUE_CUPS job, as its finish does, and runs the app's jobs. */
 async function finishSlotJob(sportLeagueId: string, seasonSlotId: string): Promise<void> {
   const { queue } = integrationBackgroundJobs();
-  await queue.enqueueAll([queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId }, { dedupeKey: null })]);
+  await queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId }, { dedupeKey: null }))]);
   await drainBackgroundJobs();
 }
 
@@ -134,7 +137,7 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     });
     const statementsFor = async (leagues: number) => {
       const { sportLeagueId, seasonSlotId } = await finishedSlotWithCups(leagues);
-      const { result, statements } = await recordStatements(() => endJobAnswer(service.crownDueCups({ of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId })));
+      const { result, statements } = await recordStatements(() => endJobAnswer(() => service.crownDueCups({ of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId })));
       expect(result).toEqual({ changedCount: leagues });
       return statements.length;
     };
@@ -147,8 +150,8 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     const { sportLeagueId, seasonSlotId, cupIds: [heldCupId, ...otherCupIds] } = await finishedSlotWithCups(3);
     await contestHolding(heldCupId, seasonSlotId);
     const endsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    // poolmaster-allow-computed-write: the slot's end, a day out, is what the held cup's wait is timed from
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { endsAt } });
+    // The sync dates the slot's end a day out: the held cup's wait is timed from it.
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: SLOT_STARTS_AT, endsAt });
 
     await finishSlotJob(sportLeagueId, seasonSlotId);
 
@@ -160,8 +163,8 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     const otherJobsBefore = otherCupIds.map((cupId) => jobsBefore.get(cupId));
 
     // The hold time comes: the slot ended past the grace period, and the held job is due.
-    // poolmaster-allow-computed-write: the slot's end moves back, as the clock passing the hold time would
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { endsAt: new Date(Date.now() - CUP_CROWNING_GRACE_MS - 60_000) } });
+    // The slot's end moves back past the grace period (as the clock passing the hold time would), as the sync dates it.
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: SLOT_STARTS_AT, endsAt: new Date(Date.now() - CUP_CROWNING_GRACE_MS - 60_000) });
     await prisma.backgroundJob.update({ where: { id: held?.id }, data: { runAt: new Date() } });
     await drainBackgroundJobs();
 

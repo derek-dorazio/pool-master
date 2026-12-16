@@ -1,4 +1,4 @@
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/contract';
 import { render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';

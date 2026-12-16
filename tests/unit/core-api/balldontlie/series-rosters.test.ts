@@ -3,7 +3,7 @@ import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/in
 import { ProviderLeagueRefusedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 
 /**
  * The adapter's roster read for the series leagues (#2777) against a fake BALLDONTLIE that checks
@@ -19,9 +19,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   const originalFetch = global.fetch;
   global.fetch = api.fetch;
   const adapter = new BalldontlieAdapter({
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
-    leagues: BALLDONTLIE_TEST_LEAGUES,
     now: () => new Date(Date.UTC(2026, 10, 12)),
     sleep: () => Promise.resolve(),
   });
@@ -62,7 +60,7 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     const harness = setup(league, { [path]: () => ({ body: readBalldontlieFixture(league, 'players-active.json') }) });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(sport, { providerLeagueCode: league, providerSeasonId: '2026' });
+    const roster = await harness.adapter.getRoster(sport, { providerLeague: balldontlieLeague(league), providerSeasonId: '2026' });
 
     expect(roster[0]).toEqual(first);
     expect(roster.map((player) => player.positionCode)).toEqual(codes);
@@ -74,7 +72,7 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     const harness = setup('nhl', { '/nhl/v1/players': () => ({ body: readBalldontlieFixture('nhl', 'players-2025.json') }) });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(Sport.HOCKEY, { providerLeagueCode: 'nhl', providerSeasonId: '2025' });
+    const roster = await harness.adapter.getRoster(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), providerSeasonId: '2025' });
 
     expect(roster).toEqual([
       // Listed with his 2024 team too: only the Season's is read.
@@ -93,7 +91,7 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     const harness = setup('nhl', { '/nhl/v1/players': () => ({ body: readBalldontlieFixture('nhl', 'players-2025.json') }) });
     restore = harness.restore;
 
-    await expect(harness.adapter.getRoster(Sport.HOCKEY, { providerLeagueCode: 'nhl' })).rejects.toThrow('/nhl/v1/players');
+    await expect(harness.adapter.getRoster(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl') })).rejects.toThrow('/nhl/v1/players');
     expect(requestLine(harness.api)).toEqual([]);
   });
 
@@ -101,6 +99,6 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     const harness = setup('nba', { '/nba/v1/players/active': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
     restore = harness.restore;
 
-    await expect(harness.adapter.getRoster(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
+    await expect(harness.adapter.getRoster(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
   });
 });

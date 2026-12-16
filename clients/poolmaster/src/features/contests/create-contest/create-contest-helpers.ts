@@ -1,14 +1,9 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { formText } from '@/features/shared/ui/form-text';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
-import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
-import type { CreateContestRequest } from '@poolmaster/shared/dto';
-import {
-  ContestType,
-  Sport,
-  type SportNoun,
-  TierSetKind,
-} from '@poolmaster/shared/domain';
+import type { ContestConfigTemplateDto, SportEventDto, CreateContestRequest } from '@/lib/api';
+import { ContestType, Sport, type SportNoun, TierSetKind } from '@poolmaster/contract';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
 import { SCORING_SETTINGS_FORM_SHAPE } from '../contest-scoring-settings';
@@ -97,7 +92,7 @@ export function isCreatableContestType(contestType: ContestType): contestType is
 export const createContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.createNameRequired') }),
+  contestName: formText().min(1, { error: () => displayString('page.contests.createNameRequired') }),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
   /** The sport the commissioner chose; null until they choose one, when the first sport on offer stands. */

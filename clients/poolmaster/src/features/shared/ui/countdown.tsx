@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { cn } from "./class-names";
 import { countdownUntil } from "./countdown-parts";
 
@@ -36,7 +36,15 @@ export function Countdown({
   ];
   return (
     <div
-      aria-label={displayString('page.shared.countdownAria', { label, days: countdown.days, hours: countdown.hours, minutes: countdown.minutes })}
+      aria-label={displayString('page.shared.countdownAria', {
+        label,
+        days: countdown.days,
+        dayWord: displayString('word.day', { count: countdown.days }),
+        hours: countdown.hours,
+        hourWord: displayString('word.hour', { count: countdown.hours }),
+        minutes: countdown.minutes,
+        minuteWord: displayString('word.minute', { count: countdown.minutes }),
+      })}
       className="flex gap-2"
       data-testid={testId}
       role="timer"

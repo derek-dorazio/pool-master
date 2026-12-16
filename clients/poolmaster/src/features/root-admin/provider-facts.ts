@@ -1,4 +1,4 @@
-import { ProviderHealthStatus } from '@poolmaster/shared/domain';
+import { ProviderHealthStatus } from '@poolmaster/contract';
 import type { ChipProps } from '@/features/shared/ui';
 import type { ProviderSummaryDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
@@ -30,7 +30,7 @@ export function requestsPerMinuteText(provider: Pick<ProviderSummaryDto, 'reques
 /** Whether a provider's webhooks are on, or why they are off. */
 export function webhooksText(provider: Pick<ProviderSummaryDto, 'webhooksEnabled' | 'settings'>): string {
   if (provider.webhooksEnabled) return 'On';
-  if (provider.settings?.webhooksEnabled === true && !provider.settings.webhookSecretSet) return 'Off: switched on, but its signing secret is not set';
+  if (provider.settings.webhooksEnabled && !provider.settings.webhookSecretSet) return 'Off: switched on, but its signing secret is not set';
   return 'Off';
 }
 

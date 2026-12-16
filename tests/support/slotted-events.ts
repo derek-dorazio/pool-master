@@ -8,6 +8,7 @@
  * Test code only.
  */
 import type { PrismaClient, SportEvent as SportEventRow, SportEventRound } from '@prisma/client';
+import type { SportEventCreate } from '@poolmaster/shared/db';
 import { createSportEventRow } from './sport-event-rows';
 import { eventDatesFromSlots, SportEventStatus, type CompetitionFormat } from '@poolmaster/shared/domain';
 import { dailyRoundSchedule, roundsInSlots } from '../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -36,6 +37,8 @@ export interface SlottedEventInput extends EventEdition {
   location?: string;
   format?: CompetitionFormat;
   autoLifecycleEnabled?: boolean;
+  /** Its id at its league's events provider, given as the events sync gives it in the insert (#2004). */
+  providerRef?: SportEventCreate['providerRef'];
   /**
    * True makes its slots test slots, so it is a test event (made from the root admin's test
    * slots); false, the default, makes slots the sync keeps, so it is an event the sync made.
@@ -82,6 +85,7 @@ export async function createEventOnSlots(
     sportLeagueSeasonId: input.sportLeagueSeasonId,
     autoLifecycleEnabled: input.autoLifecycleEnabled ?? true,
     seasonSlotIds: input.seasonSlotIds,
+    ...(input.providerRef !== undefined && { providerRef: input.providerRef }),
   });
   await createEventRounds(prisma, event.id, input.rounds ?? 0);
   // Its slots lock from their starts, as the lock-time job the event's creation queues locks them (#3078).

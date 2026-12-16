@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto, ContestEntryPlaceDto } from '@/lib/api';
 import { buildLeagueAdminContestPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
@@ -20,7 +20,6 @@ import { contestScheduleChipStatus } from './schedule-changes';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 import type { MyContestEntries } from './use-contest-entries';
-import { listedContestStartsAt } from './use-contest-schedule';
 
 /**
  * League Home's More contests (#1763): current contests, entered or not, one row shape for every
@@ -139,7 +138,6 @@ function ContestStatusLine({
   testId: string;
 }) {
   const { locale } = useDisplayPreferences();
-  const startsAt = listedContestStartsAt(contest);
   const entryCount = contest.entryCount ?? 0;
   const parts: { key: string; node: ReactNode }[] = [{ key: 'status', node: enumLabel('ContestStatus', contest.status) }];
   const scheduleChip = contestScheduleChipStatus(contest.sportEvents);
@@ -147,16 +145,16 @@ function ContestStatusLine({
     parts.push({ key: 'schedule', node: <EventScheduleChip status={scheduleChip} testId={`${testId}-schedule`} /> });
   }
   if (contest.status === ContestStatus.OPEN) {
-    if (startsAt && step.kind !== 'none') {
-      parts.push({ key: 'closes', node: <>{displayString('page.contests.currentCloses')} <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></> });
+    if (contest.locksAt && step.kind !== 'none') {
+      parts.push({ key: 'closes', node: <>{displayString('page.contests.currentCloses')} <DateDisplay timeStyle={null} tone="inherit" value={contest.locksAt} /></> });
     }
     parts.push({ key: 'entries', node: displayString('page.contests.currentEntries', { count: entryCount, n: formatNumber(entryCount, locale) }) });
   } else if (contest.status === ContestStatus.ACTIVE) {
     parts.push(step.kind === 'standing' && step.place
       ? { key: 'place', node: describePlaceOf(step.place, entryCount, locale) }
       : { key: 'entries', node: displayString('page.contests.currentEntries', { count: entryCount, n: formatNumber(entryCount, locale) }) });
-  } else if (startsAt) {
-    parts.push({ key: 'starts', node: <>{displayString('page.contests.currentStarts')} <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></> });
+  } else if (contest.startsAt) {
+    parts.push({ key: 'starts', node: <>{displayString('page.contests.currentStarts')} <DateDisplay timeStyle={null} tone="inherit" value={contest.startsAt} /></> });
   }
   if (myEntryCount > 1) {
     parts.push({ key: 'mine', node: displayString('page.contests.currentYourEntries', { n: formatNumber(myEntryCount, locale) }) });

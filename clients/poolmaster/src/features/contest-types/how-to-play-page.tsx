@@ -1,7 +1,7 @@
-import { displayString, sportWord } from '@poolmaster/shared/display-strings';
+import { displayString, sportWord } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/shared/domain';
+import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/contract';
 import type { LeagueDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { useActiveContestTemplatesQuery } from '@/features/contests/use-active-contest-templates-query';

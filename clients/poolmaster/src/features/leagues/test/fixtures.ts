@@ -1,4 +1,4 @@
-import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, TeamIconKey } from '@poolmaster/shared/domain';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, TeamIconKey } from '@poolmaster/contract';
 import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
@@ -45,6 +45,8 @@ type CurrentUserFixture = Pick<
   | 'status'
   | 'name'
   | 'isRootAdmin'
+  | 'displayTimeZone'
+  | 'displayLocale'
   | 'createdAt'
 >;
 
@@ -119,6 +121,8 @@ const baseCurrentUser: CurrentUserFixture = {
   status: 'ACTIVE',
   name: 'Casey Commissioner',
   isRootAdmin: false,
+  displayTimeZone: 'America/New_York',
+  displayLocale: 'en-US',
   createdAt: '2026-04-15T00:00:00.000Z',
 };
 

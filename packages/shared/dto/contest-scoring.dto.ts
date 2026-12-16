@@ -6,16 +6,51 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ScoringDefinition } from '@poolmaster/contract';
-import { ContestScoringSettingsSchema, CorrectPickSettingsSchema } from '../domain/contest-scoring';
-
-export const ContestScoringDtoSchema = z.union([
+import {
+  ContestScoringRequestSchema,
   ContestScoringSettingsSchema,
-  z.object({
-    scoringDefinition: z.literal(ScoringDefinition.CORRECT_PICK),
-    settings: CorrectPickSettingsSchema.nullable().describe('A pick\'em\'s settings; null for a survivor, which scores survival, not points.'),
-  }),
-  z.object({ scoringDefinition: z.literal(ScoringDefinition.SQUARES_PERIOD_WIN) }),
-]).describe('How a contest scores: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK (a pick\'em with its settings, a survivor with none), or SQUARES_PERIOD_WIN (squares), which takes no settings.');
+  CorrectPickSettingsSchema,
+  FinishPositionPointsSettingsSchema,
+  KnockoutRoundPointsSettingsSchema,
+} from '../domain/contest-scoring';
+
+/**
+ * Each contest type's scoring, as the configuration of that type carries it (#3379): a contest's
+ * rules and its scoring are one value typed by contest type, so no answer pairs a type with a
+ * scoring it cannot take.
+ */
+/** A roster contest's scoring: a participant scoring definition with its settings. */
+export const RosterScoringDtoSchema = ContestScoringSettingsSchema;
+
+/** A bracket's scoring: knockout round points, with its settings. */
+export const BracketScoringDtoSchema = z.object({
+  scoringDefinition: z.literal(ScoringDefinition.KNOCKOUT_ROUND_POINTS),
+  settings: KnockoutRoundPointsSettingsSchema,
+}).describe('A bracket\'s scoring: knockout round points, with what a win scores in each round.');
+
+/** A pick'em's scoring: correct picks, with what one scores and names. */
+export const PickEmScoringDtoSchema = z.object({
+  scoringDefinition: z.literal(ScoringDefinition.CORRECT_PICK),
+  settings: CorrectPickSettingsSchema,
+}).describe('A pick\'em\'s scoring: correct picks, with what one scores and names.');
+
+/** A survivor's scoring: correct picks, which take no settings, since it scores survival, not points. */
+export const SurvivorScoringDtoSchema = z.object({
+  scoringDefinition: z.literal(ScoringDefinition.CORRECT_PICK),
+}).describe('A survivor\'s scoring: correct picks, with no settings; it scores survival, not points.');
+
+/** A squares grid's scoring: a box wins a period, which takes no settings. */
+export const SquaresScoringDtoSchema = z.object({
+  scoringDefinition: z.literal(ScoringDefinition.SQUARES_PERIOD_WIN),
+}).describe('A squares grid\'s scoring: a box wins a period; it takes no settings.');
+
+/** Any contest type's scoring: what a form's draft holds before it knows the type. */
+const ContestScoringDtoSchema = z.union([
+  RosterScoringDtoSchema,
+  PickEmScoringDtoSchema,
+  SurvivorScoringDtoSchema,
+  SquaresScoringDtoSchema,
+]).describe('How a contest scores, as its contest type takes it: a participant scoring definition with its settings (a golf to-par total, finish-place points, knockout round points), CORRECT_PICK with a pick\'em\'s settings, CORRECT_PICK with none for a survivor, or SQUARES_PERIOD_WIN for squares.');
 export type ContestScoringDto = z.infer<typeof ContestScoringDtoSchema>;
 
 const boundsSchema = (what: string) => z.object({
@@ -34,3 +69,10 @@ export type ContestScoringBoundsDto = z.infer<typeof ContestScoringBoundsDtoSche
 
 registerSchema('ContestScoringDto', ContestScoringDtoSchema);
 registerSchema('ContestScoringBoundsDto', ContestScoringBoundsDtoSchema);
+// The scoring a commissioner sends, named so the web types its draft with the SDK's own (#3162 D3).
+registerSchema('ContestScoringRequest', ContestScoringRequestSchema);
+
+// The scoring settings a form edits, named so it reads their bounds from the generated schemas (#3162 D3).
+registerSchema('FinishPositionPointsSettings', FinishPositionPointsSettingsSchema);
+registerSchema('KnockoutRoundPointsSettings', KnockoutRoundPointsSettingsSchema);
+registerSchema('CorrectPickSettings', CorrectPickSettingsSchema);

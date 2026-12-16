@@ -7,6 +7,7 @@ import type { RosteredPlayer, RosterIds, RosterPositionCode, RosterWrite, SportL
 import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
 import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { ourKeysMappingsOfLeague, ourKeysParticipantRows } from './prisma-sync-provider';
 import type { RowLocks } from './row-locks';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -81,6 +82,8 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
   async applyRoster(write: RosterWrite): Promise<void> {
     // A row's team is one of its own Season's teams: the Season team key refuses any other (#2337).
     const { sportLeagueId, sportLeagueSeasonId, providerId, seenAt } = write;
+    // Each new player's own id at every other provider naming our keys the league reads (#3288 slice c3).
+    const ourKeys = write.newPlayers.length === 0 ? [] : await ourKeysMappingsOfLeague(this.prisma, sportLeagueId);
     await this.prisma.$transaction([
       // The rows this write moves or marks seen, locked first in id order (#3302): the rating job
       // writes the same rows, and a writer taking them in its own order would deadlock with it.
@@ -93,14 +96,14 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
         status: ParticipantStatus.ACTIVE,
       }))),
       this.prisma.participantProviderMapping.createMany({
-        data: write.newPlayers.map((player) => ({
+        data: [...write.newPlayers.map((player) => ({
           participantId: player.participantId,
           sportLeagueId,
           participantType: ParticipantType.INDIVIDUAL,
           providerId,
           externalId: player.externalId,
           lastSeenAt: seenAt,
-        })),
+        })), ...ourKeysParticipantRows(ourKeys, write.newPlayers.map((player) => ({ participantId: player.participantId, sportLeagueId, participantType: ParticipantType.INDIVIDUAL })), providerId)],
       }),
       // The players one roster renames, each row its own value (waits on #2835).
       ...write.renamedPlayers.map((player) => updateParticipant(this.prisma, player.participantId, { name: player.name })),

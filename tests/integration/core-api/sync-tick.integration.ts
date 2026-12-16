@@ -3,13 +3,18 @@
  * plays next, the linked events whose Games are due or in play, each subject's latest job, and the
  * tick's one write, at a fixed few statements however many leagues and events there are. No mocks.
  */
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
-import { moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
+import { createGames, createMatches, moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
+import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
+import { FEED_SOURCE } from '../../support/fed-facts';
+import { adaptersOver } from '../../support/adapters-over';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
@@ -17,7 +22,8 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
+import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -30,7 +36,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { linkedProviderEvent } from '../../support/event-edition';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { heldHere } from '../../support/job-locks';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
@@ -41,57 +47,113 @@ import { PrismaContestRepository } from '../../../packages/core-api/src/adapters
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
-import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
+import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
-  await cleanupTestData();
+  await cleanupTickData();
   await teardownIntegrationTests();
 });
-beforeEach(() => cleanupTestData());
+beforeEach(() => cleanupTickData());
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 /** Every provider league's typical game length in these tests. */
 const TYPICAL_GAME_MINUTES = 180;
+/** Every provider league's stat correction window in these tests, in hours. */
+const STAT_CORRECTION_HOURS = 48;
 const NOW = new Date('2027-05-01T18:00:00.000Z');
 const at = (offsetMs: number) => new Date(NOW.getTime() + offsetMs);
 
-/** An active golf league synced from BALLDONTLIE's PGA TOUR, as the tick names it. */
-async function syncedLeague(): Promise<SyncedLeagueRef> {
+/** The provider leagues these tests wrote, taken away after each test. */
+const madeProviderLeagueIds: string[] = [];
+
+/**
+ * An active golf league synced from a BALLDONTLIE provider league of its own, as the tick names it.
+ * The provider league is written to the database here, after the app started, as another task's
+ * `createProviderLeague` would: the tick and the check read its pace with the league (#3384). Its
+ * quiet window is a whole day unless a test gives one, so nothing in these tests is quiet by
+ * accident.
+ */
+async function syncedLeague({ quietAfterMinutes = 24 * 60, webhookEventSet = 'GOLF_ROUNDS', statCorrectionHours = STAT_CORRECTION_HOURS }: { quietAfterMinutes?: number; webhookEventSet?: 'GOLF_ROUNDS' | 'NONE'; statCorrectionHours?: number } = {}): Promise<SyncedLeagueRef> {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
   const league = await prisma.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Tick Tour ${randomUUID().slice(0, 8)}`, isActive: true },
   });
-  const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, 'pga');
+  const code = `tick-${randomUUID().slice(0, 8)}`;
+  const providerLeague = await prisma.providerLeague.create({
+    data: {
+      provider: { connect: { code: ProviderCode.BALLDONTLIE } }, code, name: `Tick ${code}`, sport: { connect: { sport: Sport.GOLF } },
+      webhookEventSet, playoffSeeds: 'NOT_SENT', quietAfterMinutes, typicalGameMinutes: TYPICAL_GAME_MINUTES, statCorrectionHours,
+    },
+  });
+  madeProviderLeagueIds.push(providerLeague.id);
+  const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, code);
   return { sportLeagueId: league.id, sportLeagueProviderMappingId };
 }
 
-/** An event of the league linked to the provider, its one synced slot starting at `startsAt` and ending at `endsAt` (open by default). */
+/** BALLDONTLIE's `hasPlayerStats` as its migration left it, put back after each test that sets it. */
+let providerHadPlayerStats: boolean | null = null;
+
+/** Gives BALLDONTLIE's row a plan with player stats, until this test's clean-up. */
+async function withProviderPlayerStats(): Promise<void> {
+  const prisma = getPrisma();
+  providerHadPlayerStats ??= (await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).hasPlayerStats;
+  await prisma.provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: true } });
+}
+
+/**
+ * Takes away the test data, then the provider leagues it was synced from, and puts back the
+ * shared BALLDONTLIE row's flag a test set: the row is seeded by migration and every suite reads it.
+ */
+async function cleanupTickData(): Promise<void> {
+  await cleanupTestData();
+  const prisma = getPrisma();
+  await prisma.providerLeague.deleteMany({ where: { id: { in: madeProviderLeagueIds.splice(0) } } });
+  if (providerHadPlayerStats !== null) {
+    await prisma.provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: providerHadPlayerStats } });
+    providerHadPlayerStats = null;
+  }
+}
+
+/** An event of the league linked to the provider, its one synced slot starting at `startsAt` and ending at `endsAt` (at its one kickoff by default). */
 async function linkedEventStarting(league: SyncedLeagueRef, startsAt: Date, endsAt: Date | null = null) {
   const prisma = getPrisma();
   const event = await linkedProviderEvent(prisma, {
     providerId: 'balldontlie', externalId: `tick-${randomUUID()}`, name: 'Tick Open', startDate: startsAt, sportLeagueId: league.sportLeagueId,
   });
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-  await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt });
+  // The sync dates both ends from the slot's kickoffs: with no end given, it ends at its one kickoff.
+  await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: endsAt ?? startsAt });
   return { ...event, sportEventSlotId: slot.id };
 }
 
-/** A Game of the event's first round, in the status and at the start given. */
+/**
+ * A Game of the event's first round, in the status and at the start given: its Match and Game
+ * created as the feed's Game sync creates them (unplayed), then moved to the status and last
+ * heard from as the score sync records them.
+ */
 async function gameOf(event: { id: string; sportEventSlotId: string }, game: { status: MatchStatus; scheduledDate: Date | null; lastProviderNotificationAt?: Date | null }) {
   const prisma = getPrisma();
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
-  // poolmaster-allow-computed-write: a Game in the status the tick reads, without the feed's Game sync, which is not under test
-  const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1 } });
-  return prisma.sportEventRoundMatchGame.create({
-    data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, ...game, scheduledDatePrecision: timedPrecisionOf(game.scheduledDate) },
-  });
+  const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
+  const matchId = randomUUID();
+  const gameId = randomUUID();
+  await createMatches(getAppPrisma(), [{ id: matchId, sportEventId: event.id, sportEventRoundId: round.id, matchNumber, status: MATCH_INITIAL_STATUS }]);
+  await createGames(getAppPrisma(), [{
+    id: gameId, sportEventId: event.id, sportEventRoundMatchId: matchId, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, status: MATCH_INITIAL_STATUS,
+    scheduledDate: game.scheduledDate, scheduledDatePrecision: timedPrecisionOf(game.scheduledDate),
+  }]);
+  const feedGame = { id: gameId, sportEventId: event.id, sportEventRoundMatchId: matchId };
+  if (game.status !== MATCH_INITIAL_STATUS) await syncGameStatus(prisma, feedGame, game.status);
+  if (game.lastProviderNotificationAt) await adaptersOver(prisma).sportEventRoundMatchGames.recordProviderNotification([gameId], game.lastProviderNotificationAt);
+  return prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId } });
 }
 
 describe("whether each synced league is in season", () => {
@@ -143,8 +205,8 @@ describe('the slots each synced league plays next', () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const cancelled = await linkedEventStarting(league, at(2 * HOUR));
-    // poolmaster-allow-computed-write: the feed or a root admin calls a slot off; the test plays that call
-    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: cancelled.id } }, data: { status: SeasonSlotStatus.CANCELLED } });
+    // A root admin calls the slot off.
+    await setSlotStatusByHand(prisma, [await seasonSlotOf(cancelled)], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
     const next = await linkedEventStarting(league, at(24 * HOUR));
 
     const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
@@ -156,8 +218,8 @@ describe('the slots each synced league plays next', () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const feedEarly = await linkedEventStarting(league, at(2 * HOUR));
-    // poolmaster-allow-computed-write: the feed calls the slot under way early; the reader must go by its posted start
-    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: feedEarly.id } }, data: { status: SeasonSlotStatus.IN_PROGRESS } });
+    // The slot is called under way early (here by a root admin's move); the reader must go by its posted start.
+    await setSlotStatusByHand(prisma, [await seasonSlotOf(feedEarly)], SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
     await linkedEventStarting(league, at(24 * HOUR));
 
     const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
@@ -171,6 +233,37 @@ describe('the slots each synced league plays next', () => {
     await linkedEventStarting(other, at(HOUR));
 
     await expect(new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW })).resolves.toEqual([]);
+  });
+});
+
+describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => {
+  const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findLeaguesWithSlotInProgress({ leagues, now: NOW });
+
+  it('answers each league once, from the earliest start of its slots in progress, leaving out a slot not started, one ended, one completed, a test slot and another league\'s', async () => {
+    const prisma = getPrisma();
+    const league = await syncedLeague();
+    const other = await syncedLeague();
+    await linkedEventStarting(league, at(-3 * HOUR), at(2 * 24 * HOUR));
+    await linkedEventStarting(league, at(-1 * HOUR), at(1 * 24 * HOUR));
+    await linkedEventStarting(league, at(1 * HOUR), at(2 * 24 * HOUR));
+    await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR));
+    const completed = await linkedEventStarting(league, at(-6 * HOUR), at(1 * 24 * HOUR));
+    await setEventSlotsStatusByHand(prisma, completed.id, SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    const testSlot = await linkedEventStarting(league, at(-9 * HOUR), at(1 * 24 * HOUR));
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: testSlot.id } }, data: { isTestData: true, label: 'a test slot' } });
+    await linkedEventStarting(other, at(-8 * HOUR), at(1 * 24 * HOUR));
+
+    const { result, statements } = await recordStatements(() => read([league]));
+
+    expect(result).toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-3 * HOUR) }]);
+    expect(statements).toHaveLength(1);
+  });
+
+  it('reads nothing, sending no statement, when the check names no league', async () => {
+    const { result, statements } = await recordStatements(() => read([]));
+
+    expect(result).toEqual([]);
+    expect(statements).toHaveLength(0);
   });
 });
 
@@ -364,7 +457,7 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
 });
 
 describe('one sync tick', () => {
-  function tick() {
+  function tick(cadence?: NotifiedProviderCadence) {
     const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
     return runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: passThroughUnitOfWork,
@@ -374,16 +467,34 @@ describe('one sync tick', () => {
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      notifiedProviderCadence: () => undefined,
-      // No provider league is quiet-checked here: the quiet live scores finding has its own tests.
-      quietAfterMs: () => 0,
-      leagueSendsNotifications: () => true,
-      statCorrectionHours: () => undefined,
-      providerHasPlayerStats: () => true,
+      notifiedProviderCadence: () => Promise.resolve(cadence ?? new Map()),
       jobLock: heldHere(),
       now: () => NOW,
     }));
   }
+
+  it('paces a live event by its own provider league\'s webhook set, read with the league for a provider league written after the app started: a notified league waits for the webhook pace, a league whose provider league sends none polls at the admin\'s interval (#3384)', async () => {
+    const notified = await syncedLeague();
+    const polled = await syncedLeague({ webhookEventSet: 'NONE' });
+    const lastScoresRun = async (league: SyncedLeagueRef) => {
+      const live = await linkedEventStarting(league, at(-HOUR));
+      await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+      // Its last live-score sync ran six minutes ago: past the admin's five, inside the webhook pace's ten.
+      const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+      const queue = new BackgroundJobQueue({ now: () => at(-6 * MINUTE), jobs, currentStart: testCurrentJobStart });
+      // A run already finished, so it holds no dedupe key.
+      const ran = await queue.enqueueRequestReturning(asTestLaidJob(() => queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.id }, { runAt: at(-6 * MINUTE), dedupeKey: null })));
+      await getPrisma().backgroundJob.update({ where: { id: ran.id }, data: { status: 'SUCCEEDED', startedAt: at(-6 * MINUTE), completedAt: at(-6 * MINUTE) } });
+      return live;
+    };
+    await lastScoresRun(notified);
+    const polledLive = await lastScoresRun(polled);
+
+    await tick(new Map([['balldontlie', { pollIntervalMs: 10 * MINUTE, roundPollIntervalMs: 10 * MINUTE }]])).tick();
+
+    const queuedScores = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_SCORES, status: 'QUEUED' }, select: { sportEventId: true } });
+    expect(queuedScores).toEqual([{ sportEventId: polledLive.id }]);
+  });
 
   it("queues each synced league's events sync, its next slot's field and its live event's scores, and its provider's findings check, and nothing again a tick later", async () => {
     const league = await syncedLeague();
@@ -406,6 +517,8 @@ describe('one sync tick', () => {
   });
 
   it("queues one box score job per event naming its player-pick contest's Games in play, and none for a league offering no player-pick contest", async () => {
+    // The plan's stats are read from the provider's row with the league (#3384): this provider's plan has them.
+    await withProviderPlayerStats();
     const league = await syncedLeague();
     await playerPickTemplate(getPrisma(), league.sportLeagueId);
     const live = await linkedEventStarting(league, at(-HOUR));
@@ -424,6 +537,27 @@ describe('one sync tick', () => {
     }]);
     await tick().tick();
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES } })).resolves.toBe(1);
+  });
+
+  it('reads a settled contest\'s final Games again only inside its own provider league\'s stat-correction window, read with the league for a provider league written after the app started (#3384)', async () => {
+    await withProviderPlayerStats();
+    const settledFinal = async (statCorrectionHours: number) => {
+      const league = await syncedLeague({ statCorrectionHours });
+      await playerPickTemplate(getPrisma(), league.sportLeagueId);
+      const event = await linkedEventStarting(league, at(-30 * HOUR));
+      await gameOf(event, { status: MatchStatus.COMPLETED, scheduledDate: at(-30 * HOUR) });
+      const contest = await playerPickContestOn(event.id, ContestStatus.COMPLETED);
+      // Settled twenty hours ago: inside a day's window, past half a day's.
+      await getPrisma().contest.update({ where: { id: contest.id }, data: { endsAt: at(-20 * HOUR) } });
+      return event;
+    };
+    const dayWindow = await settledFinal(24);
+    await settledFinal(12);
+
+    await tick().tick();
+
+    const boxScoreJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES }, select: { sportEventId: true } });
+    expect(boxScoreJobs).toEqual([{ sportEventId: dayWindow.id }]);
   });
 
   it('reads and writes in the same statements however many player-pick leagues and covered events are due', async () => {
@@ -509,14 +643,14 @@ describe('the Games that may be overdue (#2013)', () => {
    * A sync tick over the real reader and findings, its clock moved by `advance`: each tick runs the
    * findings checks it queued (#2921), as the job runner would, through the app's check.
    */
-  async function realTick({ quietAfterMs = 0 }: { quietAfterMs?: number } = {}) {
+  async function realTick() {
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     let now = NOW;
     const findings = new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => now,
@@ -530,11 +664,7 @@ describe('the Games that may be overdue (#2013)', () => {
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      notifiedProviderCadence: () => undefined,
-      quietAfterMs: () => quietAfterMs,
-      leagueSendsNotifications: () => true,
-      statCorrectionHours: () => undefined,
-      providerHasPlayerStats: () => true,
+      notifiedProviderCadence: () => Promise.resolve(new Map()),
       jobLock: heldHere(),
       now: () => now,
     }));
@@ -543,9 +673,7 @@ describe('the Games that may be overdue (#2013)', () => {
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      quietAfterMs: () => quietAfterMs,
-      typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
-      providerHasPlayerStats: () => true,
+      documents: new PrismaProviderDocumentRepository(getAppPrisma()),
       findings,
       now: () => now,
     });
@@ -571,7 +699,7 @@ describe('the Games that may be overdue (#2013)', () => {
     select: { status: true, severity: true, sportEventId: true, providerId: true, providerValue: true },
   });
 
-  it('raises GAME_OVERDUE on the Game under its provider id on the tick its wait runs out, and resolves it on a tick after the Game completes', async () => {
+  it('raises GAME_OVERDUE on the Game under its provider id on the tick its wait (its own provider league\'s typical game length, read with the league for a provider league written after the app started, #3384) runs out, and resolves it on a tick after the Game completes', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const event = await linkedEventStarting(league, at(-30 * HOUR));
@@ -588,13 +716,13 @@ describe('the Games that may be overdue (#2013)', () => {
     expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'bdl-overdue' })]);
   });
 
-  it('raises NO_PROVIDER_LIVE_SCORES on an event in play the provider has said nothing about for its quiet wait, and leaves an event it has just heard from alone (#2686)', async () => {
-    const league = await syncedLeague();
+  it('raises NO_PROVIDER_LIVE_SCORES on an event in play the provider has said nothing about for its own provider league\'s quiet wait, read with the league for a provider league written after the app started, and leaves an event it has just heard from alone (#2686, #3384)', async () => {
+    const league = await syncedLeague({ quietAfterMinutes: 30 });
     const quiet = await linkedEventStarting(league, at(-HOUR));
     await gameOf(quiet, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
     const heard = await linkedEventStarting(league, at(-HOUR));
     await gameOf(heard, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR), lastProviderNotificationAt: NOW });
-    const { provider, syncTick } = await realTick({ quietAfterMs: 30 * 60_000 });
+    const { provider, syncTick } = await realTick();
 
     await syncTick.tick();
 
@@ -689,15 +817,14 @@ describe('the Games that may be overdue (#2013)', () => {
   it('raises START_TIME_MISSING on the next playoff round with no start a day after the round before it completed, though the final is dated, and not on the undated round after it; and resolves it once the round is dated', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
+    // The playoffs' first round played; its next two rounds slots the sync has not dated yet, made
+    // in play order, so round two comes before round three.
     const roundOne = await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-25 * HOUR));
-    const roundTwo = await linkedEventStarting(league, at(24 * HOUR));
-    const roundTwoSlotId = await seasonSlotOf(roundTwo);
-    await undateSyncedSlot(prisma, roundTwoSlotId);
-    const roundThree = await linkedEventStarting(league, at(10 * 24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(roundThree));
+    const roundTwoSlotId = await linkUndatedSyncedSlot(prisma, roundOne);
+    await linkUndatedSyncedSlot(prisma, roundOne);
     const final = await linkedEventStarting(league, at(30 * 24 * HOUR), at(30 * 24 * HOUR + 3 * HOUR));
     await setSlotStatusByHand(prisma, [await seasonSlotOf(roundOne)], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
-    await contestOver([roundOne.id, roundTwo.id, roundThree.id, final.id]);
+    await contestOver([roundOne.id, final.id]);
     const { provider, syncTick, advance } = await realTick();
     const missingStarts = () => prisma.providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.START_TIME_MISSING, sportLeagueId: league.sportLeagueId },
@@ -715,7 +842,6 @@ describe('the Games that may be overdue (#2013)', () => {
 
   it('raises GAME_KICKOFF_MISSING under the provider\'s game id on a covered Game with no kickoff in a slot starting within the horizon, and resolves it once the feed sends a kickoff', async () => {
     const league = await syncedLeague();
-    const prisma = getPrisma();
     const soon = await linkedEventStarting(league, at(10 * HOUR));
     await contestOver([soon.id]);
     const game = await gameOf(soon, { status: MatchStatus.SCHEDULED, scheduledDate: null });
@@ -728,8 +854,7 @@ describe('the Games that may be overdue (#2013)', () => {
     ]);
 
     // Game 1's kickoff is its Match's (`gameKickoffOf`).
-    // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-    await prisma.sportEventRoundMatch.update({ where: { id: game.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await kickoffOf(game, at(10 * HOUR));
     advance(60_000);
     await syncTick.tick();
     expect(await findingsOf(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
@@ -766,8 +891,8 @@ describe('the Games that may be overdue (#2013)', () => {
       { status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, sportEventId: event.id, providerId: provider.id, providerValue: 'bdl-late' },
     ]);
 
-    // poolmaster-allow-computed-write: the status the feed's scores sync would write
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: late.id }, data: { status: MatchStatus.IN_PROGRESS } });
+    // The feed's scores sync calls the late Game under way.
+    await syncGameStatus(getPrisma(), late, MatchStatus.IN_PROGRESS);
     advance(60_000);
     await syncTick.tick();
     // A minute on, the on-time Game is 30 minutes past its kickoff, so it is late now too.
@@ -975,34 +1100,34 @@ describe('the covered Season slots whose play is over and not settled (#3301)', 
 });
 
 describe('the covered Season slots with no posted start (#3064)', () => {
-  it('reads a slot an open or live contest covers with no start, with the slots each covering contest plays before it in play order, and none with a start, covered only by a settled contest, completed, or a test slot', async () => {
+  it('reads a slot an open or live contest covers with no start, with the slots each covering contest plays before it in play order, and none with a start, covered only by a settled contest, or completed', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
+    // The playoffs' first round played; its second a slot the sync has not dated yet.
     const roundOne = await linkedEventStarting(league, at(-30 * HOUR), at(-26 * HOUR));
-    const roundTwo = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(roundTwo));
+    const roundTwo = await linkUndatedSyncedSlot(prisma, roundOne);
     await setSlotStatusByHand(prisma, [await seasonSlotOf(roundOne)], SeasonSlotStatus.COMPLETED, rootAdminId);
     // A final the feed dated months ahead is played after round 2, so it is not among its earlier slots.
     const final = await linkedEventStarting(league, at(30 * 24 * HOUR), at(30 * 24 * HOUR + 3 * HOUR));
-    await contestOver([final.id, roundTwo.id, roundOne.id]);
-    const settledOnly = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(settledOnly));
-    await contestOver([settledOnly.id], ContestStatus.COMPLETED);
-    const completed = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(completed));
-    await setSlotStatusByHand(prisma, [await seasonSlotOf(completed)], SeasonSlotStatus.COMPLETED, rootAdminId);
-    await contestOver([completed.id]);
-    const testSlot = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(testSlot));
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: await seasonSlotOf(testSlot) }, data: { isTestData: true, label: 'a test slot' } });
-    await contestOver([testSlot.id]);
+    await contestOver([final.id, roundOne.id]);
+    // Another league event's undated round, each covered as named; their dated first rounds have a start.
+    const undatedRoundOf = async () => {
+      const event = await linkedEventStarting(league, at(-60 * 24 * HOUR), at(-60 * 24 * HOUR + 3 * HOUR));
+      await setSlotStatusByHand(prisma, [await seasonSlotOf(event)], SeasonSlotStatus.COMPLETED, rootAdminId);
+      return { event, seasonSlotId: await linkUndatedSyncedSlot(prisma, event) };
+    };
+    const settledOnly = await undatedRoundOf();
+    await contestOver([settledOnly.event.id], ContestStatus.COMPLETED);
+    const completed = await undatedRoundOf();
+    await setSlotStatusByHand(prisma, [completed.seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
+    await contestOver([completed.event.id]);
 
     const { result: slots, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findCoveredSlotsWithoutStart({ leagues: [league] }));
 
     expect(slots).toEqual([{
       sportLeagueId: league.sportLeagueId,
-      seasonSlotId: await seasonSlotOf(roundTwo),
+      seasonSlotId: roundTwo,
       windowStartsAt: null,
       coveringContests: [{ earlierSlots: [{ status: SeasonSlotStatus.COMPLETED, startsAt: at(-30 * HOUR), endsAt: at(-26 * HOUR) }] }],
     }]);
@@ -1023,8 +1148,8 @@ describe('the covered Season slots with no posted start (#3064)', () => {
         for (let index = 0; index < count; index += 1) {
           const league = await syncedLeague();
           leagues.push(league);
-          const event = await linkedEventStarting(league, at(24 * HOUR));
-          await undateSyncedSlot(getPrisma(), await seasonSlotOf(event));
+          const event = await linkedEventStarting(league, at(-30 * HOUR), at(-26 * HOUR));
+          await linkUndatedSyncedSlot(getPrisma(), event);
           await contestOver([event.id]);
         }
         return new PrismaSyncDueWorkReader(getAppPrisma());
@@ -1037,8 +1162,7 @@ describe('the covered Season slots with no posted start (#3064)', () => {
 
 /** Sets a Game 1's kickoff, which is its Match's (`gameKickoffOf`), as the feed's Game sync would, with how precise the feed sent it. */
 async function kickoffOf(game: { sportEventRoundMatchId: string }, kickoff: Date, precision: StartPrecision = StartPrecision.DATE_TIME): Promise<void> {
-  // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-  await getPrisma().sportEventRoundMatch.update({ where: { id: game.sportEventRoundMatchId }, data: { scheduledDate: kickoff, scheduledDatePrecision: precision } });
+  await adaptersOver(getPrisma()).sportEventRoundMatches.update(game.sportEventRoundMatchId, { kickoff: { scheduled: { scheduledDate: kickoff, scheduledDatePrecision: precision }, source: FEED_SOURCE } }, NOW);
 }
 
 describe('the covered Games with no kickoff (#3064)', () => {
@@ -1066,8 +1190,7 @@ describe('the covered Games with no kickoff (#3064)', () => {
     await mapGame(undated.id, 'undated-1');
     const dated = await gameOf(soon, { status: MatchStatus.SCHEDULED, scheduledDate: at(10 * HOUR) });
     // Game 1's kickoff is its Match's (`gameKickoffOf`).
-    // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-    await getPrisma().sportEventRoundMatch.update({ where: { id: dated.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await kickoffOf(dated, at(10 * HOUR));
     const far = await linkedEventStarting(league, at(72 * HOUR));
     await contestOver([far.id]);
     await gameOf(far, { status: MatchStatus.SCHEDULED, scheduledDate: null });
@@ -1076,8 +1199,8 @@ describe('the covered Games with no kickoff (#3064)', () => {
     await gameOf(soon, { status: MatchStatus.CANCELLED, scheduledDate: null });
     const moved = await gameOf(soon, { status: MatchStatus.SCHEDULED, scheduledDate: null });
     const movedTo = await gameOf(far, { status: MatchStatus.SCHEDULED, scheduledDate: at(80 * HOUR) });
-    // poolmaster-allow-computed-write: the sync's own record of a Game the provider moved to another week
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: moved.id }, data: { movedToGameId: movedTo.id } });
+    // The sync records that the provider moved this Game to another week.
+    await syncGameMoved(getPrisma(), moved, movedTo.id);
     const testEvent = await linkedEventStarting(league, at(10 * HOUR));
     await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: await seasonSlotOf(testEvent) }, data: { isTestData: true, label: 'a test slot' } });
     await contestOver([testEvent.id]);
@@ -1135,8 +1258,8 @@ describe('the Games past a timed kickoff (#3068)', () => {
     await kickoffOf(await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: null }), at(-10 * MINUTE));
     const moved = await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: null });
     await kickoffOf(moved, at(-HOUR));
-    // poolmaster-allow-computed-write: the sync's own record of a Game the provider moved to another week
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: moved.id }, data: { movedToGameId: late.id } });
+    // The sync records that the provider moved this Game to another week.
+    await syncGameMoved(getPrisma(), moved, late.id);
 
     const { result: games, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findGamesPastKickoff({ leagues: [league], from: at(-12 * HOUR), to: at(-30 * MINUTE) }));
 

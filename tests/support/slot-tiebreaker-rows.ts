@@ -26,9 +26,10 @@ export async function makeSlotTiebreaker(prisma: PrismaClient, sportEventRoundMa
   })).id;
   // The slot's tiebreaker game is the rule's choice (`chooseSlotTiebreakerGame`), as the bracket load leaves it.
   const slots = adaptersOver(prisma).slotTiebreakers;
-  const slot = (await slots.findBySportEvent(match.sportEventId)).find((each) => each.sportEventSlotId === match.sportEventRound.sportEventSlotId);
+  const slot = (await slots.findBySportEvents([match.sportEventId])).find((each) => each.sportEventSlotId === match.sportEventRound.sportEventSlotId);
   const chosen = slot === undefined ? null : chooseSlotTiebreakerGame(slot.games)?.id ?? null;
-  if (chosen !== gameId) throw new Error(`The tiebreaker rule chooses game ${String(chosen)} in this slot, not the match's Game 1 ${gameId}: make it the slot's last kickoff.`);
-  await slots.saveTiebreakerGames([{ sportEventSlotId: match.sportEventRound.sportEventSlotId, tiebreakerGameId: gameId, chosen: null }], []);
+  if (slot === undefined || chosen !== gameId) throw new Error(`The tiebreaker rule chooses game ${String(chosen)} in this slot, not the match's Game 1 ${gameId}: make it the slot's last kickoff.`);
+  const read = { tiebreakerGameId: slot.tiebreakerGameId, chosenAt: slot.chosen?.at ?? null };
+  await slots.saveTiebreakerGames([{ sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: gameId, chosen: null, read }], async () => []);
   return gameId;
 }

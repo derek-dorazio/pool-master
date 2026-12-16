@@ -4,8 +4,8 @@
  * while in progress) and what an unplayed round counts as (#478), so this module formats nothing.
  */
 
-import { ParticipantStandingStatus } from '@poolmaster/shared/domain';
-import { displayString, enumLabel, sportWord, type SportWordSource } from '@poolmaster/shared/display-strings';
+import { ParticipantStandingStatus } from '@poolmaster/contract';
+import { displayString, enumLabel, sportWord, type SportWordSource } from '@poolmaster/contract/display-strings';
 import type { SportEventParticipantDto } from '@/lib/api';
 import type { LeaderboardDetailCell, ScoringFamilyUi } from './types';
 

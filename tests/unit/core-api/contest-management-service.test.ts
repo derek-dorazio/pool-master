@@ -1,3 +1,4 @@
+import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -6,6 +7,7 @@ import {
   type ContestCoveredSlot,
   BackgroundJobType,
   ContestStatus,
+  type ContestRules,
   type ContestScoring,
   type ContestScoringSettings,
   ScoringDefinition,
@@ -40,6 +42,7 @@ import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
   CONTEST_BRACKET_SINGLE_EVENT,
   CONTEST_EVENTS_LOCKED,
+  CONTEST_ALREADY_RUNNING,
   CONTEST_BUDGET_UNFILLABLE,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_ENTRY_LIMIT_FIXED,
@@ -94,7 +97,7 @@ import {
   fakeSportEventParticipantRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
-import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
+import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, SQUARES_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
@@ -102,7 +105,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-entitlements';
-import { buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant } from '../../factories';
+import { buildContest, buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant } from '../../factories';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
@@ -197,18 +200,16 @@ function createCupKeeper(asked: string[] = []): Pick<CupService, 'ensureCups'> {
 // in-memory stub, not a fake: it holds a mutable `state` so the service can read back what
 // it wrote. The shared builders exist to remove duplicated METHOD LISTS; replacing this
 // with neutral defaults would delete the behaviour the test depends on.
-/** `scoring` is the stored contest's scoring; golf's by default. */
-function createContestConfigurationRepo(scoring: ContestScoring = GOLF_TEMPLATE_SCORING): ContestConfigurationRepository {
+/** `scoring` and `rules` are the stored contest's; a golf tiered contest's by default. */
+function createContestConfigurationRepo(
+  scoring: ContestScoring = GOLF_TEMPLATE_SCORING,
+  rules: ContestRules = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+): ContestConfigurationRepository {
   const state = {
     id: 'config-1',
     contestId: 'contest-1',
     templateId: null,
-    rules: {
-      maxEntriesPerSquad: 1,
-      contestType: ContestType.TIERED,
-      picksPerTier: 1,
-      countedScores: 4,
-    },
+    rules,
     maxEntriesPerSquad: 1,
     rosterSize: 6,
     pickCount: 1,
@@ -371,7 +372,8 @@ function createSportEventTierServiceStub(
             sportEventParticipantId: `sep-${index + 1}`,
             participantId: `golfer-${index + 1}`,
             tierOrderIndex: index + 1,
-            price: null,
+            // Priced, as an event a budget contest also picks from is (#3450): the detail must not echo it.
+            price: 1000,
           },
         ]
       : [],
@@ -465,6 +467,10 @@ function createSportEventReader(overrides?: Partial<{
   return reader;
 }
 
+
+/** A commissioner sets up and opens contests through the league routes (#3414). */
+const COMMISSIONER_ROUTES = viaCommissioner();
+
 describe('ContestManagementService', () => {
   beforeAll(() => {
     // Defect pool-master-mmj: keep event readiness dates stable after the 2026 field lock date passes.
@@ -481,7 +487,7 @@ describe('ContestManagementService', () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     const cupsAsked: string[] = [];
 
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -495,7 +501,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.createContest(
       { leagueId: 'league-1' },
@@ -523,7 +529,7 @@ describe('ContestManagementService', () => {
       // A tiered contest picks teams, so no composite scores it.
       platformScoringProfileId: null,
       configuration: expect.anything(),
-    }, PLATINUM_SEASON_LIMIT);
+    }, PLATINUM_SEASON_LIMIT, expect.any(Date));
     expect(result).toBe('contest-1');
     // The cups that count the new contest are made for it, once it is written (#2036).
     expect(cupsAsked).toEqual(['contest-1']);
@@ -542,7 +548,7 @@ describe('ContestManagementService', () => {
 
   it('refuses to create a tiered contest whose countedScores exceeds the event\'s tier count times picksPerTier, writing nothing', async () => {
     const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -558,7 +564,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(
       service.createContest(
@@ -585,7 +591,7 @@ describe('ContestManagementService', () => {
 
   it('refuses to create a tiered contest whose picksPerTier exceeds the event\'s smallest tier with 422 CONTEST_TIER_FIELD_OUT_OF_RANGE, writing nothing, since no entry could fill that tier', async () => {
     const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -600,7 +606,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(
       service.createContest(
@@ -630,7 +636,7 @@ describe('ContestManagementService', () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     const contestCoreRepo = createContestRepo();
     const tiers = createSportEventTierServiceStub(0);
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -644,7 +650,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest({ leagueId: 'league-1' }, {
       templateId: templateIdFor(ContestType.CLUTCH_CARD),
@@ -655,7 +661,7 @@ describe('ContestManagementService', () => {
     })).resolves.toBe('contest-1');
     expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], expect.objectContaining({ setKind: TierSetKind.PLAYER }));
     // Its picks are scored by the league's profile, copied onto it as it is made.
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ platformScoringProfileId: LEAGUE_SCORING_PROFILE_ID }), PLATINUM_SEASON_LIMIT);
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ platformScoringProfileId: LEAGUE_SCORING_PROFILE_ID }), PLATINUM_SEASON_LIMIT, expect.any(Date));
     expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({ rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 } }),
       null,
@@ -665,7 +671,7 @@ describe('ContestManagementService', () => {
   it('creates a tiered contest whose countedScores equals the event\'s tier count times picksPerTier, storing picksPerTier and no roster size', async () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -681,7 +687,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(
       service.createContest(
@@ -722,7 +728,7 @@ describe('ContestManagementService', () => {
   ])('refuses a configuration edit with 409 CONTEST_CONFIGURATION_LOCKED once the contest is %s, writing nothing', async (status) => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -736,7 +742,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     const contest = await contestCoreRepo.findById('contest-1');
 
     (contestCoreRepo.findById as jest.Mock).mockResolvedValueOnce({ ...contest, status });
@@ -753,7 +759,7 @@ describe('ContestManagementService', () => {
       const template = await templateRepo.findById('11111111-1111-4111-8111-111111111111');
       if (!template) throw new Error('The template fake holds one template');
       jest.mocked(templateRepo.findById).mockResolvedValue({ ...template, sportLeagueId: templateLeagueId });
-      const service = new ContestManagementService({
+      const service = calledVia(new ContestManagementService({
         now: () => new Date(),
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -767,7 +773,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
-      });
+      }), COMMISSIONER_ROUTES);
       const created = service.createContest({ leagueId: 'league-1' }, {
         name: 'Major Pick 6',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
@@ -830,14 +836,15 @@ describe('ContestManagementService', () => {
         return [draft.id];
       });
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
+      const configurations = createContestConfigurationRepo();
       const polls = pollRankCounts({}, options?.seasonPollRankCount ?? null);
-      const service = new ContestManagementService({
+      const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       polls,
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
-        configurations: createContestConfigurationRepo(),
+        configurations,
         tiers,
         seasons: coverableSeasons(),
         sportEventReader: options?.reader ?? createSportEventReader(),
@@ -846,8 +853,8 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
-      });
-      return { service, contestCoreRepo, tiers, polls };
+      }), COMMISSIONER_ROUTES);
+      return { service, contestCoreRepo, configurations, tiers, polls };
     }
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
@@ -948,6 +955,18 @@ describe('ContestManagementService', () => {
       expect(raced.contestOpened).not.toHaveBeenCalled();
     });
 
+    it('answers an opened contest with its configuration read once, and as not found when the contest was deleted the moment it opened', async () => {
+      const opened = buildService();
+      const detail = await opened.service.openContest('league-1', 'contest-1');
+      expect(detail).toMatchObject({ status: ContestStatus.OPEN, squadsYetToEnter: [] });
+      expect(opened.configurations.findByContest).toHaveBeenCalledTimes(1);
+
+      const deleted = buildService();
+      const draft = await deleted.contestCoreRepo.findById('contest-1');
+      jest.mocked(deleted.contestCoreRepo.findById).mockReset().mockResolvedValueOnce(draft).mockResolvedValueOnce(null);
+      await expect(deleted.service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+    });
+
     it('still opens the contest when the new contest email cannot be queued', async () => {
       const contestOpened = { contestOpened: jest.fn().mockRejectedValue(new Error('database unavailable')) };
 
@@ -995,6 +1014,25 @@ describe('ContestManagementService', () => {
       const tiered = buildService({ seasonPollRankCount: 25 });
       await expect(tiered.service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: null } });
       expect(tiered.polls.findPollRankCountOfSeason).not.toHaveBeenCalled();
+    });
+
+    it('names the teams an Open contest is still waiting on, as its repository reads them, so the manage page shows who is yet to enter (#3437)', async () => {
+      const waiting = [
+        { squadId: 'squad-a', name: 'Absent Ants', hasUnsubmittedEntry: false },
+        { squadId: 'squad-s', name: 'Started Sharks', hasUnsubmittedEntry: true },
+      ];
+      const { service, contestCoreRepo } = buildService({ status: ContestStatus.OPEN });
+      jest.mocked(contestCoreRepo.findSquadsYetToEnter).mockResolvedValue(waiting);
+
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: waiting });
+      expect(contestCoreRepo.findSquadsYetToEnter).toHaveBeenCalledWith('contest-1');
+    });
+
+    it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('names no team yet to enter a %s contest, where nobody can enter, and reads none', async (status) => {
+      const { service, contestCoreRepo } = buildService({ status });
+
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: [] });
+      expect(contestCoreRepo.findSquadsYetToEnter).not.toHaveBeenCalled();
     });
 
     it('tells the manage page its rules can be edited only in Set up, by the rule updateContestConfiguration applies (#2873)', async () => {
@@ -1135,7 +1173,7 @@ describe('ContestManagementService', () => {
 
   it('updates the persisted typed contest configuration shape, keeping its scoring when the change sends none', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1149,7 +1187,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
       maxEntriesPerSquad: 2,
@@ -1179,7 +1217,7 @@ describe('ContestManagementService', () => {
 
   it('renames the contest in the same write as its rules and unlimited entries when the edit sends a name (#2626)', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1193,7 +1231,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
       maxEntriesPerSquad: null,
@@ -1214,7 +1252,7 @@ describe('ContestManagementService', () => {
 
   it('refuses a tiered contest update whose countedScores exceeds the event\'s tier count times picksPerTier, writing nothing', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1230,7 +1268,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(
       service.updateContestConfiguration('league-1', 'contest-1', {
@@ -1248,7 +1286,7 @@ describe('ContestManagementService', () => {
 
   it('accepts a tiered contest update whose countedScores equals the event\'s tier count times picksPerTier', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1264,7 +1302,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
       maxEntriesPerSquad: 2,
@@ -1281,7 +1319,7 @@ describe('ContestManagementService', () => {
   });
 
   it('returns contest management detail by contest id', async () => {
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1295,7 +1333,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
 
@@ -1310,9 +1348,9 @@ describe('ContestManagementService', () => {
     expect(result).toMatchObject({ tierCount: 0, rosterSize: null });
   });
 
-  it('pool-master-41t echoes the linked event\'s effective tiers read-only on the management detail, with the contest\'s tier count and roster size', async () => {
+  it('pool-master-41t echoes the linked event\'s effective tiers read-only on the management detail, with the contest\'s tier count and roster size, and no budget salary on a tier assignment', async () => {
     const golfTierService = createSportEventTierServiceStub(2, true);
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1326,7 +1364,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
 
@@ -1347,7 +1385,6 @@ describe('ContestManagementService', () => {
             sportEventParticipantId: 'sep-1',
             participantId: 'golfer-1',
             tierOrderIndex: 1,
-            price: null,
           },
         ],
       },
@@ -1359,7 +1396,6 @@ describe('ContestManagementService', () => {
             sportEventParticipantId: 'sep-2',
             participantId: 'golfer-2',
             tierOrderIndex: 2,
-            price: null,
           },
         ],
       },
@@ -1375,7 +1411,7 @@ describe('ContestManagementService', () => {
       sportEventIds: ['week-1', 'week-2', 'week-3'],
     });
     const tiers = createSportEventTierServiceStub(2, true);
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1389,7 +1425,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
 
@@ -1408,7 +1444,7 @@ describe('ContestManagementService', () => {
     const contestConfigTemplateRepo = createContestConfigTemplateRepo(GOLF_TEMPLATE_SCORING, TEMPLATE_TIEBREAKER);
     const contestConfigurationRepo = createContestConfigurationRepo();
 
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1422,7 +1458,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     const result = await service.createContest(
       { leagueId: 'league-1' },
@@ -1457,7 +1493,7 @@ describe('ContestManagementService', () => {
   it('refuses a template whose tiebreaker kind the contest\'s ranking does not read, writing nothing, so ties are never silently shared', async () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1471,7 +1507,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest({ leagueId: 'league-1' }, {
       name: 'Masters Template Contest',
@@ -1488,7 +1524,7 @@ describe('ContestManagementService', () => {
   it('creates from a template with a supplied configuration replacing the template configuration', async () => {
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1502,7 +1538,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await service.createContest(
       { leagueId: 'league-1' },
@@ -1531,7 +1567,7 @@ describe('ContestManagementService', () => {
   // route's refine in front of it.
   it('refuses a create naming no template, even with a configuration, with 400 CONTEST_CONFIGURATION_REQUIRED: every contest is made from one (#2014)', async () => {
     const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1545,7 +1581,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(
       service.createContest(
@@ -1571,7 +1607,7 @@ describe('ContestManagementService', () => {
       contestType: 'BUDGET_PICK',
     });
     const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1585,7 +1621,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(
       service.createContest(
@@ -1608,7 +1644,7 @@ describe('ContestManagementService', () => {
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
     (contestConfigTemplateRepo.findById as jest.Mock).mockResolvedValueOnce(null);
 
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1622,7 +1658,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     let thrown: unknown;
     try {
@@ -1647,7 +1683,7 @@ describe('ContestManagementService', () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValueOnce(null);
 
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1661,7 +1697,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     let thrown: unknown;
     try {
@@ -1677,7 +1713,7 @@ describe('ContestManagementService', () => {
 
   it('rejects contest creation when the sporting event field has not loaded yet', async () => {
     const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1693,7 +1729,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest(
       { leagueId: 'league-1' },
@@ -1731,7 +1767,7 @@ describe('ContestManagementService', () => {
     },
   ])('createContest $name, creating nothing', async ({ event, code, message }) => {
     const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1745,7 +1781,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest(
       { leagueId: 'league-1' },
@@ -1767,7 +1803,7 @@ describe('ContestManagementService', () => {
 
   it('creates a contest on an event the feed already calls in progress while its covered slot\'s lock is still ahead, as the feed\'s status never locks (#3078)', async () => {
     const contestCoreRepo = createContestRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       polls: pollRankCounts(),
@@ -1781,7 +1817,7 @@ describe('ContestManagementService', () => {
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
       now: () => new Date(),
-    });
+    }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest(
       { leagueId: 'league-1' },
@@ -1829,7 +1865,7 @@ describe('ContestManagementService', () => {
         CONTEST_MANAGEMENT_TEST_NOW,
       );
       const contestCoreRepo = createContestRepo();
-      const service = new ContestManagementService({
+      const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       polls: pollRankCounts(),
@@ -1843,7 +1879,7 @@ describe('ContestManagementService', () => {
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
-      });
+      }), COMMISSIONER_ROUTES);
 
       const refusal = await service.createContest({ leagueId: 'league-1' }, {
         templateId: templateIdFor('TIERED'),
@@ -1872,7 +1908,7 @@ describe('ContestManagementService', () => {
         CONTEST_MANAGEMENT_TEST_NOW,
       );
       const contestCoreRepo = createContestRepo();
-      const service = new ContestManagementService({
+      const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
         clutchCardOffering: offeringLeagues(),
         polls: pollRankCounts(),
@@ -1886,7 +1922,7 @@ describe('ContestManagementService', () => {
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
-      });
+      }), COMMISSIONER_ROUTES);
 
       const refusal = await service.createContest({ leagueId: 'league-1' }, {
         templateId: templateIdFor('TIERED'),
@@ -1919,7 +1955,7 @@ describe('ContestManagementService', () => {
     } = {}) {
       const contestRepo = options.contestRepo ?? createContestRepo();
       const configurationRepo = options.configurationRepo ?? createContestConfigurationRepo();
-      const service = new ContestManagementService({
+      const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       polls: pollRankCounts(),
@@ -1933,7 +1969,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         championshipYears: options.championshipYears ?? noClosedYears,
-      });
+      }), COMMISSIONER_ROUTES);
       return { service, contestRepo, configurationRepo };
     }
 
@@ -2096,7 +2132,7 @@ describe('ContestManagementService budget rules (#93)', () => {
   function budgetService(reader: ReturnType<typeof createSportEventReader>, salaryCap: number | null) {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2110,7 +2146,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
 
@@ -2274,7 +2310,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
   function drawService() {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2288,7 +2324,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
 
@@ -2362,7 +2398,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
     const configurations = createContestConfigurationRepo(storedScoring);
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2376,7 +2412,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service, templateRepo };
   }
 
@@ -2428,7 +2464,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
   function basketballService(bracketProblem: string | null = null, knockoutProblem: string | null = bracketProblem) {
     const contestCoreRepo = createContestRepo();
     const configurations = createContestConfigurationRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2442,7 +2478,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service };
   }
 
@@ -2498,7 +2534,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     const result = await service.updateContestConfiguration('league-1', 'contest-1', tieredRules);
 
     expect(jest.mocked(configurations.editSettings).mock.calls[0]?.[1]).not.toHaveProperty('scoring');
-    expect(result.scoring).toEqual(kept);
+    expect(result.configuration.scoring).toEqual(kept);
   });
 
   it('replaces a draft\'s place points with the ones a rules update sends', async () => {
@@ -2658,7 +2694,7 @@ describe('ContestManagementService — a contest of several events', () => {
         updatedAt: new Date('2026-04-07T12:00:00.000Z'),
       });
     }
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: options.clutchCardOffering ?? offeringLeagues(),
       polls: pollRankCounts(),
@@ -2673,7 +2709,7 @@ describe('ContestManagementService — a contest of several events', () => {
       planEntitlements: options.planEntitlements ?? platinumEntitlements(),
       championshipYears: noClosedYears,
       logger,
-    });
+    }), COMMISSIONER_ROUTES);
     return { service, contestRepo, configurationRepo, cupsAsked, logger };
   }
 
@@ -2690,7 +2726,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
     await service.createContest({ leagueId: 'league-1' }, tiered([US_OPEN, MASTERS, PGA]));
 
-    expect(contestRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: [MASTERS, PGA, US_OPEN].map(slotOf) }), PLATINUM_SEASON_LIMIT);
+    expect(contestRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: [MASTERS, PGA, US_OPEN].map(slotOf) }), PLATINUM_SEASON_LIMIT, expect.any(Date));
   });
 
   it('refuses a contest on events of two Seasons with 422 CONTEST_EVENTS_SEASON_MISMATCH, creating nothing', async () => {
@@ -2790,7 +2826,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
       await service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] });
 
-      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', [PGA].map(slotOf), [ContestStatus.DRAFT]);
+      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', 'league-1', [PGA].map(slotOf), [ContestStatus.DRAFT], expect.any(Date));
     });
 
     it('refuses a change once the contest has left Set up with 409 CONTEST_EVENTS_LOCKED, changing nothing', async () => {
@@ -2814,10 +2850,29 @@ describe('ContestManagementService — a contest of several events', () => {
         contest: { status: ContestStatus.DRAFT, contestType: ContestType.BUDGET_PICK },
         storedConfigJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
       });
-      jest.mocked(contestRepo.replaceCoveredSlots).mockResolvedValue(false);
+      jest.mocked(contestRepo.replaceCoveredSlots).mockResolvedValue({ status: 'notInStatus' });
 
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
         .rejects.toMatchObject({ code: CONTEST_EVENTS_LOCKED, statusCode: 409 });
+      expect(configurationRepo.editSettings).not.toHaveBeenCalled();
+    });
+
+    it('refuses moving a contest onto the slots the league already runs another contest of its type on with 409 CONTEST_ALREADY_RUNNING naming that contest, changing nothing', async () => {
+      const { service, contestRepo, configurationRepo } = build({
+        reader: multiEventReader([
+          { id: MASTERS, startDate: '2026-05-01T12:00:00.000Z' },
+          { id: PGA, startDate: '2026-05-14T12:00:00.000Z' },
+        ]),
+        salaryCaps: { [MASTERS]: 100, [PGA]: 200 },
+        contest: { status: ContestStatus.DRAFT, contestType: ContestType.BUDGET_PICK },
+        storedConfigJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
+      });
+      const moving = await contestRepo.findById('contest-1');
+      if (moving === null) throw new Error('the contest under test is read');
+      jest.mocked(contestRepo.replaceCoveredSlots).mockResolvedValue({ status: 'alreadyRunning', contest: { ...moving, id: 'contest-2', name: 'Majors Budget' } });
+
+      await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
+        .rejects.toMatchObject({ code: CONTEST_ALREADY_RUNNING, statusCode: 409, message: expect.stringContaining('"Majors Budget"') as unknown });
       expect(configurationRepo.editSettings).not.toHaveBeenCalled();
     });
 
@@ -2881,7 +2936,7 @@ describe('ContestManagementService — a contest of several events', () => {
       await service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] });
 
       expect(configurationRepo.editSettings).not.toHaveBeenCalled();
-      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', [PGA].map(slotOf), [ContestStatus.DRAFT]);
+      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', 'league-1', [PGA].map(slotOf), [ContestStatus.DRAFT], expect.any(Date));
     });
 
     it('refuses moving a budget draft to an event whose slot is not priced with 409 CONTEST_EVENT_NOT_PRICED, changing nothing', async () => {
@@ -2949,7 +3004,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       gamesWithoutSpreadCount: options.gamesWithoutSpreadCount,
     });
     const templateRepo = createContestConfigTemplateRepo();
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2963,7 +3018,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service, templateRepo };
   }
 
@@ -3009,7 +3064,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: pickEmRules }));
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ contestType: ContestType.PICK_EM }), PLATINUM_SEASON_LIMIT);
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ contestType: ContestType.PICK_EM }), PLATINUM_SEASON_LIMIT, expect.any(Date));
   });
 
   it('stores a ranked pick\'em\'s top N when the league\'s weekly poll ranks at least that many teams', async () => {
@@ -3045,7 +3100,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.PICK_EM,
-    }), PLATINUM_SEASON_LIMIT);
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
     }), null);
@@ -3146,7 +3201,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.SURVIVOR,
-    }), PLATINUM_SEASON_LIMIT);
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, lives: 1 },
     }), null);
@@ -3223,7 +3278,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       gameCount: 15,
       bracketProblem: options.bracketProblem ?? null,
     });
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -3237,7 +3292,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
 
@@ -3249,7 +3304,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.BRACKET,
       seasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
-    }), PLATINUM_SEASON_LIMIT);
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.BRACKET },
       maxEntriesPerSquad: 2,
@@ -3311,7 +3366,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
     const world = new InMemoryContestWorld();
     const configurationRepo = createContestConfigurationRepo();
     let now = NOW;
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       polls: pollRankCounts(),
@@ -3335,7 +3390,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     const request = (): CreateContestRequest => ({
       templateId: templateIdFor(ContestType.BRACKET),
       name: 'Late bracket',
@@ -3398,7 +3453,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     } = {},
   ) {
     const contestCoreRepo = createContestRepo();
-    const contestConfigurationRepo = createContestConfigurationRepo();
+    const contestConfigurationRepo = createContestConfigurationRepo(SQUARES_SCORING, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 });
     const reader = createSportEventReader({ sport: Sport.FOOTBALL, playsMatches: true, gameCount: 1 });
     // The event's one match, its Game 1 the game sent, read through the shared choices rule.
     const match = legacyMatch({
@@ -3410,7 +3465,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     const withGame = { ...match, games: match.games.map((game) => ({ ...game, id: gameStatus === null ? 'another-game' : GAME_ID })) };
     reader.findSquaresGameChoices.mockImplementation(async (sportEventId: string, now: Date) =>
       (sportEventId === EVENT_ID ? squaresGameChoices([withGame], now) : []));
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -3424,7 +3479,7 @@ describe('ContestManagementService squares rules (#711)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service };
   }
 
@@ -3436,7 +3491,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.SQUARES,
       squaresGameId: GAME_ID,
-    }), PLATINUM_SEASON_LIMIT);
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
       maxEntriesPerSquad: 1,
@@ -3452,7 +3507,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT);
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT, expect.any(Date));
   });
 
   it('covers its game\'s slot, not a different starting slot the commissioner sent, so a squares contest never covers a slot its game is not in', async () => {
@@ -3464,7 +3519,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest({ startingSlotId: `season-slot-${EVENT_SLOT.id}` }));
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT);
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT, expect.any(Date));
   });
 
   it('refuses a squares contest on a Game of a slot its template does not list with 422, so a squares Game is always in a covered slot', async () => {
@@ -3575,7 +3630,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ squaresGameId: GAME_ID }), PLATINUM_SEASON_LIMIT);
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ squaresGameId: GAME_ID }), PLATINUM_SEASON_LIMIT, expect.any(Date));
   });
 
   it('refuses a game sent for a contest that is not squares with CONTEST_SQUARES_GAME_INVALID', async () => {
@@ -3628,7 +3683,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const configurations = createContestConfigurationRepo();
     const cupsAsked: string[] = [];
     contests.create = jest.fn().mockResolvedValue({ status: 'sportsLeagueLimitReached', sportLeaguesPerYear: 5, sportLeagueCount: 5 });
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -3642,7 +3697,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: planEntitlementsOver({ findById: async (id) => buildLeague({ id, plan: LeaguePlan.FREE }) }),
       championshipYears,
-    });
+    }), COMMISSIONER_ROUTES);
     return { service, contests, configurations, cupsAsked };
   }
 
@@ -3661,7 +3716,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       .rejects.toMatchObject({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', statusCode: 409 });
     expect(contests.create).toHaveBeenCalledWith(
       expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }),
-      { sportLeaguesPerYear: 5, sportLeagueId: PGA_TOUR_LEAGUE_ID },
+      { sportLeaguesPerYear: 5, sportLeagueId: PGA_TOUR_LEAGUE_ID }, expect.any(Date),
     );
     expect(configurationWrites).not.toHaveBeenCalled();
     expect(cupsAsked).toEqual([]);
@@ -3675,7 +3730,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const create = jest.spyOn(contests, 'create');
 
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST)).resolves.toEqual(expect.any(String));
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything());
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything(), expect.any(Date));
     expect(configurationWrites).toHaveBeenCalledTimes(1);
     expect(closedYear.isClosed).not.toHaveBeenCalled();
   });
@@ -3688,10 +3743,19 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       .rejects.toMatchObject({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', message: expect.stringContaining('allows 1 sports league a year') });
   });
 
+  it('refuses with 409 CONTEST_ALREADY_RUNNING naming the league\'s contest when the repository finds the league already runs one of its type on the same slots, writing no cup', async () => {
+    const { service, contests, cupsAsked } = serviceForFullFreeLeague();
+    jest.mocked(contests.create).mockResolvedValue({ status: 'alreadyRunning', contest: buildContest({ id: 'contest-running', name: 'Masters Pool', contestType: ContestType.TIERED }) });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))
+      .rejects.toMatchObject({ code: CONTEST_ALREADY_RUNNING, statusCode: 409, message: expect.stringContaining('"Masters Pool"') as unknown });
+    expect(cupsAsked).toEqual([]);
+  });
+
   it('asks the repository for no sports league check when the league\'s plan has no yearly limit', async () => {
     const contests = createContestRepo();
     const defaults = PLAN_SETTINGS.defaults({});
-    const service = new ContestManagementService({
+    const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -3708,11 +3772,11 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
         () => ({ ...defaults, caps: { ...defaults.caps, SPORTS_LEAGUES_PER_YEAR: { ...defaults.caps.SPORTS_LEAGUES_PER_YEAR, PLATINUM: null } } }),
       ),
       championshipYears: noClosedYears,
-    });
+    }), COMMISSIONER_ROUTES);
 
     await service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST);
 
-    expect(contests.create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1' }), { sportLeaguesPerYear: null });
+    expect(contests.create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1' }), { sportLeaguesPerYear: null }, expect.any(Date));
   });
 });
 

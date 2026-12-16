@@ -20,7 +20,7 @@
  * change an entry, or the deal would no longer be the one every entry was given.
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestRulesInput, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
-import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, gameKickoffOf, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /**
@@ -102,6 +102,36 @@ export function cutoffTiming(
     case ContestCutoffKind.GAME_START: {
       const game = matches.flatMap((match) => match.games).find((candidate) => candidate.id === cutoff.sportEventRoundMatchGameId);
       return game === undefined ? sportEvent : { status: stillToStart(sportEvent.status), startDate: game.locksAt };
+    }
+  }
+}
+
+/**
+ * When a contest's window on an event really starts (#3079), as the feed has it, apart from its
+ * lock: the earliest start of the slots it covers on the event (a cancelled slot left out), or for
+ * squares its Game's kickoff (`gameKickoffOf`). It is shown as "First game …" beside the lock and
+ * decides nothing. With no covered slot on the event (a contest not made yet), the event's own
+ * start. Null while none is placed.
+ */
+export function cutoffFirstStart(
+  cutoff: ContestCutoff,
+  coveredSlots: readonly Pick<ContestCoveredSlot, 'sportEventId' | 'status' | 'startsAt'>[],
+  sportEvent: EventTiming & { id: string },
+  matches: readonly Pick<SportEventRoundMatch, 'scheduledDate' | 'games'>[],
+): Date | null {
+  switch (cutoff.kind) {
+    case ContestCutoffKind.FIRST_COVERED_GAME: {
+      const covered = coveredSlots.filter((slot) => slot.sportEventId === sportEvent.id);
+      if (covered.length === 0) return sportEvent.startDate;
+      const starts = covered.flatMap((slot) => (slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null ? [] : [slot.startsAt.getTime()]));
+      return starts.length === 0 ? null : new Date(Math.min(...starts));
+    }
+    case ContestCutoffKind.GAME_START: {
+      for (const match of matches) {
+        const game = match.games.find((candidate) => candidate.id === cutoff.sportEventRoundMatchGameId);
+        if (game !== undefined) return gameKickoffOf(game, match);
+      }
+      return null;
     }
   }
 }
@@ -232,6 +262,20 @@ function matchLocksAt(match: MatchLock): Date | null {
 function isMatchLocked(match: MatchLock, now: Date): boolean {
   const locksAt = matchLocksAt(match);
   return locksAt !== null && locksAt.getTime() <= now.getTime();
+}
+
+/**
+ * When a pick on one game locks (#3079), by the rule `areMatchPicksOpen` applies: the window's
+ * lock under a whole-event window, else the match's own Game 1 lock. Null while it has none, so a
+ * screen says it opens once the game time is set. Shown as "Locks …" on the game's row.
+ */
+export function matchPickLocksAt(pickWindow: PickWindow, sportEvent: EventTiming, match: MatchLock): Date | null {
+  switch (pickWindow) {
+    case PickWindow.UNTIL_EVENT_START:
+      return sportEvent.startDate;
+    case PickWindow.UNTIL_MATCH_START:
+      return matchLocksAt(match);
+  }
 }
 
 /**

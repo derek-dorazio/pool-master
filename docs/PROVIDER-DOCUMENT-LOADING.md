@@ -1,0 +1,289 @@
+# Loading provider documents
+
+A league with no licensed feed gets its events, fields and scores from documents a root admin
+loads. This page is the working routine: the one-time set-up of such a league, what a load is on
+screen and through the API, and an example document of each kind to start from. What a document
+means to the sync, every refusal, and the model behind it are in
+[LIVE-SPORTS-DATA-SYNC.md](LIVE-SPORTS-DATA-SYNC.md) under *A provider of loaded documents*.
+
+Everything here goes through the API as a root admin. Nothing is written to the database
+directly, and nothing in the code names a league: the routine is the same for every league, and
+the league it is run for is chosen by the calls.
+
+## Setting a league up, once
+
+| Step | Call | On screen |
+|---|---|---|
+| The provider league, under the PoolMaster provider | `createProviderLeague` | (API only) |
+| Turn the sport league's syncs on with it | `selectSyncProviders` with the provider league | the Syncs card, Choose provider |
+| Each Season's id at the provider | `addSportLeagueSeasonProviderId` | Structure, Seasons |
+| The mapping rows of its slots, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings` | a Syncs row's Details, Mappings |
+| The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` | a Syncs row's Details, Expected loads |
+
+A new Season queues no events sync of its own: the provider's syncs start on load, so its events
+row shows it has not run yet until the first `EVENTS` document is loaded, which syncs the Season.
+Nor does the app queue a rating window week's field or scores sync, or a final Game's box score
+read, for such a provider: each comes with its loaded document, and a box score still missing past
+its provider league's wait raises a finding that asks for the load.
+
+The mapping step is run again whenever a slot definition, position, conference, division or seed
+group is added: it only adds the rows that are missing. A document that names one with no row
+raises an unmapped-value finding, and the finding offers the same step.
+
+## Moving some syncs of a fed league to loaded documents
+
+A league whose events come from a licensed feed can take one sync, such as its scores, from loaded
+documents instead (#3288). Each sync kind reads its own provider; the one lookup is
+`syncProviderOf(league, kind)`.
+
+| Step | Call | On screen |
+|---|---|---|
+| The provider league, under the PoolMaster provider | `createProviderLeague` | (API only) |
+| Re-map onto it, for the syncs to move | `queueProviderRemap` with the provider league and `syncKinds` | the Syncs card, Change provider |
+| Move the syncs once the re-map is ready | `selectSyncProviders` with the provider league and the same `syncKinds` | the same dialog |
+
+The re-map maps the sport league to the provider league first, if it is not mapped yet, through
+the same writer and with the same refusals as the switch. A provider naming our keys reads no feed
+and matches nothing: its re-map writes the league's identity rows at the new mapping (the same
+action as the set-up's mapping step: slots, positions, conferences, divisions, seed groups,
+Seasons, events, participants and Games, each only where missing), and raises no finding. A mapping
+no switch follows is harmless: no sync reads it. The identity rows stay after a later switch away.
+
+From then on a document names our own ids: a `SCORES` document names our Season's id (or the
+event's) as its `eventReadId` and our Game ids for its games. No `FIELD` document is needed.
+
+## Loading a document
+
+**On screen.** The league's Events tab has a Syncs card with a row per sync kind, and each event's
+Field and Rounds tabs have the event's own row. For a league that syncs from loaded documents each
+row says so and offers **Load a document**, which opens the load screen
+(`/manage/providers/load-document`); the Providers page links the same screen. Choose the document
+file and load it. The file is checked whole before anything is sent, and the API checks it again:
+a document with a problem changes nothing, and the screen lists where each problem is in the
+document. A loaded document queues the sync of its kind for each Season or event it is for, and
+the runs show on Activity like any sync.
+
+The address the screen is opened with only chooses which last loaded document its download
+fetches. A document states its own provider league, kind and Season or event, and the API decides
+what it is for.
+
+**Through the API.** `POST /api/v1/ingestion/provider-documents` (`loadProviderDocument`) with the
+document as the body, answered 202 with `{ providerDocumentId, syncsQueued }`.
+
+**Order.** An `EVENTS` document first; then each event's `FIELD` document; then `SCORES` once the
+event is released. A document for an event its `EVENTS` document has not made yet is refused.
+
+## Starting from the last loaded document
+
+**Download the last loaded document**, on a Syncs row's Details and on the load screen, saves the
+newest document loaded for that sync as a file: `GET /api/v1/ingestion/provider-documents/newest`
+(`getNewestProviderDocument`) with `sportLeagueId`, `kind`, and `sportEventId` for an event's
+`FIELD`, `SCORES` or `BOX_SCORES` (`sportLeagueSeasonId` picks another Season than the league's
+current one for `EVENTS` and `ROSTER`). The usual routine is to download it, edit it and load it
+again.
+
+The download is shown only where the API says it can be fetched from that row
+(`offersLastLoadedDocument` on the Syncs row). A league's row offers it for `EVENTS` and `ROSTER`,
+whose documents cover a Season. A `FIELD`, `SCORES` or `BOX_SCORES` document covers one event, so
+its download is on that event's page: open the event, and its Syncs row's **Load a document**
+leads to the load screen with the download. The league's row for those kinds still opens the load
+screen, with no download.
+
+It is the document as it was loaded, not the data as it stands: **an admin's corrections and fills
+made since that load are not in it.** Loading it again unchanged changes nothing. Where nothing
+has been loaded for the sync yet, the download is refused (404 `PROVIDER_DOCUMENT_NOT_LOADED`):
+start from an example below. A stored document in an older shape version is refused with 422
+`PROVIDER_DOCUMENT_UNREADABLE`.
+
+## Example documents
+
+One document of each kind, for a provider league with the code `tour`. Each is checked against its
+kind's schema by a test that reads this page, so an example here always loads as written once its
+`providerLeagueCode`, ids and dates are the league's own. A slot is named by its definition's key
+(`the-open` here), a position by its code.
+
+### EVENTS
+
+A Season's events. Load this one first: it makes the events the other kinds are for.
+
+```json
+{
+  "kind": "EVENTS",
+  "shapeVersion": 1,
+  "providerCode": "POOLMASTER",
+  "providerLeagueCode": "tour",
+  "providerSeasonId": "2026",
+  "events": [
+    {
+      "idKind": "EVENT",
+      "externalId": "open-2026",
+      "name": "The Open",
+      "startDate": "2026-07-16T06:00:00.000Z",
+      "endDate": "2026-07-19T20:00:00.000Z",
+      "rounds": 4,
+      "providerSlots": [
+        {
+          "place": {
+            "matchType": "PROVIDER_CODE",
+            "code": "the-open"
+          },
+          "startsAt": "2026-07-16T06:00:00.000Z",
+          "endsAt": "2026-07-19T20:00:00.000Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+### FIELD
+
+One event's field, named by the id the event's reads are asked with (`eventReadId`, here the event's own `externalId`).
+
+```json
+{
+  "kind": "FIELD",
+  "shapeVersion": 1,
+  "providerCode": "POOLMASTER",
+  "providerLeagueCode": "tour",
+  "eventReadId": "open-2026",
+  "event": {
+    "idKind": "EVENT",
+    "externalId": "open-2026",
+    "name": "The Open",
+    "startDate": "2026-07-16T06:00:00.000Z",
+    "endDate": "2026-07-19T20:00:00.000Z",
+    "rounds": 4,
+    "providerSlots": [
+      {
+        "place": {
+          "matchType": "PROVIDER_CODE",
+          "code": "the-open"
+        },
+        "startsAt": "2026-07-16T06:00:00.000Z",
+        "endsAt": "2026-07-19T20:00:00.000Z"
+      }
+    ],
+    "participants": [
+      {
+        "externalId": "g-1",
+        "name": "Ada Stone",
+        "firstName": "Ada",
+        "lastName": "Stone",
+        "ranking": 1
+      },
+      {
+        "externalId": "g-2",
+        "name": "Bea Lake",
+        "firstName": "Bea",
+        "lastName": "Lake",
+        "ranking": 2
+      }
+    ]
+  }
+}
+```
+
+### SCORES
+
+One event's scores as they stand. Each load states every round so far; the event must be released first.
+
+```json
+{
+  "kind": "SCORES",
+  "shapeVersion": 1,
+  "providerCode": "POOLMASTER",
+  "providerLeagueCode": "tour",
+  "eventReadId": "open-2026",
+  "scores": {
+    "category": "GOLF",
+    "externalEventId": "open-2026",
+    "rounds": [
+      {
+        "participantExternalId": "g-1",
+        "round": 1,
+        "strokes": 70,
+        "scoreToPar": -2,
+        "thru": 18,
+        "status": "FINISHED"
+      },
+      {
+        "participantExternalId": "g-2",
+        "round": 1,
+        "strokes": 72,
+        "scoreToPar": 0,
+        "thru": 18,
+        "status": "FINISHED"
+      }
+    ]
+  }
+}
+```
+
+### ROSTER
+
+A Season's players, for a league whose contests pick players of teams.
+
+```json
+{
+  "kind": "ROSTER",
+  "shapeVersion": 1,
+  "providerCode": "POOLMASTER",
+  "providerLeagueCode": "tour",
+  "providerSeasonId": "2026",
+  "players": [
+    {
+      "externalId": "p-1",
+      "name": "Cy Reed",
+      "teamExternalId": "t-1",
+      "teamName": "Harbor",
+      "positionCode": "G"
+    }
+  ]
+}
+```
+
+### BOX_SCORES
+
+The player stat lines of an event's games, each naming its game.
+
+```json
+{
+  "kind": "BOX_SCORES",
+  "shapeVersion": 1,
+  "providerCode": "POOLMASTER",
+  "providerLeagueCode": "tour",
+  "eventReadId": "2026",
+  "lines": [
+    {
+      "providerGameId": "game-1",
+      "playerExternalId": "p-1",
+      "playerName": "Cy Reed",
+      "teamExternalId": "t-1",
+      "stats": [
+        {
+          "stat": "PASSING_YARDS",
+          "value": 212
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Checking a league end to end on QA
+
+The routine a new league with no licensed feed is proven with on QA, by routes only. On QA it is
+run for the LPGA; the same steps prove any league.
+
+1. Set the league up as above, with a provider league of its own.
+2. Load an `EVENTS` document for the current Season with one tournament whose slot key is one of
+   the league's slot definitions. Activity shows the events sync completed, and the event is on the
+   league's Events tab as a draft.
+3. Load the event's `FIELD` document. The event's Field tab lists the golfers.
+4. Release the event, then load a `SCORES` document. The event's Rounds tab shows the scores.
+5. Download the last loaded `SCORES` document, change one score, load it. The Rounds tab shows the
+   change and the run reports one change.
+6. Load the same file again. The run reports no changes.
+7. Set an expected gap of a few minutes for `SCORES` while the event is in play and load nothing:
+   Findings shows the load as overdue, and the next `SCORES` load resolves it.

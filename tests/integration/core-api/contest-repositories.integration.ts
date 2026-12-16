@@ -1,3 +1,4 @@
+import { asTestLaidJob, viaJobHandler, calledVia } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
@@ -21,6 +22,7 @@ import { integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
+  integrationDueSweeps,
   integrationEventPages,
   getPrisma,
   integrationBackgroundJobs,
@@ -29,6 +31,8 @@ import { integrationSettlementWiring,
   integrationSyncFindings,
   endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers,
   integrationEventFieldCache,
+  asRootAdminRequest,
+  integrationEmailOutboxDeps,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
@@ -37,12 +41,14 @@ import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
-import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { ContestLiveStandingsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
-import { CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
+import { whileTableRefuses } from '../refused-writes';
 import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders, createLiveStandings } from '../../../packages/core-api/src/modules/notifications';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { fakeLogger } from '../../support/fake-logger';
@@ -58,9 +64,12 @@ import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
+import { dateSyncedSlot } from '../../support/test-slots';
+import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createMatchRow } from '../../support/match-rows';
 import { enqueueOne } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -213,14 +222,16 @@ async function byEvent(entry: ContestEntry) {
  */
 function entryReminderSweeps(options: Pick<Parameters<typeof createEntryReminders>[1], 'email' | 'readConfig'>) {
   const jobs = integrationBackgroundJobs();
-  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
+  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), ...options, appBaseUrl: 'https://app.example.test' });
+  // The sweep is built apart, from its due read and the job starter only (#3415).
+  const reminderSweep = integrationDueSweeps(getAppPrisma(), { jobs: jobs.queue, ...options }).ENTRY_REMINDERS;
   // One runner for every sweep, each job run at the time of the sweep that queued it.
   let sweptAt = new Date(0);
   const runner = jobs.runWith({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(reminders, () => sweptAt) });
   return {
     async sweep(now: Date): Promise<void> {
       sweptAt = now;
-      await reminders.queueDue(now);
+      await reminderSweep.queueDue(now);
       await runner.drain();
     },
   };
@@ -396,12 +407,13 @@ describe('ContestRepository', () => {
 
   it('finds a draft on a synced slot whose lock falls in the window, whatever the feed says of its status or its event, and not one past its lock, cancelled or locking later (#3010, #3078)', async () => {
     const prisma = getPrisma();
-    const { league, event, suffix } = await createLeagueAndEvent();
-    const eventIds = [event.id];
-    for (const n of [1, 2, 3, 4]) eventIds.push((await createLaterEvent(`${suffix}-${n}`)).event.id);
-    // Every event is under way: a draft is read by its own slot's posted start, never its event's.
-    // poolmaster-allow-computed-write: an event state its slots disagree with, which the read must ignore
-    await prisma.sportEvent.updateMany({ where: { id: { in: eventIds } }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-05-01T12:00:00.000Z') } });
+    const { league, suffix } = await createLeagueAndEvent();
+    const { user: rootAdmin } = await createTestUser({ isRootAdmin: true });
+    // Every event started a month before the window and is under way: a draft is read by its own
+    // slot's posted start, never its event's.
+    const eventIds: string[] = [];
+    for (const n of [0, 1, 2, 3, 4]) eventIds.push((await createLaterEvent(`${suffix}-${String(n)}`, new Date('2026-05-01T12:00:00.000Z'))).event.id);
+    await prisma.sportEvent.updateMany({ where: { id: { in: eventIds } }, data: { status: 'IN_PROGRESS' } });
     const [due, earlyFeed, started, cancelled, later] = [
       await createContest(league.id, eventIds[0] ?? '', 'Due', ContestStatus.DRAFT),
       await createContest(league.id, eventIds[1] ?? '', 'Early feed', ContestStatus.DRAFT),
@@ -409,17 +421,20 @@ describe('ContestRepository', () => {
       await createContest(league.id, eventIds[3] ?? '', 'Cancelled', ContestStatus.DRAFT),
       await createContest(league.id, eventIds[4] ?? '', 'Later', ContestStatus.DRAFT),
     ];
-    const syncSlotOf = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
+    // Each slot as the sync dates it and as the feed, or a root admin, leaves its status.
+    const syncSlotOf = async (contestId: string, startsAt: Date, status: SeasonSlotStatus) => {
       const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-      await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
+      const slotIds = rows.map((row) => row.sportLeagueSeasonCompetitionSlotId);
+      for (const slotId of slotIds) await dateSyncedSlot(prisma, slotId, { startsAt, endsAt: new Date(startsAt.getTime() + 3 * 60 * 60 * 1000) });
+      await setSlotStatusByHand(prisma, slotIds, status, rootAdmin.id);
     };
-    await syncSlotOf(due.id, { startsAt: new Date('2026-06-04T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    await syncSlotOf(due.id, new Date('2026-06-04T20:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
     // The feed calls it under way before its lock: it has not locked, so its draft is still due a notice.
-    await syncSlotOf(earlyFeed.id, { startsAt: new Date('2026-06-04T10:00:00.000Z'), status: SeasonSlotStatus.IN_PROGRESS });
+    await syncSlotOf(earlyFeed.id, new Date('2026-06-04T10:00:00.000Z'), SeasonSlotStatus.IN_PROGRESS);
     // Past its lock with the feed silent: locked.
-    await syncSlotOf(started.id, { startsAt: new Date('2026-06-02T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
-    await syncSlotOf(cancelled.id, { startsAt: new Date('2026-06-04T12:00:00.000Z'), status: SeasonSlotStatus.CANCELLED });
-    await syncSlotOf(later.id, { startsAt: new Date('2026-06-06T12:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    await syncSlotOf(started.id, new Date('2026-06-02T20:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
+    await syncSlotOf(cancelled.id, new Date('2026-06-04T12:00:00.000Z'), SeasonSlotStatus.CANCELLED);
+    await syncSlotOf(later.id, new Date('2026-06-06T12:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
     // Each slot's lock follows its start, as the lock-time job the sync's write queues moves it.
     await refreshEventLocks(eventIds);
     await prisma.contest.updateMany({ where: { id: { in: [due, earlyFeed, started, cancelled, later].map((contest) => contest.id) } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
@@ -522,8 +537,9 @@ describe('ContestRepository', () => {
     // Before the slot's June 4 posted start, the feed already calls the slot, and the event, under way.
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const drafts = await createLateCutoffDrafts(league.id, event.id);
-    // poolmaster-allow-computed-write: the slot's posted start is the subject here: a slot starts, and its picks lock, by it alone (#3010)
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'IN_PROGRESS', startsAt: new Date('2026-06-04T12:00:00.000Z'), isTestData: false } });
+    // The slot keeps its June 4 posted start, the sync's: a slot starts, and its picks lock, by it alone (#3010).
+    const { user: rootAdmin } = await createTestUser({ isRootAdmin: true });
+    await setEventSlotsStatusByHand(getPrisma(), event.id, SeasonSlotStatus.IN_PROGRESS, rootAdmin.id);
 
     const before = await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-01T12:00:00.000Z'));
     const after = await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-04T13:00:00.000Z'));
@@ -537,34 +553,32 @@ describe('ContestRepository', () => {
     const now = new Date('2026-06-05T12:00:00.000Z');
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const draft = await createContest(league.id, event.id, 'Draft On A Later Slot', ContestStatus.DRAFT);
-    // poolmaster-allow-computed-write: a covered slot still to start on an event under way, a state the read must handle
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'SCHEDULED', startsAt: new Date('2026-06-06T12:00:00.000Z') } });
-    // Its lock follows its start, as the lock-time job the sync's write queues moves it (#3078).
-    await refreshEventLocks([event.id]);
+    // A covered slot the sync dates after now, still to start on an event under way; its lock
+    // follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: new Date('2026-06-06T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') });
 
     expect((await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id)).toContain(draft.id);
     expect((await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-06T13:00:00.000Z'))).map((contest) => contest.id)).not.toContain(draft.id);
   });
 
-  it('keeps a draft on an event under way whose covered slot is cancelled though its lock passed, and leaves it out once the slot is played again, a test slot locking the same way (#2013, #3078)', async () => {
-    const { league, event } = await createLeagueAndEvent();
+  it('keeps a draft on an event under way whose covered slot is cancelled though its lock passed, and leaves it out on a slot still scheduled past its lock, a test slot locking the same way (#2013, #3078)', async () => {
+    const prisma = getPrisma();
+    const { league, event, suffix } = await createLeagueAndEvent();
     const now = new Date('2026-06-05T12:00:00.000Z');
-    // poolmaster-allow-computed-write: the event's state the read checks each slot state against
-    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-06-04T12:00:00.000Z') } });
-    const draft = await createContest(league.id, event.id, 'Draft On A Cancelled Round', ContestStatus.DRAFT);
-    const slots = { eventSlot: { sportEventId: event.id } };
+    const { user: rootAdmin } = await createTestUser({ isRootAdmin: true });
     const currentIds = async () => (await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id);
-    // poolmaster-allow-computed-write: the slot's start a day before now, which its lock follows
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { startsAt: new Date('2026-06-04T12:00:00.000Z') } });
-    await refreshEventLocks([event.id]);
+    // Each event started June 4, a day before now, its slot's lock passed, and is under way.
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
+    const cancelledDraft = await createContest(league.id, event.id, 'Draft On A Cancelled Round', ContestStatus.DRAFT);
+    // A cancelled slot never starts, whatever its lock: a root admin calls it off.
+    await setEventSlotsStatusByHand(prisma, event.id, SeasonSlotStatus.CANCELLED, rootAdmin.id);
+    expect(await currentIds()).toContain(cancelledDraft.id);
 
-    // poolmaster-allow-computed-write: each slot state in turn, as the sync or a root admin leaves it, against one event
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'CANCELLED' } });
-    expect(await currentIds()).toContain(draft.id);
-
-    // poolmaster-allow-computed-write: each slot state in turn against one event
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'SCHEDULED', isTestData: true, label: 'Test slot' } });
-    expect(await currentIds()).not.toContain(draft.id);
+    // A root admin's test slot, still scheduled, locks by its start the same way.
+    const onTestSlot = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Contest Repo Test Slot Open ${suffix}`, status: 'IN_PROGRESS', isTestData: true, slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
+    const scheduledDraft = await createContest(league.id, onTestSlot.id, 'Draft On A Test Slot', ContestStatus.DRAFT);
+    expect(await currentIds()).not.toContain(scheduledDraft.id);
   });
 
   it('leaves out every draft with an event finished or cancelled, even squares with its game, or a draft whose event has not started (#1217)', async () => {
@@ -675,7 +689,7 @@ describe('ContestRepository', () => {
       to: ContestStatus.ACTIVE,
       jobs: (contestIds: readonly string[]) => {
         asked.push([...contestIds]);
-        return contestIds.map((contestId) => contestStartedEmailsJob(queue, contestId, event.id));
+        return asTestLaidJob(() => contestIds.map((contestId) => contestStartedEmailsJob(queue, contestId, event.id)));
       },
     };
 
@@ -784,7 +798,7 @@ describe('ContestRepository', () => {
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Grower');
     await submitEntryEvent(entry.id, event.id, new Date('2026-06-01T12:00:00.000Z'));
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, (await coverageOfEvents(getPrisma(), [later.event.id, event.id])).seasonSlotIds, [ContestStatus.OPEN])).resolves.toBe(true);
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [later.event.id, event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date())).resolves.toEqual({ status: 'replaced' });
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([event.id, later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
@@ -812,7 +826,7 @@ describe('ContestRepository', () => {
     });
     const neighbourBefore = await byEvent(expectDefined(await repos().entries.findByIdWithSquad(neighbourEntry.id)));
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.OPEN])).resolves.toBe(true);
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date())).resolves.toEqual({ status: 'replaced' });
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
@@ -832,8 +846,8 @@ describe('ContestRepository', () => {
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Early bird');
     await prisma.contestEntryPick.create({ data: { entryId: entry.id, sportEventParticipantId: field[0].id } });
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.DRAFT]))
-      .resolves.toBe(false);
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.DRAFT], new Date()))
+      .resolves.toEqual({ status: 'notInStatus' });
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([event.id]);
     expect((await repos().picks.findByEntriesWithParticipant([entry.id])).map((pick) => pick.sportEventParticipantId)).toEqual([field[0].id]);
@@ -907,24 +921,71 @@ describe('ContestRepository.findSportLeagueIdsByYear (#947)', () => {
   });
 });
 
+describe('ContestRepository.create and replaceCoveredSlots: one contest per format on the same slots (#3460)', () => {
+  const noLimit = { sportLeaguesPerYear: null } as const;
+  // Before the fixture events lock, so every draft here can still open and counts as current.
+  const beforeEvents = new Date('2026-05-01T00:00:00.000Z');
+
+  it('refuses a second contest of the same type on the same slots with alreadyRunning naming the first, storing nothing, and makes one in another league', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const other = await createLeagueAndEvent();
+    const first = await repos().contests.create(await draftOn(league.id, event.id, 'First'), noLimit, beforeEvents);
+    if (first.status !== 'created') throw new Error('the first contest is made');
+
+    const second = await repos().contests.create(await draftOn(league.id, event.id, 'Second'), noLimit, beforeEvents);
+
+    expect(second).toMatchObject({ status: 'alreadyRunning', contest: { id: first.contest.id, name: 'First' } });
+    expect(await getPrisma().contest.count({ where: { leagueId: league.id, name: 'Second' } })).toBe(0);
+    expect((await repos().contests.create(await draftOn(other.league.id, event.id, 'Elsewhere'), noLimit, beforeEvents)).status).toBe('created');
+  });
+
+  it('lets only one of two contests racing for the same slots in, the other refused alreadyRunning', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const [one, two] = [await draftOn(league.id, event.id, 'Racer One'), await draftOn(league.id, event.id, 'Racer Two')];
+
+    const results = await Promise.all([repos().contests.create(one, noLimit, beforeEvents), repos().contests.create(two, noLimit, beforeEvents)]);
+
+    expect(results.map((result) => result.status).sort()).toEqual(['alreadyRunning', 'created']);
+    expect(await getPrisma().contest.count({ where: { leagueId: league.id } })).toBe(1);
+  });
+
+  it('refuses moving a draft onto the slots of the league\'s other contest of its type with alreadyRunning, keeping its own slots, and moves it onto free ones', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const later = await createLaterEvent(suffix);
+    const running = await repos().contests.create(await draftOn(league.id, later.event.id, 'Running Later'), noLimit, beforeEvents);
+    const moving = await repos().contests.create(await draftOn(league.id, event.id, 'Moving'), noLimit, beforeEvents);
+    if (running.status !== 'created' || moving.status !== 'created') throw new Error('both contests are made');
+    const laterSlots = (await coverageOfEvents(getPrisma(), [later.event.id])).seasonSlotIds;
+
+    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents))
+      .resolves.toMatchObject({ status: 'alreadyRunning', contest: { id: running.contest.id } });
+    expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([event.id]);
+
+    // Its own slots are not another contest's: it may be moved onto the slots it already has.
+    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, moving.contest.coveredSeasonSlotIds, [ContestStatus.DRAFT], beforeEvents))
+      .resolves.toEqual({ status: 'replaced' });
+  });
+});
+
 describe('ContestRepository sports leagues a year (#947)', () => {
   it('creates a season\'s contests in its one allowed sports league, and refuses one in another with sportsLeagueLimitReached, storing nothing', async () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const second = await createSecondTourEvent(event.sportLeagueId, suffix);
     const fixtureLimit = { sportLeaguesPerYear: 1, sportLeagueId: second.fixtureTourId };
     try {
-      const first = await repos().contests.create(await draftOn(league.id, event.id, 'First'), fixtureLimit);
+      const first = await repos().contests.create(await draftOn(league.id, event.id, 'First'), fixtureLimit, new Date());
       expect(first.status).toBe('created');
 
       const refused = await repos().contests.create(
         await draftOn(league.id, second.event.id, 'Over the cap'),
-        { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId },
+        { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId }, new Date(),
       );
       expect(refused).toEqual({ status: 'sportsLeagueLimitReached', sportLeaguesPerYear: 1, sportLeagueCount: 1 });
       expect(await getPrisma().contest.count({ where: { leagueId: league.id, name: 'Over the cap' } })).toBe(0);
 
-      // The sports league the season already uses still takes contests.
-      expect((await repos().contests.create(await draftOn(league.id, event.id, 'Second'), fixtureLimit)).status).toBe('created');
+      // The sports league the season already uses still takes contests: another of its events.
+      const later = await createLaterEvent(suffix);
+      expect((await repos().contests.create(await draftOn(league.id, later.event.id, 'Second'), fixtureLimit, new Date())).status).toBe('created');
     } finally {
       await second.remove();
     }
@@ -936,8 +997,8 @@ describe('ContestRepository sports leagues a year (#947)', () => {
     try {
       const [one, two] = [await draftOn(league.id, event.id, 'Racer One'), await draftOn(league.id, second.event.id, 'Racer Two')];
       const results = await Promise.all([
-        repos().contests.create(one, { sportLeaguesPerYear: 1, sportLeagueId: second.fixtureTourId }),
-        repos().contests.create(two, { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId }),
+        repos().contests.create(one, { sportLeaguesPerYear: 1, sportLeagueId: second.fixtureTourId }, new Date()),
+        repos().contests.create(two, { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId }, new Date()),
       ]);
 
       expect(results.map((result) => result.status).sort()).toEqual(['created', 'sportsLeagueLimitReached']);
@@ -1710,8 +1771,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
     let placed: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => { placed = resolve; });
     const first = getPrisma().$transaction(async (tx) => {
-      // poolmaster-allow-computed-write: a record held open before its commit, which record() itself cannot be paused to show
-      await tx.contestEntryStandingsEmailPosition.create({ data: { contestEntryId: leader.id, position: 1 } });
+      await standingsEmailPositionHeldOpen(tx, { contestEntryId: leader.id, position: 1 });
       placed();
       await released;
     }, { timeout: 30_000 });
@@ -1794,10 +1854,9 @@ describe('EmailMessageRepository.findLeaguesTold (#893, #1169, #2418)', () => {
 
 /** A move of `sportEventId` told to `user`, recorded `minutesAgo` minutes ago: the move's subject row carries when it was told (#1735). */
 async function toldMove(outbox: PrismaEmailMessageRepository, at: { leagueId: string; contestId: string; suffix: string }, sportEventId: string, startsAt: Date, user: string, minutesAgo: number) {
-  const previousStart = new Date('2027-06-10T12:00:00.000Z');
   const { message } = await outbox.record(skippedEmail(
     'CONTEST_EVENT_CHANGED',
-    { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: at.contestId, sportEventId, previousStart, startsAt },
+    { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: at.contestId, sportEventId, backgroundJobId: randomUUID(), startsAt },
     user,
     at.suffix,
     { leagueId: at.leagueId, contestId: at.contestId },
@@ -2195,7 +2254,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 7,
     };
-    const rebuild = rebuildLeaderboardsJob(integrationBackgroundJobs().queue, LeaderboardRebuildSubject.EVENT, event.id);
+    const rebuild = asTestLaidJob(() => rebuildLeaderboardsJob(integrationBackgroundJobs().queue, LeaderboardRebuildSubject.EVENT, event.id));
     const rebuilds = () => prisma.backgroundJob.findMany({ where: { dedupeKey: rebuild.dedupeKey } });
 
     await repos().slotStandings.upsertMany(contest.id, [write], [rebuild]);
@@ -2302,9 +2361,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
       REBUILD_LEADERBOARDS: async () => ({ changedCount: 0 }),
     });
 
-    await lifecycle.applySportEventStatusTransition({
+    await asRootAdminRequest(() => lifecycle.applySportEventStatusTransition({
       sportEventId: event.id, toStatus: 'IN_PROGRESS', actor: { type: 'ROOT_ADMIN' },
-    });
+    }));
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
     // The event's status takes no contest live (#3078): the start queues only its boards' rebuild.
@@ -2333,9 +2392,9 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     expect(textTo(onlooker.user.email)).toContain('You didn\'t enter this one');
 
     // The provider re-sending IN_PROGRESS finds nothing left to start, so nobody is told twice.
-    await lifecycle.applySportEventStatusTransition({
+    await viaJobHandler(() => lifecycle.applySportEventStatusTransition({
       sportEventId: event.id, toStatus: 'IN_PROGRESS', actor: { type: 'SYSTEM' },
-    });
+    }));
     await runner.drain();
     await deliverQueuedEmail();
     expect(send).toHaveBeenCalledTimes(3);
@@ -2385,26 +2444,26 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     const emailJobs = createContestEmailJobs(integrationAdapters(), { notices, logger: fakeLogger() });
     const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
-      contestSettlement: createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
+      contestSettlement: calledVia(createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }), viaJobHandler),
       jobs: jobs.queue,
       findings: integrationSyncFindings(),
       goLiveJobs: jobs.queue,
     });
     // Held until the transition has returned, so the email is seen to come from its jobs (#1448, #1458).
     const runner = integrationBackgroundJobs().runWith({
-      CONTEST_EVENT_CHANGED_EMAILS: (payload) => emailJobs.contestEventChanged(payload),
+      CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => emailJobs.contestEventChanged(payload, context),
     });
 
-    await lifecycle.applySportEventStatusTransition({
+    await asRootAdminRequest(() => lifecycle.applySportEventStatusTransition({
       sportEventId: event.id, toStatus: 'CANCELLED', actor: { type: 'ROOT_ADMIN' },
-    });
+    }));
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
 
     // The cancellation's own write decides which contests hear of it and carries one job for the
     // one contest that goes on, building no email itself (#1458).
     await expect(prisma.backgroundJob.findMany({ where: { type: 'CONTEST_EVENT_CHANGED_EMAILS' }, select: { payload: true } })).resolves.toEqual([{
-      payload: { contestId: open.id, sportEventId: event.id, change: { kind: 'CANCELLED', startsAt: event.startDate.toISOString() } },
+      payload: { contestId: open.id, sportEventId: event.id, change: { kind: 'CANCELLED' } },
     }]);
     await runner.drain();
     await deliverQueuedEmail();
@@ -2442,9 +2501,9 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    const { statements: oneLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(one.event.id, now)));
-    const { statements: threeLive } = await recordStatements(() => endJobAnswer(standings.queueEventContests(three.event.id, now)));
-    await endJobAnswer(standings.queueEventContests(three.event.id, now));
+    const { statements: oneLive } = await recordStatements(() => endJobAnswer(() => standings.queueEventContests(one.event.id, now)));
+    const { statements: threeLive } = await recordStatements(() => endJobAnswer(() => standings.queueEventContests(three.event.id, now)));
+    await endJobAnswer(() => standings.queueEventContests(three.event.id, now));
 
     // One read of the event's contests and one insert of their checks, whether one is live or three.
     expect(statementCounts(threeLive)).toEqual(statementCounts(oneLive));
@@ -2459,8 +2518,8 @@ describe('Live standings, a job per live contest (#2849)', () => {
     const standings = liveStandings();
     const now = new Date('2026-06-01T12:00:00.000Z');
 
-    await endJobAnswer(standings.queueEventContests(event.id, now));
-    await expectSecondRunWritesNothing(() => endJobAnswer(standings.queueEventContests(event.id, now)));
+    await endJobAnswer(() => standings.queueEventContests(event.id, now));
+    await expectSecondRunWritesNothing(() => endJobAnswer(() => standings.queueEventContests(event.id, now)));
   });
 
   it('CONTEST_LIVE_STANDINGS [run-twice]: a live contest\'s check with nothing due writes nothing, run once or twice', async () => {
@@ -2471,6 +2530,17 @@ describe('Live standings, a job per live contest (#2849)', () => {
 
     await expect(standings.tellContest(contest.id, now)).resolves.toBe(DISCARD_BACKGROUND_JOB);
     await expectSecondRunWritesNothing(() => standings.tellContest(contest.id, now));
+  });
+
+  it('CONTEST_STANDINGS_MOMENT [run-twice]: a standings email no longer due writes nothing, run once or twice', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Quiet Moment Pool');
+    const standings = liveStandings();
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    const about = { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: event.id } as const;
+
+    await expect(standings.tellMoment(about, now)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expectSecondRunWritesNothing(() => standings.tellMoment(about, now));
   });
 });
 
@@ -2530,12 +2600,11 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const { league, event } = await createLeagueAndEvent();
     const contests = await Promise.all(['One', 'Two', 'Three'].map((name) => createContest(league.id, event.id, `${name} Sweep Pool`, ContestStatus.OPEN)));
     const jobs = integrationBackgroundJobs();
-    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
+    const reminderSweep = integrationDueSweeps(getAppPrisma(), {
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
-      appBaseUrl: 'https://app.example.test',
-    });
+    }).ENTRY_REMINDERS;
     const now = new Date('2026-06-01T12:00:00.000Z');
     const queuedForOurs = async () => (await getPrisma().backgroundJob.findMany({ where: { type: 'CONTEST_ENTRY_REMINDERS' }, select: { payload: true } }))
       .map(({ payload }) => (payload as { contestId: string }).contestId)
@@ -2543,10 +2612,10 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       .sort();
 
     await setReminderCheck([contests[0].id], now);
-    const { statements: oneDue } = await recordStatements(() => reminders.queueDue(now));
+    const { statements: oneDue } = await recordStatements(() => reminderSweep.queueDue(now));
     await setReminderCheck(contests.map((contest) => contest.id), now);
-    const { statements: threeDue } = await recordStatements(() => reminders.queueDue(now));
-    await reminders.queueDue(now);
+    const { statements: threeDue } = await recordStatements(() => reminderSweep.queueDue(now));
+    await reminderSweep.queueDue(now);
 
     // One read of the due contests and one insert of their jobs, whether one is due or three.
     expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
@@ -2559,7 +2628,6 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send }),
-      jobs: integrationBackgroundJobs().queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
     });
@@ -2673,15 +2741,26 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   /** Before the drafts' first event, which starts 2026-06-04 noon, inside the 48 hours C4 warns of. */
   const NOW = new Date('2026-06-03T00:00:00.000Z');
 
-  function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }))) {
-    return createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
-      email: emailServiceOver({ providerName: 'smtp', send }),
+  /** The notices, with an in-memory outbox over `send`, or `email` when a test watches the email tables. */
+  function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })), email = emailServiceOver({ providerName: 'smtp', send })) {
+    return calledVia(createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
       jobs: integrationBackgroundJobs().queue,
+      email,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
       eventPages: integrationEventPages(),
-    });
+    }), viaJobHandler);
+  }
+
+  /** The commissioner notices sweep, built apart from its due reads and the job starter only (#3415). */
+  function commissionerSweep() {
+    return integrationDueSweeps(getAppPrisma(), {
+      email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
+      jobs: integrationBackgroundJobs().queue,
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      logger: fakeLogger(),
+    }).COMMISSIONER_NOTICES;
   }
 
   /** A league with a draft contest closing within 48 hours of NOW, made days ago, so its C4 is due. */
@@ -2698,7 +2777,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
         rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
       },
     });
-    return { league, draft, owner };
+    return { league, event, draft, owner };
   }
 
   const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICES' }, select: { payload: true } }))
@@ -2707,11 +2786,11 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     .sort();
 
   it('queues one notices job per league due one, in the same statements whether one league is due or three, and sends nothing itself', async () => {
-    const notices = commissionerNotices();
+    const sweep = commissionerSweep();
     const first = await leagueWithClosingDraft();
-    const { statements: oneDue } = await recordStatements(() => notices.queueDue(NOW));
+    const { statements: oneDue } = await recordStatements(() => sweep.queueDue(NOW));
     const more = [await leagueWithClosingDraft(), await leagueWithClosingDraft()];
-    const { statements: threeDue } = await recordStatements(() => notices.queueDue(NOW));
+    const { statements: threeDue } = await recordStatements(() => sweep.queueDue(NOW));
 
     expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
     expect(statementsOn(threeDue, StatementVerb.INSERT, 'background_jobs')).toHaveLength(1);
@@ -2720,21 +2799,80 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     await expect(queuedFor(ours)).resolves.toEqual([...ours].sort());
   });
 
-  it('LEAGUE_COMMISSIONER_NOTICES [run-twice]: a league\'s notices run again at the same time send its commissioners no second email and write nothing', async () => {
+  it('LEAGUE_COMMISSIONER_NOTICES [run-twice]: a league\'s notices job run again at the same time queues the same notice jobs, writes nothing itself, and nothing once each notice is told', async () => {
+    const notices = commissionerNotices();
+    const { league, draft } = await leagueWithClosingDraft();
+    const queuedNotices = (answer: BackgroundJobAnswer) => (answer instanceof QueuesJobs
+      ? answer.jobs.map((job) => CommissionerNoticeJobPayloadSchema.parse(job.payload))
+      : []);
+
+    const first = await notices.noticeLeague(league.id, NOW);
+    const second = await expectSecondRunWritesNothing(() => notices.noticeLeague(league.id, NOW));
+    expect(queuedNotices(first)).toEqual([{ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: draft.id }]);
+    expect(queuedNotices(second)).toEqual(queuedNotices(first));
+
+    await notices.sendNotice({ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: draft.id }, NOW);
+    await expect(notices.noticeLeague(league.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+  });
+
+  it('LEAGUE_COMMISSIONER_NOTICE [run-twice]: one notice run again at the same time sends its commissioners no second email and writes nothing', async () => {
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const notices = commissionerNotices(send);
     const { league, draft, owner } = await leagueWithClosingDraft();
+    const notice = { of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: draft.id } as const;
 
-    const first = await notices.noticeLeague(league.id, NOW);
+    const first = await notices.sendNotice(notice, NOW);
     // The first run's email is sent first, so its send is not taken for a second write.
     await deliverQueuedEmail();
     // The second run writes no row anywhere, not only no second email.
-    const second = await expectSecondRunWritesNothing(() => notices.noticeLeague(league.id, NOW));
+    const second = await expectSecondRunWritesNothing(() => notices.sendNotice(notice, NOW));
     await deliverQueuedEmail();
 
     expect(first).not.toBe(DISCARD_BACKGROUND_JOB);
     expect(second).toBe(DISCARD_BACKGROUND_JOB);
     const notOpen = send.mock.calls.map(([message]) => message).filter((message) => message.to === owner.user.email && message.subject.includes(draft.name));
     expect(notOpen).toHaveLength(1);
+  });
+
+  it('sends each of a league\'s notices in a job of its own: one whose email write is refused fails alone, the other is told, and the next league job queues only the failed one (#3069)', async () => {
+    const prisma = getPrisma();
+    // The email tables, so the refused write is a real one.
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      planEntitlements: integrationPlanEntitlements(), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const notices = commissionerNotices(undefined, email);
+    const { league, event, draft: told } = await leagueWithClosingDraft();
+    const refused = await createContest(league.id, event.id, 'Refused Draft', ContestStatus.DRAFT);
+    await prisma.contest.update({ where: { id: refused.id }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+    await prisma.contestConfiguration.create({
+      data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, refused.id)),
+        contestId: refused.id,
+        templateId: await contestTemplateId(prisma, refused.id),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
+      },
+    });
+    const runner = integrationBackgroundJobs().runWith({
+      LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(notices, () => NOW),
+      LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(notices, () => NOW),
+    });
+    const subjectOf = (contestId: string) => prisma.emailSubjectContest.findMany({ where: { contestId }, select: { contestId: true } });
+
+    await endJobAnswer(() => notices.noticeLeague(league.id, NOW));
+    await whileTableRefuses(prisma, 'email_subject_contests', 'INSERT', () => runner.drain(), `NEW.contest_id = '${refused.id}'`);
+
+    await expect(subjectOf(told.id)).resolves.toHaveLength(1);
+    await expect(subjectOf(refused.id)).resolves.toEqual([]);
+    const noticeJobs = await prisma.backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICE' }, select: { payload: true, status: true } });
+    const ours = noticeJobs.flatMap(({ payload, status }) => {
+      const notice = CommissionerNoticeJobPayloadSchema.parse(payload);
+      return notice.of === CommissionerNoticeOf.CONTEST_NOT_OPEN && notice.leagueId === league.id ? [{ contestId: notice.contestId, status }] : [];
+    });
+    expect(ours.sort((left, right) => left.status.localeCompare(right.status))).toEqual([
+      { contestId: refused.id, status: 'FAILED' },
+      { contestId: told.id, status: 'SUCCEEDED' },
+    ]);
+    const again = await notices.noticeLeague(league.id, NOW);
+    expect(again instanceof QueuesJobs ? again.jobs.map((job) => CommissionerNoticeJobPayloadSchema.parse(job.payload)) : [])
+      .toEqual([{ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: refused.id }]);
   });
 });

@@ -1,8 +1,10 @@
 import { useNavigate, useParams } from 'react-router';
-import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto } from '@/lib/api';
 import {
+  formatDateTimeDisplay,
+  useDisplayPreferences,
   Notice,
   ErrorState,
   LoadingState,
@@ -11,7 +13,7 @@ import {
 } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { extractErrorMessage } from '@/lib/errors';
-import { buildBracketRounds, describeBracketClose, describeBracketTiebreaker, formatEntryScore, type BracketGame, type BracketTeam } from './bracket-layout';
+import { describeBracketTiebreaker, formatEntryScore, type BracketGame, type BracketTeam } from './bracket-layout';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { ContestEntryFrame } from './contest-header';
@@ -19,7 +21,7 @@ import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
+import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { useContestEntryQuery } from './use-contest-entries';
 import { gameEntryFinish, submitClosed } from './game-entry-finish';
 import { useEntryName } from './use-entry-name';
@@ -35,6 +37,7 @@ import { TiebreakerNumberField } from './tiebreaker-number-field';
 export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const { entryId = '' } = useParams<{ entryId: string }>();
   const contestId = contest.id;
+  const displayPreferences = useDisplayPreferences();
   // A bracket covers one event (#721) and is picked once, on the contest's one entry slot (#2016).
   const contestSeasonSlotId = contest.coveredSlots.at(0)?.entrySlotId ?? '';
 
@@ -64,13 +67,11 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   }
 
   const gamePicks = gamePicksQuery.data;
-  const eventStart = contestEventStart(contest.sport);
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
   const entrySummary = entryQuery.data?.entry ?? null;
-  const rounds = buildBracketRounds(gamePicks.games);
-  // A full bracket closes at the event's start; a second-chance one at its first round's first game.
-  const closesAt = describeBracketClose(rounds, gamePicks.picksCloseInRound, eventStart);
+  // The bracket closes at the contest's lock, as the API gives it (#3079).
+  const closesAt = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
   const isOpen = gamePicks.games.some((game) => !game.locked);
   const canPick = gamePicks.ownEntry && isOpen;
   // Another entry's picks come back hidden until its games are revealed.

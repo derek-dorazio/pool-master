@@ -4,7 +4,7 @@
  * rule A1): the catalog is reference data, narrowed by filters, never paged (§16).
  */
 
-import type { EventWeekName } from '@poolmaster/contract';
+import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   ContestStatus,
@@ -28,6 +28,7 @@ import type {
   PlatformPricingProfile,
   ProviderEventRef,
   ProviderEventScope,
+  SportLeagueFeedMapping,
   SportEventParticipantStatus,
   Participant,
   ParticipantType,
@@ -58,6 +59,10 @@ import type {
   PlatformTierProfile,
   ValuationSource,
   SportLeaguePhaseDefinition,
+  SportLeagueSyncProvider,
+  SportLeagueSyncKindProvider,
+  SyncKindOffer,
+  SportLeagueProviderMapping,
   SeasonSpan,
   SportLeagueSeason,
   SportLeagueSeasonDetail,
@@ -68,7 +73,8 @@ import type {
   CurrentSeasonCandidate,
   ProviderDateSpan,
   ProviderSeasonType,
-  SportLeagueProviderMapping,
+  ProviderLeagueSettings,
+  ProviderSettings,
 } from '../domain';
 
 export interface SportRepository {
@@ -81,13 +87,17 @@ export interface SportLeagueFilters {
   sportId?: string;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>> & {
-  /**
-   * The provider league whose sync the sport league takes (#1997): its mapping to it is made when
-   * missing and selected, in the same write. Null stops the sync and keeps the mapping.
-   */
-  syncProviderLeagueId?: string | null;
-};
+export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+
+/**
+ * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
+ * made when missing, then named by each kind's row; null removes those kinds' rows and keeps the
+ * mapping.
+ */
+export interface SportLeagueSyncProvidersWrite {
+  syncKinds: readonly ProviderSyncKind[];
+  providerLeagueId: string | null;
+}
 
 /**
  * What still uses a sport league, each a reason it cannot be deleted (#1400). Its participants
@@ -106,6 +116,21 @@ export interface SportLeagueUses {
   participantCount: number;
 }
 
+/**
+ * What paces a synced league's syncs and findings (#3384): its selected provider league's own
+ * settings (`ProviderLeagueSettings`) and its provider's (`ProviderSettings`), each a column of
+ * those rows read with the league, never a default for a row the task has not seen.
+ */
+export type ProviderLeaguePace = Pick<ProviderLeagueSettings, 'isEnabled' | 'webhookEventSet' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations'>
+  & { provider: Pick<ProviderSettings, 'syncStart' | 'hasPlayerStats'> };
+
+/** A sport league a provider's sync creates the events of, with its selected provider league's pace. */
+export interface EventSyncedLeague extends SportLeague {
+  /** The mapping its events sync reads (#3288), whose provider league paces the league. */
+  eventsMapping: SportLeagueProviderMapping;
+  providerLeaguePace: ProviderLeaguePace;
+}
+
 export interface SportLeagueRepository {
   findById(id: string): Promise<SportLeague | null>;
   /** The sports leagues with these ids that exist. */
@@ -117,9 +142,33 @@ export interface SportLeagueRepository {
    * - one-sport: the leagues of the named sport
    */
   findAll(filters: SportLeagueFilters): Promise<SportLeague[]>;
-  /** The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name. */
-  findEventSynced(): Promise<SportLeague[]>;
+  /**
+   * The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name,
+   * each with its events sync's provider league's own settings read in the same query (#3384, #3288), so a
+   * provider league another task added paces its league like one a migration added.
+   */
+  findEventSynced(): Promise<EventSyncedLeague[]>;
   update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /**
+   * Writes which provider league each of `write.syncKinds` reads (#3288), in one transaction: the
+   * mapping is made when missing, and each kind's row names it, or goes with a null provider league.
+   * The other kinds' rows are left alone; the service decides which kinds go together.
+   */
+  setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague>;
+  /**
+   * Maps the league to a provider league when it is not yet (#3288): what a re-map onto a provider
+   * league does first. Inserted only where missing, by the same function `setSyncProviders` maps with
+   * (the one writer of the table outside migrations), and answers the mapping's id. It selects no
+   * sync: which provider league a sync reads is `syncProviderOf`'s answer alone, never whether a
+   * mapping exists, so a mapping no switch follows is left in place, harmless.
+   */
+  ensureMapping(id: string, providerLeagueId: string): Promise<string>;
+  /**
+   * What the provider league would sync for the league (`syncKindsOffered`): whether the league's
+   * mapping to it names a position code (false while there is no mapping), and whether the league
+   * has an active template of a contest picking players. A fixed two reads.
+   */
+  findSyncKindOffer(id: string, providerLeagueId: string): Promise<SyncKindOffer>;
   /**
    * Deletes the sport league unless something still uses it (#1400), in one transaction that locks
    * it first, so nothing can start using it between the count and the delete. Every league that
@@ -145,7 +194,11 @@ export interface SportLeagueFeedSource {
   name: string;
   sport: Sport;
   participantType: ParticipantType;
-  selectedProviderMapping: SportLeagueProviderMapping | null;
+  /**
+   * Each synced kind's provider mapping (#3288), with its provider league and provider rows, which
+   * the sync's provider calls work for (#3383). Read through `syncProviderOf`.
+   */
+  syncProviders: readonly SportLeagueSyncKindProvider<SportLeagueFeedMapping>[];
 }
 
 /** What one Season's slate is asked for by (`SportLeagueRepository.findSeasonSlateScope`). */
@@ -165,7 +218,7 @@ export interface ParticipantRanking {
  * mapping, which must be that provider's. A test event has none. It names no status: an event is
  * created in `SPORT_EVENT_INITIAL_STATUS` (#3160).
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders'> & {
   providerRef?: ProviderEventRef;
   /** The Season slots it covers (#2004), in its own Season: a test event's test slot. */
   seasonSlotIds?: readonly string[];
@@ -359,7 +412,7 @@ export interface SportEventRepository {
    * the provider league's code, the event's Season's id there, and the provider codes of its Season
    * slots, in one read. Null for an event the provider has no id for.
    */
-  findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null>;
+  findFeedScope(sportEventId: string, providerId: string, kind: ProviderSyncKind): Promise<ProviderEventScope | null>;
   /**
    * The games a root admin confirmed on the event's Season slots through the league mapping the
    * event is linked to at the provider (#2349), each with its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
@@ -409,10 +462,14 @@ export interface SportEventRepository {
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
    * An event's Season must be its own sport league's: the composite key refuses another's (#2010).
-   * `written` names each event's id in the order given and the jobs written in the same
-   * transaction, such as each new event's lock-time job (#3078): an insert that fails queues nothing.
+   * `written` names each event's id in the order given; the creator derives the new events' locks
+   * in its unit of work (#3111). In the same insert an event with a `providerRef` (one its events
+   * provider names by an id of its own) also gets its id at every other provider some sync of its
+   * league reads that names our own keys (`Provider.namesOurKeys`, #3288): the event's own id, so
+   * that provider's documents can name it the moment it exists. An event with no ref is one of a
+   * Season's slate, read by its Season's id at every provider (#2338), and gets none.
    */
-  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]>;
+  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[] }): Promise<SportEvent[]>;
   /**
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
@@ -951,11 +1008,22 @@ export interface SportLeagueOverviewReader {
 // --- League page (#1865) ---------------------------------------------------------
 
 /** The sport league a League page read is about, with what decides its syncs and releases. */
+/** A sync kind's provider mapping as the League page reads it (#3288): with its provider league as the Syncs card names and edits it. */
+export interface SportLeaguePageMapping extends SportLeagueProviderMapping {
+  syncProvider: SportLeagueSyncProvider;
+  /**
+   * The provider this mapping names, read with the league (#3383): whether it is switched on with
+   * its webhooks, which with its secret set here says its live scores follow the webhook.
+   */
+  syncProviderSwitch: Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'>;
+}
+
 export interface SportLeaguePageLeague {
   id: string;
   sport: Sport;
   isActive: boolean;
-  syncProviderId: string | null;
+  /** The provider mapping each synced kind reads (#3288), with its provider league as the Syncs card names it (#3282). */
+  syncProviders: readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[];
   autoReleaseDaysBeforeStart: number | null;
   /** The values its tier profile orders a field by, first deciding (#2160). */
   tierSources: FieldOrderBasis[];
@@ -1341,18 +1409,21 @@ export interface SportLeagueSeasonRepository {
    */
   recordSyncedSlots(input: SyncedSlotsRecord): Promise<void>;
   /**
-   * Each synced Season slot one event plays, with its dates and status and its placed Games'
-   * kickoffs (`gameKickoffOf`), a Game moved to another left out (#2689). A test slot is left out:
-   * its dates are a root admin's. One read.
+   * Each synced Season slot the events play, with its event, its dates and status and its placed
+   * Games' kickoffs (`gameKickoffOf`), a Game moved to another left out (#2689). A test slot is left
+   * out: its dates are a root admin's. One read however many events (#3117).
    */
-  findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]>;
+  findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]>;
+  /** The event's lock rule, in one statement: what a writer of new Games works their locks out by (#3376). */
+  findEventLockRule(sportEventId: string): Promise<EventLockRule>;
   /**
-   * What the lock times of one event's Season slots and Games are worked out from (#3077): its
-   * sport league's time zone and lock profile, and each slot it plays (test slots too) with its
-   * status, posted start, window and lock, and its Games with their status, whether they moved,
-   * their kickoff (`gameKickoffOf`) and lock. Null for an unknown event. A fixed number of reads.
+   * What the lock times of the events' Season slots and Games are worked out from (#3077), one entry
+   * per event found: its sport league's time zone and lock profile, and each slot it plays (test
+   * slots too) with its status, posted start, window and lock, and its Games with their status,
+   * whether they moved, their kickoff (`gameKickoffOf`) and lock. An unknown event has no entry. A
+   * fixed number of reads however many events (#3117).
    */
-  findEventLocks(sportEventId: string): Promise<EventLocks | null>;
+  findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
   /**
    * Writes new lock times (#3077), each only while the row's lock has not passed at `now`: a lock
    * that has passed is never rewritten, whoever asks, with the follow-up jobs of the move
@@ -1385,10 +1456,10 @@ export interface SportLeagueSeasonRepository {
   findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null>;
   /**
    * A root admin's date window for a Season slot (#2149): its three columns written together, as the
-   * database check holds them, with the jobs that follow (`SEASON_SLOT_WINDOW_SET`'s lock refresh,
-   * #3078) in the same transaction. The next events sync places by it.
+   * database check holds them. Its locks follow in the writer's unit of work (#3111). The next
+   * events sync places by it.
    */
-  setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
 }
 
 /**
@@ -1466,8 +1537,9 @@ export interface SeasonSlotGameChoices {
   teamNames: ReadonlyMap<string, string>;
 }
 
-/** A synced Season slot of one event with its placed Games' kickoffs, for `findEventSlotKickoffs`. */
+/** A synced Season slot of an event with its placed Games' kickoffs, for `findEventSlotKickoffs`. */
 export interface EventSlotKickoffs {
+  sportEventId: string;
   seasonSlotId: string;
   startsAt: Date | null;
   endsAt: Date | null;
@@ -1475,11 +1547,16 @@ export interface EventSlotKickoffs {
   kickoffs: readonly (Date | null)[];
 }
 
-/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077). */
-export interface EventLocks {
+/** What a lock is worked out by for an event (`findEventLockRule`): its sport league's time zone and lock profile. */
+export interface EventLockRule {
   /** The sport league's IANA time zone (never an office league's). */
   timeZone: string;
   profile: LockProfile;
+}
+
+/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077). */
+export interface EventLocks extends EventLockRule {
+  sportEventId: string;
   slots: readonly EventLockSlot[];
 }
 
@@ -1519,8 +1596,6 @@ export interface SyncedSlotsRecord {
   slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
-  /** The jobs the write carries (#2015, #2689): a slot's new dates recheck reminders and tiebreakers, and a later start reopens live contests. */
-  jobs?: readonly BackgroundJobRequest[];
 }
 
 /** What adding a test slot did: the slot, or why there is none. */
@@ -1537,15 +1612,20 @@ export interface NextSeasonFactsSeason {
   championshipYear: number;
   startsAt: Date;
   endsAt: Date;
-  /** Its id at the league's selected provider mapping; null when it has none there. */
+  /** Its id at the mapping the league's events sync reads; null when it has none there. */
   providerSeasonId: string | null;
 }
 
 export interface NextSeasonFacts {
   sportLeagueId: string;
   sportLeagueName: string;
-  /** Null for a league with no feed, which takes no Season. */
-  selectedProviderMappingId: string | null;
+  /** The mapping its events sync reads (#3288). Null for a league with no feed, which takes no Season. */
+  eventsMappingId: string | null;
+  /**
+   * What starts the events sync's provider's syncs (its Provider row's `syncStart`, #3393): a new
+   * Season's events sync is queued only when the clock does. Null with no events sync.
+   */
+  eventsSyncStart: ProviderSyncStart | null;
   /** Latest first, by start. */
   seasons: NextSeasonFactsSeason[];
 }

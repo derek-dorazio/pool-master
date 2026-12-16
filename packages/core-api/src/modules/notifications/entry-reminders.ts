@@ -3,7 +3,8 @@
  * an event (the offsets are EMAIL_CONFIG.entryReminderHours), every league member with nothing
  * submitted for that event is told, all at the same moment, with no per-person time zone shift.
  *
- * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes. A sweep
+ * Its sweep (`EntryRemindersSweep`, on a `DueNotificationsScheduler`) runs every five minutes and
+ * queues each due contest's check as a job, which this class runs (#2848). A sweep
  * reads only the contests whose next reminder check has come (#1170): a contest is checked as it
  * opens, when its events or their times change, and at each reminder time; after a check it
  * waits for its next reminder time, so it is not looked at again in between. A reminder is queued
@@ -90,7 +91,6 @@ import {
   type EntryReminderStanding,
 } from '../email';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
-import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { survivorRun } from '../scoring-families/head-to-head/survivor';
@@ -98,9 +98,7 @@ import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } f
 import { summarizeContest } from './contest-summary';
 import { activeLeagueMembers, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import { contestEntryRemindersJob } from './entry-reminder-job';
 
 /**
  * How late a reminder may still go after its time. The scheduler sweeps every 5 minutes, and a
@@ -132,9 +130,7 @@ export function dueReminderHours(closesAt: Date, reminderHours: readonly number[
 }
 
 export interface EntryReminderDeps extends LeagueMemberDeps {
-  contests: Pick<ContestRepository, 'findReminderCheckIdsDue' | 'findReminderCheckDue' | 'scheduleReminderCheck'>;
-  /** Where the sweep queues each contest's check (#2848). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The contest's rules: its cutoff, and a draft's roster size. */
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
@@ -146,7 +142,7 @@ export interface EntryReminderDeps extends LeagueMemberDeps {
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
-  tiers: Pick<SportEventTierService, 'getEffectiveTiersForSportEvent' | 'salaryCaps'>;
+  tiers: Pick<SportEventTierService, 'listTiers' | 'salaryCaps'>;
   /** The event's sport league, named on the email. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   /** Who holds a box on a squares grid. */
@@ -200,24 +196,9 @@ interface Recipient {
   standing: EntryReminderStanding;
 }
 
-export class EntryReminders implements DueNotifications {
+/** One contest's check, the CONTEST_ENTRY_REMINDERS job's handler (#2848). The sweep is `EntryRemindersSweep`. */
+export class EntryReminders {
   constructor(private readonly deps: EntryReminderDeps) {}
-
-  /**
-   * The sweep: queues one CONTEST_ENTRY_REMINDERS job per contest whose check has come (#2848), in
-   * one insert, and works out no contest's reminders itself, so its cost does not grow with the
-   * contests due and one slow or failing contest holds up no other. A contest whose job is still
-   * waiting queues nothing more.
-   */
-  async queueDue(now: Date): Promise<void> {
-    if (this.deps.readConfig().entryReminderHours.length === 0) return;
-    // Only the contests whose check has come are read (#1170), not every open and live contest.
-    const contestIds = await this.deps.contests.findReminderCheckIdsDue(now);
-    if (contestIds.length === 0) return;
-    // poolmaster-allow-direct-job: the entry reminder sweep's timer starts each contest's check
-    const queuedCount = await this.deps.jobs.enqueueAll(contestIds.map((contestId) => contestEntryRemindersJob(this.deps.jobs, contestId)));
-    this.deps.logger?.debug({ action: 'email.entryReminders.swept', data: { dueCount: contestIds.length, queuedCount } }, 'Entry reminder sweep queued its contests\' checks');
-  }
 
   /**
    * One contest's check, the CONTEST_ENTRY_REMINDERS job (#2848): queues the contest's reminders
@@ -506,7 +487,7 @@ export class EntryReminders implements DueNotifications {
         // A tiered roster is a pick per tier of the set it picks from (#2044, #2030).
         of = rules.contestType === ContestType.BUDGET_PICK
           ? rules.rosterSize
-          : getTieredRosterSize((await deps.tiers.getEffectiveTiersForSportEvent(sportEvent.id, contestSetChoice(rules.contestType, due.coverage.slotDefinitionIds))).length, rules.picksPerTier);
+          : getTieredRosterSize((await deps.tiers.listTiers(sportEvent.id, contestSetChoice(rules.contestType, due.coverage.slotDefinitionIds))).length, rules.picksPerTier);
         break;
       }
       case ContestType.PICK_EM:

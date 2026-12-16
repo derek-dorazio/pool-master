@@ -1,6 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import type { ExplicitEnumOrder, Sport } from '@poolmaster/shared/domain';
+import type { ExplicitEnumOrder, Sport } from '@poolmaster/contract';
 import type { ProviderLeagueDto } from '@/lib/api';
 
 /** One provider league with its provider's name, as the Provider leagues grid shows it. */
@@ -19,7 +19,7 @@ export const providerLeagueColumns = (sportOrder: ExplicitEnumOrder<string>) => 
   }),
   columnHelper.accessor('isEnabled', {
     header: 'On',
-    meta: { info: 'Whether the provider\'s adapter reads the league. A change takes effect when the servers next start.', type: { kind: 'boolean' } },
+    meta: { info: 'Whether the provider\'s adapter reads the league. A change takes effect at the provider\'s next sync.', type: { kind: 'boolean' } },
     cell: ({ getValue }) => (getValue() ? 'On' : 'Off'),
   }),
   columnHelper.accessor('providerName', {

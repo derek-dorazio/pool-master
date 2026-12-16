@@ -1,6 +1,7 @@
 /**
  * ProviderSeasonScheduleReader: the one place a sync reads a provider for a sport league's Season,
- * through the provider registry: the events sync its schedule (#2003), the roster sync its roster
+ * through the provider registry, handing each read the provider league and provider rows the
+ * league's own read joined (#3383): the events sync its schedule (#2003), the roster sync its roster
  * (#2025), the box score sync its games' box scores (#2026), and a root admin's load of a Season's
  * playoff seeds (#2182). The sync alone gives an event its provider
  * id (#2004): there is no manual linking of an event to a provider event.
@@ -10,7 +11,7 @@ import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/s
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { ParticipantType, type CompetitionFormat, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type Sport, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSyncKind, type CompetitionFormat, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -57,20 +58,20 @@ export class ProviderSeasonScheduleReader {
    * alone, and a refusal of it by the provider's plan is a `PROVIDER_LEAGUE_REFUSED` error (#1797);
    * a code the provider does not read is a `PROVIDER_LEAGUE_UNKNOWN` error, with nothing read (#2005).
    * The provider is the one that mapping names (#2073): 422 SPORT_LEAGUE_NOT_SYNCED when the league
-   * has no selected mapping, 404 PROVIDER_NOT_FOUND when its provider is not running here.
+   * has no selected mapping, 404 PROVIDER_NOT_FOUND when its provider is switched off or has no adapter here.
    */
   async listSeasonEvents(
     sportLeagueId: string,
     providerSeasonId: string,
   ): Promise<Array<ProviderEventDetailSummary & { externalId: string }>> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
-    const { provider, mapping } = this.providerFor(sportLeague);
-    const providerLeagueCode = mapping.providerLeagueCode;
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
+    const { providerLeague, providerLeagueCode } = mapping;
     // Only the season types the league's slot mappings name are asked for (#2442), and games no
     // place names only in the Season's date windows (#2155).
     const { seasonTypes, dateWindow } = await this.sportLeagues.findSeasonSlateScope(mapping.id, providerSeasonId);
 
-    const events = await provider.getUpcomingEvents(sportLeague.sport, undefined, { providerLeagueCode, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
+    const events = await provider.getUpcomingEvents(sportLeague.sport, undefined, { providerLeague, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
     return events
       .filter((event) => event.providerLeagueCode === providerLeagueCode)
       .map((event) => ({
@@ -94,9 +95,9 @@ export class ProviderSeasonScheduleReader {
    */
   async listSeasonRoster(sportLeagueId: string, providerSeasonId: string): Promise<ProviderRosterPlayer[]> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
-    const { provider, mapping } = this.providerFor(sportLeague);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.ROSTER);
     if (provider.getRoster === undefined) return [];
-    return provider.getRoster(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getRoster(sportLeague.sport, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -107,9 +108,9 @@ export class ProviderSeasonScheduleReader {
    */
   async listRegularSeasonGames(sportLeagueId: string, providerSeasonId: string, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
-    const { provider, mapping } = this.providerFor(sportLeague);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
     if (provider.getRegularSeasonGames === undefined) return [];
-    return provider.getRegularSeasonGames(sportLeague.sport, span, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getRegularSeasonGames(sportLeague.sport, span, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -117,10 +118,10 @@ export class ProviderSeasonScheduleReader {
    * syncs from it yet (#2032): a provider switch's re-map reads the league it will switch to. None
    * from a provider that lists no Season's games. Errors as `listSeasonEvents`.
    */
-  async listSeasonGamesAt(league: { name: string; sport: Sport }, mapping: SportLeagueProviderMapping, providerSeasonId: string): Promise<ProviderSeasonGame[]> {
-    const { provider } = this.providerFor({ name: league.name, selectedProviderMapping: mapping });
+  async listSeasonGamesAt(league: { name: string; sport: Sport }, mapping: SportLeagueFeedMapping, providerSeasonId: string): Promise<ProviderSeasonGame[]> {
+    const { provider } = this.mappingProvider(league.name, mapping);
     if (provider.getSeasonGames === undefined) return [];
-    return provider.getSeasonGames(league.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getSeasonGames(league.sport, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -128,23 +129,23 @@ export class ProviderSeasonScheduleReader {
    * syncs from it yet (#2032): a provider switch's re-map reads the league it will switch to.
    * Errors as `listSeasonEvents`.
    */
-  async listSeasonRosterAt(league: { name: string; sport: Sport }, mapping: SportLeagueProviderMapping, providerSeasonId: string): Promise<ProviderRosterPlayer[]> {
-    const { provider } = this.providerFor({ name: league.name, selectedProviderMapping: mapping });
+  async listSeasonRosterAt(league: { name: string; sport: Sport }, mapping: SportLeagueFeedMapping, providerSeasonId: string): Promise<ProviderRosterPlayer[]> {
+    const { provider } = this.mappingProvider(league.name, mapping);
     if (provider.getRoster === undefined) return [];
-    return provider.getRoster(league.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getRoster(league.sport, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
    * The league's teams (#2182, 10h.2c.3), for its Season team list: the provider league its selected
-   * mapping names, read whole, with each team's conference and division codes. None for a league
+   * mapping names, read whole for the Season the provider's id names, with each team's conference and division codes. None for a league
    * whose participants are not teams, or whose provider reads no team list. Errors as `listSeasonEvents`.
    */
-  async listLeagueTeams(sportLeagueId: string): Promise<ProviderParticipant[]> {
+  async listLeagueTeams(sportLeagueId: string, providerSeasonId: string): Promise<ProviderParticipant[]> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
     if (sportLeague.participantType !== ParticipantType.TEAM) return [];
-    const { provider, mapping } = this.providerFor(sportLeague);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
     if (provider.getLeagueParticipants === undefined) return [];
-    return provider.getLeagueParticipants(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode }).catch(asScheduleError);
+    return provider.getLeagueParticipants(sportLeague.sport, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
@@ -154,20 +155,21 @@ export class ProviderSeasonScheduleReader {
    */
   async listPlayoffSeeds(sportLeagueId: string, providerSeasonId: string): Promise<ProviderPlayoffSeed[]> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
-    const { provider, mapping } = this.providerFor(sportLeague);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
     if (provider.getPlayoffSeeds === undefined) return [];
-    return provider.getPlayoffSeeds(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+    return provider.getPlayoffSeeds(sportLeague.sport, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
    * The league's box scores for some of its games (#2026), from the provider league its selected
-   * mapping names, asked for by the provider's own ids for the games. Errors as `listSeasonEvents`.
+   * mapping names, asked for by the provider's own ids for the games and the id their event is read
+   * by (`feedEventIdOf`). Errors as `listSeasonEvents`.
    */
-  async listBoxScores(sportLeagueId: string, providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]> {
+  async listBoxScores(sportLeagueId: string, eventReadId: string, providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]> {
     const sportLeague = await this.feedSourceOf(sportLeagueId);
-    const { provider, mapping } = this.providerFor(sportLeague);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (provider.getBoxScores === undefined) return [];
-    return provider.getBoxScores(sportLeague.sport, { providerLeagueCode: mapping.providerLeagueCode, providerGameIds }).catch(asScheduleError);
+    return provider.getBoxScores(sportLeague.sport, { providerLeague: mapping.providerLeague, eventReadId, providerGameIds }).catch(asScheduleError);
   }
 
   /** The league as a sync reads its provider; 404 SPORT_LEAGUE_NOT_FOUND when there is none. */
@@ -179,14 +181,24 @@ export class ProviderSeasonScheduleReader {
     return sportLeague;
   }
 
-  /** The league's provider, through its selected mapping (#2073), as this reader's error. */
-  private providerFor<M extends SportLeagueProviderMapping>(league: LeagueProviderSource<M>): { provider: SportDataProvider; mapping: M } {
-    try {
-      return this.providerRegistry.forLeague(league);
-    } catch (error) {
-      if (error instanceof LeagueProviderNotResolvedError) throw new ProviderSeasonScheduleError(error.message, error.code, error.statusCode);
-      throw error;
-    }
+  /** The provider the league's sync of `kind` reads, through that kind's mapping (#2073, #3288), as this reader's error. */
+  private providerFor<M extends SportLeagueFeedMapping>(league: LeagueProviderSource<M>, kind: ProviderSyncKind): { provider: SportDataProvider; mapping: M } {
+    return asReaderError(() => this.providerRegistry.forLeague(league, kind));
+  }
+
+  /** The provider of one of the league's mappings, synced from or not, as this reader's error. */
+  private mappingProvider<M extends SportLeagueFeedMapping>(leagueName: string, mapping: M): { provider: SportDataProvider; mapping: M } {
+    return asReaderError(() => this.providerRegistry.forMapping(leagueName, mapping));
+  }
+}
+
+/** A provider that cannot be resolved, as this reader's error; anything else as it came. */
+function asReaderError<T>(resolve: () => T): T {
+  try {
+    return resolve();
+  } catch (error) {
+    if (error instanceof LeagueProviderNotResolvedError) throw new ProviderSeasonScheduleError(error.message, error.code, error.statusCode);
+    throw error;
   }
 }
 

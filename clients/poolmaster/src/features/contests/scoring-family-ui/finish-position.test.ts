@@ -1,11 +1,6 @@
 import { sportPlay } from '@/test/sport-play';
 import { describe, expect, it } from 'vitest';
-import {
-  GameSideStatus,
-  ScoringFamily,
-  Sport,
-  sportLeagueDefinitionOf,
-} from '@poolmaster/shared/domain';
+import { GameSideStatus, ScoringFamily, Sport } from '@poolmaster/contract';
 import type {
   ContestEntryStandingDto,
   ContestLeaderboardResponse,
@@ -16,7 +11,7 @@ import { buildLeaderboardView } from '../contest-leaderboard';
 import { getLeaderboardUi } from './registry';
 import { finishPositionUi, formatFinish } from './finish-position';
 
-const horseRacing = sportLeagueDefinitionOf(Sport.HORSE_RACING, sportPlay(Sport.HORSE_RACING));
+const horseRacing = sportPlay(Sport.HORSE_RACING);
 
 function runner(
   race: Partial<NonNullable<SportEventParticipantDto['race']>> | null,

@@ -1,9 +1,10 @@
+import { DisplayPreferencesContext } from '@/features/shared/ui';
 import { withCoverage } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LineupValue } from '@poolmaster/shared/domain';
+import { LineupValue } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
@@ -128,7 +129,9 @@ function renderContestBoard(search = '') {
     },
   });
 
+  // A member in US Eastern writing en-US, as the API answers one with no zone or locale set.
   return render(
+    <DisplayPreferencesContext.Provider value={{ timeZone: 'America/New_York', locale: 'en-US', hour12: undefined }}>
     <QueryClientProvider client={queryClient}>
       <MemoryRouter
         initialEntries={[{ pathname: '/league/BIGDAWGS/contests/contest-1', search }]}
@@ -142,7 +145,8 @@ function renderContestBoard(search = '') {
           <Route element={<div data-testid="league-page" />} path="/league/:leagueCode" />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
+    </DisplayPreferencesContext.Provider>,
   );
 }
 
@@ -253,8 +257,9 @@ function primeMocks(opts?: {
           scoringFamily: 'STROKE_PLAY',
         }],
         myEntryIds: myEntries.map((entry) => entry.id),
-        // The contest's computed start (#2015): its event's, as the API answers for an event with no scheduled games.
+        // The contest's first start, its event's, and its lock five minutes before (#3079), as the API answers them.
         startsAt: opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z',
+        locksAt: new Date(Date.parse(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z') - 5 * 60_000).toISOString(),
         ...(opts?.endsAt ? { endsAt: opts.endsAt } : {}),
       }),
     },

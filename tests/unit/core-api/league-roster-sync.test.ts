@@ -11,6 +11,7 @@ import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { mockFn } from '../../support/mock-fn';
 import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
 
 // A sport league's roster sync (#2025): which players its current Season's roster rows name, with
 // their team and position, read by the Season's provider id. That the rows land, one per Season and
@@ -57,7 +58,7 @@ function build(options: {
     id: randomUUID(),
     name: 'NFL',
     currentSeasonId: options.current === 'none' ? null : seasons[0].id,
-    selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl' }),
+    syncProviders: syncedBy(buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl' })),
   });
   const writes: RosterWrite[] = [];
   const rosters: SportLeagueRosterRepository = {
@@ -78,7 +79,7 @@ function build(options: {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
-    resolveOfSourceExceptValues: jest.fn(async (..._input: unknown[]) => 0),
+    resolveOfProviderExceptValues: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
     playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; providerId: string; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
@@ -201,7 +202,7 @@ describe('LeagueRosterSync', () => {
     expect(writes[0].newRows).toEqual([]);
     expect(findings.raiseUnmappedParticipants).toHaveBeenCalledWith({
       sportLeagueId: league.id,
-      providerSourceId: league.selectedProviderMapping?.providerId,
+      providerRowId: eventsMappingOf(league)?.providerRowId,
       participants: [{ externalId: '99', name: 'Buffalo Bills' }, { externalId: '98', name: null }],
     });
     expect(outcome.result).toMatchObject({ listed: 3, rostered: 0, notEligible: 1, teamUnmapped: 2 });
@@ -276,7 +277,7 @@ describe('LeagueRosterSync', () => {
 
     await run();
 
-    expect(findings.resolveOfSourceExceptValues).toHaveBeenCalledWith(league.selectedProviderMapping?.providerId, {
+    expect(findings.resolveOfProviderExceptValues).toHaveBeenCalledWith(eventsMappingOf(league)?.providerRowId, {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
       sportLeagueId: league.id,
       exceptProviderValues: ['63'],

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { contestOnEvents } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
+import { createSlottedEvent } from '../../support/slotted-events';
 import { createTestUser, getPrisma } from '../helpers';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -21,21 +22,16 @@ export async function seedLeague(label = 'Contract'): Promise<{ leagueId: string
   return { leagueId: league.id, commissionerId: commissioner.user.id };
 }
 
-/** A fixture-tour golf event, starting `startDate` (a week out by default). */
+/** A fixture-tour golf event on one synced slot, starting `startDate` (a week out by default). */
 export async function seedEvent(options: { startDate?: Date; status?: SportEventStatus; championshipYear?: number } = {}): Promise<string> {
   const prisma = getPrisma();
   const startDate = options.startDate ?? new Date(Date.now() + 7 * DAY);
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { championshipYear: options.championshipYear })),
-      name: `Contract Event ${randomUUID().slice(0, 8)}`,
-      // poolmaster-allow-computed-write: the event's start is the contract case's given; the slot periods that compute it are not what the contract tests
-      startDate,
-      // poolmaster-allow-computed-write: as the start above
-      endDate: new Date(startDate.getTime() + 3 * DAY),
-      status: options.status ?? SportEventStatus.SCHEDULED,
-    },
-    select: { id: true },
+  // On a synced slot of its Season the sync dated over three days, which dates the event.
+  const event = await createSlottedEvent(prisma, {
+    ...(await freshEventEdition(prisma, { championshipYear: options.championshipYear })),
+    name: `Contract Event ${randomUUID().slice(0, 8)}`,
+    slots: [{ startsAt: startDate, endsAt: new Date(startDate.getTime() + 3 * DAY) }],
+    status: options.status ?? SportEventStatus.SCHEDULED,
   });
   return event.id;
 }

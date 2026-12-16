@@ -2,7 +2,7 @@
  * Activity's Run again queues a job, so its access declares a tighter limit than the root admin
  * routes' own (request-limit.integration.ts): 429 RATE_LIMITED past it.
  */
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ACTIVITY_RETRIES_PER_MINUTE } from '../../../packages/core-api/src/modules/activity/routes';
 import { createTestUser, getApp, withoutJsonBodyHeaders, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -25,6 +25,6 @@ describe('Activity Run again rate limit', () => {
 
     const over = await retry();
     expect(over.statusCode).toBe(429);
-    expect(ErrorEnvelopeSchema.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect(zErrorEnvelope.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
   });
 });

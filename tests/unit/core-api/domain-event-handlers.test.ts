@@ -1,5 +1,5 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
   DomainEventType,
@@ -22,8 +22,8 @@ import {
   renderDomainEventTable,
   withDomainEventTable,
 } from '../../../packages/core-api/src/modules/domain-events/domain-event-table';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { eventContestsActivationJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
+import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
@@ -31,13 +31,14 @@ import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-ap
 import { buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
-import { reg } from '../../support/provider-places';
 import { instanceOf } from '../../support/narrow';
 import { mockFn } from '../../support/mock-fn';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
-import { timed } from '../../support/timed-starts';
+
+/** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
+const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -58,7 +59,6 @@ function rescheduled(status: SportEventStatus): SportEventRescheduled {
   return {
     type: DomainEventType.SPORT_EVENT_RESCHEDULED,
     sportEvent: { id: 'sport-event-1', startDate: START, status },
-    previousStart: new Date('2026-04-25T20:00:00.000Z'),
     membersToldRecently: false,
   };
 }
@@ -76,9 +76,12 @@ function contestChanged(from: readonly ContestStatus[], to: ContestStatus, overr
   return { type: DomainEventType.CONTEST_STATUS_CHANGED, contest: { id: 'contest-1' }, from, to, sportEventId: 'sport-event-1', ...overrides };
 }
 
-/** A real queue over the in-memory job table, whose wake is watched. */
+/**
+ * A real queue over the in-memory job table, whose wake is watched. The handler map is the unit
+ * here: the start its jobs record is the queue's input, set by whichever entry point's write collects.
+ */
 function watchedQueue() {
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
   jest.spyOn(queue, 'queued');
   return queue;
 }
@@ -107,9 +110,6 @@ const EVENT_REBUILD = {
   dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:sport-event-1',
 };
 
-/** The job running the event's slots' tiebreaker rule (#2048). */
-const SLOT_TIEBREAKERS_REFRESH = slotTiebreakersRefreshJob('sport-event-1');
-
 /** The job looking again at the event's contests' entry reminders, one waiting per event. */
 const REMINDERS_RECHECK = {
   type: BackgroundJobType.RECHECK_EVENT_REMINDERS,
@@ -127,22 +127,6 @@ const LIVE_STANDINGS = {
   start: TEST_JOB_START,
   dedupeKey: 'SPORT_EVENT_LIVE_STANDINGS:sport-event-1',
 };
-const LOCKS_REFRESH = {
-  type: BackgroundJobType.REFRESH_EVENT_LOCKS,
-  payload: { sportEventId: 'sport-event-1' },
-  sportEventId: 'sport-event-1',
-  runAt: undefined,
-  start: TEST_JOB_START,
-  dedupeKey: 'REFRESH_EVENT_LOCKS:sport-event-1',
-};
-const SLOT_DATES_REFRESH = {
-  type: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
-  payload: { sportEventId: 'sport-event-1' },
-  sportEventId: 'sport-event-1',
-  runAt: undefined,
-  start: TEST_JOB_START,
-  dedupeKey: 'REFRESH_SEASON_SLOT_DATES:sport-event-1',
-};
 
 describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () => {
   it('is pinned: adding, removing or reordering a follow-up changes this list, so it shows in review', () => {
@@ -152,15 +136,34 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SPORT_EVENT_STATUS_CHANGED: [
         'tell-leagues-event-cancelled',
         'rebuild-event-leaderboards',
-        'refresh-released-event-status',
         'build-player-tier-sets-on-release',
       ],
-      SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled'],
-      SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results', 'tell-live-standings-for-changed-results'],
-      SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates', 'refresh-games-changed-locks'],
-      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'tell-live-standings-for-decided-game'],
-      MATCH_GAME_DECIDED: ['settle-decided-game-contests'],
-      CONTEST_ENTRY_SLOT_STATUS_CHANGED: ['rebuild-contest-leaderboards'],
+      SPORT_EVENT_RESCHEDULED: [
+        'tell-leagues-event-rescheduled',
+      ],
+      SPORT_EVENT_RESULTS_CHANGED: [
+        'rebuild-leaderboards-for-changed-results',
+        'tell-live-standings-for-changed-results',
+      ],
+      SPORT_EVENT_GAMES_CHANGED: [
+        'recheck-event-reminders',
+      ],
+      SPORT_EVENT_BRACKET_WRITTEN: [
+        'refresh-bracket-written-slot-dates',
+        'refresh-bracket-written-locks',
+        'refresh-bracket-written-slot-tiebreakers',
+      ],
+      GAME_DECIDED: [
+        'rebuild-leaderboards-for-decided-game',
+        'recheck-event-reminders-for-decided-game',
+        'tell-live-standings-for-decided-game',
+      ],
+      MATCH_GAME_DECIDED: [
+        'settle-decided-game-contests',
+      ],
+      CONTEST_ENTRY_SLOT_STATUS_CHANGED: [
+        'rebuild-contest-leaderboards',
+      ],
       CONTEST_STATUS_CHANGED: [
         'tell-league-contest-started',
         'tell-league-contest-reopened',
@@ -169,29 +172,59 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'crown-contest-cups',
         'time-opened-contest-go-live',
       ],
-      SPORT_EVENT_FIELD_SYNCED: ['sync-games-then-tier-field'],
-      PARTICIPANT_PROVIDER_MAPPED: ['resolve-mapped-participant-findings'],
-      MATCH_STATUS_CHANGED: ['refresh-slot-status', 'refresh-final-champion', 'refresh-status-changed-locks'],
-      GAMES_POSTPONED_OR_MOVED: ['void-unplayed-game-picks', 'refresh-postponed-or-moved-locks'],
-      GAME_PICKS_VOIDED: ['reopen-voided-entry-weeks'],
-      SLOT_TIEBREAKER_GAMES_CHANGED: ['tell-tiebreaker-game-changed'],
-      SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'settle-finished-slot-contests', 'refresh-season-competition-status', 'rate-league-on-slot-completed', 'crown-slot-cups'],
-      SEASON_SLOTS_RESCHEDULED: ['refresh-slot-tiebreakers-for-rescheduled-slots', 'refresh-rescheduled-slot-locks'],
-      SEASON_SLOT_WINDOW_SET: ['refresh-window-set-locks'],
-      SPORT_EVENTS_CREATED: ['refresh-created-event-locks'],
-      CONTEST_LOCKS_MOVED: ['time-moved-locks-go-live', 'recheck-event-reminders-for-moved-locks'],
-      SEASON_SLOT_FOUND_UNPLAYED: ['refresh-unplayed-slot-competition'],
-      SEASON_COMPETITION_STATUS_CHANGED: ['refresh-season-phase-status'],
-      SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
-      GAME_PLAYER_STATS_CHANGED: ['score-changed-game-players'],
-      GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written', 'rebuild-leaderboards-for-scored-games'],
-      PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
-      PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
-      CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
-      SETTLED_SLOT_CORRECTED: ['resettle-corrected-slot'],
-      SPORT_LEAGUE_SEASON_CREATED: ['sync-created-season'],
-      ENTRY_REMINDER_HOURS_CHANGED: ['recheck-all-reminders'],
-      LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: ['send-year-in-review'],
+      SPORT_EVENT_FIELD_SYNCED: [
+        'value-synced-field',
+      ],
+      PARTICIPANT_PROVIDER_MAPPED: [
+        'resolve-mapped-participant-findings',
+      ],
+      GAMES_POSTPONED_OR_MOVED: [
+        'void-unplayed-game-picks',
+      ],
+      GAME_PICKS_VOIDED: [
+        'reopen-voided-entry-weeks',
+      ],
+      SLOT_TIEBREAKER_GAMES_CHANGED: [
+        'tell-tiebreaker-game-changed',
+      ],
+      SEASON_SLOT_STATUS_CHANGED: [
+        'settle-finished-slot-contests',
+        'rate-league-on-slot-completed',
+        'crown-slot-cups',
+      ],
+      CONTEST_LOCKS_MOVED: [
+        'time-moved-locks-go-live',
+        'recheck-event-reminders-for-moved-locks',
+      ],
+      GAME_PLAYER_SCORES_WRITTEN: [
+        'rate-league-on-scores-written',
+        'rebuild-leaderboards-for-scored-games',
+      ],
+      PLAYER_FIELD_ROWS_WRITTEN: [
+        'rate-league-on-player-field-rows',
+      ],
+      PLAYER_RATINGS_WRITTEN: [
+        'score-unscored-rating-games',
+        'backfill-rating-box-scores',
+        'build-player-tier-sets-on-ratings',
+      ],
+      CONTEST_RESULTS_CORRECTED: [
+        'rebuild-corrected-contest-leaderboards',
+        'tell-commissioners-results-corrected',
+        'flag-crowned-cup-correction',
+      ],
+      SETTLED_SLOT_CORRECTED: [
+        'resettle-corrected-slot',
+      ],
+      SPORT_LEAGUE_SEASON_CREATED: [
+        'sync-created-season',
+      ],
+      ENTRY_REMINDER_HOURS_CHANGED: [
+        'recheck-all-reminders',
+      ],
+      LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [
+        'send-year-in-review',
+      ],
     });
   });
 
@@ -252,57 +285,22 @@ describe('SPORT_EVENT_STATUS_CHANGED handlers', () => {
 
 describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
   const [follow] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_FIELD_SYNCED;
-  const KICKOFF = new Date('2026-09-13T17:00:00.000Z');
   const fieldSynced = (status: SportEventStatus): SportEventFieldSynced => ({
     type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
     sportEvent: { id: 'sport-event-1', status },
-    providerId: 'balldontlie',
-    externalId: 'week-2',
-    games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(KICKOFF) }],
+    providerRowId: PROVIDER_ROW_ID,
   });
 
-  it('queues one job per event that syncs the provider\'s games, then tiers and prices the field, with the games as their kickoffs\' instants', async () => {
+  it('queues one job per event that tiers and prices the field the sync wrote, carrying only our ids: the sync wrote the games already (#3061)', async () => {
     expect(follow.when?.(fieldSynced(SportEventStatus.DRAFT))).toBe(true);
     expect(await follow.jobs(fieldSynced(SportEventStatus.DRAFT), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([{
-      type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS,
-      payload: {
-        sportEventId: 'sport-event-1',
-        providerId: 'balldontlie',
-        externalId: 'week-2',
-        games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: { at: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME } }],
-      },
+      type: BackgroundJobType.VALUE_SYNCED_FIELD,
+      payload: { sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_ID },
       sportEventId: 'sport-event-1',
       runAt: undefined,
       start: TEST_JOB_START,
-      dedupeKey: 'SYNC_EVENT_GAMES_AND_TIERS:sport-event-1',
+      dedupeKey: 'VALUE_SYNCED_FIELD:sport-event-1',
     }]);
-  });
-
-  it('carries the synced games with the job, a game with no kickoff yet as null', async () => {
-    const synced: SportEventFieldSynced = {
-      ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: null }],
-    };
-
-    const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-    expect(job.payload).toEqual({
-      sportEventId: 'sport-event-1',
-      providerId: 'balldontlie',
-      externalId: 'week-2',
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: null }],
-    });
-  });
-
-  it('keeps each game\'s slot code through the job\'s payload as the runner reads it, so a coded game is still placed by its code when the job runs', async () => {
-    const synced: SportEventFieldSynced = {
-      ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotPlace: reg(2), teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(KICKOFF) }],
-    };
-
-    const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-    expect(BACKGROUND_JOB_PAYLOADS[BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS].parse(job.payload)).toMatchObject({ games: [{ slotPlace: reg(2) }] });
   });
 
   it('follows a sync of every event still to be played, and of no finished or cancelled one', () => {
@@ -318,16 +316,24 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
 describe('SPORT_LEAGUE_SEASON_CREATED handlers', () => {
   const [sync] = DOMAIN_EVENT_HANDLERS.SPORT_LEAGUE_SEASON_CREATED;
 
-  it('queues one events sync of the league that a root admin\'s new Season names, so its events are read at once', async () => {
-    const sportLeagueId = '00000000-0000-4000-8000-000000000001';
-    const sportLeagueSeasonId = '00000000-0000-4000-8000-000000000002';
-    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId } as const;
+  const sportLeagueId = '00000000-0000-4000-8000-000000000001';
+  const sportLeagueSeasonId = '00000000-0000-4000-8000-000000000002';
 
+  it('queues one events sync of the league that a root admin\'s new Season names, so its events are read at once, when the clock starts its provider\'s syncs', async () => {
+    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId, syncStart: ProviderSyncStart.SCHEDULED } as const;
+
+    expect(sync.when?.(created) ?? true).toBe(true);
     expect(await sync.jobs(created, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.SYNC_LEAGUE_EVENTS,
       payload: { of: SyncLeagueEventsOf.SEASON, sportLeagueId, sportLeagueSeasonId },
       sportLeagueId,
     })]);
+  });
+
+  it('queues no events sync for a Season whose provider\'s syncs start on load, which has no document to read until one is loaded', () => {
+    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId, syncStart: ProviderSyncStart.ON_LOAD } as const;
+
+    expect(sync.when?.(created)).toBe(false);
   });
 });
 
@@ -351,102 +357,6 @@ describe('PARTICIPANT_PROVIDER_MAPPED handlers', () => {
 });
 
 describe('Status bubbling handlers (#2013)', () => {
-  const [refreshSlots] = DOMAIN_EVENT_HANDLERS.MATCH_STATUS_CHANGED;
-  const [refreshEvent] = DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED;
-
-  it('a Match that moved queues one refresh of its event\'s slot statuses, held to one waiting per event', async () => {
-    const jobs = await refreshSlots.jobs({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId: 'event-1' }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-    expect(jobs).toEqual([expect.objectContaining({
-      type: BackgroundJobType.REFRESH_SLOT_STATUS,
-      payload: { sportEventId: 'event-1' },
-      dedupeKey: 'REFRESH_SLOT_STATUS:event-1',
-      sportEventId: 'event-1',
-    })]);
-  });
-
-  it('a Season slot that moved queues one refresh of its event\'s status, held to one waiting per event', async () => {
-    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestSlot: false, from: 'SCHEDULED', to: 'IN_PROGRESS', changedAt: SETTLE_AT } as const;
-
-    expect(await refreshEvent.jobs(moved, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
-      type: BackgroundJobType.REFRESH_EVENT_STATUS,
-      payload: { sportEventId: 'event-1' },
-      dedupeKey: 'REFRESH_EVENT_STATUS:event-1',
-      sportEventId: 'event-1',
-    })]);
-  });
-
-  it('a released event queues one refresh of its status, so it takes up where its slots stand; no other status move does', async () => {
-    const released = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.find((handler) => handler.key === 'refresh-released-event-status');
-    const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', sportLeagueId: 'sport-league-1', startDate: new Date('2026-11-28T00:00:00.000Z') }, from, to } as const);
-
-    expect(released?.when?.(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED))).toBe(true);
-    expect(released?.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
-    expect(await released?.jobs(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
-      type: BackgroundJobType.REFRESH_EVENT_STATUS,
-      payload: { sportEventId: 'event-1' },
-    })]);
-  });
-
-  it('a box score change queues one scoring job per event, naming that event\'s changed Games in a fixed order', async () => {
-    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
-    const changed = {
-      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
-      sportLeagueId: 'league-nfl',
-      events: [
-        { sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-a'], finalBoxScoreGameIds: [] },
-        { sportEventId: 'event-2', sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: [] },
-      ],
-    } as const;
-
-    expect(await score.jobs(changed, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
-      expect.objectContaining({
-        type: BackgroundJobType.SCORE_GAME_PLAYERS,
-        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-a', 'game-b'], finalBoxScoreGameIds: [] },
-      }),
-    ]);
-  });
-
-  it('a Game read for the first time since its final is scored and named to be marked final, even when its box score did not change', async () => {
-    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
-    const finalRead = {
-      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
-      sportLeagueId: 'league-nfl',
-      events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b'], finalBoxScoreGameIds: ['game-c', 'game-b'] }],
-    } as const;
-
-    expect(await score.jobs(finalRead, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
-      expect.objectContaining({
-        type: BackgroundJobType.SCORE_GAME_PLAYERS,
-        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-c'], finalBoxScoreGameIds: ['game-b', 'game-c'] },
-      }),
-    ]);
-  });
-
-  it('the same Games of an event asked to be scored twice share one dedupe key, so a box score read again before its scoring job runs queues none, while other Games or another final read get a key of their own', async () => {
-    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
-    const keyOf = async (sportEventRoundMatchGameIds: readonly string[], finalBoxScoreGameIds: readonly string[]) => {
-      const [job] = await score.jobs({ type: DomainEventType.GAME_PLAYER_STATS_CHANGED, sportLeagueId: 'league-nfl', events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds, finalBoxScoreGameIds }] }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-      return job.dedupeKey;
-    };
-
-    const first = await keyOf(['game-a', 'game-b'], ['game-a']);
-    expect(first).toMatch(/^SCORE_GAME_PLAYERS:event-1:[0-9a-f]{64}$/);
-    expect(await keyOf(['game-b', 'game-a'], ['game-a'])).toBe(first);
-    expect(await keyOf(['game-a'], ['game-a'])).not.toBe(first);
-    expect(await keyOf(['game-a', 'game-b'], [])).not.toBe(first);
-  });
-
-  it('an event switched back to its automatic lifecycle queues one refresh of its slots and one of its status, so both catch up with its Matches', async () => {
-    const [catchUp] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON;
-    const switchedOn = { type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId: 'event-1' } as const;
-
-    expect(await catchUp.jobs(switchedOn, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
-      expect.objectContaining({ type: BackgroundJobType.REFRESH_SLOT_STATUS, payload: { sportEventId: 'event-1' }, dedupeKey: 'REFRESH_SLOT_STATUS:event-1' }),
-      expect.objectContaining({ type: BackgroundJobType.REFRESH_EVENT_STATUS, payload: { sportEventId: 'event-1' }, dedupeKey: 'REFRESH_EVENT_STATUS:event-1' }),
-    ]);
-  });
-
   it('a slot that starts or finishes takes no contest live: contests go live at their locks, whatever the feed calls the slot (#3078)', () => {
     expect(DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED.flatMap((candidate) => candidate.queues)).not.toContain(BackgroundJobType.ACTIVATE_EVENT_CONTESTS);
   });
@@ -514,9 +424,19 @@ describe('Player rating handlers (#2028)', () => {
     expect(scoreUnscored.when?.(written([]))).toBe(false);
     expect(await scoreUnscored.jobs(written([{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g2', 'g1'] }, { sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] }]), context()))
       .toEqual([
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'], finalBoxScoreGameIds: [] } }),
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'], finalBoxScoreGameIds: [] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] } }),
       ]);
+  });
+
+  it('the same Games of an event asked to be scored twice share one dedupe key, so a second rating run before the scoring job runs queues none, while other Games get a key of their own', async () => {
+    const written = (sportEventRoundMatchGameIds: string[]) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds }], missingHistoryProviderCode: null, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
+    const keyOf = async (sportEventRoundMatchGameIds: string[]) => (await scoreUnscored.jobs(written(sportEventRoundMatchGameIds), context()))[0]?.dedupeKey;
+
+    const first = await keyOf(['game-a', 'game-b']);
+    expect(first).toMatch(/^SCORE_GAME_PLAYERS:event-1:[0-9a-f]{64}$/);
+    expect(await keyOf(['game-b', 'game-a'])).toBe(first);
+    expect(await keyOf(['game-a'])).not.toBe(first);
   });
 });
 
@@ -525,14 +445,13 @@ describe('The rating box score backfill handler (#2029)', () => {
   const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
 
   it('a rating run missing history in a provider-synced league queues one backfill of its league from that Provider, held to one waiting; one missing nothing queues none', async () => {
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
     expect(backfillMissing.when?.(written(null))).toBe(false);
     expect(backfillMissing.when?.(written(ProviderCode.BALLDONTLIE))).toBe(true);
     expect(await backfillMissing.jobs(written(ProviderCode.BALLDONTLIE), { queue, sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES,
       payload: { sportLeagueId: 'league-1', askedGameIds: [] },
-      providerId: 'provider-row-1',
       dedupeKey: 'BACKFILL_RATING_BOX_SCORES:league-1',
     })]);
     expect(await backfillMissing.jobs(written(null), { queue, sportEventChanged: NOBODY_TOLD })).toEqual([]);
@@ -579,20 +498,6 @@ describe('The player tier set handlers (#2030)', () => {
 });
 
 describe('Rescheduled slot handlers (#2689)', () => {
-  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-  it('any change of a slot\'s dates rechecks its event\'s tiebreakers and works out its locks again, one job of each per event however many of its slots moved; its reminders and go-live wait for the locks to move (#3078)', async () => {
-    const { events } = domainEvents();
-    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1' }] } as const;
-
-    const { jobs } = await events.collect(event);
-
-    expect(jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
-      [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: 'event-1' }, 'REFRESH_SLOT_TIEBREAKERS:event-1'],
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }, 'REFRESH_EVENT_LOCKS:event-1'],
-    ]);
-  });
-
   it('locks set or moved queue the go-live job to work out its time again and recheck the event\'s reminders from the new lock, one of each waiting per event (#3078)', async () => {
     const { events } = domainEvents();
     const moved = { type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-1' } as const;
@@ -603,65 +508,19 @@ describe('Rescheduled slot handlers (#2689)', () => {
     ]);
   });
 
-  it('a write to an event\'s games queues the job dating its slots from their Games, one waiting per event (#2689)', async () => {
-    const dates = expectDefined(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_GAMES_CHANGED.find((handler) => handler.key === 'refresh-season-slot-dates'), 'handler');
-
-    const jobs = await dates.jobs({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: 'event-1' }, context());
-
-    expect(jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
-      [BackgroundJobType.REFRESH_SEASON_SLOT_DATES, { sportEventId: 'event-1' }, 'REFRESH_SEASON_SLOT_DATES:event-1'],
-    ]);
-  });
-
-  it('new slot dates queue one lock-time refresh per event whose slots moved, earlier or later (#3077)', async () => {
-    const locks = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOTS_RESCHEDULED.find((handler) => handler.key === 'refresh-rescheduled-slot-locks'), 'handler');
-    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1' }, { sportEventId: 'event-2' }] } as const;
-
-    const jobs = await locks.jobs(event, context());
-
-    expect(jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }, 'REFRESH_EVENT_LOCKS:event-1'],
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-2' }, 'REFRESH_EVENT_LOCKS:event-2'],
-    ]);
-  });
 });
 
-describe('Season competition and phase status handlers (#2158)', () => {
-  const refreshCompetition = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED.find((handler) => handler.key === 'refresh-season-competition-status'), 'handler');
-  const refreshFinalChampion = expectDefined(DOMAIN_EVENT_HANDLERS.MATCH_STATUS_CHANGED.find((handler) => handler.key === 'refresh-final-champion'), 'handler');
-  const [refreshPhase] = DOMAIN_EVENT_HANDLERS.SEASON_COMPETITION_STATUS_CHANGED;
-  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-  const slotMoved = (isTestSlot: boolean) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestSlot, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED, changedAt: SETTLE_AT } as const);
-
-  it('a real Season slot that moved queues one refresh of its competition, held to one waiting per competition; a test slot queues none', async () => {
-    expect(refreshCompetition.when?.(slotMoved(false))).toBe(true);
-    expect(refreshCompetition.when?.(slotMoved(true))).toBe(false);
-    expect(await refreshCompetition.jobs(slotMoved(false), context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS,
-      payload: { of: 'COMPETITION', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' },
-      dedupeKey: 'REFRESH_SEASON_COMPETITION_STATUS:COMPETITION:competition-1',
-      sportLeagueId: 'league-1',
-    })]);
-  });
-
-  it('a Match that moved queues one refresh of the competitions whose FINAL its event plays, held to one waiting per event, so a corrected final moves the champion', async () => {
-    expect(await refreshFinalChampion.jobs({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId: 'event-1' }, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS,
-      payload: { of: 'EVENT_FINALS', sportEventId: 'event-1' },
-      dedupeKey: 'REFRESH_SEASON_COMPETITION_STATUS:EVENT_FINALS:event-1',
-      sportEventId: 'event-1',
-    })]);
-  });
-
-  it('a Season competition that moved, either way, queues one refresh of its phase, held to one waiting per phase', async () => {
-    const moved = { type: DomainEventType.SEASON_COMPETITION_STATUS_CHANGED, sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1', seasonPhaseId: 'phase-1', from: SeasonCompetitionStatus.COMPLETED, to: SeasonCompetitionStatus.IN_PROGRESS } as const;
-    expect(refreshPhase.when?.(moved) ?? true).toBe(true);
-    expect(await refreshPhase.jobs(moved, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.REFRESH_SEASON_PHASE_STATUS,
-      payload: { sportLeagueId: 'league-1', seasonPhaseId: 'phase-1' },
-      dedupeKey: 'REFRESH_SEASON_PHASE_STATUS:phase-1',
-      sportLeagueId: 'league-1',
-    })]);
+describe('Status derivations are not follow-ups (#3111)', () => {
+  it('no write queues a derived fact of its event but a root admin\'s bracket write, whose slot dates, locks and tiebreaker games alone still follow by job; every other writer derives them and every status in its own unit of work (#3111)', () => {
+    const derivedJobs: ReadonlySet<string> = new Set([
+      BackgroundJobType.REFRESH_SEASON_SLOT_DATES, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS,
+    ]);
+    const queuedBy = Object.entries(DOMAIN_EVENT_HANDLERS).flatMap(([type, handlers]: [string, readonly { queues: readonly string[] }[]]) => handlers.flatMap((handler) => handler.queues.filter((job) => derivedJobs.has(job)).map((job) => [type, job])));
+    expect(queuedBy).toEqual([
+      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SEASON_SLOT_DATES],
+      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_EVENT_LOCKS],
+      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
+    ]);
   });
 });
 
@@ -699,16 +558,13 @@ describe('Cup crowning handlers (#2036)', () => {
 describe('SPORT_EVENT_RESCHEDULED handlers', () => {
   const [tell] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED;
 
-  it('tells the leagues on a released event whose start moved, with the previous start', async () => {
+  it('tells the leagues on a released event whose start moved, by the event alone', async () => {
     const notice = recordingSportEventChangedNotice();
     const event = rescheduled(SportEventStatus.SCHEDULED);
 
     expect(await tell.jobs(event, { queue: watchedQueue(), sportEventChanged: notice }))
       .toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(
-      { id: 'sport-event-1', startDate: START },
-      { kind: 'RESCHEDULED', previousStart: event.previousStart },
-    );
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith('sport-event-1', { kind: 'RESCHEDULED' });
   });
 
   it('tells no league of a feed\'s move inside the gap after members were told of an earlier one (#1735)', () => {
@@ -737,10 +593,10 @@ describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
 });
 
 describe('GAME_DECIDED handlers', () => {
-  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule, looks again at its contests\' reminders and tells its live contests their standings, and takes no contest live nor settles a squares contest, whoever decided the match', async () => {
+  it('rebuilds its event\'s boards, looks again at its contests\' reminders and tells its live contests their standings, and takes no contest live nor settles a squares contest, whoever decided the match', async () => {
     const { events } = domainEvents();
 
-    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, LIVE_STANDINGS]);
+    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, REMINDERS_RECHECK, LIVE_STANDINGS]);
   });
 });
 
@@ -766,7 +622,7 @@ describe('MATCH_GAME_DECIDED handlers', () => {
     const written = await events.collectAll([gameDecided, decidedGame('game-1-g1'), decidedGame('game-1-g2')]);
 
     expect(typesOf(written.jobs)).toEqual([
-      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
+      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
       BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS,
     ]);
     written.queued();
@@ -775,11 +631,25 @@ describe('MATCH_GAME_DECIDED handlers', () => {
 });
 
 describe('SPORT_EVENT_GAMES_CHANGED handlers', () => {
-  it('runs the event\'s slots\' tiebreaker rule again, looks again at its contests\' reminders, dates its slots from their Games (#2689) and works out their lock times again (#3077), one job of each waiting per event however many writes', async () => {
+  it('looks again at its contests\' reminders, one job waiting per event however many writes; its writer derives its slot dates, locks and tiebreaker games (#3111)', async () => {
     const { events } = domainEvents();
     const gamesChanged = { type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: 'sport-event-1' } as const;
 
-    expect((await events.collect(gamesChanged)).jobs).toEqual([SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, SLOT_DATES_REFRESH, LOCKS_REFRESH]);
+    expect((await events.collect(gamesChanged)).jobs).toEqual([REMINDERS_RECHECK]);
+  });
+});
+
+describe('SPORT_EVENT_BRACKET_WRITTEN handlers', () => {
+  it('dates the slots, works out the locks and runs the tiebreaker rule again by job, one of each waiting per event however many bracket writes', async () => {
+    const { events } = domainEvents();
+    const bracketWritten = { type: DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, sportEventId: 'sport-event-1' } as const;
+    const job = (type: BackgroundJobType): unknown => expect.objectContaining({ type, payload: { sportEventId: 'sport-event-1' }, dedupeKey: `${type}:sport-event-1` });
+
+    expect((await events.collect(bracketWritten)).jobs).toEqual([
+      job(BackgroundJobType.REFRESH_SEASON_SLOT_DATES),
+      job(BackgroundJobType.REFRESH_EVENT_LOCKS),
+      job(BackgroundJobType.REFRESH_SLOT_TIEBREAKERS),
+    ]);
   });
 });
 
@@ -901,7 +771,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
 
     const opened = await events.collect(contestChanged([ContestStatus.DRAFT], ContestStatus.OPEN, { sportEventId: 'sport-event-1' }));
 
-    expect(opened.jobs).toEqual(expect.arrayContaining([eventContestsActivationJob('sport-event-1')]));
+    expect(opened.jobs).toEqual(expect.arrayContaining([eventContestsActivationJob('sport-event-1', TEST_JOB_START)]));
     expect(told(contestChanged([ContestStatus.DRAFT], ContestStatus.OPEN, { sportEventId: 'sport-event-1' }))).toEqual(['rebuild-moved-contest-leaderboards', 'time-opened-contest-go-live']);
   });
 
@@ -1006,7 +876,7 @@ describe('DomainEvents.collectEach, for a guarded batch write', () => {
 
   it('keeps every event\'s jobs when two events are about one subject', async () => {
     const { events: domain } = domainEvents({ sportEventChanged: recordingSportEventChangedNotice() });
-    const twice: SportEventRescheduled[] = [events[0], { ...events[0], previousStart: new Date('2026-04-18T20:00:00.000Z') }];
+    const twice: SportEventRescheduled[] = [events[0], { ...events[0], sportEvent: { ...events[0].sportEvent, startDate: new Date('2026-04-18T20:00:00.000Z') } }];
 
     const batch = await domain.collectEach(twice, (event) => event.sportEvent.id);
 
@@ -1022,17 +892,15 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '|---|---|---|',
       '| `SPORT_EVENT_STATUS_CHANGED` | `tell-leagues-event-cancelled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `rebuild-event-leaderboards` | `REBUILD_LEADERBOARDS` |',
-      '| `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `build-player-tier-sets-on-release` | `BUILD_PLAYER_TIER_SETS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `tell-live-standings-for-changed-results` | `SPORT_EVENT_LIVE_STANDINGS` |',
-      '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_EVENT_REMINDERS` |',
-      '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-season-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
-      '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-games-changed-locks` | `REFRESH_EVENT_LOCKS` |',
+      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
+      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-locks` | `REFRESH_EVENT_LOCKS` |',
+      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
-      '| `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
       '| `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
@@ -1043,30 +911,16 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_STATUS_CHANGED` | `rebuild-moved-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `crown-contest-cups` | `CROWN_DUE_CUPS` |',
       '| `CONTEST_STATUS_CHANGED` | `time-opened-contest-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
-      '| `SPORT_EVENT_FIELD_SYNCED` | `sync-games-then-tier-field` | `SYNC_EVENT_GAMES_AND_TIERS` |',
+      '| `SPORT_EVENT_FIELD_SYNCED` | `value-synced-field` | `VALUE_SYNCED_FIELD` |',
       '| `PARTICIPANT_PROVIDER_MAPPED` | `resolve-mapped-participant-findings` | `RESOLVE_MAPPED_PARTICIPANT_FINDINGS` |',
-      '| `MATCH_STATUS_CHANGED` | `refresh-slot-status` | `REFRESH_SLOT_STATUS` |',
-      '| `MATCH_STATUS_CHANGED` | `refresh-final-champion` | `REFRESH_SEASON_COMPETITION_STATUS` |',
-      '| `MATCH_STATUS_CHANGED` | `refresh-status-changed-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `GAMES_POSTPONED_OR_MOVED` | `void-unplayed-game-picks` | `VOID_UNPLAYED_GAME_PICKS` |',
-      '| `GAMES_POSTPONED_OR_MOVED` | `refresh-postponed-or-moved-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `GAME_PICKS_VOIDED` | `reopen-voided-entry-weeks` | `REOPEN_VOIDED_ENTRY_WEEKS` |',
       '| `SLOT_TIEBREAKER_GAMES_CHANGED` | `tell-tiebreaker-game-changed` | `CONTEST_EVENT_CHANGED_EMAILS` |',
-      '| `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `settle-finished-slot-contests` | `SETTLE_SLOT_CONTESTS` |',
-      '| `SEASON_SLOT_STATUS_CHANGED` | `refresh-season-competition-status` | `REFRESH_SEASON_COMPETITION_STATUS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |',
-      '| `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |',
-      '| `SEASON_SLOTS_RESCHEDULED` | `refresh-slot-tiebreakers-for-rescheduled-slots` | `REFRESH_SLOT_TIEBREAKERS` |',
-      '| `SEASON_SLOTS_RESCHEDULED` | `refresh-rescheduled-slot-locks` | `REFRESH_EVENT_LOCKS` |',
-      '| `SEASON_SLOT_WINDOW_SET` | `refresh-window-set-locks` | `REFRESH_EVENT_LOCKS` |',
-      '| `SPORT_EVENTS_CREATED` | `refresh-created-event-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `CONTEST_LOCKS_MOVED` | `time-moved-locks-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `CONTEST_LOCKS_MOVED` | `recheck-event-reminders-for-moved-locks` | `RECHECK_EVENT_REMINDERS` |',
-      '| `SEASON_SLOT_FOUND_UNPLAYED` | `refresh-unplayed-slot-competition` | `REFRESH_SEASON_COMPETITION_STATUS` |',
-      '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |',
-      '| `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rate-league-on-scores-written` | `RATE_LEAGUE_PLAYERS` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rebuild-leaderboards-for-scored-games` | `REBUILD_LEADERBOARDS` |',
       '| `PLAYER_FIELD_ROWS_WRITTEN` | `rate-league-on-player-field-rows` | `RATE_LEAGUE_PLAYERS` |',
@@ -1085,7 +939,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_WINDOW_SET: [], SPORT_EVENTS_CREATED: [], CONTEST_LOCKS_MOVED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1255,7 +1109,7 @@ describe('what follows a correction to a settled slot (#3060)', () => {
 
   it('queues one Re-settle for corrections while it waits, and a new one for a correction after it was claimed', async () => {
     const rows = inMemoryBackgroundJobs();
-    const { events } = domainEvents({ queue: new BackgroundJobQueue({ now: () => new Date(), jobs: rows, currentStart: testCurrentJobStart }) });
+    const { events } = domainEvents({ queue: new BackgroundJobQueue({ now: () => new Date(), jobs: rows, currentStart: () => TEST_JOB_START }) });
     const write = async (correctedAt: Date) => {
       const followUps = await events.collectAll([corrected(correctedAt)]);
       await rows.enqueueAll(followUps.jobs);

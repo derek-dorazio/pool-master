@@ -19,7 +19,6 @@ import {
   type ListSportLeagueEventOverviewsResponse,
   type ListSportLeagueParticipantOverviewsResponse,
   type ListSportLeaguePositionsResponse,
-  type ListSportLeagueSyncsResponse,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
@@ -65,7 +64,6 @@ export function sportLeagueAdminReads(sportLeagueId?: string): QueryKey[] {
 export function useSportLeagueSyncsQuery(sportLeagueId: string) {
   return useQuery({
     ...listSportLeagueSyncsOptions({ path: { sportLeagueId } }),
-    select: (answer: ListSportLeagueSyncsResponse) => answer.syncs,
     retry: false,
   });
 }

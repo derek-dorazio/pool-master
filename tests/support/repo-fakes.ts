@@ -225,6 +225,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     extendPlanRenewal: jest.fn().mockImplementation(async (id: string, change: { renewsAt: Date }) => ({ id, planRenewsAt: change.renewsAt })),
     extendRunningPlanRenewals: jest.fn().mockResolvedValue(0),
     findPlansEndingBetween: many(),
+    hasEndedPlans: jest.fn().mockResolvedValue(false),
     moveEndedPlansToFree: jest.fn().mockResolvedValue([]),
     ...overrides,
   };
@@ -434,6 +435,9 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     deleteUnlessUsed: jest.fn().mockResolvedValue({ sportEventCount: 0, contestTemplateCount: 0, eventPageCount: 0, cupCount: 0, participantCount: 0 }),
     findFeedSource: one(),
     findSeasonSlateScope: jest.fn().mockResolvedValue({ seasonTypes: [], dateWindow: null }),
+    setSyncProviders: one(),
+    ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
+    findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
     ...overrides,
   };
 }
@@ -556,6 +560,7 @@ export function fakeParticipantProviderMappingRepo(
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   const repo: Omit<ContestRepository, 'findHeadById'> & Partial<ContestRepository> = {
     findById: one(),
+    findSquadsYetToEnter: many(),
     findByIds: many(),
     findByLeague: many(),
     findCurrentByLeague: many(),
@@ -584,7 +589,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     clearDrawReceiptsPending: nothing(),
     recordDrawReceiptsFailed: nothing(),
     create: createdContest(echoCreate('contest')),
-    replaceCoveredSlots: jest.fn().mockResolvedValue(true),
+    replaceCoveredSlots: jest.fn().mockResolvedValue({ status: 'replaced' }),
     moveStatus: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
     delete: nothing(),
     deleteAbandonedDraftsBatch: many(),

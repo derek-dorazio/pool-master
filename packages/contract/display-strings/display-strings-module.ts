@@ -77,6 +77,7 @@ export type SharedEnums = {
   ProviderSyncRunStatus: Enums.ProviderSyncRunStatus;
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;
   ProviderSyncKind: Enums.ProviderSyncKind;
+  ProviderSyncStart: Enums.ProviderSyncStart;
   SyncSeasonState: Enums.SyncSeasonState;
   AutoReleaseCheckOutcome: Enums.AutoReleaseCheckOutcome;
   ReleaseCheckKey: Enums.ReleaseCheckKey;
@@ -100,7 +101,13 @@ export type SharedEnums = {
   SportEventReleaseAtKind: Enums.SportEventReleaseAtKind;
   ParticipantAddedBy: Enums.ParticipantAddedBy;
   SportLeagueSyncMode: Enums.SportLeagueSyncMode;
+  SportLeagueSyncAction: Enums.SportLeagueSyncAction;
+  SyncProviderChangeState: Enums.SyncProviderChangeState;
+  SyncProviderChangeBlocker: Enums.SyncProviderChangeBlocker;
+  SyncSwitchOverrideOutcome: Enums.SyncSwitchOverrideOutcome;
+  SyncSwitchNewProviderValue: Enums.SyncSwitchNewProviderValue;
   SportLeagueSyncOffReason: Enums.SportLeagueSyncOffReason;
+  ActivityView: Enums.ActivityView;
   SportLeagueIssueTargetType: Enums.SportLeagueIssueTargetType;
   JobTrigger: Enums.JobTrigger;
   JobErrorType: Enums.JobErrorType;

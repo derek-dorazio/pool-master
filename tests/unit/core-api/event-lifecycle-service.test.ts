@@ -28,7 +28,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications/contest-notices';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { BackgroundJobQueue, PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot } from '../../factories';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
@@ -117,12 +117,13 @@ function lifecycleService(
 ): EventLifecycleService {
   const queue = jobs ?? startedJobs();
   const domainEvents = testDomainEvents({ queue, sportEventChanged: notice });
-  const service = new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
+  // Events move and their contests settle in the sync and settlement jobs (#3414).
+  const service = calledVia(new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
     activeJobs: jobTableOf(queue),
-    slots: { findBySportEvent: async (sportEventId) => [{ seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter(() => sportEventId === 'sport-event-1') },
-  }, () => clockAt ?? new Date(), logger);
+    slots: { findBySportEvents: async (sportEventIds) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter((slot) => sportEventIds.includes(slot.sportEventId)) },
+  }, () => clockAt ?? new Date(), logger), viaJobHandler);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
   const ended = <Payload>(answer: (payload: Payload) => Promise<BackgroundJobAnswer>) =>
     async (payload: Payload) => endOfAnswer(await answer(payload), (requests) => queue.enqueueAll(requests));
@@ -139,7 +140,7 @@ function startedEmailsJob(contestId: string) {
     payload: { contestId, sportEventId: 'sport-event-1' },
     sportEventId: 'sport-event-1',
     runAt: undefined,
-    start: TEST_JOB_START,
+    start: SYSTEM_START,
     dedupeKey: `CONTEST_STARTED_EMAILS:${contestId}`,
   };
 }
@@ -150,7 +151,7 @@ function contestRebuildJob(contestId: string) {
     type: BackgroundJobType.REBUILD_LEADERBOARDS,
     payload: { subject: 'CONTEST', id: contestId },
     runAt: undefined,
-    start: TEST_JOB_START,
+    start: SYSTEM_START,
     dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${contestId}`,
   };
 }
@@ -161,7 +162,7 @@ const activateJob = {
   payload: { sportEventId: 'sport-event-1' },
   sportEventId: 'sport-event-1',
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: SYSTEM_START,
   dedupeKey: 'ACTIVATE_EVENT_CONTESTS:sport-event-1',
 };
 
@@ -182,7 +183,7 @@ function rebuildJob() {
     payload: { subject: 'EVENT', id: 'sport-event-1' },
     sportEventId: 'sport-event-1',
     runAt: undefined,
-    start: TEST_JOB_START,
+    start: SYSTEM_START,
     dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:sport-event-1',
   };
 }
@@ -266,7 +267,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(start.release).toBeUndefined();
   });
 
-  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards, catches it up with its slots and builds its league\'s due player sets, the start also takes its contests live', async () => {
+  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards and builds its league\'s due player sets, the start also takes its contests live; the release queues no status catch-up, which its caller derives (#3117)', async () => {
     const store = new InMemorySportEvents();
     const event = store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT, sportLeagueSeasonId: 'season-2026' });
     const jobs = startedJobs();
@@ -277,11 +278,28 @@ describe('EventLifecycleService release guard (#431)', () => {
 
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
-      [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
     expect(jobs.queued).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts from the event its caller holds without reading it again, and a held draft another caller released since moves nothing and answers the event as it now stands', async () => {
+    const store = new InMemorySportEvents();
+    store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT });
+    const repo = store.sportEventRepo();
+    const held = structuredClone(expectDefined(await repo.findById('sport-event-1')));
+    const findById = jest.spyOn(repo, 'findById');
+    const service = lifecycleService(contestDeps(), repo, fakeLogger());
+
+    await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
+    // The one read is of the event as the move left it.
+    expect(findById).toHaveBeenCalledTimes(1);
+
+    const moveStatus = jest.spyOn(repo, 'moveStatus');
+    const result = await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
+    expect(await moveStatus.mock.results[0]?.value).toEqual([]);
+    expect(result.sportEvent.status).toBe(SportEventStatus.SCHEDULED);
   });
 
   it('writes no job when another caller released the event first, since that release wrote them', async () => {
@@ -849,13 +867,13 @@ describe('EventLifecycleService — the go-live job waits for the next cutoff (#
   it('keeps one waiting go-live job per event and run time: a job for later never holds back one asked for now or for another time', () => {
     const jobs = startedJobs();
     const later = new Date('2026-05-03T20:00:00.000Z');
-    const keys = [
+    const keys = viaJobHandler(() => [
       activateEventContestsJob(jobs, 'sport-event-1'),
       activateEventContestsJob(jobs, 'sport-event-1', start),
       activateEventContestsJob(jobs, 'sport-event-1', start),
       activateEventContestsJob(jobs, 'sport-event-1', later),
       activateEventContestsJob(jobs, 'sport-event-2', start),
-    ].map((job) => job.dedupeKey);
+    ].map((job) => job.dedupeKey));
 
     expect(new Set(keys).size).toBe(4);
     expect(keys[1]).toBe(keys[2]);
@@ -948,7 +966,7 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.CANCELLED, actor: { type: 'ROOT_ADMIN' } });
 
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(expect.objectContaining({ id: 'sport-event-1', startDate: STARTED_EVENT_START }), { kind: 'CANCELLED' });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith('sport-event-1', { kind: 'CANCELLED' });
     expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS)).toEqual([eventChangedJob('sport-event-1', 'CANCELLED')]);
   });
 
@@ -967,13 +985,12 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     const { sportEvents } = seededEvents();
     const notice = changedNotice();
     const jobs = startedJobs();
-    const previousStart = new Date('2026-04-25T20:00:00.000Z');
     const moved = { id: 'sport-event-1', startDate: STARTED_EVENT_START };
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, undefined, notice)
-      .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently: false });
+      .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, { membersToldRecently: false });
 
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved, { kind: 'RESCHEDULED', previousStart });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved.id, { kind: 'RESCHEDULED' });
     expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
     expect(jobs.queued).not.toHaveBeenCalled();
     told.queued();
@@ -984,7 +1001,7 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     const { sportEvents } = seededEvents();
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger())
-      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, new Date('2026-04-25T20:00:00.000Z'), { membersToldRecently: false });
+      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, { membersToldRecently: false });
 
     expect(told.jobs).toEqual([]);
     told.queued();
@@ -1128,7 +1145,6 @@ describe('EventLifecycleService — leaderboard rebuild (#1466)', () => {
 });
 
 describe('EventLifecycleService — an event moved later reopens no contest (#3078)', () => {
-  const previousStart = new Date('2026-05-02T20:00:00.000Z');
   const LIVE = buildContest({ ...STARTED_CONTEST, status: ContestStatus.ACTIVE });
 
   async function rescheduled(startDate: Date, membersToldRecently = false) {
@@ -1138,7 +1154,7 @@ describe('EventLifecycleService — an event moved later reopens no contest (#30
     const store = new InMemorySportEvents();
     clockAt = new Date('2026-05-02T21:00:00.000Z');
     const jobs = await lifecycleService(deps, store.sportEventRepo(), fakeLogger(), startedJobs(), undefined, notice)
-      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently });
+      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate, status: SportEventStatus.SCHEDULED }, { membersToldRecently });
     return { notice, deps, jobs };
   }
 
@@ -1146,7 +1162,7 @@ describe('EventLifecycleService — an event moved later reopens no contest (#30
     const newStart = new Date('2026-05-09T20:00:00.000Z');
     const { notice, deps } = await rescheduled(newStart);
 
-    expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith({ id: 'sport-event-1', startDate: newStart }, { kind: 'RESCHEDULED', previousStart });
+    expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith('sport-event-1', { kind: 'RESCHEDULED' });
     expect(deps.contests.findBySportEvent).not.toHaveBeenCalled();
   });
 

@@ -81,11 +81,37 @@ export const ProviderHealthStatusOrder = explicitOrder<ProviderHealthStatus>({
  */
 export const ProviderCode = {
   BALLDONTLIE: 'BALLDONTLIE',
+  /** Real data we curate from published sources, loaded as provider documents (#3282). */
+  POOLMASTER: 'POOLMASTER',
+  /**
+   * Made-up data for trying the product out, loaded as provider documents (#3282). Its row exists
+   * only where the environment allows test data.
+   */
+  TEST_DATA: 'TEST_DATA',
 } as const;
 export type ProviderCode = (typeof ProviderCode)[keyof typeof ProviderCode];
 /** Alphabetical: no provider ranks before another by its code. */
 export const ProviderCodeOrder = explicitOrder<ProviderCode>({
   [ProviderCode.BALLDONTLIE]: 0,
+  [ProviderCode.POOLMASTER]: 1,
+  [ProviderCode.TEST_DATA]: 2,
+});
+
+/**
+ * What starts a provider's syncs (#3282): the sync tick's clock, or a loaded document. "Sync now"
+ * works for both. A property any provider can have.
+ */
+export const ProviderSyncStart = {
+  /** The sync tick queues each kind on its interval. */
+  SCHEDULED: 'SCHEDULED',
+  /** Nothing is queued on a clock: a kind syncs when a document of that kind is loaded. */
+  ON_LOAD: 'ON_LOAD',
+} as const;
+export type ProviderSyncStart = (typeof ProviderSyncStart)[keyof typeof ProviderSyncStart];
+/** On the clock first, then on load. */
+export const ProviderSyncStartOrder = explicitOrder<ProviderSyncStart>({
+  [ProviderSyncStart.SCHEDULED]: 0,
+  [ProviderSyncStart.ON_LOAD]: 1,
 });
 
 /**
@@ -1380,8 +1406,9 @@ export const ProviderSyncFindingKind = {
    */
   NO_PROVIDER_LIVE_SCORES: 'NO_PROVIDER_LIVE_SCORES',
   /**
-   * The provider listed games with the event's field, but they were not written to the event.
-   * Subject: league, event and Provider; the next field follow-up that writes them resolves it.
+   * The provider listed games with the event's field, but a domain rule refused writing them to the
+   * event (#3061). Subject: league, event and Provider; the next field sync whose games are not
+   * refused resolves it.
    */
   GAMES_NOT_SYNCED: 'GAMES_NOT_SYNCED',
   /**
@@ -1806,6 +1833,14 @@ export const ProviderSyncFindingKind = {
    */
   ADMIN_FILL_REPLACED: 'ADMIN_FILL_REPLACED',
   /**
+   * A provider league has gone longer than its expected gap without a load of a sync kind (#3282),
+   * while a slot the league covers is in progress: what the product shows may be stale. WARNING,
+   * one per league and sync kind (`syncKind`). Raised by the findings check for a provider league
+   * with an expected gap for the kind; the next load of the kind resolves it, and so does the
+   * check once no covered slot is in progress.
+   */
+  PROVIDER_LOAD_OVERDUE: 'PROVIDER_LOAD_OVERDUE',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -1998,6 +2033,12 @@ export const ProviderSyncFindingAction = {
   MAP_PARTICIPANT: 'MAP_PARTICIPANT',
   /** Add the tournament's name as a pattern of one of the league's slot definitions (SLOT_NAME_UNMATCHED). */
   LINK_SLOT: 'LINK_SLOT',
+  /**
+   * Write the league's missing identity mapping rows (#3282), for an unmapped slot, conference,
+   * division or seed group value from a provider that names our own keys: a definition added
+   * since the rows were last written gets its row, and the finding resolves.
+   */
+  WRITE_IDENTITY_MAPPINGS: 'WRITE_IDENTITY_MAPPINGS',
   /** Complete the slot of a game the feed postponed with no new date, in its event's Slots tab (GAME_POSTPONED_NO_DATE). */
   COMPLETE_SLOT: 'COMPLETE_SLOT',
   /** Rate the league's players again (PLAYER_RATING_HISTORY_MISSING): queues its rating job. */
@@ -2028,16 +2069,17 @@ export type ProviderSyncFindingAction = (typeof ProviderSyncFindingAction)[keyof
 export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingAction>({
   [ProviderSyncFindingAction.MAP_PARTICIPANT]: 0,
   [ProviderSyncFindingAction.LINK_SLOT]: 1,
-  [ProviderSyncFindingAction.COMPLETE_SLOT]: 2,
-  [ProviderSyncFindingAction.RERUN_RATINGS]: 3,
-  [ProviderSyncFindingAction.RESETTLE]: 4,
-  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 5,
-  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 6,
-  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 7,
-  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 8,
-  [ProviderSyncFindingAction.RESOLVE]: 9,
-  [ProviderSyncFindingAction.WAIVE]: 10,
-  [ProviderSyncFindingAction.REOPEN]: 11,
+  [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS]: 2,
+  [ProviderSyncFindingAction.COMPLETE_SLOT]: 3,
+  [ProviderSyncFindingAction.RERUN_RATINGS]: 4,
+  [ProviderSyncFindingAction.RESETTLE]: 5,
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 6,
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 7,
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 8,
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 9,
+  [ProviderSyncFindingAction.RESOLVE]: 10,
+  [ProviderSyncFindingAction.WAIVE]: 11,
+  [ProviderSyncFindingAction.REOPEN]: 12,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */
@@ -2085,12 +2127,107 @@ export const SportLeagueSyncMode = {
   SCHEDULE: 'SCHEDULE',
   /** The provider's webhook, with a safety-net poll while an event is in play. */
   WEBHOOK: 'WEBHOOK',
+  /** A load of a document for the sync, and nothing else: its provider's syncs start on load (#3282). */
+  ON_LOAD: 'ON_LOAD',
 } as const;
 export type SportLeagueSyncMode = (typeof SportLeagueSyncMode)[keyof typeof SportLeagueSyncMode];
 /** The order the values are declared in. */
 export const SportLeagueSyncModeOrder = explicitOrder<SportLeagueSyncMode>({
   [SportLeagueSyncMode.SCHEDULE]: 0,
   [SportLeagueSyncMode.WEBHOOK]: 1,
+  [SportLeagueSyncMode.ON_LOAD]: 2,
+});
+
+/**
+ * The one thing a root admin may do from a sync's row on the League and event pages' Syncs cards
+ * (#3282), decided by the API from the sync's provider: the web shows the button it is sent.
+ */
+export const SportLeagueSyncAction = {
+  /** Queue the sync now: its provider is called, so a run reads it afresh. */
+  SYNC_NOW: 'SYNC_NOW',
+  /** Load a document for the sync: its provider's reads are the documents loaded for it. */
+  LOAD_DOCUMENT: 'LOAD_DOCUMENT',
+} as const;
+export type SportLeagueSyncAction = (typeof SportLeagueSyncAction)[keyof typeof SportLeagueSyncAction];
+/** The order the values are declared in. */
+export const SportLeagueSyncActionOrder = explicitOrder<SportLeagueSyncAction>({
+  [SportLeagueSyncAction.SYNC_NOW]: 0,
+  [SportLeagueSyncAction.LOAD_DOCUMENT]: 1,
+});
+
+/**
+ * Where a change of the provider some of a sport league's sync kinds read stands (#3288), as the
+ * API works it out for the change's preview and refuses the change by: ready to take, a re-map
+ * onto the new provider league still running, or held back by what blocks it.
+ */
+export const SyncProviderChangeState = {
+  /** Nothing holds the change back: turning a sync on or off, or a switch whose re-map finished cleanly. */
+  READY: 'READY',
+  /** The re-map onto the new provider league is queued or running; nothing has changed yet. */
+  CHECKING: 'CHECKING',
+  /** Something holds the change back; each blocker names its fix. */
+  BLOCKED: 'BLOCKED',
+} as const;
+export type SyncProviderChangeState = (typeof SyncProviderChangeState)[keyof typeof SyncProviderChangeState];
+/** The order the values are declared in. */
+export const SyncProviderChangeStateOrder = explicitOrder<SyncProviderChangeState>({
+  [SyncProviderChangeState.READY]: 0,
+  [SyncProviderChangeState.CHECKING]: 1,
+  [SyncProviderChangeState.BLOCKED]: 2,
+});
+
+/** What holds a change of a sport league's sync provider back (#2032, #2567, #3288). */
+export const SyncProviderChangeBlocker = {
+  /** No re-map onto the new provider league has finished: run re-mapping and let it finish. */
+  REMAP_NOT_FINISHED: 'REMAP_NOT_FINISHED',
+  /** The league has open ERROR findings (a re-map's among them): resolve or waive them. */
+  OPEN_ERROR_FINDINGS: 'OPEN_ERROR_FINDINGS',
+  /** A ranked pick'em not yet final needs a poll the new provider league does not rank far enough. */
+  RANKED_POLL_TOO_SHORT: 'RANKED_POLL_TOO_SHORT',
+} as const;
+export type SyncProviderChangeBlocker = (typeof SyncProviderChangeBlocker)[keyof typeof SyncProviderChangeBlocker];
+/** The order the values are declared in. */
+export const SyncProviderChangeBlockerOrder = explicitOrder<SyncProviderChangeBlocker>({
+  [SyncProviderChangeBlocker.REMAP_NOT_FINISHED]: 0,
+  [SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS]: 1,
+  [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT]: 2,
+});
+
+/**
+ * What the first sync from a new provider does to a standing admin override it reaches (#3288):
+ * the override's fact's policy decides it, the same as for any sync.
+ */
+export const SyncSwitchOverrideOutcome = {
+  /** A fill: a full value from the new provider replaces it; a value that is less leaves it standing. */
+  FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE',
+  /** A correction: it stands; a differing value from the new provider is held out and raised for a root admin. */
+  CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE',
+} as const;
+export type SyncSwitchOverrideOutcome = (typeof SyncSwitchOverrideOutcome)[keyof typeof SyncSwitchOverrideOutcome];
+/** The order the values are declared in. */
+export const SyncSwitchOverrideOutcomeOrder = explicitOrder<SyncSwitchOverrideOutcome>({
+  [SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE]: 0,
+  [SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE]: 1,
+});
+
+/**
+ * Whether the new provider's value agrees with a standing admin override a provider change reaches
+ * (#3288), as the league's newest finished re-map onto it compared them.
+ */
+export const SyncSwitchNewProviderValue = {
+  /** The new provider sends the value the override holds. */
+  AGREES: 'AGREES',
+  /** The new provider sends another value. */
+  DIFFERS: 'DIFFERS',
+  /** Not compared: the re-map reads no value of this fact, has not finished, or found no game there for it. */
+  NOT_READ: 'NOT_READ',
+} as const;
+export type SyncSwitchNewProviderValue = (typeof SyncSwitchNewProviderValue)[keyof typeof SyncSwitchNewProviderValue];
+/** The order the values are declared in. */
+export const SyncSwitchNewProviderValueOrder = explicitOrder<SyncSwitchNewProviderValue>({
+  [SyncSwitchNewProviderValue.AGREES]: 0,
+  [SyncSwitchNewProviderValue.DIFFERS]: 1,
+  [SyncSwitchNewProviderValue.NOT_READ]: 2,
 });
 
 /**
@@ -3113,8 +3250,8 @@ export const BackgroundJobType = {
   SYNC_LEAGUE_EVENTS: 'SYNC_LEAGUE_EVENTS',
   /** Tries one synced DRAFT event's automatic release: every ready check passing releases it, any failing holds it (#1823). */
   RELEASE_SPORT_EVENT: 'RELEASE_SPORT_EVENT',
-  /** Syncs one event's games from its provider after a field sync, then tiers and prices its field (#1952). */
-  SYNC_EVENT_GAMES_AND_TIERS: 'SYNC_EVENT_GAMES_AND_TIERS',
+  /** Tiers and prices one event's field after a field sync wrote it and its games (#1952, #3061). */
+  VALUE_SYNCED_FIELD: 'VALUE_SYNCED_FIELD',
   /** Takes one event's contests live at their cutoffs once the event has started (#1952). */
   ACTIVATE_EVENT_CONTESTS: 'ACTIVATE_EVENT_CONTESTS',
   /** Resolves the OPEN unmapped participant findings of feed ids a mapping now names, however it was made (#2069). */
@@ -3129,19 +3266,11 @@ export const BackgroundJobType = {
   REFRESH_EVENT_LOCKS: 'REFRESH_EVENT_LOCKS',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
-  /** Recomputes the Season slot status of each slot of one event from its Matches after one of them moved (#2013). */
-  REFRESH_SLOT_STATUS: 'REFRESH_SLOT_STATUS',
-  /** Recomputes one event's status from its slots after one of them moved (#2013). */
-  REFRESH_EVENT_STATUS: 'REFRESH_EVENT_STATUS',
-  /** Recomputes a Season competition's status and champion from its Season slots, after a slot moved or its FINAL's result was written; or every competition of one Season (#2158). */
-  REFRESH_SEASON_COMPETITION_STATUS: 'REFRESH_SEASON_COMPETITION_STATUS',
-  /** Recomputes a Season phase's status from its competitions after one of them moved (#2158). */
-  REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
   /** The year end of one league's championship year (#2021, #2666): queued by the year's CHECK_CHAMPIONSHIP_YEAR job once the year is past its settle date and every counted contest is final. */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
   /** Sends one league's year in review once its championship year closes (#2666): queued by the close. */
   YEAR_IN_REVIEW_EMAILS: 'YEAR_IN_REVIEW_EMAILS',
-  /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
+  /** Scores a rating run's Games again under the league's composite (#2028); a box score write scores its own Games in its unit of work (#3118). */
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
   /** Reads one event's box scores from its provider for the Games a contest that picks players covers: queued by the sync tick (#2026). */
   SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',
@@ -3175,10 +3304,14 @@ export const BackgroundJobType = {
   LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
   /** Sends one league's commissioner notices due now (C1, C2, the weekly digest, C4) (#2850): queued by the commissioner notices sweep, one job per league due one. */
   LEAGUE_COMMISSIONER_NOTICES: 'LEAGUE_COMMISSIONER_NOTICES',
+  /** Sends one commissioner notice due to one league (C1 or C2 on a slot set, the weekly digest, or C4 on a draft) (#3069): queued by LEAGUE_COMMISSIONER_NOTICES, one job per notice. */
+  LEAGUE_COMMISSIONER_NOTICE: 'LEAGUE_COMMISSIONER_NOTICE',
   /** Queues one CONTEST_LIVE_STANDINGS job per live contest on an event whose results were written (#2849): queued by the results write. */
   SPORT_EVENT_LIVE_STANDINGS: 'SPORT_EVENT_LIVE_STANDINGS',
-  /** Tells one live contest the standings emails due when it runs (#2849): queued by SPORT_EVENT_LIVE_STANDINGS, a buffer after the write. */
+  /** Queues one CONTEST_STANDINGS_MOMENT job per standings email of one live contest due and untold when it runs (#2849, #3069): queued by SPORT_EVENT_LIVE_STANDINGS, a buffer after the write. */
   CONTEST_LIVE_STANDINGS: 'CONTEST_LIVE_STANDINGS',
+  /** Tells one live contest one standings email, a round, event or week (#3069): queued by CONTEST_LIVE_STANDINGS, one job per moment. */
+  CONTEST_STANDINGS_MOMENT: 'CONTEST_STANDINGS_MOMENT',
   /** Tells every active root admin what one draft event still needs before release (#2917): queued by the draft event notices sweep, one job per draft and day. */
   SPORT_EVENT_STILL_DRAFT_EMAILS: 'SPORT_EVENT_STILL_DRAFT_EMAILS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
@@ -3189,6 +3322,8 @@ export const BackgroundJobType = {
   REOPEN_VOIDED_ENTRY_WEEKS: 'REOPEN_VOIDED_ENTRY_WEEKS',
   /** Tells members the start one synced event settled on after a move they were not told of (#1735, #3150): queued by the league events sync, one job per such event. */
   TELL_SETTLED_EVENT_START: 'TELL_SETTLED_EVENT_START',
+  /** Moves every league whose Premium preview period has ended to Free (#986, #3415): queued by the preview notices sweep while any league's has ended, one job waiting at most. */
+  MOVE_ENDED_PLANS_TO_FREE: 'MOVE_ENDED_PLANS_TO_FREE',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
@@ -3207,8 +3342,18 @@ export const BackgroundJobKind = {
   SETTLEMENT: 'SETTLEMENT',
   /** An event released for contests, and what its release sets off. */
   RELEASE: 'RELEASE',
-  /** Anything else, such as a leaderboard rebuild. */
-  OTHER: 'OTHER',
+  /** A contest's leaderboard rebuilt after its inputs changed. */
+  LEADERBOARD: 'LEADERBOARD',
+  /** Statuses, locks, dates and tiebreakers worked out again after a change: slots, events, phases, contests going live. */
+  STATUS: 'STATUS',
+  /** Championship years checked and closed, and cups crowned or flagged. */
+  CHAMPIONSHIP: 'CHAMPIONSHIP',
+  /** Players scored again for ratings, rated, and placed in tiers. */
+  PLAYERS: 'PLAYERS',
+  /** A squares board or a sweepstakes drawn. */
+  DRAW: 'DRAW',
+  /** Entries' picks voided for an unplayed game, or reopened for a week. */
+  PICKS: 'PICKS',
 } as const;
 export type BackgroundJobKind = (typeof BackgroundJobKind)[keyof typeof BackgroundJobKind];
 /** The order the values are declared in. */
@@ -3217,7 +3362,27 @@ export const BackgroundJobKindOrder = explicitOrder<BackgroundJobKind>({
   [BackgroundJobKind.EMAIL]: 1,
   [BackgroundJobKind.SETTLEMENT]: 2,
   [BackgroundJobKind.RELEASE]: 3,
-  [BackgroundJobKind.OTHER]: 4,
+  [BackgroundJobKind.LEADERBOARD]: 4,
+  [BackgroundJobKind.STATUS]: 5,
+  [BackgroundJobKind.CHAMPIONSHIP]: 6,
+  [BackgroundJobKind.PLAYERS]: 7,
+  [BackgroundJobKind.DRAW]: 8,
+  [BackgroundJobKind.PICKS]: 9,
+});
+
+/**
+ * Which jobs an Activity read answers (#3297). ATTENTION, the read's default, is what a root admin
+ * acts on (`ACTIVITY_ATTENTION`: failed jobs, syncs and jobs a person started); ALL is every job.
+ */
+export const ActivityView = {
+  ATTENTION: 'ATTENTION',
+  ALL: 'ALL',
+} as const;
+export type ActivityView = (typeof ActivityView)[keyof typeof ActivityView];
+/** The order the values are declared in. */
+export const ActivityViewOrder = explicitOrder<ActivityView>({
+  [ActivityView.ATTENTION]: 0,
+  [ActivityView.ALL]: 1,
 });
 
 /** Where one background job stands. */

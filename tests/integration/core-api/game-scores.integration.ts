@@ -1,5 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { whileTableRefuses } from '../refused-writes';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
@@ -19,11 +21,10 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache } from '../helpers';
-import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
-import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf } from '../helpers';
 import { expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
+import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -43,16 +44,20 @@ import { Prisma } from '@prisma/client';
 import { ADMIN_OVERRIDE_SUBJECT_KEYS, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type AdminOverrideSubject, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, withTestJobStart, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { selectSyncProvider } from '../../support/league-sync';
+
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
 // mappings deciding which side won. A provider game is the Game its id is mapped to (#2007). No mocks.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -94,7 +99,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
   // The seeded NBA has its BALLDONTLIE mapping without a selection, so the league's own mapping
   // counts too; a second mapping would outlive the test and show in the seeded mapping checks.
   const selected = await prisma.sportLeagueProviderMapping.findFirst({
-    where: { OR: [{ selectedBy: { is: { id: sportLeague.id } } }, { sportLeagueId: sportLeague.id }] },
+    where: { sportLeagueId: sportLeague.id },
     orderBy: { createdAt: 'asc' },
     select: { providerLeague: { select: { code: true } } },
   });
@@ -129,9 +134,9 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
   const finalId = randomUUID();
   await matches.replaceBracket(event.id, [
     // Each side's team as the sync writes it: Houston and Florida on side 1, Duke and Auburn on side 2.
-    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Houston').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: HOME_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Florida').id, entryOf('Auburn').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: AWAY_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Houston').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: HOME_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Florida').id, entryOf('Auburn').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: AWAY_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
+    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
   ]);
   // Mapped directly here; the sync maps games itself, which the auto-linking test covers.
   if (mapGames) {
@@ -228,7 +233,7 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
   // The feed moves the kickoff an hour back, and the lock-time job its write queues moves the
   // Game's lock with it and queues the contest's go-live for that lock (CONTEST_LOCKS_MOVED).
   await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-  await integrationLockTimes().refreshEventLocks(sportEventId);
+  await integrationLockTimes().refreshEventLocks([sportEventId]);
   return contest.id;
 }
 
@@ -236,47 +241,36 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * Publishes a provider's games as the app does: through the app's handler map onto the job table,
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
-async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }) {
-  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }));
+async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
+  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }), derivations);
 }
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null, start: { trigger: JobTrigger.SYSTEM } });
+  return withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }));
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
-async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }) {
+async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
-  return publishLiveScoreUpdate(
+  return viaJobHandler(() => publishLiveScoreUpdate(
     result,
     scope,
     {
       now: () => new Date(),
       ports: integrationAdapters(),
-      providerId: PROVIDER,
+      providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
+      derivations,
     },
-  );
+  ));
 }
 
-/** Moves the event's slots from their Matches, then the event from its slots, as the refresh jobs do, and answers the event's status. */
-async function refreshStatus(sportEventId: string) {
-  const slots = new SlotStatusService({
-    now: () => new Date(),
-    slots: new PrismaSlotStatusRepository(getAppPrisma()),
-    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    eventLifecycle: integrationEventLifecycle(),
-    domainEvents: testDomainEvents(),
-    findings: integrationSyncFindings(),
-    locks: integrationLockTimes(),
-  });
-  await slots.refreshSlots(sportEventId);
-  await slots.refreshEvent(sportEventId);
+/** The event's status as the publish left it: its slots and the event move in the publish's own write (#3111), with no refresh job run. */
+async function eventStatus(sportEventId: string) {
   return (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { status: true } })).status;
 }
 
@@ -532,7 +526,7 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, 'NBA', [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
     await unmapGames(event.id);
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
-    const refresh = () => refreshStatus(event.id);
+    const refresh = () => eventStatus(event.id);
     const sweep = (prefix: string, home: string, away: string): GameScoreUpdate[] => [1, 2, 3, 4].map((gameNumber) =>
       ({ providerGameId: `${prefix}${String(gameNumber)}`, gameNumber, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore: 100, awayScore: 90 }));
     // Both semifinals swept, and a final game between the two knocked-out teams that no Match holds.
@@ -549,7 +543,7 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId } = await linkedBracket();
     await unmapGames(event.id);
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
-    const refresh = () => refreshStatus(event.id);
+    const refresh = () => eventStatus(event.id);
     const game = (id: string, home: string, away: string, state: ProviderGameState, homeScore: number | null, awayScore: number | null): GameScoreUpdate =>
       ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state, homeScore, awayScore });
 
@@ -559,6 +553,44 @@ describe('game scores from a provider', () => {
 
     await publish(externalId, [game('c1', 'Duke', 'Auburn', ProviderGameState.FINAL, 72, 70)]);
     expect(await refresh()).toBe(SportEventStatus.COMPLETED);
+  });
+
+  it('takes a batch back with its derivation when the derivation fails, so the next tick writes the final again and completes the event (#3111)', async () => {
+    const { event, externalId, teamId } = await linkedBracket();
+    await unmapGames(event.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
+    const game = (id: string, home: string, away: string, homeScore: number, awayScore: number): GameScoreUpdate =>
+      ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore, awayScore });
+    await publish(externalId, [game('s1', 'Duke', 'Houston', 70, 67), game('s2', 'Auburn', 'Florida', 80, 75)]);
+    // The derivation's last step, the event's own move, loses a deadlock after its slot moved.
+    const eventLifecycle = integrationEventLifecycle();
+    eventLifecycle.applySportEventStatusTransition = () => Promise.reject(new Error('the derivation lost a deadlock'));
+    const failing = integrationEventDerivations(getAppPrisma(), { eventLifecycle });
+    const final = [game('c1', 'Duke', 'Auburn', 72, 70)];
+
+    await expect(publish(externalId, final, undefined, failing)).rejects.toThrow('the derivation lost a deadlock');
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'c1')).toBeUndefined();
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+
+    await publish(externalId, final);
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'c1')).toMatchObject({ status: MatchStatus.COMPLETED });
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.COMPLETED);
+  });
+
+  it('takes a batch back when raising its findings fails, so no score of the batch is kept and the run fails to be tried again (#3069)', async () => {
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Refused Finding League ${randomUUID().slice(0, 8)}`);
+    const reissued: GameScoreUpdate = { providerGameId: 'g1-reissued', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 };
+
+    // In the scores job's own unit, as the runner runs it.
+    const inJobUnit = () => new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK).run(() => publish(externalId, [reissued]));
+
+    await expect(whileTableRefuses(getPrisma(), 'provider_sync_findings', 'INSERT', inJobUnit)).rejects.toThrow('test refuses INSERT on provider_sync_findings');
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'g1-reissued')).toBeUndefined();
+    expect((await gamesOf(event.id)).filter((each) => each.status === MatchStatus.COMPLETED)).toEqual([]);
+    await expect(getPrisma().providerSyncFinding.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
+
+    await inJobUnit();
+    expect((await gamesOf(event.id))[0]).toMatchObject({ providerGameId: 'g1-reissued', status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
   });
 
   it('moves a re-issued game id to the Game its teams and game number place it at, scores that Game, and raises a GAME_ID_REISSUED finding', async () => {
@@ -619,7 +651,7 @@ describe('game scores from a provider', () => {
     const nextProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'nba' }, select: { id: true } });
     const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
     await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
-    await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: next.id } });
+    await selectSyncProvider(prisma, sportLeagueId, next.id);
     const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
     const read = await games.findBySportEvent(event.id, ProviderCode.BALLDONTLIE);
@@ -641,40 +673,47 @@ describe('game scores from a provider', () => {
     await publish(externalId, [{ ...live('g1', 'Duke', 'Houston', 0, 0), state: ProviderGameState.POSTPONED, homeScore: null, awayScore: null }]);
 
     // Pinned: the event's own reads, then one read of the matches, one of the sides, one of the
-    // team mappings, and one update per live game and per side's score, with no result path and no rebuild.
+    // team mappings, and one update per live game and per side's score, with no result path and no
+    // rebuild; then, since matches went live, the event's one derivation (#3111): its statuses,
+    // which read the event once more and stop there: this event's automatic lifecycle is off, so its
+    // slot and its status hold. A match going live moves no lock (only a Game cancelled does, #3117),
+    // so no lock is read, and no job is written.
     expect(statementCounts(statements)).toEqual([
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-      // The matches going live carry their slot's status refresh (#2013), in one insert.
-      ['INSERT background_jobs', 1],
       ['SELECT participant_provider_mappings', 1],
-      // The mappings' Provider rows, for their names (#2040): one read for the batch.
-      ['SELECT providers', 1],
+      // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
+      // the derivation's reads of the event names its provider ids' providers (#2004). The batch's
+      // findings close under the Provider row the sync read, with no read of their own (#3406).
+      ['SELECT providers', 2],
       ['SELECT sport_event_participants', 1],
-      // The event's provider ids and its Season, the event's path to its league (#2004).
+      ['SELECT sport_event_provider_mappings', 1],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each Game's side results with their periods (#2046): the matches' and the Games' reads,
       // and the batch's write reading its side results once.
       ['SELECT sport_event_round_match_game_side_result_period_scores', 2],
       ['SELECT sport_event_round_match_game_side_results', 3],
+      // The batch's and the matches' read of the event's Games.
       ['SELECT sport_event_round_match_games', 2],
       ['SELECT sport_event_round_match_sides', 4],
       ['SELECT sport_event_round_matches', 1],
-      ['SELECT sport_event_rounds', 1],
-      // The rounds' slots (#2006): each round reads its slot's definition and Season slot.
-      ['SELECT sport_event_slots', 2],
-      ['SELECT sport_events', 1],
-      ['SELECT sport_league_competition_slots', 2],
+      ['SELECT sport_event_rounds', 2],
+      // The rounds' slots (#2006), and the derivation's read of the event's slot definitions.
+      ['SELECT sport_event_slots', 3],
+      ['SELECT sport_events', 2],
+      ['SELECT sport_league_competition_slots', 3],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
-      ['SELECT sport_league_competitions', 1],
+      ['SELECT sport_league_competitions', 2],
+      ['SELECT sport_league_phases', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 2],
-      ['SELECT sport_league_seasons', 1],
-      ['SELECT sport_leagues', 1],
+      ['SELECT sport_league_season_competition_slots', 3],
+      ['SELECT sport_league_seasons', 2],
+      ['SELECT sport_league_sync_providers', 2],
+      ['SELECT sport_leagues', 2],
       // The event's sport, read through its league (#2042), to pick its scoring family's writer.
-      ['SELECT sports', 1],
+      ['SELECT sports', 2],
       // Each side's own score in its Game (#2046), one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
       // Each game's own status on its Game (#2007), one row each, as for its match.
@@ -691,7 +730,7 @@ describe('game scores from a provider', () => {
     // A league of its own, synced from the provider its event is mapped to, so its scores jobs run.
     const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Postponement League ${randomUUID().slice(0, 8)}`);
     const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
-    await getPrisma().sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(getPrisma(), event.sportLeagueId, mapping.id);
     const scheduledGame = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: null, awayScore: null };
     const scoresJob = async (getLiveScores: SportDataProvider['getLiveScores']) => {
       const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(getLiveScores) });
@@ -722,11 +761,11 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Quiet League ${randomUUID().slice(0, 8)}`);
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
-    const findings = integrationSyncFindings(getAppPrisma(), { all: () => [{ ...providerRow, leagues: [] }] });
+    const findings = integrationSyncFindings(getAppPrisma());
     // The sync tick raised it (its raise is covered in sync-tick.integration.ts): the event has been in play with no word from the provider for its quiet wait.
-    await findings.raiseOfSource(PROVIDER, [{
+    await findings.raiseOfProvider(providerRow.id, [{
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
     }]);
     const scoresJob = async (games: GameScoreUpdate[]) => {
@@ -751,7 +790,7 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Shared Id League ${randomUUID().slice(0, 8)}`);
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true, providerLeague: { select: { code: true } } } });
-    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     // Another event of the Season holding the same provider id, its mapping older than the job's event's.
     const other = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
       sportLeagueId: event.sportLeagueId,
@@ -783,7 +822,7 @@ describe('game scores from a provider', () => {
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
 
-  it('reads the event\'s matches, sides and team mappings once for a batch of finals, and pays only the result path for each', async () => {
+  it('reads the event\'s matches, sides and team mappings once for a batch of finals, pays only the result path for each, and derives the event once for the batch', async () => {
     // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Batch League ${randomUUID().slice(0, 8)}`);
 
@@ -793,52 +832,63 @@ describe('game scores from a provider', () => {
     ], { sportEventId: event.id }));
 
     // Pinned: a new statement here is a new cost on every sync of a live bracket. Each final writes
-    // its follow-up jobs (the game's settling, the boards' rebuild) in one insert with its result.
+    // its follow-up jobs (the game's settling, the boards' rebuild) in one insert with its result;
+    // the batch then derives the event once (#3111), not once per final: its slots' tiebreaker
+    // games worked out again in the same unit (#3117), reading the event's bracket once, then its
+    // statuses. A final moves no lock (only a Game cancelled does), so no lock is read.
     expect(statementCounts(statements)).toEqual([
       ['DELETE sport_event_participant_standings', 1],
       // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
-      ['INSERT background_jobs', 2],
+      // Each final's jobs with its result, and the jobs the tiebreaker games' write carries.
+      ['INSERT background_jobs', 3],
       ['INSERT sport_event_participant_standings', 2],
       // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
-      // read of the event names its provider ids' providers (#2004), one more each.
-      ['SELECT providers', 3],
+      // read of the event names its provider ids' providers (#2004), one more each. The batch's
+      // findings close under the Provider row the sync read, with no read of their own (#3406).
+      ['SELECT providers', 4],
       ['SELECT sport_event_participant_standings', 2],
-      ['SELECT sport_event_participants', 1],
-      ['SELECT sport_event_provider_mappings', 2],
+      ['SELECT sport_event_participants', 2],
+      ['SELECT sport_event_provider_mappings', 3],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each read of the matches reads their sides and their Games' side results (#2046), and each
-      // result's write reads its Game 1's side results once.
+      // result's write reads its Game 1's side results once; the tiebreaker step's read of the
+      // bracket adds one of each.
       ['SELECT sport_event_round_match_game_side_result_period_scores', 4],
       ['SELECT sport_event_round_match_game_side_results', 6],
-      ['SELECT sport_event_round_match_games', 4],
-      ['SELECT sport_event_round_match_sides', 9],
-      ['SELECT sport_event_round_matches', 3],
+      ['SELECT sport_event_round_match_games', 5],
+      ['SELECT sport_event_round_match_sides', 10],
+      ['SELECT sport_event_round_matches', 4],
       // The batch's round reads, and each full read of the event counting its Round rows by event
       // id (#2008): a fixed cost per read, not per round.
-      ['SELECT sport_event_rounds', 5],
+      ['SELECT sport_event_rounds', 7],
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
-      ['SELECT sport_event_slots', 6],
-      ['SELECT sport_events', 3],
-      ['SELECT sport_league_competition_slots', 6],
-      ['SELECT sport_league_competitions', 3],
-      ['SELECT sport_league_phases', 2],
+      ['SELECT sport_event_slots', 8],
+      ['SELECT sport_events', 4],
+      ['SELECT sport_league_competition_slots', 8],
+      ['SELECT sport_league_competitions', 4],
+      ['SELECT sport_league_phases', 3],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 6],
-      ['SELECT sport_league_seasons', 3],
-      ['SELECT sport_leagues', 3],
-      ['SELECT sports', 3],
+      // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
+      ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
+      ['SELECT sport_league_season_competition_slots', 8],
+      ['SELECT sport_league_seasons', 5],
+      ['SELECT sport_league_sync_providers', 5],
+      ['SELECT sport_leagues', 5],
+      ['SELECT sports', 4],
       // Each final's two side scores on its Game 1 (#2046), and the Game's status, one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
       ['UPDATE sport_event_round_match_games', 2],
       // Each final's two side outcomes, and the side of the final its winner fills.
       ['UPDATE sport_event_round_match_sides', 6],
       ['UPDATE sport_event_round_matches', 2],
+      // The slots' tiebreaker games, in one write.
+      ['UPDATE sport_event_slots', 1],
     ]);
   });
 });
@@ -925,8 +975,9 @@ describe('period scores from the feed (#2476)', () => {
   async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
     const [game] = await viewsOf(matches, sportEventId);
     const contestId = await squaresContestOn(sportEventId, expectDefined(game, 'g1').id);
-    // poolmaster-allow-computed-write: digits in order, so the test knows which box each score lands in; the draw itself shuffles them
-    await getPrisma().contestSquaresDraw.create({ data: { contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } });
+    // Digits in order, so the test knows which box each score lands in, recorded through the draw's
+    // own writer; the draw itself shuffles them.
+    await asWriteRoute(() => integrationAdapters().squares.recordDraw({ contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawnByUserId: null, drawnAt: new Date() }));
     return contestId;
   }
 
@@ -1089,7 +1140,9 @@ describe('period scores from the feed (#2476)', () => {
       const overrideFindings = async () => (await getPrisma().providerSyncFinding.findMany({
         where: { sportEventId: event.id, adminOverrideId: { not: null } },
         select: { kind: true, status: true, seenCount: true, adminOverride: { select: { sideResult: { select: { side: { select: { sideNumber: true } } } } } } },
-      })).map((row) => [row.adminOverride?.sideResult?.side.sideNumber, row.kind, row.status, row.seenCount] as const).sort((left, right) => (left[0] ?? 0) - (right[0] ?? 0));
+      })).map((row) => [row.adminOverride?.sideResult?.side.sideNumber, row.kind, row.status, row.seenCount] as const)
+        // By side, then kind: two findings of one side come back in no set order.
+        .sort((left, right) => (left[0] ?? 0) - (right[0] ?? 0) || left[1].localeCompare(right[1]));
       return { event, externalId, teamId, matches, admin, live, enter, enterThreeQuarters, pointsOf, overrides, overrideFindings };
     }
     /** A stored set of period scores as its points in period order; null for none. */
@@ -1185,7 +1238,7 @@ describe('period scores from the feed (#2476)', () => {
       const nextProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'nba' }, select: { id: true } });
       const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
       await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
-      await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: next.id } });
+      await selectSyncProvider(prisma, sportLeagueId, next.id);
 
       await publish('', [{ providerGameId: 'g1-new', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(FEED_ONE) }], { sportEventId: event.id });
 
@@ -1211,7 +1264,7 @@ describe('period scores from the feed (#2476)', () => {
       const syncItsLeague = async (sportLeagueId: string) => {
         getProviderRegistry().register(fakeSportDataProvider({ providerId: PROVIDER }));
         const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } });
-        await getPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+        await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
       };
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
@@ -1430,7 +1483,8 @@ describe('period scores from the feed (#2476)', () => {
       .filter(([, count]) => count !== 0);
     // Pinned: both Games' periods written together (their side results read once for their ids, one
     // delete, one insert), and the agreeing Games' PERIOD_SCORES_DISAGREE findings closed in one
-    // statement; the batch's standing overrides, whose sides' periods a root admin holds, read once.
+    // statement, under the Provider row the sync read with no read of its own (#3406); the batch's
+    // standing overrides, whose sides' periods a root admin holds, read once.
     expect(extra).toEqual([
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['INSERT sport_event_round_match_game_side_result_period_scores', 1],
@@ -1548,7 +1602,7 @@ describe('SYNC_EVENT_SCORES job', () => {
     const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Scores Twice League ${randomUUID().slice(0, 8)}`);
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     const games: GameScoreUpdate[] = [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.IN_PROGRESS, homeScore: 40, awayScore: 38 },
@@ -1718,6 +1772,28 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect((await overrides().standingOverridesForGames([first.id, second.id], [AdminOverrideFact.GAME_KICKOFF])).map((each) => each.id).sort()).toEqual([kickoff.id, elsewhere.id].sort());
     await expect(overrides().standingOverridesForGames([], both)).resolves.toEqual([]);
     await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
+  });
+
+  it('standingOverridesOfLeague reads the standing overrides of the facts asked on the Games of the league\'s events, each with its event and the event name, leaving out closed rows, other facts and another league\'s (#3288)', async () => {
+    const { event, admin, first, second } = await gamesWithSides();
+    const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
+    const kickoff = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
+    const periods = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(second.sideResultIds[0], 'side result'))));
+    const closed = await overrides().open(entryBy(admin.id, kickoffOf(second.id), AdminOverrideKind.FILL));
+    await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
+    const both = [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES];
+
+    const { result, statements } = await recordStatements(() => overrides().standingOverridesOfLeague(sportLeagueId, both));
+
+    // The overrides, then their Games, side results, sides, the side results' Games and the events' names: a fixed number however many there are.
+    expect(statements).toHaveLength(6);
+    expect(new Map(result.map((each) => [each.id, [each.gameId, each.sideNumber, each.sportEventId, each.sportEventName.name]]))).toEqual(new Map([
+      [kickoff.id, [first.id, null, event.id, event.name]],
+      [periods.id, [second.id, 1, event.id, event.name]],
+    ]));
+    await expect(overrides().standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.GAME_PERIOD_SCORES])).resolves.toEqual([expect.objectContaining({ id: periods.id })]);
+    await expect(overrides().standingOverridesOfLeague(randomUUID(), both)).resolves.toEqual([]);
+    await expect(overrides().standingOverridesOfLeague(sportLeagueId, [])).resolves.toEqual([]);
   });
 
   it('standingOverride reads the one standing override of a fact and subject with who entered it and why, and none once it is closed', async () => {

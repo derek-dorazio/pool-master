@@ -1,5 +1,6 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Link } from 'react-router';
-import { EventPageOfferState } from '@poolmaster/shared/domain';
+import { EventPageOfferState } from '@poolmaster/contract';
 import { eventPageCopy, SLOT_DATE_TO_BE_SET } from '@/features/event-pages/event-page-copy';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
 import { Chip, formatDateDisplay, SectionCard, Text, useDisplayPreferences } from '@/features/shared/ui';
@@ -17,7 +18,7 @@ function CalendarCard({ entry }: { entry: CalendarEntry }) {
         <Text as="p" variant="meta">{`${page.sportLeagueName} · ${formatDateDisplay(offer.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}`}</Text>
         <div className="mt-2 flex flex-wrap gap-2">
           <Chip data-testid={`${testId}-state`} tone={isOpen ? 'active' : undefined}>{isOpen ? COPY.calendar.open : COPY.calendar.notYet}</Chip>
-          <Chip data-testid={`${testId}-closes`}>{`${COPY.calendar.picksClose} ${formatDateDisplay(offer.closesAt, displayPreferences)}`}</Chip>
+          <Chip data-testid={`${testId}-closes`}>{offer.closesAt === null ? displayString('word.opensOnceGameTimeSet') : `${COPY.calendar.picksClose} ${formatDateDisplay(offer.closesAt, displayPreferences)}`}</Chip>
         </div>
       </SectionCard>
     </Link>

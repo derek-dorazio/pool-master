@@ -7,7 +7,6 @@
  * for the app's runner. Only the championship year check is given a time: the one clock it moves.
  */
 import { PrismaClient } from '@prisma/client';
-import { currentJobStart, runWithJobStart, SYSTEM_START } from '../../packages/core-api/src/core/job-start';
 import { endOfAnswer } from '../support/job-answers';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import type { BackgroundJobQueue } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
@@ -18,13 +17,13 @@ import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/champ
 import { CheckChampionshipYearJobPayloadSchema } from '../../packages/core-api/src/modules/championship/year-check-job-requests';
 import { buildBackgroundJobQueue, buildParticipantService, buildProviderSyncFindingService } from '../../packages/core-api/src/composition/services';
 import { adaptersOver } from '../support/adapters-over';
-import { ProviderSettingsStore } from '../../packages/core-api/src/modules/ingestion/provider-settings-store';
-import { setProviderCatalog } from '../../packages/core-api/src/adapters/provider-catalog';
 import { testDomainEvents } from '../support/domain-events';
 import { fakeLogger } from '../support/fake-logger';
 import { SEASON_DATABASE_URL } from './harness';
 import { runnableSweep } from '../support/runnable-sweep';
+import { testJobStarts } from '../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../support/unit-of-work';
+import { providerRowsReading } from '../support/provider-rows-reading';
 
 /** Throws unless the sweep ran here and finished: LockedSweep logs a skip or a failure and returns. */
 function requireRan(logger: ReturnType<typeof fakeLogger>, label: string): void {
@@ -38,12 +37,8 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   const jobLock = new PostgresJobLock(SEASON_DATABASE_URL);
   try {
-    // The provider rows the reads name a sync provider from, as the app loads them at startup.
     const adapters = adaptersOver(prisma);
-    const providerRows = new ProviderSettingsStore(adapters.providerSettings);
-    await providerRows.load();
-    setProviderCatalog(providerRows);
-    const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: currentJobStart, providerIdOf: (code) => providerRows.byCode(code)?.id });
+    const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: () => testJobStarts.current() });
     return await work({ prisma, jobLock, jobs });
   } finally {
     await jobLock.close();
@@ -73,7 +68,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const providerRows = await adapters.providerSettings.findAll();
     const findings = buildProviderSyncFindingService(adapters, {
       domainEvents: testDomainEvents({ queue: jobs }),
-      providers: { all: () => providerRows },
+      providers: providerRowsReading(providerRows),
       participants: buildParticipantService(adapters, { domainEvents: testDomainEvents({ queue: jobs }), now: () => new Date() }),
       jobs,
       now: () => at,
@@ -87,7 +82,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     for (const { payload } of queued) {
       // As the app's runner runs every job's handler: under the system's start, and the year ends its
       // answer carries are queued as the runner queues them (#3152), so they are system-started.
-      await runWithJobStart(SYSTEM_START, async () => endOfAnswer(await check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)), (requests) => jobs.enqueueAll(requests)));
+      await testJobStarts.runJobHandler(async () => endOfAnswer(await check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)), (requests) => jobs.enqueueAll(requests)));
     }
   });
 }

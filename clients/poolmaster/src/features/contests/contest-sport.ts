@@ -1,5 +1,5 @@
-import { displayString, type DisplayStringValues, sportWord } from '@poolmaster/shared/display-strings';
-import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/shared/domain';
+import { type DisplayStringValues, sportWord } from '@poolmaster/contract/display-strings';
+import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
 
@@ -26,14 +26,6 @@ export function contestMatchNoun(sport: Sport | null | undefined): SportNoun {
   return sport ? sportNoun(sport, 'match') : sportNoun(null, 'game');
 }
 
-/**
- * The moment a contest's first match starts, read after "the": "first kickoff" in American
- * football, "first match" in tennis, "first game" for a contest with no sport.
- */
-export function contestEventStart(sport: Sport | null | undefined): string {
-  return sport ? sportWord(sport, 'eventStart') : displayString('word.firstGame');
-}
-
 /** What a match's score counts, as a tiebreaker reads it: "sets" in tennis, "points" wherever the sport names none. */
 export function contestScoreUnit(sport: Sport | null | undefined): string {
   return sportWord(sport ?? null, 'scoreUnit');
@@ -44,7 +36,7 @@ export function contestScoreUnit(sport: Sport | null | undefined): string {
  * "Scratched" for a horse.
  */
 export function unavailableParticipantLabel(participant: SelectionParticipant, sport: Sport | null): string {
-  return participant.status ? formatParticipantStatusLabel(participant.status, sport) : displayString('page.contests.sportUnavailable');
+  return formatParticipantStatusLabel(participant.status, sport);
 }
 
 /** A participant as the room names it: "(1) Duke" when the event seeds its field (#701), else the name. */

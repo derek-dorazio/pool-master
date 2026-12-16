@@ -79,16 +79,21 @@ export interface EventSyncRequest {
   /** The event the sync is about (#2182): what it reads is written into this event and no other. */
   sportEventId: string;
   /**
-   * Where a game league's event is in its provider's schedule (#2182), read from the event's
-   * mappings when the job runs; null for an event its provider knows only by its own id.
+   * Where the event is in its provider's schedule (#2182), with the provider league and provider
+   * rows its reads work for (#3383), read from the event's mappings when the job runs; null for an
+   * event whose league that provider no longer syncs.
    */
   scope: ProviderEventScope | null;
   kinds: EventSyncKind[];
 }
 
-/** The event a feed run writes into (#2182): the one its sync is about. */
+/**
+ * The event a feed run writes into (#2182): the one its sync is about, and the Provider row its
+ * feed scope joined (#3406), which its findings are raised against.
+ */
 export interface EventFeedScope {
   sportEventId: string;
+  providerRowId: string;
 }
 
 /**
@@ -150,11 +155,11 @@ export class EventFeedSync {
     providerId: string,
     eventId: string,
     sportEventId: string,
-    scope: ProviderEventScope | null = null,
+    scope: ProviderEventScope | null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Polling live scores for event');
-    const provider = this.providerServing(providerId);
-    if (!provider) {
+    const provider = this.registry.forEvent(scope);
+    if (!provider || scope === null) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for live score polling');
       return createFailedJob('EVENT_LIVE_SCORES_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
     }
@@ -169,7 +174,7 @@ export class EventFeedSync {
         category: result.category,
         updatesReturned: updateCount,
       }, 'Provider returned live scores');
-      const persistenceResult = await this.callbacks.onLiveScores(result, { sportEventId, providerId: provider.providerId });
+      const persistenceResult = await this.callbacks.onLiveScores(result, { sportEventId, providerRowId: scope.providerLeague.provider.id, providerId: provider.providerId });
       const writeDiagnostics = persistenceResult.writeDiagnostics;
       const updatesPersisted = persistenceResult.updatesPersisted;
       const updatesSkipped = persistenceResult.updatesSkipped;
@@ -206,11 +211,11 @@ export class EventFeedSync {
     providerId: string,
     eventId: string,
     sportEventId: string,
-    scope: ProviderEventScope | null = null,
+    scope: ProviderEventScope | null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Running participant sync for event');
-    const provider = this.providerServing(providerId);
-    if (!provider) {
+    const provider = this.registry.forEvent(scope);
+    if (!provider || scope === null) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for event participant sync');
       return createFailedJob('EVENT_PARTICIPANTS_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
     }
@@ -222,7 +227,7 @@ export class EventFeedSync {
         throw new Error(`Provider returned no event detail for event ${eventId}`);
       }
 
-      const { writeDiagnostics } = await this.callbacks.onEventDetail(detail, { sportEventId });
+      const { writeDiagnostics } = await this.callbacks.onEventDetail(detail, { sportEventId, providerRowId: scope.providerLeague.provider.id });
       this.logger?.info({
         sport,
         eventId,
@@ -316,14 +321,6 @@ export class EventFeedSync {
       durationMs: finished.completedAt.getTime() - startedAt.getTime(),
     }, 'Ingestion job completed');
     return finished;
-  }
-
-  /**
-   * The running provider with this id. The events it is asked about come from leagues whose
-   * selected mapping names it (#2073), so the sport plays no part in finding it.
-   */
-  private providerServing(providerId: string): SportDataProvider | null {
-    return this.registry.bySourceId(providerId);
   }
 }
 

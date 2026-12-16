@@ -24,6 +24,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
+import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
 import type {
   FieldGameRepository,
   FieldGameWrite,
@@ -74,6 +75,8 @@ export interface GolfRoundPersistenceResult {
   updatesPersisted: number;
   updatesSkipped: number;
   writeDiagnostics: SyncWriteDiagnostics;
+  /** The event's change when the write moved a round's Game or recorded the feed's final word (#3111): the publisher derives it. */
+  changed: readonly EventChange[];
   /** The feed's participant ids no participant is mapped to (#1999): the publisher raises a finding for each. */
   unmappedExternalIds?: readonly string[];
 }
@@ -137,6 +140,11 @@ export interface StrokePlayResultServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** Raises a round changed in a slot that has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
+  /**
+   * Writes the event's derived facts in the same unit of work as an admin's scores (#3111). The
+   * feed's rounds derive once per batch in the score publisher instead.
+   */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -177,7 +185,7 @@ export class StrokePlayResultService {
     { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
   ): Promise<GolfRoundPersistenceResult> {
     if (rounds.length === 0 && !cancelled) {
-      return { updatesReturned: 0, updatesPersisted: 0, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics() };
+      return { updatesReturned: 0, updatesPersisted: 0, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), changed: [] };
     }
     const { logger } = this.deps;
 
@@ -272,8 +280,9 @@ export class StrokePlayResultService {
     // A payload can carry the same golfer's round more than once; the last one is what the
     // provider says now, so it is the one compared and written.
     const latest = [...new Map(writes.map((write) => [roundKey(write.sportEventParticipantId, write.round.roundNumber), write])).values()];
-    const diagnostics = await this.writeRounds(sportEventId, latest, { final, cancelled });
+    const { diagnostics, wrote } = await this.writeRounds(sportEventId, latest, { final, cancelled });
     return {
+      changed: [{ sportEventId, wrote }],
       updatesReturned: rounds.length,
       // A golfer-round sent twice in one payload counts once: it is compared and written once.
       updatesPersisted: latest.length,
@@ -292,12 +301,12 @@ export class StrokePlayResultService {
     sportEventId: string,
     writes: ReadonlyArray<RoundWrite & { participantExternalId?: string }>,
     { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
-  ): Promise<SyncWriteDiagnostics> {
+  ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[] }> {
     // The feed's last word on the tournament, FINAL (#2013) or its call-off (#2384), is recorded once:
     // the slot completes on it with what was played, unless every round was cancelled. The feed
     // repeats it on every tick after; only its first call is news.
     const feedFinal = (final || cancelled) && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
-    if (writes.length === 0 && !feedFinal && !cancelled) return emptySyncWriteDiagnostics();
+    if (writes.length === 0 && !feedFinal && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [] };
     const [stored, standings] = await Promise.all([
       this.deps.fieldGames.findResults(sportEventId),
       this.deps.fieldGames.findStandings(sportEventId),
@@ -333,21 +342,22 @@ export class StrokePlayResultService {
     // feed repeats the call on every tick after it; with every round decided there is nothing left.
     const cancelUnfinished = cancelled
       && (games.some((game) => !isMatchDecided(game.status)) || await this.deps.fieldGames.hasUndecidedRounds(sportEventId));
+    const statusMoved = games.length > 0 || feedFinal || cancelUnfinished;
+    // A round the feed called off that it now scores leaves CANCELLED, which its slot's lock reads.
+    const writtenRounds = new Set(games.map((game) => game.roundNumber));
+    const uncancelled = stored.some((result) => result.gameStatus === MatchStatus.CANCELLED && writtenRounds.has(result.roundNumber));
     if (games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished) {
       // The event's boards are rebuilt from the write, so the rebuild job commits with it or not at all (#1466).
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-      // A round's Game that moved, the feed's final, or its call to cancel moves the slot's status (#2013).
-      const statusChanged = games.length > 0 || feedFinal || cancelUnfinished ? await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId }) : null;
       await this.deps.fieldGames.applyResults(sportEventId, {
         games,
         standings: changedStandings,
-        jobs: [...rebuild.jobs, ...(statusChanged?.jobs ?? [])],
+        jobs: rebuild.jobs,
         writtenAt: asOf,
         ...(feedFinal && { feedFinalAt: asOf }),
         ...(cancelUnfinished && { cancelUnfinished }),
       });
       rebuild.queued();
-      statusChanged?.queued();
     }
 
     const changedStandingIds = new Set(changedStandings.map((write) => write.sportEventParticipantId));
@@ -373,7 +383,12 @@ export class StrokePlayResultService {
         after: comparableStanding(after),
       };
     });
-    return mergeSyncWriteDiagnostics([summarizeSyncWriteRows(roundRows), summarizeSyncWriteRows(standingRows)]);
+    return { diagnostics: mergeSyncWriteDiagnostics([summarizeSyncWriteRows(roundRows), summarizeSyncWriteRows(standingRows)]), wrote: [
+      ...(statusMoved ? [EventWrite.MATCH_STATUS_MOVED] : []),
+      // The call-off cancels the rounds still unfinished, and a score on a called-off round takes it
+      // back out: either moves what its slot's lock reads.
+      ...(cancelUnfinished || uncancelled ? [EventWrite.GAMES_CANCELLED] : []),
+    ] };
   }
 
   // ===========================================================================
@@ -438,7 +453,8 @@ export class StrokePlayResultService {
       missedCut: row.row.missedCut ?? false,
       completedAt: row.row.completedAt ? new Date(row.row.completedAt) : null,
     }]));
-    await this.writeRounds(sportEventId, writes);
+    const { wrote } = await this.writeRounds(sportEventId, writes);
+    await this.deps.derivations.afterWrite([sportEventId], wrote);
   }
 
   /**
@@ -471,7 +487,7 @@ export class StrokePlayResultService {
     }
     const thru = patch.thru !== undefined ? patch.thru : before?.thru ?? null;
     requireThruWithinRound(round, patch.thru ?? null);
-    await this.writeRounds(sportEventId, [{
+    const { wrote } = await this.writeRounds(sportEventId, [{
       sportEventParticipantId,
       round,
       strokes,
@@ -481,6 +497,7 @@ export class StrokePlayResultService {
       missedCut: patch.missedCut ?? false,
       completedAt: patch.completedAt ? new Date(patch.completedAt) : null,
     }]);
+    await this.deps.derivations.afterWrite([sportEventId], wrote);
   }
 
   /** The event's round of this number; an admin cannot score a round the event does not have (#375). */

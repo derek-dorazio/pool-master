@@ -25,8 +25,18 @@ import type {
   ProviderRemapRepository,
   ProviderSyncFindingRepository,
   PollRankReader,
+  AdminOverrideRepository,
+  UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
+import { SyncSwitchNewProviderValue, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
+  ProviderSyncKind,
+  syncProviderOf,
+  syncKindsOffered,
+  SyncProviderChangeBlocker,
+  SyncProviderChangeState,
+  type AdminOverrideFact,
+  type EventName,
   BackgroundJobStatus,
   FieldOrderBasis,
   ProviderSyncFindingSeverity,
@@ -44,6 +54,7 @@ import {
 import { SportCatalogError } from './errors';
 import { requireSport } from './sport-row';
 import { isRemapTarget } from '../ingestion/remap/remap-target';
+import { adminOverrideFactsWrittenBy, syncSwitchOutcomeOf } from '../admin-overrides/fact-policies';
 
 /** A sport league with its sport and the two counts its list is read for. */
 export interface SportLeagueSummary extends SportLeague {
@@ -100,17 +111,24 @@ export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[])
   return [...bySport.entries()].map(([sport, offer]) => ({ sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered }));
 }
 
+/** A provider league with its provider, as far as choosing a sport league's sync needs them. */
+export interface SyncProviderLeagueCandidate {
+  provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>;
+  league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'>;
+}
+
 /**
- * The providers as far as a sport league's event sync needs them (#1997): a provider league by id
- * with its provider (the `ProviderSettingsStore`), and whether that provider is running here and
- * reads that league (the app's `ProviderRegistry`, by Provider code, #2073).
+ * The providers as far as a sport league's event sync needs them (#1997): provider leagues with
+ * their providers, read from their rows when the request asks (#3383), and whether this task has
+ * an adapter with a reader for a league (the app's `ProviderRegistry`, by Provider code, #2073).
  */
 export interface SportDataProviderLookup {
-  /** Every provider league, each with its provider (#2064). */
-  allLeagues(): Array<{ provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'> }>;
-  findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
-  /** Whether the Provider's adapter is running here and reads its league with this code. */
-  readsLeague(providerCode: ProviderCode, providerLeagueCode: string): boolean;
+  /** Every provider league that is switched on, of a provider that is switched on, each with its provider (#2064). */
+  enabledLeagues(): Promise<SyncProviderLeagueCandidate[]>;
+  /** One provider league with its provider, switched on or off; null when there is none. */
+  findLeague(providerLeagueId: string): Promise<SyncProviderLeagueCandidate | null>;
+  /** Whether the Provider's adapter was built here and has a reader for its league with this code. */
+  hasReaderFor(providerCode: ProviderCode, providerLeagueCode: string): boolean;
 }
 
 /** A provider league a sport league may sync from, as its settings list it (#2064). */
@@ -132,6 +150,8 @@ export interface SportLeagueServiceDeps {
   participants: ParticipantRepository;
   /** Which contest types each sport league's active templates offer (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
+  /** Whether this environment allows made-up test data (`allowsTestData`, #3282). */
+  allowsTestData: boolean;
   /** Where a labelled test slot is added (#2004) and removed (#2075). */
   seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>;
   /** Which providers can sync a sport league's events (domain-model-concepts §1 *The sync owns events*). */
@@ -145,12 +165,67 @@ export interface SportLeagueServiceDeps {
   /** The open ERROR findings that hold a provider switch back (#2032). */
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
-  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
+  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemap'>;
   /** The poll a switch's provider league sends, and the open ranked pick'em contests that wait on one (#2567). */
   polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
+  /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
+
+/** A root admin's choice of the provider league some of a sport league's syncs read (#3288). */
+export interface SyncProviderChangeRequest {
+  /** The syncs it is for; undefined: every sync the provider league offers the league. */
+  syncKinds?: readonly ProviderSyncKind[];
+  /** Null turns them off. */
+  providerLeagueId: string | null;
+}
+
+/** A standing admin override a provider change reaches, and what the first sync from the new provider does to it. */
+export interface SyncProviderChangeOverride {
+  adminOverrideId: string;
+  fact: AdminOverrideFact;
+  sportEventId: string;
+  sportEventName: EventName;
+  gameId: string;
+  sideNumber: number | null;
+  outcome: SyncSwitchOverrideOutcome;
+  /** Whether the new provider's value agrees with it, as the newest finished re-map onto it compared them. */
+  newProviderValue: SyncSwitchNewProviderValue;
+}
+
+/** What a change of sync providers will do (`SportLeagueService.previewSyncProviderChange`). */
+export interface SyncProviderChange {
+  state: SyncProviderChangeState;
+  /** The syncs the change writes, in sync kind order. */
+  syncKinds: ProviderSyncKind[];
+  /** Those that move from one provider league to another. */
+  switching: ProviderSyncKind[];
+  covered: ProviderSyncKind[];
+  uncovered: ProviderSyncKind[];
+  blockers: SyncProviderChangeBlocker[];
+  openErrorFindings: number;
+  /** The ranked pick'em contests not yet final the new provider league's poll cannot cover (RANKED_POLL_TOO_SHORT). */
+  strandedRankedContests: UnfinishedRankedContest[];
+  overrides: SyncProviderChangeOverride[];
+  /**
+   * Whether Run re-mapping onto the provider league is what the change waits for and can be queued
+   * (#2032): its re-map has not finished, the switching syncs read one provider league now, and the
+   * league is mapped to the new one.
+   */
+  remapOffered: boolean;
+  /** The providers (Provider row ids) with a provider league a sync reads now and none reads after the change: their open warnings and notices close on it. */
+  providersLeft: string[];
+}
+
+/** The stranded ranked contests a refusal names, each with its top N. */
+function strandedText(contests: readonly UnfinishedRankedContest[]): string {
+  return contests.length === 0 ? '' : `; ranked pick'em contests the new poll cannot cover: ${contests.map((contest) => `${contest.name} (top ${contest.rankedTopN})`).join(', ')}`;
+}
+
+/** Which of a sport league's syncs read a provider after a change. */
+export type SyncProvidersSelected = Pick<SyncProviderChange, 'covered' | 'uncovered'>;
 
 /** The two profiles a sport league names (#1844). */
 export interface SportLeagueProfileIds {
@@ -181,12 +256,17 @@ export class SportLeagueService {
    * A labelled test slot of one of the league's slot definitions, in its current Season (#2004,
    * plan §2): QA's test events are made on these, and the sync never reads or writes them. 404
    * SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON,
-   * TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON; 409 TEST_SLOT_LABEL_TAKEN.
+   * TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON; 409 TEST_SLOT_LABEL_TAKEN; 403
+   * TEST_DATA_NOT_ALLOWED in an environment that allows no test data (#3282), where nothing is made.
    */
   async createTestSlot(
     sportLeagueId: string,
     input: { slotDefinitionId: string; label: string; startsAt: Date; endsAt: Date | null },
   ): Promise<SportLeagueSeasonSlot> {
+    if (!this.deps.allowsTestData) {
+      this.deps.logger?.warn({ action: 'sportLeagues.testSlotRefused', sportLeagueId }, 'Refused to make a test slot where test data is not allowed');
+      throw new SportCatalogError('This environment allows no test data, so no test slot can be made here.', 'TEST_DATA_NOT_ALLOWED', 403);
+    }
     const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
     if (!sportLeague) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     if (sportLeague.currentSeasonId === null) {
@@ -239,11 +319,8 @@ export class SportLeagueService {
    * 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. Its current Season is never set here:
    * the daily recompute sets it (#2003).
    *
-   * `syncProviderLeagueId` turns the league's event sync on with a provider league, mapping the
-   * league to it when it is not yet, or off with null (domain-model-concepts §1 *The sync owns events*, #1997): 404
-   * PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of
-   * another sport, and 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not
-   * running here.
+   * Which provider each sync reads is `selectSyncProviders`' (#3288). An active league needs its
+   * events provider: 422 SPORT_LEAGUE_NOT_SYNCED turning on a league with none.
    *
    * `platformTierProfileId` and `platformPricingProfileId` pick the league's profiles (#1844): 404
    * PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist,
@@ -254,12 +331,10 @@ export class SportLeagueService {
    */
   async updateSportLeague(
     sportLeagueId: string,
-    updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'syncProviderLeagueId' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>
+    updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
-    this.assertActiveLeagueSynced(sportLeague, updates);
-    await this.assertEventSyncFits(sportLeague, updates);
-    const switchedAwayFrom = await this.assertSwitchReady(sportLeague, updates);
+    if (updates.isActive === true) this.assertActiveLeagueSynced(sportLeague, { hasEvents: syncProviderOf(sportLeague, ProviderSyncKind.EVENTS) !== null });
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
@@ -267,7 +342,6 @@ export class SportLeagueService {
     const updated = await this.deps.sportLeagues.update(sportLeagueId, {
       name: updates.name,
       isActive: updates.isActive,
-      syncProviderLeagueId: updates.syncProviderLeagueId,
       autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart,
       platformTierProfileId: updates.platformTierProfileId,
       platformPricingProfileId: updates.platformPricingProfileId,
@@ -275,12 +349,6 @@ export class SportLeagueService {
       platformRatingProfileId: updates.platformRatingProfileId,
       playerPlatformTierProfileId: updates.playerPlatformTierProfileId,
     });
-    if (switchedAwayFrom !== null) {
-      // Nothing syncs the old feed for the league any more (#2032): its warnings and notices close.
-      // Its errors cannot be open, since the switch waits on every one.
-      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerId: switchedAwayFrom }, this.deps.now());
-      this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId, closedFindings: closed }, 'Switched a sport league\'s provider league');
-    }
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
     }
@@ -296,9 +364,6 @@ export class SportLeagueService {
     if (updates.playerPlatformTierProfileId !== undefined && updates.playerPlatformTierProfileId !== sportLeague.playerPlatformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, playerPlatformTierProfileId: updates.playerPlatformTierProfileId }, 'Set sport league player tier profile');
     }
-    if (updates.syncProviderLeagueId !== undefined && updates.syncProviderLeagueId !== (sportLeague.selectedProviderMapping?.providerLeagueId ?? null)) {
-      this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId }, 'Set sport league event sync');
-    }
     if (updates.autoReleaseDaysBeforeStart !== undefined && updates.autoReleaseDaysBeforeStart !== sportLeague.autoReleaseDaysBeforeStart) {
       this.deps.logger?.info({ sportLeagueId, autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }, 'Set sport league automatic release window');
     }
@@ -306,103 +371,188 @@ export class SportLeagueService {
   }
 
   /**
-   * A switch from one provider league to another (#2032) waits until the league's newest re-map
-   * onto it has finished and no ERROR finding of the league is open: add the new mapping, run
-   * re-mapping, clear what it raises, then select. Without the re-map, the new provider's first
-   * roster sync would make a second Participant of every player. Turning the sync on for the first
-   * time, or off, is no switch. Nor may it leave a ranked pick'em that is not yet final waiting for a
-   * poll that never comes (#2567): the new provider league's poll must rank at least each one's top
-   * N. After such a switch to a smaller poll or none, the league's ranked templates need their top N
-   * cleared by a root admin: contests made from them are refused until it is.
-   * Returns the Provider row switched away from, or null for no switch.
+   * A root admin chooses the provider league some of a sport league's syncs read (#3288), the one
+   * writer of a league's sync rows: `PUT /sport-leagues/{id}/sync-providers`. Refused as its
+   * preview (`previewSyncProviderChange`) says, by the same function; 409 PROVIDER_SWITCH_NOT_READY
+   * unless that preview is READY. The provider a switching sync read has its warnings and notices
+   * for the league closed (#2032), as before per-kind providers: a sync that still reads it raises
+   * again what is still true, and its errors cannot be open, since a switch waits on every one.
+   * Answers which syncs read a provider now.
    */
-  private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<string | null> {
-    const current = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
-    const next = updates.syncProviderLeagueId;
-    if (next === undefined || next === null || current === null || next === current) return null;
-    const remap = await this.deps.remapRuns.findLatestRemapStatus(sportLeague.id, next);
-    if (remap !== BackgroundJobStatus.SUCCEEDED) {
+  async selectSyncProviders(sportLeagueId: string, request: SyncProviderChangeRequest): Promise<SyncProvidersSelected> {
+    const sportLeague = await this.requireSportLeague(sportLeagueId);
+    const change = await this.syncProviderChangeOf(sportLeague, request);
+    if (change.state !== SyncProviderChangeState.READY) {
       throw new SportCatalogError(
-        `${sportLeague.name} has no finished re-mapping onto provider league ${next}; run re-mapping and let it finish before switching its provider.`,
+        `${sportLeague.name} cannot change the provider of ${change.syncKinds.join(', ')} yet: ${change.state === SyncProviderChangeState.CHECKING ? 'its re-map is still running' : change.blockers.join(', ')}${strandedText(change.strandedRankedContests)}.`,
         'PROVIDER_SWITCH_NOT_READY',
         409,
       );
     }
-    const openErrors = await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
-    if (openErrors > 0) {
-      throw new SportCatalogError(
-        `${sportLeague.name} has ${openErrors} open ERROR finding(s); resolve or waive them before switching its provider.`,
-        'PROVIDER_SWITCH_NOT_READY',
-        409,
-      );
+    await this.deps.sportLeagues.setSyncProviders(sportLeague.id, { syncKinds: change.syncKinds, providerLeagueId: request.providerLeagueId });
+    if (change.providersLeft.length > 0) {
+      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerIds: change.providersLeft }, this.deps.now());
+      this.deps.logger?.info({ sportLeagueId, providerIds: change.providersLeft, closedFindings: closed }, 'A sport league no longer syncs from a provider');
     }
-    await this.assertRankedContestsKeepTheirPoll(sportLeague, next);
-    return this.deps.providers.findLeague(current)?.provider.id ?? null;
+    this.deps.logger?.info({ sportLeagueId, syncKinds: change.syncKinds, providerLeagueId: request.providerLeagueId }, 'Set the provider of sport league syncs');
+    return { covered: change.covered, uncovered: change.uncovered };
   }
 
   /**
-   * A ranked pick'em not yet final keeps its top N (an open or live one's is locked, and opening a
-   * set up one does not check it again), and each of its weeks waits for that week's poll; a provider league whose poll is missing or ranks fewer teams would leave its later weeks
-   * waiting for good (#2567).
+   * What choosing a provider league for some of a sport league's syncs would do (#3288): the
+   * preview `GET /sport-leagues/{id}/sync-providers/change` answers, and the one function the
+   * change is refused by. 404 SPORT_LEAGUE_NOT_FOUND.
    */
-  private async assertRankedContestsKeepTheirPoll(sportLeague: SportLeague, providerLeagueId: string): Promise<void> {
+  async previewSyncProviderChange(sportLeagueId: string, request: SyncProviderChangeRequest): Promise<SyncProviderChange> {
+    return this.syncProviderChangeOf(await this.requireSportLeague(sportLeagueId), request);
+  }
+
+  /**
+   * The change, worked out once for its preview and for the change itself:
+   * - which syncs it writes: those asked, or every sync the provider league offers (N3); turning
+   *   off the events sync turns every sync off, since every other needs it;
+   * - what it may not do, thrown: a provider league that is missing, of another sport or not running
+   *   (404/422); a sync it does not offer (422 SYNC_KIND_NOT_OFFERED); another sync of a league with
+   *   no events provider (422 SYNC_PROVIDER_EVENTS_REQUIRED, a rule of this method and not a
+   *   database constraint: a document load and a sync both read rows it never sees half-written);
+   *   an active league left with no events provider (422 SPORT_LEAGUE_NOT_SYNCED);
+   * - where a switch from one provider league to another stands (#2032): it waits until the
+   *   league's newest re-map onto the new one has finished and no ERROR finding of the league is
+   *   open, since without the re-map the new provider's first roster sync would make a second
+   *   Participant of every player; and a switch of the events sync may not leave a ranked pick'em
+   *   not yet final waiting for a poll that never comes (#2567). Turning a sync on or off is no switch;
+   * - the standing admin overrides of the facts the switching syncs write, and what the first sync
+   *   from the new provider does to each by its fact's policy. The new provider's values are not read
+   *   here: that sync meets each override as any sync does.
+   */
+  private async syncProviderChangeOf(sportLeague: SportLeague, request: SyncProviderChangeRequest): Promise<SyncProviderChange> {
+    const { providerLeagueId } = request;
+    const kindOrder = Object.values(ProviderSyncKind);
+    const asked = request.syncKinds === undefined ? null : kindOrder.filter((kind) => request.syncKinds?.includes(kind));
+    let syncKinds: ProviderSyncKind[];
+    if (providerLeagueId === null) {
+      syncKinds = asked === null || asked.includes(ProviderSyncKind.EVENTS) ? kindOrder : asked;
+    } else {
+      await this.assertEventSyncFits(sportLeague, providerLeagueId);
+      const offered = syncKindsOffered(await this.deps.sportLeagues.findSyncKindOffer(sportLeague.id, providerLeagueId));
+      const notOffered = (asked ?? []).filter((kind) => !offered.includes(kind));
+      if (notOffered.length > 0) {
+        throw new SportCatalogError(`Provider league ${providerLeagueId} does not offer ${notOffered.join(', ')} for ${sportLeague.name}.`, 'SYNC_KIND_NOT_OFFERED', 422);
+      }
+      syncKinds = asked ?? offered;
+    }
+    const readsAfter = (kind: ProviderSyncKind) => (syncKinds.includes(kind) ? providerLeagueId !== null : syncProviderOf(sportLeague, kind) !== null);
+    const covered = kindOrder.filter(readsAfter);
+    const uncovered = kindOrder.filter((kind) => !readsAfter(kind));
+    if (!readsAfter(ProviderSyncKind.EVENTS) && covered.length > 0) {
+      throw new SportCatalogError(`${sportLeague.name} has no events provider, and its other syncs need one: choose its events provider first.`, 'SYNC_PROVIDER_EVENTS_REQUIRED', 422);
+    }
+    if (sportLeague.isActive) this.assertActiveLeagueSynced(sportLeague, { hasEvents: readsAfter(ProviderSyncKind.EVENTS) });
+    const switching = providerLeagueId === null ? [] : syncKinds.filter((kind) => {
+      const current = syncProviderOf(sportLeague, kind);
+      return current !== null && current.providerLeagueId !== providerLeagueId;
+    });
+    const openErrorFindings = switching.length === 0 ? 0 : await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
+    const standing = switching.length === 0 ? [] : await this.deps.overrides.standingOverridesOfLeague(sportLeague.id, adminOverrideFactsWrittenBy(switching));
+    const remap = providerLeagueId === null || switching.length === 0 ? null : await this.deps.remapRuns.findLatestRemap(sportLeague.id, providerLeagueId);
+    // The re-map reads the new feed's kickoffs only (#3288): what it found of each override it compared.
+    const agreement = new Map((remap?.kickoffOverrides ?? []).map((kickoff) => [kickoff.adminOverrideId, kickoff.agrees]));
+    const newProviderValueOf = (adminOverrideId: string): SyncSwitchNewProviderValue => {
+      const agrees = agreement.get(adminOverrideId);
+      if (agrees === undefined) return SyncSwitchNewProviderValue.NOT_READ;
+      return agrees ? SyncSwitchNewProviderValue.AGREES : SyncSwitchNewProviderValue.DIFFERS;
+    };
+    const overrides = standing.map((override) => ({
+      adminOverrideId: override.id,
+      fact: override.fact,
+      sportEventId: override.sportEventId,
+      sportEventName: override.sportEventName,
+      gameId: override.gameId,
+      sideNumber: override.sideNumber,
+      outcome: syncSwitchOutcomeOf(override.kind),
+      newProviderValue: newProviderValueOf(override.id),
+    }));
+    // A provider's warnings are the league's, not one provider league's: they close once a provider league
+    // of it that a sync reads now is read by none after the change (another league of the same provider
+    // included, since the old one raised them; the next sync of one still read raises its own again).
+    const leaguesReadAfter = new Set(kindOrder.flatMap((kind) => (syncKinds.includes(kind) ? providerLeagueId ?? [] : syncProviderOf(sportLeague, kind)?.providerLeagueId ?? [])));
+    const providersLeft = [...new Set(kindOrder.flatMap((kind) => {
+      const now = syncProviderOf(sportLeague, kind);
+      return now === null || leaguesReadAfter.has(now.providerLeagueId) ? [] : [now.providerRowId];
+    }))];
+    const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides, providersLeft };
+    if (providerLeagueId === null || switching.length === 0) return { ...base, state: SyncProviderChangeState.READY, blockers: [], strandedRankedContests: [], remapOffered: false };
+    const strandedRankedContests = switching.includes(ProviderSyncKind.EVENTS) ? await this.strandedRankedContests(sportLeague, providerLeagueId) : [];
+    if (remap?.status === BackgroundJobStatus.QUEUED || remap?.status === BackgroundJobStatus.RUNNING) return { ...base, state: SyncProviderChangeState.CHECKING, blockers: [], strandedRankedContests, remapOffered: false };
+    const blockers: SyncProviderChangeBlocker[] = [];
+    if (remap?.status !== BackgroundJobStatus.SUCCEEDED) blockers.push(SyncProviderChangeBlocker.REMAP_NOT_FINISHED);
+    if (openErrorFindings > 0) blockers.push(SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS);
+    if (strandedRankedContests.length > 0) blockers.push(SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT);
+    // A re-map maps the league to the provider league first when it is not yet (#3288), so one is offered either way.
+    const readFromOne = new Set(switching.map((kind) => syncProviderOf(sportLeague, kind)?.id)).size === 1;
+    const remapOffered = blockers.includes(SyncProviderChangeBlocker.REMAP_NOT_FINISHED) && readFromOne;
+    return { ...base, state: blockers.length === 0 ? SyncProviderChangeState.READY : SyncProviderChangeState.BLOCKED, blockers, strandedRankedContests, remapOffered };
+  }
+
+  /**
+   * The ranked pick'em contests not yet final that would be left waiting for a poll the provider
+   * league cannot rank far enough (#2567): an open or live one's top N is locked, opening a set up
+   * one does not check it again, and each of its weeks waits for that week's poll. After such a
+   * switch to a smaller poll or none, the league's ranked templates need their top N cleared by a
+   * root admin: contests made from them are refused until it is.
+   */
+  private async strandedRankedContests(sportLeague: SportLeague, providerLeagueId: string): Promise<UnfinishedRankedContest[]> {
     const ranked = await this.deps.polls.findUnfinishedRankedContests(sportLeague.id);
-    if (ranked.length === 0) return;
+    if (ranked.length === 0) return [];
     const pollRankCount = await this.deps.polls.findPollRankCountOfProviderLeague(providerLeagueId);
-    const stranded = ranked.filter((contest) => rankedTopNBeyondPoll(contest.rankedTopN, pollRankCount));
-    if (stranded.length === 0) return;
-    throw new SportCatalogError(
-      `${sportLeague.name} has ranked pick'em contests not yet final that provider league ${providerLeagueId}'s poll cannot cover: ${stranded.map((contest) => `${contest.name} (top ${contest.rankedTopN})`).join(', ')}; let them finish, or clear the top N of any still set up, before switching its provider.`,
-      'PROVIDER_SWITCH_NOT_READY',
-      409,
-    );
+    return ranked.filter((contest) => rankedTopNBeyondPoll(contest.rankedTopN, pollRankCount));
   }
 
   /**
    * Every active league is provider-synced; a league with no feed stays off (#2624). A save that
-   * turns a league on needs its feed, chosen already or in the same save, and a save that turns
-   * an active league's sync off must turn the league off with it. A save that touches neither
-   * is left alone.
+   * turns a league on needs its events provider, and a change that removes an active league's
+   * events provider is refused: turn the league off first. Its callers ask only then: a save that
+   * touches neither is left alone.
    */
-  private assertActiveLeagueSynced(
-    sportLeague: SportLeague,
-    updates: Pick<SportLeagueUpdate, 'isActive' | 'syncProviderLeagueId'>,
-  ): void {
-    const active = updates.isActive ?? sportLeague.isActive;
-    const synced = updates.syncProviderLeagueId === undefined ? sportLeague.selectedProviderMapping !== null : updates.syncProviderLeagueId !== null;
-    const touched = updates.isActive === true || updates.syncProviderLeagueId === null;
-    if (!touched || !active || synced) return;
-    this.deps.logger?.warn({ sportLeagueId: sportLeague.id, updates: { isActive: updates.isActive, syncProviderLeagueId: updates.syncProviderLeagueId } }, 'Refused leaving an active sport league with no feed');
+  private assertActiveLeagueSynced(sportLeague: SportLeague, after: { hasEvents: boolean }): void {
+    if (after.hasEvents) return;
+    this.deps.logger?.warn({ sportLeagueId: sportLeague.id }, 'Refused leaving an active sport league with no feed');
     throw new SportCatalogError(
-      `${sportLeague.name} would be active with no feed. Choose its provider league to turn it on, or turn it off to stop its sync.`,
+      `${sportLeague.name} would be active with no feed. Choose its events provider to turn it on, or turn it off to stop its sync.`,
       'SPORT_LEAGUE_NOT_SYNCED',
       422,
     );
   }
 
+  /**
+   * Maps the league to a provider league a re-map is about to target, when it is not yet (#3288):
+   * the first step of preparing a provider league for a league. Refused exactly as choosing that
+   * provider league for a sync is, by the same check: 404 PROVIDER_LEAGUE_NOT_FOUND, 422
+   * PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND; a refusal maps nothing. Selects no sync.
+   */
+  async mapForRemap(sportLeague: SportLeague, providerLeagueId: string): Promise<void> {
+    await this.assertEventSyncFits(sportLeague, providerLeagueId);
+    await this.deps.sportLeagues.ensureMapping(sportLeague.id, providerLeagueId);
+  }
+
   /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */
-  private async assertEventSyncFits(
-    sportLeague: SportLeague,
-    updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>,
-  ): Promise<void> {
-    const providerLeagueId = updates.syncProviderLeagueId;
-    if (providerLeagueId === undefined || providerLeagueId === null) return;
-    const found = this.deps.providers.findLeague(providerLeagueId);
-    if (found === undefined) {
+  private async assertEventSyncFits(sportLeague: SportLeague, providerLeagueId: string): Promise<void> {
+    const found = await this.deps.providers.findLeague(providerLeagueId);
+    if (found === null) {
       throw new SportCatalogError(`Provider league ${providerLeagueId} was not found.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
     }
     const sportRow = await this.deps.sports.findById(sportLeague.sportId);
     const refusal = this.syncRefusal(sportRow?.sport ?? null, found);
     if (refusal === 'PROVIDER_SPORT_MISMATCH') {
       throw new SportCatalogError(
-        `${found.provider.name}'s ${found.league.code} plays ${found.league.sport}, so it cannot sync ${sportLeague.name}'s events.`,
+        `${found.provider.name}'s ${found.league.code} plays ${found.league.sport}, so it cannot sync ${sportLeague.name}.`,
         'PROVIDER_SPORT_MISMATCH',
         422,
       );
     }
     if (refusal === 'PROVIDER_NOT_FOUND') {
       throw new SportCatalogError(
-        `${found.provider.name}'s ${found.league.code} is switched off or not running, so it cannot sync ${sportLeague.name}'s events.`,
+        `${found.provider.name}'s ${found.league.code} is switched off or not running, so it cannot sync ${sportLeague.name}.`,
         'PROVIDER_NOT_FOUND',
         422,
       );
@@ -411,15 +561,15 @@ export class SportLeagueService {
 
   /**
    * Why a provider league cannot sync the events of a league of `sport`, or null when it can: it
-   * plays that sport, and it and its provider are switched on and running here. One rule for the
+   * plays that sport, it and its provider are switched on, and its provider's adapter here reads it. One rule for the
    * write's refusal and the list a root admin picks from (#2064).
    */
   private syncRefusal(
     sport: Sport | null,
-    found: NonNullable<ReturnType<SportDataProviderLookup['findLeague']>>,
+    found: SyncProviderLeagueCandidate,
   ): 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_NOT_FOUND' | null {
     if (found.league.sport !== sport) return 'PROVIDER_SPORT_MISMATCH';
-    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.readsLeague(found.provider.code, found.league.code)) return 'PROVIDER_NOT_FOUND';
+    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.hasReaderFor(found.provider.code, found.league.code)) return 'PROVIDER_NOT_FOUND';
     return null;
   }
 
@@ -434,16 +584,15 @@ export class SportLeagueService {
       throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
     const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport ?? null;
-    const selectedId = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
     // An unsynced league has nothing to switch from, so it re-maps onto none (PROVIDER_REMAP_NOT_A_SWITCH).
-    const mapped = new Set(selectedId === null ? [] : await this.deps.remapRuns.findMappedProviderLeagueIds(sportLeague.id));
-    return this.deps.providers.allLeagues()
+    const selectedId = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS)?.providerLeagueId ?? null;
+    return (await this.deps.providers.enabledLeagues())
       .filter((found) => this.syncRefusal(sport, found) === null)
       .map(({ provider, league }) => ({
         providerLeagueId: league.id,
         providerLeagueName: league.name,
         providerName: provider.name,
-        remapTarget: isRemapTarget({ selectedProviderLeagueId: selectedId, providerLeagueId: league.id, mapped: mapped.has(league.id) }),
+        remapTarget: isRemapTarget({ currentProviderLeagueId: selectedId, providerLeagueId: league.id }),
       }))
       .sort((left, right) => left.providerName.localeCompare(right.providerName) || left.providerLeagueName.localeCompare(right.providerLeagueName));
   }

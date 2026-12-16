@@ -607,8 +607,10 @@ roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each mo
 write of its event's results (`SPORT_EVENT_RESULTS_CHANGED`: a round's scores, or the settlement
 that froze an event's or week's standings) or a decided game (`GAME_DECIDED`). Each queues the
 event's `SPORT_EVENT_LIVE_STANDINGS` job, which queues one `CONTEST_LIVE_STANDINGS` job per live
-contest on the event, due `standingsBufferMinutes` later, and that job sends the contest's emails
-then due (`docs/BACKGROUND-JOBS.md`). A job that fails is tried again by the runner within the hour:
+contest on the event, due `standingsBufferMinutes` later. That job works out the contest's
+emails then due and queues one `CONTEST_STANDINGS_MOMENT` job per moment (#3069), which sends that
+moment's emails (`docs/BACKGROUND-JOBS.md`), so one moment that fails never holds back another. A
+job that fails is tried again by the runner within the hour:
 
 - **After a round** ("After round 2: Masters Pick 6"): a stroke-play round is finished when every
   golfer still in the event (cut, withdrawn and removed golfers left out) has played it to the
@@ -674,14 +676,19 @@ job per contest, in one insert (#1458); each job builds its contest's emails sec
 outside the request, so an event on hundreds of contests costs the admin's click two queries. When the
 event's picks are still open (the contest takes picks, isn't drawn, and the event hasn't reached
 its start), a moved event's email says they stay open until the new start. A moved event's email
-gives its old and new start. A cancelled event counts for nothing; a contest it leaves with no
+gives only the start it is rescheduled to, never the one it left (#3039). A cancelled event counts for nothing; a contest it leaves with no
 event to play (its only one, or the last not already cancelled) is not told, since it ends with
 no scores and its final results email says why. Which
 contests a cancellation tells is decided before the event's contests settle. Its
-subject names the change and its starts (a move, the start it left and the one it told), so a move
-back to an earlier new date is told again. Each job checks that its change still stands before it sends (#3112): a
-move whose event is back at the start it left, a cancellation whose event is no longer cancelled,
-or a tiebreaker game no longer its slot's, sends nothing.
+job carries ids only (#3039) and reads the event's start, or the tiebreaker game's, when it runs:
+two moves before it runs are one job and one email, at the latest start. A move's subject is the
+start it told and the job that told it, so a retry tells no one twice and a later move back to a
+start told before is told again. Each job checks that its change still stands before it sends (#3112): a
+move whose event is at the start these members were last told by another job (a second job for a
+move already told, or a move back to it), a cancellation whose event is no longer cancelled, or a
+tiebreaker game no longer its slot's, sends nothing. Known behaviour: a move and a move back before
+anything was told sends "rescheduled to" the original start once, since no start history is kept. A move made while that contest's job is already running queues a second job, so both can send
+"rescheduled to" the latest start.
 
 The same email tells a replaced tiebreaker game (#2016): when an event slot's tiebreaker game is
 replaced by another, by the rule or a root admin, each open or live contest covering the slot gets
@@ -746,9 +753,10 @@ different set, so the league is told of it again: intended, not a lost subject.
 Their sweep sends none of them itself (#2850): it works out which leagues are due C1, C2, the
 digest or C4, in the same reads however many leagues there are, and queues one
 `LEAGUE_COMMISSIONER_NOTICES` job per league. The job works that league's notices out again,
-reading only its own contests, drafts, told checks and commissioners, and sends them. A notice
-whose send fails does not stop the league's others; the job then fails for good, and the next
-sweep queues a fresh one while the league is still due.
+reading only its own contests, drafts, told checks and commissioners, and queues one
+`LEAGUE_COMMISSIONER_NOTICE` job per notice (#3069), which sends it. A notice whose send fails
+fails its own job alone, for good; the league's others are sent, and the next sweep queues the
+failed one again while the league is still due.
 
 The same settings choose the delivery (`eventEmailDelivery`): `PER_EVENT`, C1 and C2 as above
 (the default), or `WEEKLY_DIGEST`, which gets neither. A digest league's commissioners get

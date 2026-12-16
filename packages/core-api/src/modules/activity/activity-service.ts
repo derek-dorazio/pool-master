@@ -12,14 +12,16 @@
 import type { Clock } from '../../core/clock';
 import type {
   BackgroundJobRepository,
+  BackgroundJobRequeue,
   ProviderSyncRunRepository,
   SportEventRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import {
+  ACTIVITY_ATTENTION,
   canRetryBackgroundJob,
   type BackgroundJob,
+  type BackgroundJobActivityFilter,
   type EventNameFields,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -92,37 +94,42 @@ export interface ActivityJob {
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
-    jobs: Pick<BackgroundJobRepository, 'findActivity'>;
-    /** Requeues a FAILED job and wakes the runner (#2432). */
-    retries: Pick<BackgroundJobQueue, 'requeueFailed'>;
+    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findLinks'>;
     sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
     now: Clock;
   }) {}
 
+  /** Every job in the window and scope: Activity's "Every job" view. */
   async list(filters: ActivityFilters): Promise<ActivityJob[]> {
+    return this.present(await this.deps.jobs.findActivity(this.window(filters)));
+  }
+
+  /**
+   * The jobs a root admin acts on (#3297), Activity's default view: those `ACTIVITY_ATTENTION`
+   * names (failed, syncs, started by a person) in the same window and scope.
+   */
+  async listAttention(filters: ActivityFilters): Promise<ActivityJob[]> {
+    return this.present(await this.deps.jobs.findAttentionActivity(this.window(filters), ACTIVITY_ATTENTION));
+  }
+
+  /** The read's window and scope: 24 hours unnarrowed, every job kept for a league or an event; refused when it ends before it starts. */
+  private window(filters: ActivityFilters): BackgroundJobActivityFilter {
     const createdTo = filters.to ?? this.deps.now();
     const narrowed = filters.sportLeagueId !== undefined || filters.sportEventId !== undefined;
     const windowHours = narrowed ? FINISHED_BACKGROUND_JOBS_KEPT_DAYS * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
     const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);
     if (createdFrom > createdTo) throw new ActivityWindowError();
-    const jobs = await this.deps.jobs.findActivity({
-      sportLeagueId: filters.sportLeagueId,
-      sportEventId: filters.sportEventId,
-      createdFrom,
-      createdTo,
-    });
-    return this.present(jobs);
+    return { sportLeagueId: filters.sportLeagueId, sportEventId: filters.sportEventId, createdFrom, createdTo };
   }
 
   /**
-   * A root admin's retry of a FAILED job (#2432): queued again with its own payload, due now, its
-   * tries reset, answered as its Activity row. Refuses a job that is not FAILED (409) or does not
-   * exist (404).
+   * A root admin's retry of a FAILED job (#2432), which its route queued again with its own
+   * payload, due now, its tries reset (#3152): answered as its Activity row. Refuses a job that was
+   * not FAILED (409) or does not exist (404).
    */
-  async retry(jobId: string): Promise<ActivityJob> {
-    const requeue = await this.deps.retries.requeueFailed(jobId);
+  async retried(jobId: string, requeue: BackgroundJobRequeue): Promise<ActivityJob> {
     if (requeue.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
     if (requeue.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId);
     const [presented] = await this.present([requeue.job]);

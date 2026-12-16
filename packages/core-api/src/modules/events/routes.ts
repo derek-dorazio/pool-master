@@ -31,8 +31,9 @@ import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
-import type { SlotStatusService } from './slot-status-service';
+import type { AdminSlotStatusService } from './admin-slot-status-service';
 import { AccessRole, type RouteAccess } from '../../plugins/route-access';
+import type { JobStarter } from '../background-jobs/background-job-queue';
 
 export interface EventsModuleOptions {
   ingestionService: IngestionService;
@@ -45,8 +46,10 @@ export interface EventsModuleOptions {
   seasonSlotGamesService: EventHandlerDeps['slotGames'];
   seasonSlotWindowService: EventHandlerDeps['slotWindows'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
-  slotStatuses: Pick<SlotStatusService, 'setSlotStatus' | 'statusMoves'>;
-  slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
+  slotStatuses: Pick<AdminSlotStatusService, 'setSlotStatus' | 'statusMoves'>;
+  slotResettles: Pick<SlotResettleService, 'preview' | 'resettleJob'>;
+  /** Starts the job a root admin's Re-settle asks for (#3152). */
+  jobs: Pick<JobStarter, 'enqueueAll'>;
 }
 
 const TAGS = ['Events'];
@@ -81,6 +84,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     slotTiebreakers: opts.slotTiebreakers,
     slotStatuses: opts.slotStatuses,
     slotResettles: opts.slotResettles,
+    jobs: opts.jobs,
     slotGames: opts.seasonSlotGamesService,
     slotWindows: opts.seasonSlotWindowService,
   });
@@ -118,21 +122,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
     },
     handler: handler.listEvents,
-  });
-
-  fastify.get('/syncable', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags: TAGS,
-      summary: 'List the events of a Season that can run a sync now',
-      description:
-        'One Season\'s events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), '
-        + 'so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only.',
-      operationId: 'listSyncableEvents',
-      querystring: schemaRef('SyncableEventListQuery'),
-      response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
-    },
-    handler: handler.listSyncableEvents,
   });
 
   fastify.get('/:eventId', {
@@ -199,11 +188,12 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Release a draft sport event for contests',
       description: 'DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. '
         + 'Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). '
-        + 'An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only.',
+        + 'An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. '
+        + 'The answer is what the release did (#3300), as the event\'s root admin read offered it in releaseConsequence; the event as it stands after is read through getEvent. Root admin only.',
       operationId: 'releaseEvent',
       params: EVENT_PARAMS,
       response: {
-        200: schemaRef('SportEventResponse'),
+        200: schemaRef('ReleaseEventResponse'),
         ...errors(401, 403, 404),
         409: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_DRAFT: the event has already been released.' },
         422: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event\'s bracket is incomplete, or, inside its sport league\'s automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.' },
@@ -336,7 +326,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',
-      description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
+      description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row\'s status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
         + '409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event\'s seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). '
         + '409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
@@ -360,6 +350,47 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 202: schemaRef('ProviderManualSyncSubmissionResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.refreshEventParticipants,
+  });
+
+  fastify.get('/:eventId/participants/:sportEventParticipantId/status-moves', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'List a field row\'s status moves, each with what it will do',
+      description: 'The statuses a root admin may move one row of the event\'s field to (setEventParticipantStatus), each with its consequence, for the confirm (#3300): '
+        + 'the contests on the event whose boards are rebuilt with the row\'s new status and the leagues they are in, and whether it can be undone. '
+        + 'One per status the row\'s status may move to. setEventParticipantStatus answers the same consequence for the move it made, worked out by the same function. Counts only, two reads however many contests are on the event. Changes nothing. '
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.',
+      operationId: 'listEventParticipantStatusMoves',
+      params: {
+        type: 'object',
+        required: ['eventId', 'sportEventParticipantId'],
+        properties: { eventId: uuid, sportEventParticipantId: uuid },
+      },
+      response: { 200: schemaRef('FieldRowStatusMovesResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.listEventParticipantStatusMoves,
+  });
+
+  fastify.post('/:eventId/participants/:sportEventParticipantId/status', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a field row\'s status',
+      description: 'A root admin moves one row of the event\'s field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. '
+        + 'The rebuild of the event\'s contests\' boards is written with it; on a draft, a team\'s player rows follow it. A synced event\'s next field sync writes the feed\'s status over it (#3286). '
+        + 'The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. '
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.',
+      operationId: 'setEventParticipantStatus',
+      params: {
+        type: 'object',
+        required: ['eventId', 'sportEventParticipantId'],
+        properties: { eventId: uuid, sportEventParticipantId: uuid },
+      },
+      body: schemaRef('SetFieldRowStatusRequest'),
+      response: { 200: schemaRef('SetFieldRowStatusResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.setEventParticipantStatus,
   });
 
   fastify.delete('/:eventId/participants/:sportEventParticipantId', {

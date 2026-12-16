@@ -1,14 +1,5 @@
-import {
-  ContestStatus,
-  formatContestRules,
-  formatEntriesPerTeam,
-  formatContestTypeName,
-  ContestType,
-  formatParticipantCount,
-  type SportNoun,
-  sportVocabulary,
-} from '@poolmaster/shared/domain';
-import { eventNameLabel, slotLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestStatus, formatContestRules, formatEntriesPerTeam, formatContestTypeName, ContestType, formatParticipantCount, type SportNoun, sportVocabulary } from '@poolmaster/contract';
+import { eventNameLabel, slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -159,7 +150,6 @@ export function ManageContestPage() {
   const { configuration } = managedContest;
   const rules = formatContestRules(
     configuration,
-    managedContest.scoring,
     { tierCount: managedContest.tierCount, rosterSize: managedContest.rosterSize },
     sportVocabulary(event.sport).participant,
     managedContest.salaryCap,
@@ -189,10 +179,10 @@ export function ManageContestPage() {
         configuration={configuration}
         contest={contest}
         openBlockedBy={managedContest.openBlockedBy}
+        squadsYetToEnter={managedContest.squadsYetToEnter}
         event={event}
         leagueCode={leagueCode}
         teamCount={activeTeamCount}
-        scoring={managedContest.scoring}
         tiebreaker={managedContest.tiebreaker}
         tierCount={managedContest.tierCount}
       />

@@ -16,6 +16,7 @@ import {
   loadEventBracket,
   openContest,
   recordEventMatchResult,
+  getEvent,
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
@@ -173,7 +174,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     });
     expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
-    expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
+    expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
     const setSpread = (matchNumber: number, homeSpread: number | null) =>
       updateEventBracketMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: matchEdit({ homeSpread }) });
@@ -250,7 +251,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     });
     expect([edited.error, edited.response?.status]).toEqual([undefined, 200]);
     // An edit that sends no scoring keeps the contest's pick basis (#2018).
-    expect(expectDefined(edited.data).contest.scoring).toEqual({ scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } });
+    expect(expectDefined(edited.data).contest.configuration.scoring).toEqual({ scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } });
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client) };

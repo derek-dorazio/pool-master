@@ -34,8 +34,11 @@ import { createEventOnSlots, createEventRounds } from '../../support/slotted-eve
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotIdIn } from '../../support/test-slots';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { seedContest, seedLeague } from './postgres-rows';
+import { selectSyncProvider } from '../../support/league-sync';
+import { syncedBy } from '../../support/selected-mapping';
 
 export const YEAR = 2031;
 /** The BALLDONTLIE league each sport a case plays is synced from. */
@@ -118,7 +121,7 @@ export async function afterSportEventsWorlds(): Promise<void> {
   const events = integrationAdapters(prisma).sportEvents;
   for (const { id } of await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: sportLeagueIds } }, select: { id: true } })) await events.delete(id);
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
-  await prisma.sportLeague.updateMany({ where: { id: { in: sportLeagueIds } }, data: { selectedProviderMappingId: null } });
+  await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeagueProviderMapping.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await deleteTestSportLeagues(prisma, sportLeagueIds);
 }
@@ -160,15 +163,15 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       if (autoReleaseDays !== undefined) {
         const providerLeague = await prisma.providerLeague.findFirstOrThrow({ where: { code: providerLeagueCodeOf(sportCode), providerId: BALLDONTLIE_TEST_PROVIDER_ID }, select: { id: true } });
         const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: providerLeague.id }, select: { id: true } });
-        await prisma.sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: mapping.id } });
+        await selectSyncProvider(prisma, league.id, mapping.id);
       }
       return { id: league.id, sportId: sport.id, seasonId: await fixtureSeasonId(prisma, league.id, YEAR) };
     },
     season: (sportLeagueId, championshipYear) => fixtureSeasonId(prisma, sportLeagueId, championshipYear),
     event: async (league, { name, startsAt, status, testEvent = false, seasonId = league.seasonId, slotStatus, laterSlotsAt = [] }) => {
       const slotId = await testSlotIdIn(prisma, league.id, seasonId, startsAt, null, testEvent);
-      // poolmaster-allow-computed-write: the slot's status is the contract case's given; the slot status service that moves it is not what the contract tests
-      if (slotStatus !== undefined) await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
+      // The case's slot status, as a root admin sets it.
+      if (slotStatus !== undefined) await setSlotStatusByHand(prisma, [slotId], slotStatus, (await createTestUser({ isRootAdmin: true })).user.id);
       const laterIds = [];
       for (const later of laterSlotsAt) laterIds.push(await testSlotIdIn(prisma, league.id, seasonId, later, null, false));
       const event = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: name ?? `Open ${randomUUID().slice(0, 6)}`, seasonSlotIds: [slotId, ...laterIds], status });
@@ -224,10 +227,10 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
         isActive,
         currentSeasonId: seasonId,
         autoReleaseDaysBeforeStart: autoReleaseDays ?? null,
-        selectedProviderMapping: autoReleaseDays === undefined ? null : {
+        syncProviders: syncedBy(autoReleaseDays === undefined ? null : {
           id: randomUUID(), providerLeagueId: randomUUID(), providerLeagueCode: providerLeagueCodeOf(sportCode), providerLeagueName: providerLeagueCodeOf(sportCode),
           providerCode: ProviderCode.BALLDONTLIE, providerName: TEST_PROVIDER_ROWS.BALLDONTLIE.name, providerId: SOURCE,
-        },
+        }),
       });
       return { id: league.id, sportId: sport.id, seasonId };
     },

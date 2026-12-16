@@ -3,7 +3,7 @@
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
 import type { ContestEntryStandingResult, ContestEntryWithSquad, SlotTiebreakerState } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, SlotPollStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, MatchStatus, SlotPollStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -13,7 +13,7 @@ import {
   type ContestEmailJobDeps,
 } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue, InvalidBackgroundJobPayloadError } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot, buildContestConfiguration } from '../../factories';
 import type { BackgroundJobPayload } from '../../../packages/core-api/src/modules/background-jobs/background-job-payloads';
 import { fakeLogger } from '../../support/fake-logger';
@@ -28,11 +28,14 @@ const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate
 const TIERED_RULES = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 };
 
 /** One slot of the event as the tiebreaker read gives it, with its tiebreaker game. */
-function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | null): SlotTiebreakerState {
-  return { sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [] };
+function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | null, gameStartsAt: Date | null = null): SlotTiebreakerState {
+  const games = tiebreakerGameId === null ? [] : [{
+    id: tiebreakerGameId, scheduledDate: gameStartsAt, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: `match-${tiebreakerGameId}`, gameNumber: 1, ranked: false,
+  }];
+  return { sportEventId: 'sport-event-1', sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games };
 }
 
-function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null; slots?: SlotTiebreakerState[] } = {}) {
+function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null; slots?: SlotTiebreakerState[]; toldStart?: Date } = {}) {
   const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES }) : options.contest;
   const sportEvent = options.sportEvent === undefined ? SPORT_EVENT : options.sportEvent;
   const logger = fakeLogger();
@@ -51,7 +54,8 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     id, contestId: 'contest-1', squadId, squadName, entryNumber: 1, name, slots: [], createdAt: at, updatedAt: at,
   });
   const standings = [standing('entry-2', 2, 1), standing('entry-1', 1, 3)];
-  const jobs = new ContestEmailJobs({
+  const messages = { findLastToldStartOfContest: jest.fn(async (): Promise<Date | undefined> => options.toldStart) };
+  const jobs = calledVia(new ContestEmailJobs({
     contests: { findById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
     finalStandings: {
@@ -65,12 +69,13 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
       },
     },
     matches: { findBySportEvent: jest.fn(async () => []) },
-    slots: { findBySportEvent: jest.fn(async () => options.slots ?? []) },
+    slots: { findBySportEvents: jest.fn(async () => options.slots ?? []) },
+    messages,
     notices,
     logger,
     now: () => NOW,
-  });
-  return { jobs, notices, logger, contest };
+  }), viaJobHandler);
+  return { jobs, notices, logger, contest, messages };
 }
 
 describe('ContestEmailJobs', () => {
@@ -163,7 +168,8 @@ describe('ContestEmailJobs', () => {
 });
 
 describe('contest email job requests', () => {
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  // The job builders are the unit here: what started their jobs is an input the queue is given.
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
   it('keys each job by its type and contest, so a second move before it runs queues nothing more', () => {
     expect(contestStartedEmailsJob(queue, 'contest-1', 'sport-event-1')).toEqual({
@@ -189,58 +195,73 @@ describe('contest email job requests', () => {
   });
 
   describe('contestEventChanged (#1458)', () => {
-    const change = { kind: 'RESCHEDULED', startsAt: '2026-04-16T11:40:00.000Z', previousStart: '2026-04-09T11:40:00.000Z' } as const;
+    const change = { kind: 'RESCHEDULED' } as const;
+    /** The job's own run: its id keys a move's emails (#3039). */
+    const RUN = { jobId: 'job-1' };
 
-    it('asks for the event changed emails of the contest, with the event at the start the change left it, whatever the contest\'s status now', async () => {
+    it('asks for the event changed emails of the contest, with the event as it stands when the job runs and the move keyed by this job, whatever the contest\'s status now', async () => {
       const { jobs, notices, contest } = setup();
 
-      await jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change });
+      await jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change }, RUN);
 
-      expect(notices.contestEventChanged).toHaveBeenCalledWith(contest, { ...SPORT_EVENT, startDate: new Date(change.startsAt) }, change);
+      expect(notices.contestEventChanged).toHaveBeenCalledWith(contest, SPORT_EVENT, { kind: 'RESCHEDULED', jobId: 'job-1' });
     });
 
     it('skips the event changed emails, and says why, when the contest or its event is gone', async () => {
       for (const gone of [{ contest: null }, { sportEvent: null }]) {
         const { jobs, notices, logger } = setup(gone);
 
-        await jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change });
+        await jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change }, RUN);
 
         expect(notices.contestEventChanged).not.toHaveBeenCalled();
         expect(logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
       }
     });
 
-    it('sends nothing, and says why, for an event moved and then moved back before the job ran (#3112)', async () => {
-      const { jobs, notices, logger } = setup({ sportEvent: { ...SPORT_EVENT, startDate: new Date(change.previousStart) } });
+    it('sends nothing, and says why, for a move whose start another job already told this contest, as a second job for one move or a move back to the start told (#3039)', async () => {
+      const { jobs, notices, logger } = setup({ toldStart: SPORT_EVENT.startDate });
 
-      await expect(jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change })).resolves.toEqual({ changedCount: 0 });
+      await expect(jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change }, RUN)).resolves.toEqual({ changedCount: 0 });
 
       expect(notices.contestEventChanged).not.toHaveBeenCalled();
       expect(logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
     });
 
+    it('tells a move to a start other than the one this contest was last told, reading that start with this job\'s own earlier try left out (#3039)', async () => {
+      const { jobs, notices, contest, messages } = setup({ toldStart: new Date('2026-04-16T11:40:00.000Z') });
+
+      await expect(jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change }, RUN)).resolves.toEqual({ changedCount: 2 });
+
+      expect(messages.findLastToldStartOfContest).toHaveBeenCalledWith({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, exceptBackgroundJobId: 'job-1' });
+      expect(notices.contestEventChanged).toHaveBeenCalledWith(contest, SPORT_EVENT, { kind: 'RESCHEDULED', jobId: 'job-1' });
+    });
+
     it('tells a cancellation only while the event is still cancelled (#3112)', async () => {
-      const cancelled = { kind: 'CANCELLED', startsAt: '2026-04-23T11:40:00.000Z' } as const;
+      const cancelled = { kind: 'CANCELLED' } as const;
       const stillCancelled = setup({ sportEvent: { ...SPORT_EVENT, status: SportEventStatus.CANCELLED } });
       const scheduledAgain = setup({ sportEvent: { ...SPORT_EVENT, status: SportEventStatus.SCHEDULED } });
 
-      await expect(stillCancelled.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: cancelled })).resolves.toEqual({ changedCount: 2 });
-      await expect(scheduledAgain.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: cancelled })).resolves.toEqual({ changedCount: 0 });
+      await expect(stillCancelled.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: cancelled }, RUN)).resolves.toEqual({ changedCount: 2 });
+      await expect(scheduledAgain.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: cancelled }, RUN)).resolves.toEqual({ changedCount: 0 });
 
-      expect(stillCancelled.notices.contestEventChanged).toHaveBeenCalled();
+      expect(stillCancelled.notices.contestEventChanged).toHaveBeenCalledWith(stillCancelled.contest, { ...SPORT_EVENT, status: SportEventStatus.CANCELLED }, cancelled);
       expect(scheduledAgain.notices.contestEventChanged).not.toHaveBeenCalled();
       expect(scheduledAgain.logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
     });
 
-    it('tells a replaced tiebreaker game only while it is still its slot\'s tiebreaker game (#3112)', async () => {
-      const replaced = { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId: 'week-12', tiebreakerGameId: 'game-2', gameStartsAt: '2026-04-23T20:00:00.000Z' } as const;
-      const stands = setup({ slots: [slotWithTiebreaker('week-11', 'game-1'), slotWithTiebreaker('week-12', 'game-2')] });
+    it('tells a replaced tiebreaker game only while it is still its slot\'s tiebreaker game, with the start its Game has when the job runs (#3112, #3039)', async () => {
+      const replaced = { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId: 'week-12', tiebreakerGameId: 'game-2' } as const;
+      const kickoff = new Date('2026-04-23T20:00:00.000Z');
+      const stands = setup({ slots: [slotWithTiebreaker('week-11', 'game-1'), slotWithTiebreaker('week-12', 'game-2', kickoff)] });
+      const noStartYet = setup({ slots: [slotWithTiebreaker('week-12', 'game-2')] });
       const replacedAgain = setup({ slots: [slotWithTiebreaker('week-12', 'game-3')] });
 
-      await expect(stands.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: replaced })).resolves.toEqual({ changedCount: 2 });
-      await expect(replacedAgain.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: replaced })).resolves.toEqual({ changedCount: 0 });
+      await expect(stands.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: replaced }, RUN)).resolves.toEqual({ changedCount: 2 });
+      await expect(noStartYet.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: replaced }, RUN)).resolves.toEqual({ changedCount: 2 });
+      await expect(replacedAgain.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: replaced }, RUN)).resolves.toEqual({ changedCount: 0 });
 
-      expect(stands.notices.contestEventChanged).toHaveBeenCalledWith(stands.contest, SPORT_EVENT, replaced);
+      expect(stands.notices.contestEventChanged).toHaveBeenCalledWith(stands.contest, SPORT_EVENT, { ...replaced, gameStartsAt: kickoff });
+      expect(noStartYet.notices.contestEventChanged).toHaveBeenCalledWith(noStartYet.contest, SPORT_EVENT, { ...replaced, gameStartsAt: null });
       expect(replacedAgain.notices.contestEventChanged).not.toHaveBeenCalled();
       expect(replacedAgain.logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
     });
@@ -249,27 +270,30 @@ describe('contest email job requests', () => {
       const { jobs, notices } = setup();
       notices.contestEventChanged.mockRejectedValueOnce(new Error('outbox unavailable'));
 
-      await expect(jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change })).rejects.toThrow('outbox unavailable');
+      await expect(jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change }, RUN)).rejects.toThrow('outbox unavailable');
     });
 
-    it('builds a job keyed by the contest and the change, and refuses a change with no start', () => {
-      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+    it('builds a job of ids only, keyed by the contest, the event and the kind of change, so two moves before it runs are one job (#3039)', () => {
+      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
-      expect(contestEventChangedEmailsJob(queue, 'contest-1', { id: 'sport-event-1', startDate: new Date('2026-04-16T11:40:00.000Z') }, { kind: 'CANCELLED' })).toEqual({
+      expect(contestEventChangedEmailsJob(queue, 'contest-1', 'sport-event-1', { kind: 'CANCELLED' })).toEqual({
         type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS,
-        payload: { contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'CANCELLED', startsAt: '2026-04-16T11:40:00.000Z' } },
+        payload: { contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'CANCELLED' } },
         sportEventId: 'sport-event-1',
         runAt: undefined,
         start: TEST_JOB_START,
-        dedupeKey: 'CONTEST_EVENT_CHANGED_EMAILS:contest-1:sport-event-1:cancelled-2026-04-16T11:40:00.000Z',
+        dedupeKey: 'CONTEST_EVENT_CHANGED_EMAILS:contest-1:sport-event-1:cancelled',
       });
-      // A payload whose change lost its start, as a stored job written before the field could hold.
-      const noStart: BackgroundJobPayload<typeof BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS> = {
-        contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'CANCELLED', startsAt: '2026-04-16T11:40:00.000Z' },
-      };
-      Reflect.deleteProperty(noStart.change, 'startsAt');
-      expect(() => queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, noStart, { dedupeKey: null }))
-        .toThrow(InvalidBackgroundJobPayloadError);
+      expect(contestEventChangedEmailsJob(queue, 'contest-1', 'sport-event-1', { kind: 'RESCHEDULED' }).dedupeKey)
+        .toBe('CONTEST_EVENT_CHANGED_EMAILS:contest-1:sport-event-1:rescheduled');
+    });
+
+    it('parses a job queued in the old shape, with the starts it copied, to ids only (#3039)', () => {
+      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
+      const old = { contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'RESCHEDULED', startsAt: '2026-04-16T11:40:00.000Z', previousStart: '2026-04-09T11:40:00.000Z' } };
+
+      expect(queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, old as BackgroundJobPayload<typeof BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS>, { dedupeKey: null }).payload)
+        .toEqual({ contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'RESCHEDULED' } });
     });
   });
 
@@ -314,7 +338,7 @@ describe('contest email job requests', () => {
     });
 
     it('builds a job keyed by the contest, the event and the new start, so a later reopen is its own job', () => {
-      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
       expect(contestReopenedEmailsJob(queue, 'contest-1', 'sport-event-1', new Date(reopen.startsAt))).toEqual({
         type: BackgroundJobType.CONTEST_REOPENED_EMAILS,

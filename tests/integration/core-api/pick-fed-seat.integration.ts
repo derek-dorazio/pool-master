@@ -1,8 +1,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf, StartPrecision } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaContestEntryRepository, PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -14,11 +14,14 @@ import { dateSyncedSlot } from '../../support/test-slots';
 import { rescheduleEventRounds } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
+
 // A bracket pick of a play-in-fed side names the seat, never a play-in team (10h.2f.2), against
 // real Postgres: the table holds a team or a seat, exactly one; a seat pick is saved and read back
 // as its seat; and a link correction that re-points a seat voids the picks of it.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -29,8 +32,8 @@ beforeEach(() => cleanupTestData());
 async function seatPickBracket() {
   const fixture = await playInPlayoff();
   const { seats, providerGames } = integrationSportEventServices();
-  await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin');
-  await providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: [] });
+  await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
+  await providerGames.syncGames({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] });
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const owner = await createTestUser({ displayName: `Seat Picker ${suffix}` });
@@ -90,11 +93,11 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     await picks.create({ data: pickRow(place, { sportEventParticipantId: null, fedSeasonSeatId: fixture.seedSeat[4] }) });
     const voidOf = async () => picks.findFirstOrThrow({ where: { contestEntryId: entryId }, select: { voidedAt: true, voidReason: true } });
 
-    await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin');
+    await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
     expect(await voidOf()).toEqual({ voidedAt: null, voidReason: null });
 
     // The two play-ins swap seats: the 4 seat is now fed by other teams, so its pick is void.
-    await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[3]), toSeat(2, fixture.seedSeat[4])], 'root-admin');
+    await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[3]), toSeat(2, fixture.seedSeat[4])], 'root-admin'));
     expect(await voidOf()).toEqual({ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.PLAY_IN_LINK_CHANGED });
   });
 

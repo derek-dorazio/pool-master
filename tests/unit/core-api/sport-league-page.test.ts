@@ -18,21 +18,24 @@ import {
   SportEventStatus,
   SportLeagueIssueType,
   SportLeagueSyncHealth,
+  SportLeagueSyncAction,
   SportLeagueSyncMode,
+  type SportLeagueSyncProvider,
   SportLeagueSyncOffReason,
+  syncProviderOf,
 } from '@poolmaster/shared/domain';
 import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageReader, SportLeaguePageRun } from '@poolmaster/shared/db';
 import {
   SportEventOverviewDtoSchema,
   SportLeagueEventOverviewDtoSchema,
   SportLeagueParticipantOverviewDtoSchema,
-  SportLeagueSyncDtoSchema,
+  SportLeagueSyncListResponseSchema,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import {
   mapSportEventOverviewToDto,
   mapSportLeagueEventOverviewToDto,
   mapSportLeagueParticipantOverviewToDto,
-  mapSportLeagueSyncToDto,
+  mapSportLeagueSyncsToResponse,
 } from '../../../packages/core-api/src/mappers';
 import {
   buildSportEventOverview,
@@ -40,15 +43,20 @@ import {
   buildSportLeagueSyncs,
   SportLeaguePageService,
 } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
+import { pageSyncProviders } from '../../support/selected-mapping';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 const at = (iso: string) => new Date(iso);
 
+/** A provider the API calls on a schedule, and one whose syncs start on a load of a document. */
+const CALLED_PROVIDER: SportLeagueSyncProvider = { providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] };
+const LOADED_PROVIDER: SportLeagueSyncProvider = { providerId: 'provider-2', providerLeagueId: 'provider-league-2', name: 'Poolmaster documents', startsOnLoad: true, namesOurKeys: true, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] };
+
 function league(overrides: Partial<SportLeaguePageLeague> = {}): SportLeaguePageLeague {
   return {
     id: 'mlb', sport: Sport.BASEBALL, isActive: true,
-    syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 7,
+    syncProviders: pageSyncProviders(CALLED_PROVIDER), autoReleaseDaysBeforeStart: 7,
     tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], ...overrides,
   };
 }
@@ -81,7 +89,7 @@ function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEven
   return { league: league(), event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
-const context = { webhookProviderIds: [] as string[], syncsRoster: false, readsBoxScores: false, now: NOW };
+const context = { scoresByWebhook: false, syncsRoster: false, readsBoxScores: false, rowsOf: 'LEAGUE' as const, now: NOW };
 
 describe('buildSportLeagueSyncs', () => {
   it('reports every sync kind in order, each with its latest run and its health from that run', () => {
@@ -114,22 +122,22 @@ describe('buildSportLeagueSyncs', () => {
   });
 
   it('leaves the live scores of a provider whose webhook is on to the webhook, and every other sync to the schedule', () => {
-    const syncs = buildSportLeagueSyncs(league(), [], { ...context, webhookProviderIds: ['balldontlie'] });
+    const syncs = buildSportLeagueSyncs(league(), [], { ...context, scoresByWebhook: true });
 
     expect(syncs.map((sync) => sync.mode)).toEqual([SportLeagueSyncMode.SCHEDULE, SportLeagueSyncMode.SCHEDULE, SportLeagueSyncMode.WEBHOOK]);
   });
 
   it('reads every sync OFF for a league that is off or has no provider', () => {
     const off = buildSportLeagueSyncs(league({ isActive: false }), [], context);
-    const unsynced = buildSportLeagueSyncs(league({ syncProviderId: null }), [], context);
+    const unsynced = buildSportLeagueSyncs(league({ syncProviders: [] }), [], context);
 
     expect(off.map((sync) => sync.health)).toEqual([SportLeagueSyncHealth.OFF, SportLeagueSyncHealth.OFF, SportLeagueSyncHealth.OFF]);
     expect(unsynced.every((sync) => sync.health === SportLeagueSyncHealth.OFF)).toBe(true);
   });
 
   it('says why each sync is off: the league being off before a missing provider, and no reason while it runs', () => {
-    const offWithNoProvider = buildSportLeagueSyncs(league({ isActive: false, syncProviderId: null }), [], context);
-    const unsynced = buildSportLeagueSyncs(league({ syncProviderId: null }), [], context);
+    const offWithNoProvider = buildSportLeagueSyncs(league({ isActive: false, syncProviders: [] }), [], context);
+    const unsynced = buildSportLeagueSyncs(league({ syncProviders: [] }), [], context);
     const synced = buildSportLeagueSyncs(league(), [], context);
 
     expect(offWithNoProvider.every((sync) => sync.offReason === SportLeagueSyncOffReason.LEAGUE_OFF)).toBe(true);
@@ -137,10 +145,64 @@ describe('buildSportLeagueSyncs', () => {
     expect(synced.every((sync) => sync.offReason === null)).toBe(true);
   });
 
-  it('sends each sync in the shape the contract declares', () => {
-    for (const sync of buildSportLeagueSyncs(league(), [run(ProviderSyncKind.FIELD, { id: '9b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32' })], context)) {
-      expect(SportLeagueSyncDtoSchema.parse(mapSportLeagueSyncToDto(sync))).toBeTruthy();
-    }
+  it('offers Sync now on the league\'s event list row alone for a provider the API calls, and on each of an event\'s rows (#3282)', () => {
+    const ofLeague = buildSportLeagueSyncs(league(), [], { ...context, syncsRoster: true });
+    const ofEvent = buildSportLeagueSyncs(league(), [], { ...context, rowsOf: 'EVENT' });
+
+    expect(ofLeague.map((sync) => sync.action)).toEqual([SportLeagueSyncAction.SYNC_NOW, null, null, null]);
+    expect(ofEvent.every((sync) => sync.action === SportLeagueSyncAction.SYNC_NOW)).toBe(true);
+    expect(ofLeague.every((sync) => sync.providerName === 'BALLDONTLIE' && sync.expectedGapMinutes === null)).toBe(true);
+  });
+
+  it('offers a load of a document on every row of a provider whose syncs start on load, which no schedule or webhook runs, with each kind\'s expected gap (#3282)', () => {
+    const loaded = league({ syncProviders: pageSyncProviders(LOADED_PROVIDER) });
+    const syncs = buildSportLeagueSyncs(loaded, [], { ...context, syncsRoster: true, scoresByWebhook: true });
+
+    expect(syncs.every((sync) => sync.action === SportLeagueSyncAction.LOAD_DOCUMENT && sync.mode === SportLeagueSyncMode.ON_LOAD)).toBe(true);
+    expect(syncs.map((sync) => [sync.kind, sync.expectedGapMinutes])).toEqual([
+      [ProviderSyncKind.EVENTS, null], [ProviderSyncKind.FIELD, null], [ProviderSyncKind.SCORES, 30], [ProviderSyncKind.ROSTER, null],
+    ]);
+    expect(buildSportLeagueSyncs(loaded, [], { ...context, rowsOf: 'EVENT' }).every((sync) => sync.action === SportLeagueSyncAction.LOAD_DOCUMENT)).toBe(true);
+  });
+
+  it('offers the last loaded document on a league\'s rows only for the kinds whose documents cover a Season, and on every row of an event; never where the row offers no load (#3282)', () => {
+    const loaded = league({ syncProviders: pageSyncProviders(LOADED_PROVIDER) });
+    const all = { ...context, syncsRoster: true, readsBoxScores: true };
+
+    const ofLeague = buildSportLeagueSyncs(loaded, [], all);
+    const ofEvent = buildSportLeagueSyncs(loaded, [], { ...all, rowsOf: 'EVENT' });
+    const called = buildSportLeagueSyncs(league(), [], { ...all, rowsOf: 'EVENT' });
+
+    expect(ofLeague.map((sync) => [sync.kind, sync.offersLastLoadedDocument])).toEqual([
+      [ProviderSyncKind.EVENTS, true], [ProviderSyncKind.FIELD, false], [ProviderSyncKind.SCORES, false], [ProviderSyncKind.ROSTER, true], [ProviderSyncKind.BOX_SCORES, false],
+    ]);
+    expect(ofEvent.every((sync) => sync.offersLastLoadedDocument)).toBe(true);
+    expect(called.some((sync) => sync.offersLastLoadedDocument)).toBe(false);
+  });
+
+  it('offers nothing, and names no provider, on the rows of a league that is off or that no provider syncs (#3282)', () => {
+    const off = buildSportLeagueSyncs(league({ isActive: false, syncProviders: pageSyncProviders(LOADED_PROVIDER) }), [], context);
+    const unsynced = buildSportLeagueSyncs(league({ syncProviders: [] }), [], context);
+
+    expect(off.every((sync) => sync.action === null)).toBe(true);
+    expect(unsynced.every((sync) => sync.action === null && sync.providerName === null && sync.expectedGapMinutes === null)).toBe(true);
+  });
+
+  it('sends the syncs and their provider in the shape the contract declares: the provider with its whole set of expected gaps and whether identity mappings are offered', () => {
+    const provider = { ...LOADED_PROVIDER, providerId: '5d0c2a8e-0f7b-4f43-8f0c-6a8d3c1f2b10', providerLeagueId: '0a4b7c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d' };
+    const syncs = buildSportLeagueSyncs(league({ syncProviders: pageSyncProviders(provider) }), [run(ProviderSyncKind.FIELD, { id: '9b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32' })], context);
+
+    const response = SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider, offersIdentityMappings: true, syncs }));
+
+    expect(response.provider).toEqual({
+      providerId: provider.providerId,
+      providerLeagueId: provider.providerLeagueId,
+      name: provider.name,
+      loadExpectations: provider.loadExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
+      offersIdentityMappings: true,
+    });
+    expect(response.syncs).toHaveLength(syncs.length);
+    expect(SportLeagueSyncListResponseSchema.parse(mapSportLeagueSyncsToResponse({ provider: null, offersIdentityMappings: false, syncs })).provider).toBeNull();
   });
 });
 
@@ -321,7 +383,7 @@ describe('SportLeaguePageService', () => {
   };
   const service = (rows: SportLeaguePageParticipant[] | null) => new SportLeaguePageService({ now: () => new Date(),
     reader: makeReader(rows),
-    webhookProviderIds: () => [],
+    webhooks: { isOn: () => false },
   });
 
   it('marks a participant with a provider mapping added by the feed, with its feed id and when the feed last listed it, and one without added by an admin', async () => {
@@ -338,6 +400,46 @@ describe('SportLeaguePageService', () => {
     expect(rows?.[0] && SportLeagueParticipantOverviewDtoSchema.parse(mapSportLeagueParticipantOverviewToDto(rows[0]))).toBeTruthy();
   });
 
+  it('leaves a league\'s live scores to the webhook by its provider row read with the league: on only while the switch says that row\'s webhooks are on (#3383)', async () => {
+    const asked: unknown[] = [];
+    const reader = makeReader([]);
+    const syncsOf = (on: boolean) => new SportLeaguePageService({ now: () => new Date(), reader, webhooks: { isOn: (provider) => { asked.push(provider); return on; } } }).listSyncs('mlb');
+
+    const on = await syncsOf(true);
+    const off = await syncsOf(false);
+
+    expect(on?.syncs.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.WEBHOOK);
+    expect(off?.syncs.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.SCHEDULE);
+    const scoresSwitch = syncProviderOf(league(), ProviderSyncKind.SCORES)?.syncProviderSwitch;
+    expect(asked).toEqual([scoresSwitch, scoresSwitch]);
+  });
+
+  it('offers the identity mappings while any sync reads a provider naming our keys, even when the events provider is a licensed feed, and not when none does (#3288)', async () => {
+    const events = pageSyncProviders(CALLED_PROVIDER);
+    const scoresFromDocuments = pageSyncProviders(LOADED_PROVIDER, 'poolmaster').find((row) => row.syncKind === ProviderSyncKind.SCORES);
+    const split = [...events.filter((row) => row.syncKind !== ProviderSyncKind.SCORES), ...(scoresFromDocuments === undefined ? [] : [scoresFromDocuments])];
+    const syncsOf = (syncProviders: SportLeaguePageLeague['syncProviders']) => new SportLeaguePageService({
+      now: () => new Date(),
+      reader: { ...makeReader([]), readSyncFacts: () => Promise.resolve({ league: league({ syncProviders }), latestRuns: [], syncsRoster: false, readsBoxScores: false }) },
+      webhooks: { isOn: () => false },
+    }).listSyncs('mlb');
+
+    const splitSyncs = await syncsOf(split);
+    expect(splitSyncs?.offersIdentityMappings).toBe(true);
+    expect(splitSyncs?.provider?.name).toBe(CALLED_PROVIDER.name);
+    expect((await syncsOf(events))?.offersIdentityMappings).toBe(false);
+  });
+
+  it('asks the switch nothing for a league no provider syncs, whose live scores are on the schedule', async () => {
+    const isOn = jest.fn(() => true);
+    const reader = { ...makeReader([]), readSyncFacts: () => Promise.resolve({ league: league({ syncProviders: [] }), latestRuns: [], syncsRoster: false, readsBoxScores: false }) };
+
+    const syncs = await new SportLeaguePageService({ now: () => new Date(), reader, webhooks: { isOn } }).listSyncs('mlb');
+
+    expect(syncs?.syncs.find((sync) => sync.kind === ProviderSyncKind.SCORES)?.mode).toBe(SportLeagueSyncMode.SCHEDULE);
+    expect(isOn).not.toHaveBeenCalled();
+  });
+
   it('lists a sport league\'s Seasons latest first, whatever order the reader gives them in', async () => {
     const season = (id: string, year: number) => ({
       id, sportLeagueId: 'mlb', name: String(year), championshipYear: year,
@@ -345,7 +447,7 @@ describe('SportLeaguePageService', () => {
       isCurrent: false, readBySync: false, providerMappings: [], phases: [],
     });
     const reader = { ...makeReader([]), readSeasons: () => Promise.resolve([season('s2025', 2025), season('s2026', 2026)]) };
-    const seasons = await new SportLeaguePageService({ now: () => new Date(), reader, webhookProviderIds: () => [] }).listSeasons('mlb');
+    const seasons = await new SportLeaguePageService({ now: () => new Date(), reader, webhooks: { isOn: () => false } }).listSeasons('mlb');
 
     expect(seasons?.map((each) => each.id)).toEqual(['s2026', 's2025']);
   });
@@ -364,7 +466,7 @@ describe('SportLeaguePageService', () => {
   it('reads the syncs, events and structure of a sport league that exists', async () => {
     const found = service([]);
 
-    await expect(found.listSyncs('mlb')).resolves.toHaveLength(3);
+    await expect(found.listSyncs('mlb')).resolves.toMatchObject({ provider: { name: 'BALLDONTLIE', providerLeagueId: 'provider-league-1' }, syncs: [{ kind: ProviderSyncKind.EVENTS }, { kind: ProviderSyncKind.FIELD }, { kind: ProviderSyncKind.SCORES }] });
     await expect(found.listEvents('mlb')).resolves.toHaveLength(1);
     await expect(found.getStructure('mlb')).resolves.toEqual({ phases: [] });
     await expect(found.listSeasons('mlb')).resolves.toEqual([]);

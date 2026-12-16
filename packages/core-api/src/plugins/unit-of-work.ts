@@ -1,6 +1,7 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteHandlerMethod } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
+import { ServerBusyError } from '../core/unit-of-work';
 
 /** Methods that only read: their handlers run with no unit of work, so a write in one throws. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -27,7 +28,10 @@ class AnsweredRefusal extends Error {
   }
 }
 
-/** What each write route's handler runs in: the root's route unit of work, with the route limits. */
+/**
+ * What each write route's handler runs in: the root's route unit of work, which carries its limits
+ * (`ROUTE_UNIT_OF_WORK` in the app; a test of the limits builds one with short ones).
+ */
 export interface UnitOfWorkRoutesOptions {
   unitOfWork: UnitOfWork;
 }
@@ -72,6 +76,8 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
           return answered;
         });
       } catch (error) {
+        // A unit that could not get its lock or connection in time: the client tries again shortly (#3071).
+        if (error instanceof ServerBusyError) void reply.header('Retry-After', String(error.retryAfterSeconds));
         if (!(error instanceof AnsweredRefusal)) throw error;
         returned = error.returned;
       } finally {

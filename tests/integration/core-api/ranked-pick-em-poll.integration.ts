@@ -12,6 +12,7 @@ import {
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
@@ -29,6 +30,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
+import { selectSyncProvider } from '../../support/league-sync';
 
 // A ranked pick'em's weekly poll (#2165) against real Postgres: the poll size a league's feed
 // gives, a week's stored poll read by its event's field rows, and the week's tiebreaker game
@@ -59,7 +61,7 @@ async function week({ polled }: { polled: boolean }) {
   });
   if (polled) {
     const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: sportLeague.id, providerLeagueId: NCAAF_PROVIDER_LEAGUE_ID }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2027);
   const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
@@ -80,7 +82,7 @@ async function week({ polled }: { polled: boolean }) {
       { sideNumber: 1, sportEventParticipantId: fieldRow(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: fieldRow(index * 2), homeAway: HomeAway.HOME },
     ],
-    isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
   })));
   // The Games and the week lock from their kickoffs, as the lock-time job a Game write queues locks them (#3078).
   await refreshEventLocks([event.id]);
@@ -95,7 +97,7 @@ async function week({ polled }: { polled: boolean }) {
 }
 
 function tiebreakers() {
-  return new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT });
+  return calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobHandler });
 }
 
 async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
@@ -187,12 +189,12 @@ describe('a polled week\'s tiebreaker game', () => {
   it('is not chosen while the week\'s poll is awaited, and is then the latest game with a ranked team', async () => {
     const { event, gameOf, slot, storePoll } = await week({ polled: true });
 
-    expect(await tiebreakers().refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await tiebreakers().refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
     expect(await storedTiebreaker(slot.id)).toBeNull();
 
     // Only the noon game has a ranked team, so it is chosen over the later night game.
     await storePoll([[1, 12]]);
-    await tiebreakers().refresh(event.id);
+    await tiebreakers().refresh([event.id]);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
   });
@@ -200,42 +202,42 @@ describe('a polled week\'s tiebreaker game', () => {
   it('is the week\'s last kickoff straight away in a league whose feed sends no poll', async () => {
     const { event, gameOf, slot } = await week({ polled: false });
 
-    await tiebreakers().refresh(event.id);
+    await tiebreakers().refresh([event.id]);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
   });
 });
 
 describe('REFRESH_SLOT_TIEBREAKERS job', () => {
-  const refreshAt = (now: Date) => new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now });
+  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobHandler });
 
   it('[run-twice] a second refresh after the week\'s last kickoff was chosen chooses nothing again and queues no second rebuild', async () => {
     const { event, gameOf, slot } = await week({ polled: false });
-    await expect(refreshAt(POLL_OUT).refresh(event.id)).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshAt(POLL_OUT).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
 
-    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
   });
 
   it('[late-data] waits for the week\'s poll, choosing nothing and writing nothing while it is awaited, chooses among the ranked games once it lands, and then writes nothing more', async () => {
     const { event, gameOf, slot, storePoll } = await week({ polled: true });
 
-    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
     expect(await storedTiebreaker(slot.id)).toBeNull();
 
     await storePoll([[1, 12]]);
-    await expect(refreshAt(POLL_OUT).refresh(event.id)).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshAt(POLL_OUT).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
-    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
   });
 
   it('[late-data] stops waiting once the poll is overdue, an hour before the week\'s first kickoff, and chooses the last kickoff among every game', async () => {
     const { event, gameOf, slot } = await week({ polled: true });
     const overdue = new Date(SATURDAY_NOON.getTime() - 60 * 60_000);
 
-    await expect(refreshAt(overdue).refresh(event.id)).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshAt(overdue).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
-    await expect(expectSecondRunWritesNothing(() => refreshAt(overdue).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(overdue).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
   });
 });
 

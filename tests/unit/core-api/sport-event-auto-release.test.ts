@@ -1,3 +1,4 @@
+import { recordingDerivations } from '../../support/event-derivations';
 import { expect, jest } from '@jest/globals';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
@@ -26,14 +27,15 @@ import { SportEventBracketService } from '../../../packages/core-api/src/modules
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaSweep, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 
 import { buildProviderMapping } from '../../factories';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { syncedBy } from '../../support/selected-mapping';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,7 +45,7 @@ function setup() {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
   const sportLeague = store.addSportLeague(sport.id);
-  sportLeague.selectedProviderMapping = buildProviderMapping({ providerId: PROVIDER });
+  sportLeague.syncProviders = syncedBy(buildProviderMapping({ providerId: PROVIDER }));
   const sportEvents = store.sportEventRepo();
   const lifecycle = new EventLifecycleService(
     { contests: fakeContestRepo(), configurations: fakeContestConfigurationRepo(), matches: store.matchRepo(), findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) }, goLiveJobs: NO_SETTLE_JOBS.jobs },
@@ -52,7 +54,8 @@ function setup() {
     NO_SETTLE_JOBS,
     () => new Date(),
   );
-  const service = new SportEventService({ domainEvents: testDomainEvents(),
+  // The release job releases a draft; a root admin reads it (#3414).
+  const service = calledVia(new SportEventService({ domainEvents: testDomainEvents(), derivations: recordingDerivations(), unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },
@@ -60,7 +63,7 @@ function setup() {
     seasons: store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -74,15 +77,15 @@ function setup() {
     contests: { recheckReminders: async () => undefined },
     rescheduleNotices: { toldRecently: async () => new Set<string>(), lastToldStarts: async () => new Map<string, Date>() },
     now: () => NOW,
-  });
+  }), viaAdmin(), { autoReleaseEvent: viaJobHandler });
   const jobRows = inMemoryBackgroundJobs(() => NOW);
-  const scheduler = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
-  }));
+  }), viaSweep));
   return { store, service, sportLeague, scheduler, jobRows };
 }
 
@@ -250,7 +253,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     store.roundRows = store.roundRows.filter((round) => round.sportEventId !== event.id);
 
     await expect(service.autoReleaseEvent(event.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('still refuses a manual release of a draft with an untiered golfer, as before', async () => {
@@ -269,14 +272,14 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
 
     await expect(service.releaseEvent(team.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('its provider does not score team stroke play') });
     await expect(service.autoReleaseEvent(team.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
-    await expect(service.releaseEvent(individual.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(individual.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('lets a root admin release a draft whose first slot already started: a late release serves the slots still to start (#2049)', async () => {
     const { store, service, sportLeague } = setup();
     const event = await readySyncedDraft(store, sportLeague.id, -1);
 
-    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 
   it('refuses a manual release while a reseeded slot lacks seeds inside the window, and allows it with only a warning before the window (#2049)', async () => {
@@ -289,7 +292,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('3 active participant(s) have no seed') });
     const earlyChecks = (await service.requireAdminSummaryWithReleaseChecks(early.id)).releaseChecks;
     expect(earlyChecks).toContainEqual({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: ReleaseCheckHold.NOTHING, value: 3 });
-    await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+    await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
 });
 
@@ -350,7 +353,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const inWindow = await readySyncedDraft(store, sportLeague.id, 6);
     await readySyncedDraft(store, sportLeague.id, 8);
     const offLeague = store.addSportLeague(sportLeague.sportId, 'Korn Ferry Tour');
-    offLeague.selectedProviderMapping = buildProviderMapping({ providerId: PROVIDER });
+    offLeague.syncProviders = syncedBy(buildProviderMapping({ providerId: PROVIDER }));
     offLeague.autoReleaseDaysBeforeStart = null;
     await readySyncedDraft(store, offLeague.id, 2);
 
@@ -402,13 +405,13 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const { store, sportLeague, jobRows } = setup();
     await readySyncedDraft(store, sportLeague.id, 3);
     const logger = fakeLogger();
-    const logged = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
+    const logged = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       logger,
-    }));
+    }), viaSweep));
 
     logged.start();
     logged.stop();

@@ -321,7 +321,7 @@ describe('SDK Functional: a root admin\'s change to a contest type is refused wh
         url: '/api/v1/contest-config-templates/{templateId}',
         path: { templateId: nascarTiered.id },
         headers: { 'Content-Type': 'application/json' },
-        body: { configuration: { ...nascarTiered.configuration, scoring: pgaTiered.scoring } },
+        body: { configuration: { ...nascarTiered.configuration, scoring: pgaTiered.configuration.scoring } },
       }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' },
     );

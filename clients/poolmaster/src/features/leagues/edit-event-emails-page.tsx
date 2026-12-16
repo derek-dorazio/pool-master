@@ -1,8 +1,8 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { EventEmailDelivery } from '@poolmaster/shared/domain';
+import { EventEmailDelivery } from '@poolmaster/contract';
 import { Star } from 'lucide-react';
 import { updateLeagueEventEmailSettings, type LeagueDto, type UpdateLeagueEventEmailSettingsRequest } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

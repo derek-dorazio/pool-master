@@ -86,7 +86,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
   private readonly scenarioIdByExternalId = new Map<string, string>();
 
   /** It reads every league a test names. */
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
 
@@ -151,23 +151,6 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
         toProviderParticipant(this.providerId, detail.sport, contestant, detail.event.eventId),
       ),
     };
-  }
-
-  async getParticipants(sport: Sport): Promise<ProviderParticipant[]> {
-    const eventParticipants = await this.mapScenarioEventDetails(sport, undefined, (_scenarioId, detail) =>
-      resolveParticipants(detail).map((contestant) =>
-        toProviderParticipant(this.providerId, detail.sport, contestant),
-      ),
-    );
-    const seen = new Map<string, ProviderParticipant>();
-
-    for (const participants of eventParticipants) {
-      for (const participant of participants) {
-        seen.set(participant.externalId, participant);
-      }
-    }
-
-    return Array.from(seen.values());
   }
 
   // Thin mapper only — no branching on `options.mockEventState`, no score
@@ -395,13 +378,6 @@ function toProviderParticipant(
     ranking: contestant.ranking,
     seed: contestant.seed,
     odds: typeof contestant.odds === 'number' && eventExternalId !== undefined ? { toWin: contestant.odds, eventExternalId } : undefined,
-    metadata: {
-      participantStatus: contestant.participantStatus,
-      ranking: contestant.ranking,
-      score: contestant.score,
-      result: contestant.result,
-      note: contestant.note,
-    },
   };
 }
 

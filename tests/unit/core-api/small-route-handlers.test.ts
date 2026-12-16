@@ -316,6 +316,7 @@ describe('squares handlers', () => {
 describe('selection handlers', () => {
   const view: SelectionView = {
     contest: buildContest({ id: 'c1', name: 'Pool' }),
+    contestType: ContestType.TIERED,
     sportEventId: 'ev1',
     acceptsPicks: true,
     drawOpen: false,
@@ -348,7 +349,6 @@ describe('selection handlers', () => {
     status: ContestEntryStatus.DRAFT,
     submittedAt: null,
     picksCloseAt: null,
-    picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
     missedWeek: false,

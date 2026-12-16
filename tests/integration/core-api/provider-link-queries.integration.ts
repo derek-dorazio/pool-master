@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { seededBalldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { ProviderCode, ProviderSyncRunStatus, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
@@ -182,7 +183,7 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
     const events = await service().listSeasonEvents(league.id, '2027');
 
     expect(events.map((event) => event.externalId)).toEqual(['pga-1']);
-    expect(getUpcomingEvents).toHaveBeenLastCalledWith(Sport.GOLF, undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
+    expect(getUpcomingEvents).toHaveBeenLastCalledWith(Sport.GOLF, undefined, { providerLeague: seededBalldontlieLeague('pga'), providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
   });
 
   it('refuses a Season read for an unknown league, and for a league with no selected provider league', async () => {

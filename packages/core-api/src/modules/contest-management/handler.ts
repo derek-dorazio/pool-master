@@ -1,7 +1,8 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { UpdateContestConfigurationRequest, GetContestOfferingAtSlotQuery, SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
+import { issueDetails, sendError } from '../../core/error-handler';
 import {
   type ContestManagementService,
 } from './service';
@@ -28,7 +29,7 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     logger.debug({ leagueId: request.params.id }, 'contest management offerings route start');
     const [{ offerings, events }, order] = await Promise.all([
-      contestManagementService.listOfferings(),
+      contestManagementService.listOfferings(request.params.id),
       pickerOrder.read(request.params.id),
     ]);
     logger.info({ leagueId: request.params.id, offeringCount: offerings.length, favoriteCount: order.favoriteSportLeagueIds.size }, 'contest management offerings route completed');
@@ -79,11 +80,18 @@ export function createContestManagementHandlers(
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest management update route start');
+    // Fastify has validated the body against the published schema; the checks left for zod are the
+    // refines it cannot carry (finishing places in order, their points never rising).
+    const parsed = UpdateContestConfigurationRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      logger.warn({ contestId: request.params.contestId }, 'contest management update route refused a rule the published schema cannot carry');
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', 'The contest rules break a rule of the request; details name each field.', issueDetails(parsed.error));
+    }
     try {
       const contest = await contestManagementService.updateContestConfiguration(
         request.params.id,
         request.params.contestId,
-        request.body,
+        parsed.data,
       );
       logger.info({ contestId: request.params.contestId }, 'contest management update route completed');
       return reply.send({ contest });

@@ -1,6 +1,7 @@
 import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
+import type { ProviderLeagueWithProvider } from './provider-settings';
 
 /**
  * Each provider adapter's own id, by its Provider code (#1997): the key the provider registry and
@@ -12,6 +13,8 @@ type ProviderSourceId = string;
 
 const PROVIDER_SOURCE_IDS: Readonly<Record<ProviderCode, ProviderSourceId>> = {
   [ProviderCode.BALLDONTLIE]: 'balldontlie',
+  [ProviderCode.POOLMASTER]: 'poolmaster',
+  [ProviderCode.TEST_DATA]: 'test-data',
 };
 
 /** The `providerId` a provider's events and participants carry, from its Provider code. */
@@ -58,7 +61,11 @@ export interface SportEventProviderMapping {
  * bowl) asks for none: such an event is read as its whole Season, where the provider can (10h.2d).
  */
 export interface ProviderEventScope {
-  providerLeagueCode: string;
+  /**
+   * The provider league the event's league syncs from, with its provider, as the scope's own read
+   * joined them (#3383): the rows every read of the event works for.
+   */
+  providerLeague: ProviderLeagueWithProvider;
   providerSeasonId: string | null;
   /**
    * The place of each of the event's Season slots a SEASON_PLACE or PROVIDER_CODE mapping names,
@@ -96,6 +103,12 @@ export interface ProviderEventScope {
    * no such slot.
    */
   dateWindow: { span: ProviderDateSpan | null } | null;
+  /**
+   * The provider's id for each of the event's own Games at the mapping its sync of the kind reads
+   * (#3288): what cuts a document holding a whole Season's games to this event's. A game none of the
+   * event's Games holds an id for is not the event's. Empty for an event with no Game mapped there.
+   */
+  gameExternalIds: readonly string[];
 }
 
 /** A span of time a provider's games are read in: from `startsAt`, inclusive, to `endsAt`, exclusive. */
@@ -121,17 +134,20 @@ export interface EventFeedRef {
 }
 
 /**
- * Where the event is read at its sport league's sync provider (#2004, #2338, domain-model-concepts §1 *The sync owns events*): undefined
- * for an event no provider syncs (`syncProviderId` absent: a test event, or a league no provider
- * syncs). An event the provider names keeps its id; one found by its Season slots has none.
+ * Where the event is read by its sport league's sync of `kind` (#2004, #2338, #3288,
+ * domain-model-concepts §1 *The sync owns events*): undefined for an event no provider syncs (a
+ * test event, or a league no provider syncs) and for a kind its league does not sync. Each kind
+ * reads its own provider. An event the provider names keeps its id there; one found by its Season
+ * slots has none.
  */
 export function eventFeedRef(event: {
   providerMappings: readonly SportEventProviderMapping[];
-  syncProviderId?: string;
-}): EventFeedRef | undefined {
-  if (event.syncProviderId === undefined) return undefined;
-  const mapping = event.providerMappings.find((each) => providerSourceIdOf(each.providerCode) === event.syncProviderId);
-  return { providerId: event.syncProviderId, externalId: mapping?.externalId ?? null };
+  kindSyncProviders: readonly { syncKind: ProviderSyncKind; providerId: string }[];
+}, kind: ProviderSyncKind): EventFeedRef | undefined {
+  const providerId = event.kindSyncProviders.find((each) => each.syncKind === kind)?.providerId;
+  if (providerId === undefined) return undefined;
+  const mapping = event.providerMappings.find((each) => providerSourceIdOf(each.providerCode) === providerId);
+  return { providerId, externalId: mapping?.externalId ?? null };
 }
 
 /**

@@ -87,7 +87,7 @@ flowchart LR
   E & S --> R --> A --> RD --> CP --> C --> V[(api.balldontlie.io)]
   E & S --> L
   S -- scores --> P[publishLiveScoreUpdate] --> W[GOLF / GAME writer]
-  S -- field --> IP[IngestionPersistence] --> GT[SYNC_EVENT_GAMES_AND_TIERS job<br/>games, then tiers and prices]
+  S -- field --> IP[EventDetailWrite<br/>field, then games, one unit of work] --> GT[VALUE_SYNCED_FIELD job<br/>tiers and prices]
   W & IP --> J[REBUILD_LEADERBOARDS job]
 ```
 
@@ -96,15 +96,33 @@ flowchart LR
 Each provider is a `Provider` row with its `ProviderLeague` rows (#1997), seeded by migration and
 edited on the root admin's Providers page: base URL, request rate, webhook switch, safety-net
 poll minutes, and per league its webhook event set, `quietAfterMinutes`,
-`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values; the
-running tasks read the rows again every minute, so an edit needs no restart.
-`registerConfiguredProviders` (`ingestion/core/provider-wiring.ts`) registers each enabled row's
-adapter at startup, and reads only its enabled leagues. A sport league syncs from the provider
-league its selected `SportLeagueProviderMapping` names; the migration mapped the leagues it could
-match and selected the mapping of each league that was synced before. The running adapters are
-held in `ProviderRegistry` by Provider code (#2073): `forLeague` resolves a league's provider
-through that selected mapping, and refuses a league with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
-whose provider is not running (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
+`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values, and
+an edit needs no restart.
+`registerProviderAdapters` (`ingestion/core/provider-wiring.ts`) builds one adapter per Provider
+code as the task starts, from the code and the task's secrets alone, and an adapter holds no row:
+every call is handed the provider league and provider rows it works for (*Provider rows that
+change while a task runs* below). A sport league picks a provider per sync kind (#3288): one
+`sport_league_sync_providers` row per kind it syncs (EVENTS, FIELD, SCORES, ROSTER, BOX_SCORES),
+each naming one of its `SportLeagueProviderMapping` rows, and a kind with no row is not synced.
+`syncProviderOf(league, kind)` is the only way code learns a kind's provider: a reader inside a
+sync asks for its job's own kind, and a reader outside one asks for the kind that writes the fact
+it reads (schedule, Seasons, slots and seeds: EVENTS; field: FIELD; scores and their findings:
+SCORES; positions: ROSTER; player stats and ratings: BOX_SCORES). The sync tick queues a roster
+or box score sync only for a league with that kind's row (positions are read under the ROSTER
+row's mapping, and stats need the BOX_SCORES row's provider to have them; the box score
+correction window is the BOX_SCORES row's provider league's `statCorrectionHours`, and the pace is
+the EVENTS row's). A root admin chooses the rows with `selectSyncProviders` (`PUT
+/sport-leagues/{id}/sync-providers`, *Switching a league's provider* below): EVENTS, FIELD and
+SCORES are offered by every provider league, ROSTER when its mapping names position codes, and
+BOX_SCORES when the league has an active player-pick template. Every other kind needs an EVENTS
+row: the rule is held by that one service method (with its test), not by a database constraint,
+because a constraint across rows of one table would have to be checked at commit. An event's feed
+id is read at the kind's own provider (`eventFeedRef(event, kind)`), and a Sync now whose kinds read
+different providers is refused with 422 `EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS`: sync them one
+at a time. The built adapters are
+held in `ProviderRegistry` by Provider code (#2073): `forLeague(league, kind)` resolves a kind's
+provider through its row, and refuses a kind with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
+whose provider is not running, its row switched off or its adapter not built here (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
 of the sport. Providers have no priority: two leagues of one sport may sync from different
 providers. The scheduler runs its loops for the sports that have an active league whose selected
 mapping names a running provider.
@@ -117,7 +135,9 @@ Secrets stay out of the database:
 | `BALLDONTLIE_WEBHOOK_SECRET` | The webhook signing secret. While unset the row's webhook switch is refused on the Providers page (422 `PROVIDER_WEBHOOK_SECRET_MISSING`), a switch already on is logged at startup, every delivery is refused (403), and live scores are polled. |
 
 Which providers run is never read from the environment: core-api builds one adapter per enabled
-Provider row whose key is set, and nothing else (#2039). Functional and integration tests register
+Provider row, and nothing else (#2039): a provider the API calls needs its key set, and the
+provider of loaded documents (below) needs nothing. A deployed task fails to start when an enabled
+row's adapter could not be built. Functional and integration tests register
 their own fake provider through `buildApp`'s provider factory, from test code.
 
 A sport's leagues are read one by one: a league the vendor plan refuses (401/403) or whose read
@@ -160,6 +180,197 @@ the Providers page comes from its own sync runs of the last hour: HEALTHY when n
 when all did, DEGRADED when some did, and unknown when none finished
 (`providerHealthOfRuns`).
 
+### A provider of loaded documents (#3282)
+
+A league with no licensed feed is synced from the **PoolMaster provider** (`ProviderCode.POOLMASTER`,
+seeded by migration): a `Provider` row whose reads answer from documents a root admin loads rather
+than from calls over the network. It is a provider like any other: a sport league is mapped to one
+of its provider leagues and selects that mapping, its Seasons and slots are mapped by the
+provider's own ids, and the same sync jobs read it through the same `SportDataProvider` interface
+(`adapters/stored-documents/stored-document-provider.ts`) and write through the same writers. No
+route writes a fed fact for it directly.
+
+Two columns on `Provider` say how a provider differs, and nothing reads a provider's code to decide:
+
+| Column | What it says |
+|---|---|
+| Connection group (`baseUrl`, `requestsPerMinute`, `webhookPollMinutes`, `webhookRoundPollMinutes`) | All set for a provider the API calls over the network, all null for one it never calls (a CHECK holds the group together). The Providers page shows `connection: null` as "Not called"; changing a connection or switching webhooks on for such a provider is refused (422 `PROVIDER_NOT_CALLED`). |
+| `syncStart` | `SCHEDULED`: the sync tick starts its syncs by the clock, which needs the connection group (a second CHECK). `ON_LOAD`: the tick queues none of its syncs; a load starts them, and Sync now works as for any provider. The tick still queues the findings check for every synced league. |
+
+**Provider leagues.** A called provider's leagues are the ones its feed reads, seeded by migration.
+The provider of loaded documents takes new ones through the API:
+`POST /api/v1/ingestion/provider-settings/{providerId}/leagues` (`createProviderLeague`, root
+admin; 409 `PROVIDER_LEAGUE_CODE_TAKEN`, 422 `PROVIDER_LEAGUES_NOT_ADDABLE` for a called
+provider). Every task serves the league at once: a load, a sync being turned on and a sync job
+each read the provider league with its provider from the database when they run (#3383), and a
+repository read of a sport league or event joins its selected mapping's provider league and
+provider (`SYNC_PROVIDER_SELECT`, #3366), so none depends on rows a task read earlier. The sync tick and the findings check read each synced
+league with its provider league's pace in the same query (`findEventSynced`, #3384).
+
+**Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
+the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:
+the `SportDataProvider` payload types are inferred from the same schemas, so a document and a
+licensed feed's adapter hand the sync the same types. Dates travel as ISO strings and are decoded
+by one codec.
+
+| Kind | Scope | Holds |
+|---|---|---|
+| `EVENTS` | a Season (`providerSeasonId`) | the Season's events, and optionally the league's participants and its regular-season games |
+| `ROSTER` | a Season | the players |
+| `FIELD` | an event read id (`eventReadId`) | the event's detail: its participants, and for a Season's slate its games |
+| `SCORES` | an event read id | the live score result |
+| `BOX_SCORES` | an event read id | the player stat lines, each naming its game |
+
+An event read id is the id the event's reads are asked with (`feedEventIdOf`): the event's own id
+at the provider, or its Season's id for an event found by its Season slots. A Season's `FIELD`
+document holds the whole Season's games, and each event takes its own from them by its feed scope
+(`eventReadSelectionOf`, the same pick the BALLDONTLIE adapter makes). A Season's game `SCORES`
+document is cut, for each event, to the event's own Games: the games it names by the Game ids the
+event holds at the scores sync's provider league (`ProviderEventScope.gameExternalIds`, #3288). At
+a provider naming our keys those ids are our Game ids, so the cut needs no `FIELD` document and works
+the same when an event's field comes from a vendor and only its scores are loaded.
+
+**Loading.** `POST /api/v1/ingestion/provider-documents` (`loadProviderDocument`, root admin, body
+up to 5 MB, under the request limit every signed-in route has) stores the document in `ProviderDocument` as the newest
+of its scope and queues the sync of its kind for each Season or event it is for, in one write, and
+answers 202 with `{ providerDocumentId, syncsQueued }`. The jobs are the ones Sync now queues, so a
+load shows on Activity like any sync. Refusals store nothing: 400 naming each field that does not
+fit (the envelope's `details` list where each problem is in the document, which the load screen
+shows), 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
+404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422
+`PROVIDER_LEAGUE_DISABLED` for a provider league that is switched off, 422
+`PROVIDER_DOCUMENT_SCOPE_UNKNOWN` when nothing synced from the provider league has the id the
+document names (a `FIELD` document before the `EVENTS` document that makes its event), and 422
+`PROVIDER_DOCUMENT_NOTHING_TO_SYNC` when its events take no sync of the kind now (scores for an
+event not yet released, or game scores none of whose games is a Game of an event read by its id).
+A game scores document that names a game no event holds still loads the rest: the answer's
+`gamesNotHeld` lists those games, the load logs them and the load screen shows them, so a left-out
+game is never silent.
+
+**The last loaded document.** `GET /api/v1/ingestion/provider-documents/newest`
+(`getNewestProviderDocument`, root admin; query `sportLeagueId`, `kind`, `sportEventId` for a kind
+that covers one event, `sportLeagueSeasonId` for another Season than the league's current one)
+answers the newest stored document of the scope the sync of that kind reads, found the way the
+sync finds it (`NewestProviderDocumentReader`: the league's selected mapping, then the event's
+read id or the Season's id at the provider), encoded through its schema. It is the document as
+loaded, not the data as it stands: an admin's corrections and fills since that load are not in it.
+A download of the current data as a document arrives with the dry run (#3283). Refusals: 404
+`PROVIDER_DOCUMENT_NOT_LOADED` when nothing is stored for the scope, 422
+`PROVIDER_DOCUMENT_EVENT_REQUIRED` for an event's kind asked without its event, 422
+`PROVIDER_DOCUMENT_UNREADABLE` for a stored document that no longer reads as its kind, 422
+`SPORT_LEAGUE_NOT_SYNCED`, and 404 for a league, event or Season that does not exist.
+
+**On the screens.** A sync's row (`SportLeagueSyncDto`, on `GET /sport-leagues/{id}/syncs` and on
+an event's overview) carries its provider's name, what runs it (`mode`, `ON_LOAD` for a provider
+that takes documents), the expected gap of its kind and the one action the API offers for it
+(`action`: `SYNC_NOW`, `LOAD_DOCUMENT` or none); the web shows that action and decides none
+itself. The league's list also carries the provider league (`provider`: its ids, its whole set of
+expected gaps as `updateProviderLeague` takes it, and whether the identity mappings action is
+offered). A league row's Details dialog edits the kind's expected gap, downloads the last loaded
+document and runs the identity mappings action; **Load a document** opens the one load screen
+(`/manage/providers/load-document`), whose address only chooses what the download fetches. The
+working routine, with an example document of each kind, is
+[`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md). The Run event sync page and its
+read (`GET /events/syncable`) are gone: an event's own Syncs rows run its syncs.
+
+**What a document means.** The newest document of a scope is the provider's whole answer for it.
+Loading the same document again changes nothing. A document that leaves out an event or a
+participant it stated before states that the provider no longer has it, exactly as a feed's next
+answer would. And a read with **no** document for its scope is not an empty answer: it fails
+(`ProviderDocumentNotLoadedError`), so the run fails and writes nothing. Per read:
+
+| Read | With no document for its scope |
+|---|---|
+| Season's events, roster | fails; the events or roster sync writes nothing |
+| League participants, regular-season games | answered from the Season's `EVENTS` document: fails when none is loaded; none when the loaded document leaves the part out |
+| Event detail (field) | fails; the field sync withdraws nobody |
+| Live scores | fails |
+| Box scores | fails |
+| Playoff seeds, a Season's games for a re-map | not offered by this provider |
+
+A stored document is validated again when it is read, and one stored in an older shape version
+fails its read naming the document, so it is loaded again in the current shape.
+
+**The values a document names things by.** `Provider.namesOurKeys` says whether a provider names a
+league's slot definitions, positions, conferences, divisions and seed groups by our own keys and
+codes. The provider of loaded documents does; a licensed feed names its own, whichever way its
+syncs start. For a provider that does, the mapping rows are written from the league's definitions:
+`POST /api/v1/sport-leagues/{sportLeagueId}/provider-identity-mappings`
+(`writeSportLeagueProviderIdentityMappings`, root admin) writes, at the provider mapping the league
+syncs from, the row of each definition that has none, whose provider value is the definition's own
+key or code (a slot's row is a `PROVIDER_CODE` place holding its key), and answers how many rows of
+each kind it added. It only adds what is missing, so a second call answers zeros, and it is run
+again whenever a definition is added. The same write resolves the open `SLOT_VALUE_UNMAPPED`,
+`CONFERENCE_UNMAPPED`, `DIVISION_UNMAPPED` and `SEED_GROUP_UNMAPPED` findings about the values now
+mapped, and those findings offer it as their action (`WRITE_IDENTITY_MAPPINGS`) for such a
+provider. 422 `SPORT_LEAGUE_NOT_SYNCED` for a league that syncs from no provider, 422
+`PROVIDER_NAMES_ITS_OWN_VALUES` for a league syncing from a provider that names its own. The rows
+go through `ProviderDefinitionMappingRepository`, the one writer of those tables outside
+migrations. A seed group's row is unique per provider mapping, competition and value (#3386), so two
+competitions of one league that share a group code each get their own row, and a seed load reads a
+group value within the slot's own competition. Scored formats and session types are not written by
+this action.
+
+**Setting up a league that syncs from loaded documents.** Each step is a root admin's call to the
+API; nothing is written to the database directly.
+
+| Step | Call |
+|---|---|
+| The provider league | `createProviderLeague` |
+| Turn the sport league's syncs on with it | `selectSyncProviders` with the provider league (every sync it offers) |
+| Each Season's id at the provider | `addSportLeagueSeasonProviderId` |
+| The mapping rows of its slot definitions, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings`, again after a definition is added |
+| The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` |
+| Its events, fields and scores | `loadProviderDocument`, an `EVENTS` document first |
+
+**Expected gaps and an overdue load.** A provider league may hold an expected gap between loads
+for a sync kind (`ProviderLeagueDto.loadExpectations`, 1 minute to 30 days,
+`settingRanges.loadGapMinutes`), saved with the league's other settings as one set that replaces
+the last (`updateProviderLeague`; 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider's
+league). The provider's findings check (`ProviderFindingsCheck.checkOverdueLoads`) raises a
+`PROVIDER_LOAD_OVERDUE` warning for a league and sync kind when a Season slot of the league is in
+progress and no document of that kind has been loaded for the gap, counted from when the earliest
+of those slots started or from the last load when that is later. A load of the kind resolves the
+finding in the same write, and the check resolves it when no slot of the league is in progress or
+the gap is removed. A league with no expected gap is never overdue. "In progress" is the slot's own
+dates (`seasonSlotInProgressWhere`, #3385): its posted start passed, its play not over, its posted
+end not passed. It is never judged by the slot's Games, so a league whose Games carry no start time
+(a golf tournament's) is judged the same as any other. A slot with no posted start is not in
+progress; where a contest covers it, it raises `START_TIME_MISSING` instead.
+
+**The test data provider.** `ProviderCode.TEST_DATA` is a second provider of loaded documents, for
+made-up data: the same adapter, started on load, naming our keys. No migration seeds it. A root
+admin makes its row with `POST /api/v1/ingestion/provider-settings/test-data`
+(`createTestDataProvider`), which takes no body, makes the row once and answers its id however
+often it is called. Whether an environment allows test data is `allowsTestData`
+(`core/config.ts`), one answer for each named environment: development, test, CI and QA do, staging
+and production do not, and the environment variable is required, so a deployed task with it unset
+does not start. Where test data is not allowed, making the row, loading a document for the
+provider and creating a test slot each answer 403 `TEST_DATA_NOT_ALLOWED` and write nothing.
+
+**Provider rows that change while a task runs.** No request, job or adapter works from a held
+copy of a Provider or ProviderLeague row (#3383). Each piece of work reads the rows with the read
+it already makes: an event's feed scope (`findFeedScope`) and a league's feed source
+(`findFeedSource`) join the provider league and its provider, a load reads the league by its
+provider's and its own code, and turning a sync on reads the provider league by id
+(`ProviderSettingsRepository.findLeagueByCode`, `findLeagueById`, `findEnabled`, `findByCode`).
+The rows ride on every adapter call (`ProviderLeagueWithProvider`), so the base URL, the rate
+limit, a league's sport and whether it is switched on are the row's as just read.
+
+The adapters are wiring: `registerProviderAdapters` builds one per Provider code as the task
+starts and never again. A called provider whose secret is not set on the task is not built. A
+provider runs when its adapter was built here and its row, as the work read it, is switched on
+(`ProviderRegistry.running`, `forLeague`, `forEvent`), so a provider or league made, switched on
+or switched off takes hold at the next piece of work on every task, with no restart and nothing
+rebuilt. `requireEnabledProvidersBuilt` reads the enabled rows once as a deployed task starts and
+refuses the start when an enabled called provider's adapter was not built, or none was.
+
+Nothing else holds the rows either: the sync tick and the findings check read each synced league
+with its provider league's pace (`findEventSynced`, #3384); a webhook delivery reads its
+provider's row once and acts on its enabled leagues; the webhook pace, the rate-limit finding, the
+box score sync's plan check, the findings' Provider ids and the Providers page each read the rows
+when they act.
+
 ### Rate limit and retries
 
 Every provider request goes through one `ProviderCallPolicy` per provider
@@ -169,7 +380,7 @@ final); the policy is the only layer that retries.
 
 | What | Rule |
 |---|---|
-| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit is read for each request from the Provider row in memory, so a Providers page edit takes effect without a restart and no request waits on a database read. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
+| Pacing | Each task starts a request at most every `60 s × BACKGROUND_JOB_MAX_TASKS / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit comes with each request, from the Provider row the work that makes it read (its feed scope or feed source joins it), so a Providers page edit takes effect at the next piece of work without a restart, and pacing adds no database read of its own. Set `BACKGROUND_JOB_MAX_TASKS` to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
 | Retries | A 429, a 5xx or no answer is tried up to 3 more times. A 429's Retry-After (whole seconds) is honoured up to 30 s; otherwise the wait doubles from 1 s with half jitter, capped at 30 s. Any other status, or a body that breaks the contract, is not retried. |
 | Breaker | Five 429s in a row open the provider's circuit for 60 s; calls meanwhile are refused without reaching the provider. 5xx failures do not count toward it. |
 | RATE_LIMITED | A call the open circuit refuses, a 429 asking for more than 30 s, or a 429 still there after every retry throws `ProviderRateLimitedError`. The sync that made the call throws it on, and the job runner queues the job again for when the provider will answer (the circuit's reopening, or the Retry-After) without counting the try toward its attempts (`docs/BACKGROUND-JOBS.md`). A manual sync's feed it turned away is marked FAILED and the feeds still waiting run on the next try. A scheduled sweep stops at it and the next tick carries on. |
@@ -183,8 +394,10 @@ the provider answered. Once every call has been turned away for 15 minutes, each
 Provider syncs gets one `PROVIDER_RATE_LIMITED` WARNING; once the streak lasts a league's
 `quietAfterMinutes` it becomes an ERROR (logged for the alarm, *Sync findings* below). The
 Provider's next answer resolves them. The streak is held in memory per task, so a restart begins
-a new one; its first answer resolves what an earlier task left open. The leagues are read only
-when a refusal comes past a threshold not yet reached, so a short burst of 429s reads nothing.
+a new one; its first answer resolves what an earlier task left open. The synced leagues, each with
+its provider league's quiet threshold and switch, are read when a refusal comes at least a minute
+into the streak and at most once a minute after (#3383), so a short burst of 429s reads nothing and
+a severity changes within a minute of its threshold.
 
 **The Providers page** also counts each provider's rate-limited jobs of the last 24 hours (jobs
 whose latest try hit the client's 429). Jobs carry no provider: a job belongs to the provider
@@ -496,14 +709,16 @@ in its league's next slot: the synced Season slots starting soonest after now, j
 slot's start and never by the event's status (`fieldWindowEventIds`). A test slot never is. An
 admin's **Load Participant Field** (`POST /api/v1/events/:eventId/participants/refresh`) queues
 the same job for one event, running the run it submitted: `runEventFieldSync` →
-`provider.getEventDetails(externalId)` → `IngestionPersistence.persistEventDetailWithDiagnostics(detail,
-{ sportEventId })`, which writes the field of the job's own event.
-The games and then the tiers and prices follow in one `SYNC_EVENT_GAMES_AND_TIERS` job per event,
-written with the field (the `sync-games-then-tier-field` handler of `SPORT_EVENT_FIELD_SYNCED`,
-#1952), so a task that stops after the field still runs them. The job carries the provider's
-games and bracket. A finished event queues none. Its stats and warnings below are the job's
-result in Activity, not the field sync run's; a job that changed nothing and warned of nothing
-leaves no row.
+`provider.getEventDetails(externalId)` → `EventDetailWrite.write(detail, { sportEventId })`, which
+writes the field of the job's own event (`IngestionPersistence.persistEventDetailWithDiagnostics`)
+and then the games the detail lists for it (`ProviderGameSlateService.syncGames`, *Games and
+brackets* below) in one unit of work (#3061): both commit or neither does, so the games stored are
+always the latest sync's. The tiers and prices follow in one `VALUE_SYNCED_FIELD` job per event,
+written with the field (the `value-synced-field` handler of `SPORT_EVENT_FIELD_SYNCED`, #1952), so
+a task that stops after the field still runs them. Its payload is the event's id and the Provider
+row's; it reads the stored field when it runs. A finished event queues none. Its stats and warnings
+below are the job's result in Activity, not the field sync run's; a job that changed nothing and
+warned of nothing leaves no row.
 
 ### Participants
 
@@ -538,17 +753,20 @@ for that event, and any price typed by hand freezes prices (`tiersKeptAsEdited`,
 `pricesKeptAsEdited`); later field additions then warn `FIELD_ROWS_UNTIERED` / `UNPRICED`.
 Pressing *Auto-assign* is not a hand edit. A released event's tiers and prices are locked. A
 field where nobody has odds, a seed or a rank has no order: it is not ordered by name, it is
-skipped with reason `NO_ORDER` (#2040). A failure or a skip is a `TIERS_AND_PRICES_NOT_MADE`
-warning on the job; the field is written regardless.
+skipped with reason `NO_ORDER` (#2040): a `TIERS_AND_PRICES_NOT_MADE` warning on the job and a
+`FIELD_HAS_NO_ORDER` finding on the event. A tiering or pricing that fails throws, and the job
+runner tries it again (#3061); the field and games are already written.
 
 ### Games and brackets
 
-After each field load, its job's first step, `ProviderGameSlateService.afterFieldLoad`
-(`events/provider-game-slate.ts`), turns the provider's games into the event's matches. A game is matched to a stored match by its
-two teams. Nothing loads while a team is missing from the field; a refused load is logged, raises
-a `GAMES_NOT_SYNCED` finding on the event (resolved once a later load syncs the games), and
-never fails the field sync. Spreads stay the admin's. Each round with kickoffs starts at its
-earliest one.
+In each field load's unit of work, after the field, `ProviderGameSlateService.syncGames`
+(`events/provider-game-slate.ts`) turns the provider's games into the event's matches. A game is matched to a stored match by its
+two teams. Nothing loads while a team is missing from the field. A load a domain rule refuses (a
+`SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
+`GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
+load is not refused); any other failure fails the field sync, writing neither the field nor the
+games, for the next sync to write both. Spreads stay the admin's. Each round with kickoffs starts
+at its earliest one.
 
 | Event status | Effect |
 |---|---|
@@ -669,7 +887,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   settles only once every final Game of its covered slots has had a box score read begun after
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
-  writer names such a Game in `GAME_PLAYER_STATS_CHANGED` even when its rows did not change). Until
+  writer scores such a Game in its unit of work even when its rows did not change, #3118). Until
   then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
   for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
   or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the
@@ -704,9 +922,10 @@ rows, in a league a provider syncs, queues one `BACKFILL_RATING_BOX_SCORES` job 
 Each run reads one event's missing Games (the event of the first team's newest missing Game) through `GameBoxScoreSync` and queues the
 next run one `BOX_SCORES` interval later, carrying the Games already asked for, so a Game the
 provider never answers for is asked once per backfill. It runs only in a league offering a
-player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
-same Provider row is queued and due, it runs again one interval later without calling the
-provider, and the try does not count. The backfill rates nothing itself (#2918): the stat rows a
+player-pick contest. It gives way to provider syncs: while any provider sync job (a job type
+`providerSyncJobTypes` names: the types that record sync runs, of any provider) is queued and due, it runs again one
+interval later without calling the provider, and the try does not count. A job names no provider
+(#3383), so it gives way to another provider's syncs as well as its own. The backfill rates nothing itself (#2918): the stat rows a
 run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and
 that scoring rates the league through the handler map, so the league is rated after every run that
 writes rows rather than once at the end. Such a rating still finds the Games not read yet missing
@@ -1224,8 +1443,10 @@ the switch waits on it.
 1. **Add the new provider league's data by migration.** Its mapping row, and the same data rows the
    current one has: position, conference, division and seed group codes, Season ids, slot values,
    scored formats, session types, and each team's id. The re-map checks these and derives none.
-2. **Run re-mapping** (the league's settings, Actions; `POST
-   /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league). It queues one
+2. **Run re-mapping** (a Syncs row's Details, Provider, or Choose provider on the Syncs card; `POST
+   /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league and, for some of
+   the syncs only, their `syncKinds`, which must all read the same provider league now, or 422
+   `PROVIDER_REMAP_KINDS_DIFFER`). It queues one
    `REMAP_PROVIDER` job that:
    - raises a `REMAP_MAPPING_MISSING` **ERROR** for each data row the new provider league lacks;
    - matches each **Game** by its two teams (through the new provider's team ids) and its day in the
@@ -1252,13 +1473,23 @@ the switch waits on it.
    confirmed slot games are re-mapped. The same Participants are kept; the old provider's rows stay.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
-4. **Switch** by picking the provider league in the settings. The Save is refused with 409
-   `PROVIDER_SWITCH_NOT_READY` until the league's newest re-map onto that provider league has
-   finished (none queued or running after it), and while **any** ERROR finding of the league is
-   open, the old feed's included, so a root admin resolves or waives those first. Without a
-   finished re-map, the new provider's first roster sync would make a second player of everyone. On the switch, the old provider's
-   open WARNING and INFO findings for the league close, since nothing syncs that feed for it any
-   more.
+4. **Switch** by choosing the provider league for one sync (its Syncs row's Details) or for every
+   sync it offers (Choose provider on the card; `selectSyncProviders`, with `syncKinds` for some of
+   them). The preview (`previewSyncProviderChange`, `GET .../sync-providers/change`) is the same
+   service function as the save: it answers READY, CHECKING while the re-map is queued or running,
+   or BLOCKED with its blockers, which syncs read a provider after the change and which none, and
+   each standing admin override of a fact a switching sync writes, with what the new provider's
+   first sync does to it: a FILL gives way to the first full value the new provider sends, and a
+   CORRECTION is kept, any differing value held out for the root admin (`heldFeedValue`). The Save
+   is refused with 409 `PROVIDER_SWITCH_NOT_READY` unless the preview is READY: the league's newest
+   re-map onto that provider league has finished (none queued or running after it), no ERROR
+   finding of the league is open, the old feed's included, and, when EVENTS switches, no
+   unfinished ranked contest wants a poll deeper than the new provider league ranks. Without a
+   finished re-map, the new provider's first roster sync would make a second player of everyone.
+   On the switch, the open WARNING and INFO findings of the providers the switching syncs read
+   before close, since nothing syncs that feed for those syncs any more. Turning syncs on or off
+   needs no re-map; turning off an active league's EVENTS sync is refused (422
+   `SPORT_LEAGUE_NOT_SYNCED`): turn the league off first.
 
 A second vendor's Game and player re-map is covered by unit tests until its provider code exists
 (#2517).

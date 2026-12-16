@@ -5,6 +5,7 @@
 import type {
   BackgroundJob,
   BackgroundJobActivityFilter,
+  BackgroundJobAttention,
   BackgroundJobOutcome,
   BackgroundJobRequest,
   BackgroundJobStatus,
@@ -49,10 +50,11 @@ export interface BackgroundJobRepository {
    */
   claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
   /**
-   * Whether a queued job of one of these types, reading this Provider, is due by `now` (#2029): one read.
-   * Due: a queued job's run time has come: the sync tick holds a provider's pull while one is due.
+   * Whether a queued provider sync (`providerSyncJobTypes`), of any provider, is due by
+   * `now` (#2029, #3383): one read. A box score backfill for ratings gives way while one is.
+   * Due: a queued job's run time has come.
    */
-  hasDueJob(input: { providerId: string; types: readonly BackgroundJobType[]; now: Date }): Promise<boolean>;
+  hasDueProviderSync(now: Date): Promise<boolean>;
   /**
    * Whether a job of `type` about this event runs, or is queued due by `now` (#2927): one read.
    * Due: a queued job's run time has come: a sweep queues no second job while one runs or is due.
@@ -123,6 +125,21 @@ export interface BackgroundJobRepository {
    * Due: the window the root admin's Activity grid asks for, by when each job was created.
    */
   findActivity(filter: BackgroundJobActivityFilter): Promise<BackgroundJob[]>;
+  /**
+   * Activity's default read (#3297): `findActivity`'s jobs narrowed to those a root admin acts on,
+   * a job in any one of the attention lists (its status, its type or its trigger), newest first,
+   * in the same reads.
+   * Cases:
+   * - failed: a FAILED job of any type and trigger is in it
+   * - by-type: a job of a listed type that did not fail and no person started is in it
+   * - by-trigger: a job a listed trigger started is in it, whatever its type
+   * - none-of-them: a job that matches no list is left out, as is one outside the window or scope
+   * - window-only: with no scope, every matching job inside the window, whatever its league or event
+   * - by-league: the league's own matching jobs and its events', not another league's
+   * - league-without-events: a league with no events, by its own matching jobs alone
+   * Due: the window the root admin's Activity grid asks for, by when each job was created.
+   */
+  findAttentionActivity(filter: BackgroundJobActivityFilter, attention: BackgroundJobAttention): Promise<BackgroundJob[]>;
   /**
    * The jobs whose latest try hit `errorType` since `since` (#1881), counted per scope in one
    * grouped read: those that ended FAILED on it (by completion time), and those waiting to retry

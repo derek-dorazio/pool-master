@@ -1,4 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { formText } from '@/features/shared/ui/form-text';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { FormField, Input } from '@/features/shared/ui';
 import { parseTiebreakerGuess, type TiebreakerRange } from './contest-tiebreaker';
 
@@ -27,7 +28,7 @@ export function TiebreakerNumberField({
   testId: string;
   text: string;
 }) {
-  const isInvalid = text.trim() !== '' && parseTiebreakerGuess(text, range) === null;
+  const isInvalid = formText().parse(text) !== '' && parseTiebreakerGuess(text, range) === null;
   return (
     <FormField error={isInvalid ? displayString('page.contests.tiebreakerWholeNumber', { min: range.min, max: range.max }) : undefined} label={label}>
       <Input

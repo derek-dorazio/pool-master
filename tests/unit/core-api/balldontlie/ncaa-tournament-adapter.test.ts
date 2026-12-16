@@ -5,7 +5,7 @@ import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
-import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes, post } from '../../../support/provider-places';
 
 /**
@@ -73,9 +73,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
-    leagues: BALLDONTLIE_TEST_LEAGUES,
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });
@@ -104,8 +102,8 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       restore = harness.restore;
 
       const range = { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') };
-      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, range, { providerLeagueCode: 'ncaab', seasonTypes: mappedSeasonTypes('ncaab') })).rejects.toThrow('by Season');
-      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, range, { providerLeagueCode: 'ncaaw', seasonTypes: mappedSeasonTypes('ncaaw') })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, range, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab') })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, range, { providerLeague: balldontlieLeague('ncaaw'), seasonTypes: mappedSeasonTypes('ncaaw') })).rejects.toThrow('by Season');
       expect(requestLine(harness.api)).toEqual([]);
     });
 
@@ -114,8 +112,8 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       restore = harness.restore;
 
       const events = [
-        ...await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'ncaab', seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' }),
-        ...await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'ncaaw', seasonTypes: mappedSeasonTypes('ncaaw'), providerSeasonId: '2025' }),
+        ...await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' }),
+        ...await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaaw'), seasonTypes: mappedSeasonTypes('ncaaw'), providerSeasonId: '2025' }),
       ];
 
       expect(events.map((event) => [event.externalId, event.idKind, event.name])).toEqual([
@@ -187,7 +185,11 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getParticipants(Sport.BASKETBALL);
+    const season = { providerSeasonId: '2026' };
+    const teams = [
+      ...await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('ncaab'), ...season }),
+      ...await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('ncaaw'), ...season }),
+    ];
 
     expect(teams.map((team) => [team.externalId, team.name])).toEqual([
       ['150', 'Duke Blue Devils'],
@@ -274,7 +276,7 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
     const harness = setup();
     restore = harness.restore;
 
-    const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'ncaab', seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025', dateWindow: SPAN });
+    const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025', dateWindow: SPAN });
 
     expect(event.providerSlots.filter((play) => play.place === null)).toEqual([
       { place: null, startsAt: new Date('2026-03-13T23:30:00.000Z'), endsAt: new Date('2026-03-13T23:30:00.000Z'), teams: ['3103', '3104'], gameIds: ['9001102'] },
@@ -287,7 +289,7 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
   it('lists a Season whose bracket is not out yet by its window\'s games alone, and nothing when it has neither', async () => {
     const harness = setup({ ...defaultRoutes, '/ncaab/v1/bracket': bracketRoute([]) });
     restore = harness.restore;
-    const options = { providerLeagueCode: 'ncaab', seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' };
+    const options = { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' };
 
     const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { ...options, dateWindow: SPAN });
     expect([event.startDate, event.endDate]).toEqual([new Date('2026-03-13T23:30:00.000Z'), new Date('2026-03-14T23:30:00.000Z')]);

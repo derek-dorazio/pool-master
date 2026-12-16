@@ -38,8 +38,8 @@
  * instead, because removing it would break that entry.
  */
 
-import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
-import { addEventParticipants, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, recordEventMatchPeriodScore, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
+import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
+import { addEventParticipants, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, recordEventMatchPeriodScore, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import {
@@ -168,7 +168,7 @@ async function playersOnSite(client: Client, leagueName: string, players: Readon
   if (codes.size > 0) {
     const { providers } = await must(listProviders({ client }), 'List providers');
     // Only the providers the players name, so the feed id read below asks no other.
-    for (const { settings } of providers) if (settings !== null && codes.has(settings.code)) providerIds.set(settings.code, settings.id);
+    for (const { settings } of providers) if (codes.has(settings.code)) providerIds.set(settings.code, settings.id);
     for (const code of codes) found(providerIds.get(code), `${leagueName}: provider ${code}'s Provider row`);
     for (const [providerCode, providerId] of providerIds) {
       const { providerMappings } = await must(listSportLeagueProviderMappings({ client, query: { providerId, sportLeagueId } }), `List ${providerCode} feed ids`);
@@ -428,7 +428,8 @@ class Loader {
     participantType: ParticipantType,
   ): Promise<Map<string, string | null>> {
     const sportLeagueId = siteLeague.id;
-    const syncProviderCode = siteLeague.selectedProviderMapping?.providerCode ?? null;
+    // Its players are the roster sync's: they take that provider's ids (#3288).
+    const syncProviderCode = syncProviderOf(siteLeague, ProviderSyncKind.ROSTER)?.providerCode ?? null;
     const onSite = await playersOnSite(client, league.name, players, sportLeagueId);
     const { byFeedId, testIds, providerIds } = onSite;
 
@@ -559,6 +560,7 @@ class Loader {
   ): {
     add: Array<{ name: string; participantId: string | null }>;
     patches: Array<{ participantId: string; patch: Omit<FieldPatch, 'sportEventParticipantId'> }>;
+    reinstated: StoredFieldRow[];
     withdrawn: StoredFieldRow[];
     removed: StoredFieldRow[];
     changes: string[];
@@ -568,7 +570,7 @@ class Loader {
     const add: Array<{ name: string; participantId: string | null }> = [];
     const patches: Array<{ participantId: string; patch: Omit<FieldPatch, 'sportEventParticipantId'> }> = [];
     const listed = new Set<string>();
-    const reinstated: string[] = [];
+    const reinstated: StoredFieldRow[] = [];
     event.field.forEach((entry, index) => {
       const name = players.get(entry.player) ?? entry.player;
       const participantId = found(participantIds.get(entry.player), `${event.name}: the participant id for ${entry.player}`);
@@ -582,27 +584,25 @@ class Loader {
       const seed = entry.seed === undefined ? index + 1 : entry.seed;
       if (!seated && entry.playIn === undefined && row?.seedNumber !== seed) patch.seedNumber = seed;
       if (entry.oddsToWin !== undefined && row?.oddsToWin !== entry.oddsToWin) patch.oddsToWin = entry.oddsToWin;
-      // Back in the field after a withdrawal (a re-commitment).
-      if (!this.testSeed && row && row.status === 'WITHDRAWN') {
-        patch.status = 'ACTIVE';
-        reinstated.push(name);
-      }
+      // Back in the field after a withdrawal (a re-commitment), through the row's status route.
+      if (!this.testSeed && row && row.status === 'WITHDRAWN') reinstated.push(row);
       if (participantId !== null && Object.keys(patch).length > 0) patches.push({ participantId, patch });
     });
     const unlisted = storedField.filter((row) => !listed.has(row.participantId));
     const removed = this.replaceField ? unlisted : [];
     const withdrawn = this.replaceField ? [] : unlisted.filter((row) => row.status === 'ACTIVE');
     const addedIds = new Set(add.map((entry) => entry.participantId));
-    const updated = patches.filter(({ participantId, patch }) => !addedIds.has(participantId) && patch.status === undefined
+    const reinstatedIds = new Set(reinstated.map((row) => row.participantId));
+    const updated = patches.filter(({ participantId, patch }) => !addedIds.has(participantId) && !reinstatedIds.has(participantId)
       && (patch.ranking !== undefined || patch.seedNumber !== undefined || patch.oddsToWin !== undefined)).length;
     const changes = [
       ...(add.length > 0 ? [`${add.length} added (${names(add.map((entry) => entry.name))})`] : []),
       ...(updated > 0 ? [`${updated} re-ranked or re-seeded`] : []),
-      ...(reinstated.length > 0 ? [`${reinstated.length} reinstated (${names(reinstated)})`] : []),
+      ...(reinstated.length > 0 ? [`${reinstated.length} reinstated (${names(reinstated.map((row) => row.participant.name))})`] : []),
       ...(withdrawn.length > 0 ? [`${withdrawn.length} withdrawn (${names(withdrawn.map((row) => row.participant.name))})`] : []),
       ...(removed.length > 0 ? [`${removed.length} removed (${names(removed.map((row) => row.participant.name))}); any a contest entry has picked are withdrawn instead`] : []),
     ];
-    return { add, patches, withdrawn, removed, changes };
+    return { add, patches, reinstated, withdrawn, removed, changes };
   }
 
   private async loadEvent(client: Client, input: {
@@ -765,16 +765,20 @@ class Loader {
     }
     const { participants: rows } = await must(listEventParticipants({ client, path }), `Read the field of ${event.name}`);
     const rowByParticipant = new Map(rows.map((row) => [row.participantId, row.id]));
-    const participants: FieldPatch[] = [
-      ...plan.patches.map(({ participantId, patch }) => ({
-        sportEventParticipantId: found(rowByParticipant.get(participantId), `${event.name}: the field row for ${participantId}`),
-        ...patch,
-      })),
-      ...[...plan.withdrawn, ...picked.filter((row) => row.status === 'ACTIVE')]
-        .map((row) => ({ sportEventParticipantId: row.id, status: 'WITHDRAWN' as const })),
-    ];
+    const participants: FieldPatch[] = plan.patches.map(({ participantId, patch }) => ({
+      sportEventParticipantId: found(rowByParticipant.get(participantId), `${event.name}: the field row for ${participantId}`),
+      ...patch,
+    }));
     if (participants.length > 0) {
       await must(updateEventParticipants({ client, path, body: { participants } }), `Set the field of ${event.name}`);
+    }
+    // A row's status has its own route (#3300), as a root admin's Withdraw and Return take it.
+    const statuses = [
+      ...plan.reinstated.map((row) => ({ row, toStatus: SportEventParticipantStatus.ACTIVE })),
+      ...[...plan.withdrawn, ...picked.filter((row) => row.status === 'ACTIVE')].map((row) => ({ row, toStatus: SportEventParticipantStatus.WITHDRAWN })),
+    ];
+    for (const { row, toStatus } of statuses) {
+      await must(setEventParticipantStatus({ client, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus } }), `Set ${row.participant.name} ${toStatus} in the field of ${event.name}`);
     }
     if (seatSlots.length > 0) await this.seatField(client, eventId, league, event, participantIds, seatSlots);
     return picked.map((row) => row.participant.name);

@@ -1,4 +1,4 @@
-import type { BackgroundJobRequest, FinalSlot, SeasonCompetitionStatus, SeasonCompetitionStatusMove, SeasonSlotStatus } from '../domain';
+import type { FinalSlot, SeasonCompetitionStatus, SeasonCompetitionStatusMove, SeasonSlotStatus } from '../domain';
 
 /**
  * What a Season competition's status and champion are computed from (#2158), read in one go: where
@@ -43,10 +43,10 @@ export interface SeasonCompetitionMove {
 /** Season competition and phase status (#2158): what the refresh reads, and its guarded writes. */
 export interface SeasonCompetitionStatusRepository {
   findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null>;
-  /** The Season competitions whose real FINAL Season slot the event plays. */
-  findCompetitionIdsOfEventFinals(sportEventId: string): Promise<string[]>;
-  /** The one write of a competition's status and champion: the move with the follow-up jobs, in one transaction; false when the row had moved on. */
-  moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
+  /** The Season competitions whose real FINAL Season slot any of the events plays, each once; none for no events. */
+  findCompetitionIdsOfEventFinals(sportEventIds: readonly string[]): Promise<string[]>;
+  /** The one write of a competition's status and champion: false when the row had moved on. Its phase follows in the writer's unit of work (#3111). */
+  moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove): Promise<boolean>;
   findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null>;
   /** The one write of a phase's status: a declared move; false when the row had moved on. Nothing follows from it (#2666). */
   movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean>;

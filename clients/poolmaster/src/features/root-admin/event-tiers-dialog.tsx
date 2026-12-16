@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { TierRowButtons } from './tier-row-buttons';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { replaceEventSlotTiers, type SportEventDto, type SportEventTierDto } from '@/lib/api';
-import { eventNameLabel, tierLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, tierLabel } from '@poolmaster/contract/display-strings';
 import { Button, FormField, FormModal, FormSection, Select, showToast, Text } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';

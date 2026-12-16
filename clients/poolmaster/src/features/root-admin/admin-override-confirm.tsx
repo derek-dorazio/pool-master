@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
+import { formText } from '@/features/shared/ui/form-text';
 import { useAdminOverrideAction, useAdminOverrideQuery, type AdminOverrideAction } from './use-admin-overrides';
 
 type AdminOverride = AdminOverrideResponse['adminOverride'];
@@ -96,10 +97,10 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, testId
       confirmLabel={label}
       confirmTestId={`${testId}-confirm`}
       error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not do that.' }) : null}
-      isConfirmDisabled={consequence === undefined || (noteLabel !== undefined && note.trim() === '')}
+      isConfirmDisabled={consequence === undefined || (noteLabel !== undefined && formText().parse(note) === '')}
       isPending={mutation.isPending}
       onCancel={onClose}
-      onConfirm={() => mutation.mutate(note)}
+      onConfirm={() => mutation.mutate(formText().parse(note))}
       onOpenChange={(next) => (next ? undefined : onClose())}
       open={open}
       pendingLabel="Saving..."

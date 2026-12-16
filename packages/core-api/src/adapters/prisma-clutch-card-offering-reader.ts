@@ -3,8 +3,9 @@
  * provider's player stats flag, and judges them by `offersClutchCard`, the one rule.
  */
 import type { ClutchCardOfferingReader } from '@poolmaster/shared/db';
-import { offersClutchCard } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, offersClutchCard } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -21,12 +22,12 @@ export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader 
         id: true,
         platformScoringProfileId: true,
         playerPlatformTierProfileId: true,
-        selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { hasPlayerStats: true } } } } } },
+        syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { providerLeague: { select: { provider: { select: { hasPlayerStats: true } } } } }),
       },
     });
     return new Map(leagues.flatMap((league) => (
       // An offering league names its scoring profile (`offersClutchCard`), so the check narrows it.
-      offersClutchCard(league, league.selectedProviderMapping?.providerLeague.provider ?? null) && league.platformScoringProfileId !== null
+      offersClutchCard(league, kindMappingOf(league.syncProviders)?.providerLeague.provider ?? null) && league.platformScoringProfileId !== null
         ? [[league.id, league.platformScoringProfileId] as const]
         : []
     )));

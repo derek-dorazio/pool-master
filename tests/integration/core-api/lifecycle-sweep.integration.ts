@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 /**
  * #1303 — the event lifecycle sweep and every clock-driven email's own sweep, through the app's client
@@ -11,8 +12,9 @@ import { PrismaContestRepository, PrismaSportEventRepository } from '../../../pa
 import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
-import { recordStatements, statementCounts, StatementVerb, statementsOn } from '../statement-log';
-import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { recordStatements, statementCounts, statementTarget, StatementVerb, statementsOn } from '../statement-log';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
@@ -24,7 +26,6 @@ import {
   createContestNotices,
   createCommissionerNotices,
   createDraftEventNotices,
-  createDueNotifications,
   createEntryReminders,
   createPlanPreviewNotices,
   createLiveStandings,
@@ -34,17 +35,19 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
+import { moveEndedPlansToFreeJobHandler } from '../../../packages/core-api/src/modules/plans/move-ended-plans-job';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
-import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
+import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail, integrationAdapters, integrationContestService, integrationDrawReceipts, integrationEmailOutboxDeps, integrationOfferings, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache } from '../helpers';
+import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail, integrationAdapters, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailOutboxDeps, integrationOfferings, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
-import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
+import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
@@ -130,23 +133,27 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const contestNotices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl, logger });
   const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
-  const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
+  const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, readConfig, appBaseUrl, logger });
   const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
-  const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
-  const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
+  const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl, logger });
+  const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, readConfig, appBaseUrl, logger, planEntitlements });
+  const plans = new LeaguePlanService({ now: () => now, leagues: integrationAdapters(prisma).leagues, planEntitlements, logger });
   const runner = jobs.runWith({
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => now),
     // Each draw's receipts are a job the receipts sweep queues (#2853).
     // Read when the job runs: the receipts sweep is built below, once the domain events exist.
     SWEEPSTAKES_DRAW_RECEIPTS: (payload) => sweepstakesDrawReceiptsJobHandler(drawReceipts)(payload),
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => now),
+    // The move to Free is a job the preview notices sweep queues once a league's preview has ended (#3415).
+    MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(plans, () => now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, () => now),
+    LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(commissionerNotices, () => now),
     // Each draft's warning is a job the draft event sweep queues (#2917); the notices need the event service built below.
     SPORT_EVENT_STILL_DRAFT_EMAILS: (payload) => sportEventStillDraftEmailsJobHandler(draftEventNotices, () => now)(payload),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
-    CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
+    CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),
     CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
     // The go-live job the lifecycle sweep queues per event (#2913).
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
@@ -156,12 +163,12 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     queue: jobs.queue,
     sportEventChanged: contestNotices,
   });
-  const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, email, appBaseUrl, planEntitlements, domainEvents, jobs: jobs.queue });
+  const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, email, appBaseUrl, planEntitlements, domainEvents });
   const eventLifecycleService = createEventLifecycleService(integrationAdapters(prisma), {
     now: () => now,
     domainEvents,
     logger,
-    contestSettlement: createContestSettlementService(integrationAdapters(prisma), logger, { domainEvents, ...integrationSettlementWiring() }),
+    contestSettlement: calledVia(createContestSettlementService(integrationAdapters(prisma), logger, { domainEvents, ...integrationSettlementWiring() }), viaJobHandler),
     jobs: jobs.queue,
     findings: integrationSyncFindings(prisma),
     goLiveJobs: jobs.queue,
@@ -176,22 +183,14 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   }));
   const draftEventNotices = createDraftEventNotices(integrationAdapters(prisma), {
     email,
-    jobs: jobs.queue,
     appBaseUrl,
     logger,
-    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache).sportEvents,
+    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma)).sportEvents,
   });
-  // Each clock-driven email on its own sweep and lock, as index.ts wires them.
-  const dueSchedulers = [
-    ...createDueNotifications({
-      memberJoined,
-      entryReminders,
-      planPreviewNotices,
-      commissionerNotices,
-      draftEventNotices,
-    }),
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
-  ].map((due) => runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps, unitOfWork: passThroughUnitOfWork, ...due, jobLock, logger, now: () => now })));
+  // Each clock-driven email on its own sweep and lock, as index.ts wires them: each sweep from its
+  // due reads and the job starter only, apart from the handlers above (#3415).
+  const dueSweeps = integrationDueSweeps(prisma, { jobs: jobs.queue, email, readConfig, logger });
+  const dueSchedulers = Object.values(DueNotificationKind).map((kind) => ({ kind, notifications: dueSweeps[kind] })).map((due) => runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps, unitOfWork: passThroughUnitOfWork, ...due, jobLock, logger, now: () => now })));
   /** The lifecycle sweep, then every kind's sweep, as their timers would run them. */
   const sweep = async (): Promise<void> => {
     await scheduler.runSweep();
@@ -200,15 +199,18 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     await runner.drain();
   };
   // Live standings have no sweep (#2849): the job a results write queued tells a contest its standings.
-  const liveStandings = createLiveStandings(integrationAdapters(prisma), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
+  const liveStandings = calledVia(createLiveStandings(integrationAdapters(prisma), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements }), viaJobHandler);
   return { sweep, logger, liveStandings, draftEventNotices };
 }
 
-async function contestOn(leagueId: string, sportEventIds: readonly string[], status: ContestStatus) {
+async function contestOn(leagueId: string, sportEventIds: readonly string[], status: ContestStatus, coveredSlotIds?: readonly string[]) {
+  const coverage = await contestOnEvents(getPrisma(), sportEventIds);
   return getPrisma().contest.create({
     data: {
       leagueId,
-      ...(await contestOnEvents(getPrisma(), sportEventIds)),
+      // Covering only the slots named, when some are.
+      ...coverage,
+      ...(coveredSlotIds !== undefined && { seasonSlots: { create: coveredSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) } }),
       name: `Sweep ${randomUUID().slice(0, 8)}`,
       status,
       contestType: ContestType.PICK_EM,
@@ -218,76 +220,89 @@ async function contestOn(leagueId: string, sportEventIds: readonly string[], sta
   });
 }
 
+/**
+ * Something due for each of the six kinds of clock-driven email at `monday`, and contests for the
+ * lifecycle sweep to take live, beside a pick'em season whose first week just settled.
+ */
+async function seedEveryKindDue(monday: Date) {
+  const { commissioner, league, squads } = await seedLeagueWithTeams(2);
+  const digest = await seedLeagueWithTeams(0);
+  // The first league's preview period ends in a week, so it is reminded; the second's ended yesterday, so it moves to Free.
+  await getPrisma().league.update({ where: { id: league.id }, data: { plan: 'PREMIUM', planRenewsAt: new Date(monday.getTime() + 7 * DAY) } });
+  await getPrisma().league.update({
+    where: { id: digest.league.id },
+    data: { eventEmailDelivery: 'WEEKLY_DIGEST', plan: 'PREMIUM', planRenewsAt: new Date(monday.getTime() - DAY) },
+  });
+  // One at a time: each seed upserts the sport and its sports league.
+  const underWay = await seedFootballWeek({ games: 2, startDate: new Date(monday.getTime() - 2 * DAY), status: SportEventStatus.IN_PROGRESS, played: 1 });
+  const started = await seedFootballWeek({ games: 2, startDate: new Date(monday.getTime() - HOUR), status: SportEventStatus.SCHEDULED });
+  // A pick'em season's first week settled 45 minutes ago, past the 30-minute standings buffer, and its second is to come.
+  const weekOne = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() - 6 * DAY), status: SportEventStatus.COMPLETED, played: 1 });
+  const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED });
+  // Golf, as only the first week of a football season is told of.
+  // Each in a tour of its own, with a default setup offered on its slot, which C1 and C2 are about (#2020).
+  const ready = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3, ownSportLeague: true });
+  const comingUp = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 8.5, ownSportLeague: true });
+  const readySlot = await offerDefaultSetup(ready.event);
+  const comingUpSlot = await offerDefaultSetup(comingUp.event);
+  // It locks in two hours, five minutes before its first kickoff, so the three-hour entry reminder is due (#3078).
+  const closing = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 2 * HOUR + 5 * 60_000), status: SportEventStatus.SCHEDULED });
+  // Still a draft whose next slot starts in three days (#2049), so every active root admin is told.
+  const stillDraft = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3, status: SportEventStatus.DRAFT });
+  await linkTestSlot(getPrisma(), stillDraft.event);
+  const rootAdmin = await createTestUser({ isRootAdmin: true });
+  const open = await contestOn(league.id, [started.event.id], ContestStatus.OPEN);
+  const live = await contestOn(league.id, [underWay.event.id], ContestStatus.ACTIVE);
+  const season = await contestOn(league.id, [weekOne.event.id, weekTwo.event.id], ContestStatus.ACTIVE);
+  const reminded = await contestOn(league.id, [closing.event.id], ContestStatus.OPEN);
+  for (const contest of [open, live, season]) {
+    await getPrisma().contestEntry.createMany({
+      data: squads.map((squad, index) => ({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Entry ${index}` })),
+    });
+  }
+  // Standings and reminders read the contest's rules.
+  await getPrisma().contestConfiguration.createMany({
+    data: await Promise.all([season, reminded].map(async (contest) => ({
+      scoringConfigurationId: await newScoringConfigurationId(getPrisma(), PICK_EM_SCORING),
+      contestId: contest.id,
+      templateId: await contestTemplateId(getPrisma(), contest.id),
+      rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
+    }))),
+  });
+  const seasonEntries = await getPrisma().contestEntry.findMany({ where: { contestId: season.id }, orderBy: { name: 'asc' } });
+  const weekOneSlot = await standingSlotOfEventRow(getPrisma(), season.id, weekOne.event.id);
+  await getPrisma().contestEntrySlotStanding.createMany({
+    data: seasonEntries.map((entry, index) => ({
+      contestId: season.id,
+      contestEntryId: entry.id,
+      contestSeasonSlotId: weekOneSlot,
+      position: index + 1,
+      scoredPickCount: 1,
+      totalScore: 1 - index,
+      settledAt: new Date(monday.getTime() - 45 * 60_000),
+    })),
+  });
+  // Joined yesterday, so the overnight member-joined digest has someone to tell the commissioner about.
+  await getPrisma().leagueMembership.updateMany({
+    where: { leagueId: league.id, role: 'MEMBER' },
+    data: { joinedAt: new Date(monday.getTime() - 12 * HOUR) },
+  });
+  return { commissioner, league, squads, digest, started, comingUpSlot, readySlot, stillDraft, rootAdmin, open, season, reminded };
+}
+
 describe('event lifecycle sweep through the app client (#1303)', () => {
   it('takes the contests live on an event covering a slot whose start has passed, leaving the event to its slots (#2013), queues each of the five kinds of clock-driven email that is due, moves an ended preview to Free, and logs no failure from any step, while a settled week\'s standings come from its contest\'s job', async () => {
     const monday = nextMonday();
-    const { commissioner, league, squads } = await seedLeagueWithTeams(2);
-    const digest = await seedLeagueWithTeams(0);
-    // The first league's preview period ends in a week, so it is reminded; the second's ended yesterday, so it moves to Free.
-    await getPrisma().league.update({ where: { id: league.id }, data: { plan: 'PREMIUM', planRenewsAt: new Date(monday.getTime() + 7 * DAY) } });
-    await getPrisma().league.update({
-      where: { id: digest.league.id },
-      data: { eventEmailDelivery: 'WEEKLY_DIGEST', plan: 'PREMIUM', planRenewsAt: new Date(monday.getTime() - DAY) },
-    });
-    // One at a time: each seed upserts the sport and its sports league.
-    const underWay = await seedFootballWeek({ games: 2, startDate: new Date(monday.getTime() - 2 * DAY), status: SportEventStatus.IN_PROGRESS, played: 1 });
-    const started = await seedFootballWeek({ games: 2, startDate: new Date(monday.getTime() - HOUR), status: SportEventStatus.SCHEDULED });
-    // A pick'em season's first week settled 45 minutes ago, past the 30-minute standings buffer, and its second is to come.
-    const weekOne = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() - 6 * DAY), status: SportEventStatus.COMPLETED, played: 1 });
-    const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED });
-    // Golf, as only the first week of a football season is told of.
-    // Each in a tour of its own, with a default setup offered on its slot, which C1 and C2 are about (#2020).
-    const ready = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3, ownSportLeague: true });
-    const comingUp = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 8.5, ownSportLeague: true });
-    const readySlot = await offerDefaultSetup(ready.event);
-    const comingUpSlot = await offerDefaultSetup(comingUp.event);
-    // It locks in two hours, five minutes before its first kickoff, so the three-hour entry reminder is due (#3078).
-    const closing = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 2 * HOUR + 5 * 60_000), status: SportEventStatus.SCHEDULED });
-    // Still a draft whose next slot starts in three days (#2049), so every active root admin is told.
-    const stillDraft = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3, status: SportEventStatus.DRAFT });
-    await linkTestSlot(getPrisma(), stillDraft.event);
-    const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const open = await contestOn(league.id, [started.event.id], ContestStatus.OPEN);
-    const live = await contestOn(league.id, [underWay.event.id], ContestStatus.ACTIVE);
-    const season = await contestOn(league.id, [weekOne.event.id, weekTwo.event.id], ContestStatus.ACTIVE);
-    const reminded = await contestOn(league.id, [closing.event.id], ContestStatus.OPEN);
-    for (const contest of [open, live, season]) {
-      await getPrisma().contestEntry.createMany({
-        data: squads.map((squad, index) => ({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Entry ${index}` })),
-      });
-    }
-    // Standings and reminders read the contest's rules.
-    await getPrisma().contestConfiguration.createMany({
-      data: await Promise.all([season, reminded].map(async (contest) => ({
-        scoringConfigurationId: await newScoringConfigurationId(getPrisma(), PICK_EM_SCORING),
-        contestId: contest.id,
-        templateId: await contestTemplateId(getPrisma(), contest.id),
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
-      }))),
-    });
-    const seasonEntries = await getPrisma().contestEntry.findMany({ where: { contestId: season.id }, orderBy: { name: 'asc' } });
-    const weekOneSlot = await standingSlotOfEventRow(getPrisma(), season.id, weekOne.event.id);
-    await getPrisma().contestEntrySlotStanding.createMany({
-      data: seasonEntries.map((entry, index) => ({
-        contestId: season.id,
-        contestEntryId: entry.id,
-        contestSeasonSlotId: weekOneSlot,
-        position: index + 1,
-        scoredPickCount: 1,
-        totalScore: 1 - index,
-        settledAt: new Date(monday.getTime() - 45 * 60_000),
-      })),
-    });
-    // Joined yesterday, so the overnight member-joined digest has someone to tell the commissioner about.
-    await getPrisma().leagueMembership.updateMany({
-      where: { leagueId: league.id, role: 'MEMBER' },
-      data: { joinedAt: new Date(monday.getTime() - 12 * HOUR) },
-    });
+    const { commissioner, league, squads, digest, started, comingUpSlot, readySlot, stillDraft, rootAdmin, open, season, reminded } = await seedEveryKindDue(monday);
     const { sweep, logger, liveStandings } = lifecycleSweep(monday);
 
     await sweep();
-    // The week's settlement wrote its results, which queued the season contest's check for 30 minutes later.
-    await liveStandings.tellContest(season.id, monday);
+    // The week's settlement wrote its results, which queued the season contest's check for 30 minutes
+    // later; the check queues one job per moment due, and each tells its standings (#3069).
+    const due = await liveStandings.tellContest(season.id, monday);
+    for (const job of due instanceof QueuesJobs ? due.jobs : []) {
+      await liveStandings.tellMoment(ContestStandingsMomentJobPayloadSchema.parse(job.payload), monday);
+    }
 
     expect(logger.error).not.toHaveBeenCalled();
     // The event starts when its slot does, on the feed's first score; its contest goes live on the clock.
@@ -323,6 +338,34 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await expect(getPrisma().emailSubjectEventCountdown.findMany({ where: { recipientKey: rootAdmin.user.id }, select: { sportEventId: true } }))
       .resolves.toEqual([{ sportEventId: stillDraft.event.id }]);
     await expect(getPrisma().league.findUniqueOrThrow({ where: { id: digest.league.id } })).resolves.toMatchObject({ plan: 'FREE' });
+  });
+
+  it('finds what each of the six kinds of clock-driven email has due and writes nothing but the jobs that act on it: no email, no plan move, no contest change (#3415)', async () => {
+    const monday = nextMonday();
+    await seedEveryKindDue(monday);
+    const prisma = getAppPrisma();
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    // A queue with no runner, so only the sweeps' own statements are recorded.
+    const sweeps = integrationDueSweeps(prisma, { jobs: integrationBackgroundJobs(prisma).queue, email, readConfig, logger: fakeLogger() });
+    const queuedSince = new Date();
+
+    const { statements } = await recordStatements(async () => {
+      for (const kind of Object.values(DueNotificationKind)) await sweeps[kind].queueDue(monday);
+    });
+
+    const writes = [...new Set(statements.map(statementTarget).filter((target) => target !== null && !target.startsWith(StatementVerb.SELECT)))];
+    expect(writes).toEqual([`${StatementVerb.INSERT} background_jobs`]);
+    // Each kind found something due, so the test is not passing on sweeps that did nothing.
+    const queued = await getPrisma().backgroundJob.findMany({ where: { createdAt: { gte: queuedSince } }, select: { type: true }, distinct: ['type'] });
+    expect(queued.map(({ type }) => type)).toEqual(expect.arrayContaining([
+      'CONTEST_ENTRY_REMINDERS',
+      'LEAGUE_COMMISSIONER_NOTICES',
+      'SPORT_EVENT_STILL_DRAFT_EMAILS',
+      'LEAGUE_MEMBER_JOINED_EMAILS',
+      'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
+      'MOVE_ENDED_PLANS_TO_FREE',
+    ]));
   });
 
   it('takes a contest on an event whose automatic lifecycle is held live once its covered slot is under way, leaving the held event\'s status alone (#2642)', async () => {
@@ -369,14 +412,11 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
   it('keeps a contest open on an event under way whose covered round the sync has not scheduled yet, so it has no lock, rather than at the event\'s start or when the feed calls the round under way, and takes it live once the round\'s posted kickoff passes its lock (#2013, #3010, #3078)', async () => {
     const { league } = await seedLeagueWithTeams(1);
-    const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS });
-    const { sportLeagueSeasonCompetitionSlotId: slotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: week.event.id }, data: { scheduledDate: null, scheduledDatePrecision: null } });
-    // poolmaster-allow-computed-write: an undated synced slot not yet started, with no lock as the lock-time job leaves a slot with no start or window, a state the sweep must read
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: null, endsAt: null, status: 'SCHEDULED', isTestData: false, label: null, locksAt: null, lockSource: null } });
-    // poolmaster-allow-computed-write: its Game too has no kickoff, so no lock
-    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: week.event.id }, data: { locksAt: null, lockSource: null } });
-    const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN);
+    // The event is under way in its first round; its later round is in a slot the feed has not dated
+    // yet, its game with no kickoff, so the lock-time job gives neither a lock.
+    const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS, undatedRound: true });
+    const slotId = expectDefined(week.undated).seasonSlotId;
+    const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN, [slotId]);
     const statusOf = async () => getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } });
 
     await lifecycleSweep(new Date(Date.now() + 24 * HOUR)).sweep();
@@ -395,8 +435,9 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const { league } = await seedLeagueWithTeams(1);
     const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS });
     const { sportLeagueSeasonCompetitionSlotId: slotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    // poolmaster-allow-computed-write: a cancelled slot whose start has passed, a state the sweep must read
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: new Date(Date.now() - HOUR), status: 'CANCELLED' } });
+    // The slot started an hour ago and a root admin called it off.
+    await dateSyncedSlot(getPrisma(), slotId, { startsAt: new Date(Date.now() - HOUR), endsAt: new Date(Date.now() + 2 * HOUR) });
+    await setSlotStatusByHand(getPrisma(), [slotId], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
     const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN);
 
     await lifecycleSweep(new Date()).sweep();
@@ -500,13 +541,13 @@ describe('draft event notices, a job per draft (#2917)', () => {
     const monday = nextMonday();
     const first = await draftsDue(2, monday);
     // A queue with no runner, so only the sweep's own statements are recorded. The sweep never asks what a draft still needs.
-    const draftEventNotices = createDraftEventNotices(integrationAdapters(), {
+    // The sweep is built from its due reads and the job starter only (#3415), so it cannot ask what a draft still needs.
+    const draftEventNotices = integrationDueSweeps(getAppPrisma(), {
       email: createEmailOutbox({ ...integrationEmailOutboxDeps(getAppPrisma()), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(getAppPrisma()), env: process.env, logger: fakeLogger() }).email,
       jobs: integrationBackgroundJobs(getAppPrisma()).queue,
-      appBaseUrl: 'https://app.example.test',
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       logger: fakeLogger(),
-      releaseReadiness: { releaseBlockersOf: async () => { throw new Error('the sweep reads no readiness'); } },
-    });
+    }).DRAFT_EVENT_NOTICES;
     const queuedForOurs = async (ours: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'SPORT_EVENT_STILL_DRAFT_EMAILS' }, select: { payload: true } }))
       .map(({ payload }) => SportEventStillDraftEmailsJobPayloadSchema.parse(payload).sportEventId)
       .filter((sportEventId) => ours.includes(sportEventId))

@@ -16,7 +16,8 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { linkTestSlot } from '../../support/test-slots';
+import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { linkTestSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { makeSeasonCurrent } from '../../support/current-season';
 
 beforeAll(() => setupIntegrationTests());
@@ -29,10 +30,10 @@ beforeEach(() => cleanupTestData());
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 /**
  * The overview's reads with every relation it reads present, however many leagues, events, runs and
- * findings there are; each league's sync provider is its selected mapping, read once, with the
- * provider league and provider from the rows the task holds (#2063).
+ * findings there are; each league's sync provider is its events sync row (#3288), that row's
+ * mapping, its provider league and that league's provider, one read each (#3366).
  */
-const STATEMENTS = 12;
+const STATEMENTS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (count: number) => new Date(NOW.getTime() + count * DAY_MS);
 
@@ -66,8 +67,8 @@ async function event(sportLeagueId: string, { championshipYear, ...input }: { ch
   });
   const slotId = await linkTestSlot(prisma, created, false);
   const slotStatus: Record<NonNullable<typeof input.status>, SeasonSlotStatus> = { DRAFT: SeasonSlotStatus.SCHEDULED, SCHEDULED: SeasonSlotStatus.SCHEDULED, COMPLETED: SeasonSlotStatus.COMPLETED, CANCELLED: SeasonSlotStatus.CANCELLED };
-  // poolmaster-allow-computed-write: the slot refresh sets a synced slot's status from its Games; these events have none, so the test gives the status that refresh would
-  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus[input.status ?? 'SCHEDULED'] } });
+  // These events have no Games to move their slot, so a root admin moves it where they would have.
+  await setSlotStatusByHand(prisma, [slotId], slotStatus[input.status ?? 'SCHEDULED'], (await createTestUser({ isRootAdmin: true })).user.id);
   return created;
 }
 
@@ -165,8 +166,8 @@ describe('PrismaSportLeagueOverviewReader', () => {
   it('reads a league\'s next start from a slot the feed calls under way before its posted start, since it has not started (#3010)', async () => {
     const tour = await sportLeague('Early Feed Tour');
     const feedEarly = await event(tour.id, { championshipYear: 2027, startDate: days(2) });
-    // poolmaster-allow-computed-write: the feed calls the slot under way early; the reader must go by its posted start
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: feedEarly.id } }, data: { status: 'IN_PROGRESS' } });
+    // The slot is called under way early (here by a root admin's move); the reader must go by its posted start.
+    await setEventSlotsStatusByHand(getPrisma(), feedEarly.id, SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
     await event(tour.id, { championshipYear: 2027, startDate: days(8) });
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
@@ -174,36 +175,32 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.nextEventStarts.get(tour.id)).toEqual(feedEarly.startDate);
   });
 
-  it('reads a test slot by its event: one whose event starts in 5 days is next, one whose event is cancelled or has no start of its own is not', async () => {
+  it('reads a test slot by its event: one whose event starts in 5 days is next, one whose event is cancelled is not', async () => {
     const prisma = getPrisma();
-    const testEvent = async (sportLeagueId: string, input: { startDate: Date; status?: 'SCHEDULED' | 'CANCELLED' }, slotStartsAt: Date | null) => {
+    // A root admin's test slot is made with its start (`createTestSlot`), the event's.
+    const testEvent = async (sportLeagueId: string, input: { startDate: Date; status?: 'SCHEDULED' | 'CANCELLED' }) => {
       const created = await prisma.sportEvent.create({
         data: { sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2027), name: `Event ${randomUUID().slice(0, 8)}`, ...input },
       });
-      const slotId = await linkTestSlot(prisma, created);
-      // poolmaster-allow-computed-write: a test slot's start is its event's as the test data loader writes it; null plays a slot not yet dated
-      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: slotStartsAt } });
+      await linkTestSlot(prisma, created);
       return created;
     };
     const upcomingTour = await sportLeague('Test Upcoming Tour');
-    const upcoming = await testEvent(upcomingTour.id, { startDate: days(5) }, days(5));
+    const upcoming = await testEvent(upcomingTour.id, { startDate: days(5) });
     const cancelledTour = await sportLeague('Test Cancelled Tour');
-    await testEvent(cancelledTour.id, { startDate: days(5), status: 'CANCELLED' }, days(5));
-    const undatedTour = await sportLeague('Test Undated Tour');
-    await testEvent(undatedTour.id, { startDate: days(5) }, null);
+    await testEvent(cancelledTour.id, { startDate: days(5), status: 'CANCELLED' });
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
     expect(facts.nextEventStarts.get(upcomingTour.id)).toEqual(upcoming.startDate);
     expect(facts.nextEventStarts.has(cancelledTour.id)).toBe(false);
-    expect(facts.nextEventStarts.has(undatedTour.id)).toBe(false);
   });
 
   it('reads no next start for a league whose only slot still to be played has no start yet', async () => {
     const tour = await sportLeague('Unscheduled Tour');
-    const unscheduled = await event(tour.id, { championshipYear: 2027, startDate: days(20) });
-    // poolmaster-allow-computed-write: a slot's start is its first Game's, which the sync has not placed yet
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: unscheduled.id } }, data: { startsAt: null } });
+    // Its first round started 20 days ago; its next is a slot the sync has not dated, its first Game not placed yet.
+    const played = await event(tour.id, { championshipYear: 2027, startDate: days(-20) });
+    await linkUndatedSyncedSlot(getPrisma(), played);
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 

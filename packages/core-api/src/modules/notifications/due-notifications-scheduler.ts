@@ -16,7 +16,11 @@ import type { UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 
-/** One kind of email that comes due on the clock: each sweep asks it to queue what is due. */
+/**
+ * One kind's sweep: each run finds what is due and queues the jobs that act on it, and writes
+ * nothing else (#3415). Its root builds it from its due reads and the job starter only; the job's
+ * handler, which sends, is built apart for the runner.
+ */
 export interface DueNotifications {
   queueDue(now: Date): Promise<void>;
 }

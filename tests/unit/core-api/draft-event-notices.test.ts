@@ -6,11 +6,11 @@
  */
 import { BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, Sport, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
-import { DraftEventNotices } from '../../../packages/core-api/src/modules/notifications';
+import { DraftEventNotices, DraftEventNoticesSweep, type DraftEventNoticeDeps, type DraftEventNoticesSweepDeps } from '../../../packages/core-api/src/modules/notifications';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -43,7 +43,13 @@ describe('DraftEventNotices', () => {
     return new DraftEventNotices(noticeDeps());
   }
 
-  function noticeDeps(): ConstructorParameters<typeof DraftEventNotices>[0] {
+  /** The sweep, built apart from its due reads and the job starter only (#3415). */
+  function draftSweep(): DraftEventNoticesSweep {
+    return calledVia(new DraftEventNoticesSweep(noticeDeps()), viaSweep);
+  }
+
+  /** Both parts' dependencies: the job's handler takes the sender and readiness, the sweep the job starter. */
+  function noticeDeps(): DraftEventNoticeDeps & DraftEventNoticesSweepDeps {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const users = (): User[] => [...world.users.values()];
     return {
@@ -76,7 +82,7 @@ describe('DraftEventNotices', () => {
 
   /** Runs every job queued, each at `now`, as the app's runner would. */
   async function runJobs(service: DraftEventNotices, now: Date): Promise<void> {
-    await new BackgroundJobRunner({ now: () => new Date(),
+    await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(service, () => now) }),
@@ -86,7 +92,7 @@ describe('DraftEventNotices', () => {
 
   /** One sweep at `now` as the app runs it: the sweep queues each due draft's job, then the runner runs them. */
   async function sweep(service: DraftEventNotices, now: Date): Promise<void> {
-    await service.queueDue(now);
+    await draftSweep().queueDue(now);
     await runJobs(service, now);
   }
 
@@ -157,7 +163,7 @@ describe('DraftEventNotices', () => {
     world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
     const service = notices();
 
-    await service.queueDue(NOW);
+    await draftSweep().queueDue(NOW);
     // The feed is silent: the slot is still SCHEDULED, but its posted start has passed.
     await runJobs(service, inDays(2.6));
 
@@ -171,7 +177,7 @@ describe('DraftEventNotices', () => {
     const masters = draft({ name: 'The Masters', startDate: inDays(3) });
     const service = notices();
 
-    await service.queueDue(NOW);
+    await draftSweep().queueDue(NOW);
     world.sportEvents.set(masters.id, { ...masters, status: SportEventStatus.SCHEDULED });
     await runJobs(service, NOW);
 
@@ -182,10 +188,9 @@ describe('DraftEventNotices', () => {
     world.addUser({ firstName: 'Riley', isRootAdmin: true });
     const masters = draft({ name: 'The Masters', startDate: inDays(3) });
     const race = draft({ name: 'Daytona 500', startDate: inDays(4) });
-    const service = notices();
 
-    await service.queueDue(NOW);
-    await service.queueDue(new Date(NOW.getTime() + HOUR));
+    await draftSweep().queueDue(NOW);
+    await draftSweep().queueDue(new Date(NOW.getTime() + HOUR));
 
     expect(outbox.rows).toEqual([]);
     expect(draftJobs().map((row) => row.payload)).toEqual([{ sportEventId: masters.id }, { sportEventId: race.id }]);
@@ -226,7 +231,7 @@ describe('DraftEventNotices', () => {
     await sweep(service, NOW);
     const before = draftJobs().length;
 
-    await service.queueDue(new Date(NOW.getTime() + HOUR));
+    await draftSweep().queueDue(new Date(NOW.getTime() + HOUR));
 
     expect(draftJobs()).toHaveLength(before);
     expect(outbox.rows).toHaveLength(1);

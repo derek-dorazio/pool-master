@@ -6,12 +6,12 @@
 import { expect } from '@jest/globals';
 import type { EventLockGame, EventLockSlot, EventLocks, LockWrites } from '@poolmaster/shared/db';
 import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
-import { LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
+import { gameLockOf, LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
 import { DomainEventType, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 
 /** The follow-up job the fake domain events give for CONTEST_LOCKS_MOVED, written with the locks. */
-const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: testCurrentJobStart() };
+const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: TEST_JOB_START };
 
 const at = (iso: string) => new Date(iso);
 const timed = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.START_TIME });
@@ -32,6 +32,7 @@ function slot(overrides: Partial<EventLockSlot> = {}): EventLockSlot {
 function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
   const written: LockWrites[] = [];
   const event: EventLocks | null = slots === null ? null : {
+    sportEventId: 'event-week-5',
     timeZone: 'America/New_York',
     profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 },
     slots,
@@ -39,10 +40,10 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
   const said: DomainEvent[] = [];
   const service = new LockTimeService({
     seasons: {
-      findEventLocks: async () => event,
+      findEventLocks: async (sportEventIds) => (event === null ? [] : sportEventIds.map((sportEventId) => ({ ...event, sportEventId }))),
       writeLocks: async (writes) => { written.push(writes); },
     },
-    domainEvents: { collect: async (domainEvent) => { said.push(domainEvent); return { jobs: [MOVED_JOB], jobsFor: () => [], queued: () => undefined }; } },
+    domainEvents: { collectAll: async (domainEvents) => { said.push(...domainEvents); return { jobs: [MOVED_JOB], jobsFor: () => [], queued: () => undefined }; } },
     now: () => now,
   });
   return { service, written, said };
@@ -55,7 +56,7 @@ describe('LockTimeService.refreshEventLocks', () => {
       games: [game(), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z') })],
     })]);
 
-    await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 3 });
+    await expect(service.refreshEventLocks(['event-week-5'])).resolves.toEqual({ changedCount: 3 });
     expect(written).toEqual([{
       games: [{ gameId: 'game-thu', ...timed('2027-10-08T00:10:00Z') }, { gameId: 'game-sun', ...timed('2027-10-10T16:55:00Z') }],
       slots: [{ seasonSlotId: 'week-5', ...timed('2027-10-08T00:10:00Z') }],
@@ -72,8 +73,8 @@ describe('LockTimeService.refreshEventLocks', () => {
     })]);
     const still = serviceOver([slot({ lock: timed('2027-10-08T00:10:00Z'), games: [game({ lock: timed('2027-10-08T00:10:00Z') })] })]);
 
-    await moved.service.refreshEventLocks('event-week-5');
-    await still.service.refreshEventLocks('event-week-5');
+    await moved.service.refreshEventLocks(['event-week-5']);
+    await still.service.refreshEventLocks(['event-week-5']);
 
     expect(moved.said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5' }]);
     expect(still.said).toEqual([]);
@@ -82,7 +83,7 @@ describe('LockTimeService.refreshEventLocks', () => {
   it('[run-twice] writes no lock when every lock is already the one its start gives', async () => {
     const { service, written } = serviceOver([slot({ lock: timed('2027-10-08T00:10:00Z'), games: [game({ lock: timed('2027-10-08T00:10:00Z') })] })]);
 
-    await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
+    await expect(service.refreshEventLocks(['event-week-5'])).resolves.toEqual({ changedCount: 0 });
     expect(written).toEqual([]);
   });
 
@@ -92,7 +93,7 @@ describe('LockTimeService.refreshEventLocks', () => {
       games: [game({ kickoff: kick('2027-10-09T00:15:00Z'), lock: timed('2027-10-08T00:10:00Z') })],
     })], at('2027-10-08T00:12:00Z'));
 
-    await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
+    await expect(service.refreshEventLocks(['event-week-5'])).resolves.toEqual({ changedCount: 0 });
     expect(written).toEqual([]);
   });
 
@@ -102,7 +103,7 @@ describe('LockTimeService.refreshEventLocks', () => {
       games: [game({ status: MatchStatus.POSTPONED, kickoff: null, lock: timed('2027-10-08T00:10:00Z') })],
     })]);
 
-    await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
+    await expect(service.refreshEventLocks(['event-week-5'])).resolves.toEqual({ changedCount: 0 });
     expect(written).toEqual([]);
   });
 
@@ -112,7 +113,7 @@ describe('LockTimeService.refreshEventLocks', () => {
       games: [game({ kickoff: kick('2027-10-07T00:15:00Z'), lock: timed('2027-10-08T00:10:00Z') })],
     })]);
 
-    await service.refreshEventLocks('event-week-5');
+    await service.refreshEventLocks(['event-week-5']);
     expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...timed('2027-10-07T00:10:00Z') }]);
     expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-07T00:10:00Z') }]);
   });
@@ -126,7 +127,7 @@ describe('LockTimeService.refreshEventLocks', () => {
       ],
     })]);
 
-    await service.refreshEventLocks('event-week-5');
+    await service.refreshEventLocks(['event-week-5']);
     expect(written[0]?.games.map((written) => written.gameId)).toEqual(['game-sun']);
     expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-10T16:55:00Z') }]);
   });
@@ -137,7 +138,7 @@ describe('LockTimeService.refreshEventLocks', () => {
       slot({ seasonSlotId: 'bowl-window', windowStartsAt: at('2027-12-19T05:00:00Z') }),
     ]);
 
-    await service.refreshEventLocks('event-bowls');
+    await service.refreshEventLocks(['event-bowls']);
     expect(written[0]?.slots).toEqual([
       { seasonSlotId: 'dated-by-sync', ...timed('2027-10-08T00:10:00Z') },
       { seasonSlotId: 'bowl-window', locksAt: at('2027-12-19T17:00:00Z'), lockSource: LockSource.WINDOW },
@@ -147,7 +148,7 @@ describe('LockTimeService.refreshEventLocks', () => {
   it('locks a Game fed a day only at the profile\'s fallback time that day in the league\'s zone, not at midnight UTC, and its slot with it (#3068)', async () => {
     const { service, written } = serviceOver([slot({ games: [game({ kickoff: onDay('2027-10-08') })] })]);
 
-    await service.refreshEventLocks('event-week-5');
+    await service.refreshEventLocks(['event-week-5']);
     // Noon in New York on 8 October (EDT), the profile's fallback time with no days before.
     const dateLock = { locksAt: at('2027-10-08T16:00:00Z'), lockSource: LockSource.START_DATE };
     expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...dateLock }]);
@@ -159,8 +160,8 @@ describe('LockTimeService.refreshEventLocks', () => {
     const timedNow = serviceOver([slot({ games: [game({ kickoff: kick('2027-10-08T23:15:00Z'), lock: dateLock })] })]);
     const dayAgain = serviceOver([slot({ games: [game({ kickoff: onDay('2027-10-08'), lock: timed('2027-10-08T23:10:00Z') })] })]);
 
-    await timedNow.service.refreshEventLocks('event-week-5');
-    await dayAgain.service.refreshEventLocks('event-week-5');
+    await timedNow.service.refreshEventLocks(['event-week-5']);
+    await dayAgain.service.refreshEventLocks(['event-week-5']);
 
     expect(timedNow.written[0]?.games).toEqual([{ gameId: 'game-thu', ...timed('2027-10-08T23:10:00Z') }]);
     expect(dayAgain.written[0]?.games).toEqual([]);
@@ -169,21 +170,42 @@ describe('LockTimeService.refreshEventLocks', () => {
   it('gives a later round with no Game, start or window no lock yet', async () => {
     const { service, written } = serviceOver([slot({ seasonSlotId: 'round-2' })]);
 
-    await expect(service.refreshEventLocks('event-playoffs')).resolves.toEqual({ changedCount: 0 });
+    await expect(service.refreshEventLocks(['event-playoffs'])).resolves.toEqual({ changedCount: 0 });
     expect(written).toEqual([]);
   });
 
   it('leaves a cancelled slot\'s lock as it was', async () => {
     const { service, written } = serviceOver([slot({ status: SeasonSlotStatus.CANCELLED, lock: timed('2027-10-08T00:10:00Z'), games: [game({ kickoff: kick('2027-10-09T00:15:00Z') })] })]);
 
-    await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
+    await expect(service.refreshEventLocks(['event-week-5'])).resolves.toEqual({ changedCount: 0 });
     expect(written).toEqual([]);
   });
 
   it('writes nothing for an event that is gone', async () => {
     const { service, written } = serviceOver(null);
 
-    await expect(service.refreshEventLocks('event-gone')).resolves.toEqual({ changedCount: 0 });
+    await expect(service.refreshEventLocks(['event-gone'])).resolves.toEqual({ changedCount: 0 });
     expect(written).toEqual([]);
+  });
+});
+
+describe('gameLockOf', () => {
+  const rule = { timeZone: 'America/New_York', profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 } };
+
+  it('gives a new Game the very lock refreshEventLocks writes for it, timed or fed as a day, so a bracket write and the lock job lock a Game alike', async () => {
+    const newGames = [game(), game({ gameId: 'game-sun', kickoff: onDay('2027-10-10') })];
+    const { service, written } = serviceOver([slot({ games: newGames })]);
+
+    await service.refreshEventLocks(['event-week-5']);
+
+    expect(newGames.map((each) => ({ gameId: each.gameId, ...gameLockOf(each, rule, BEFORE_ALL) }))).toEqual(written[0]?.games);
+  });
+
+  it('gives no lock to a Game cancelled or moved, or to one with no kickoff', () => {
+    expect([
+      gameLockOf(game({ status: MatchStatus.CANCELLED }), rule, BEFORE_ALL),
+      gameLockOf(game({ moved: true }), rule, BEFORE_ALL),
+      gameLockOf(game({ kickoff: null }), rule, BEFORE_ALL),
+    ]).toEqual([null, null, null]);
   });
 });

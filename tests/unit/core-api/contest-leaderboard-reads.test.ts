@@ -286,6 +286,16 @@ describe('contest scoring of unplayed rounds', () => {
     expect(score).toMatchObject({ score: 16, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [3, 4] } });
   });
 
+  it('scores no round of a completed tournament the field never reached: called off after round 2, a golfer who played both scores just those, and a golfer who missed round 2 +8 for it alone (#2384)', () => {
+    const playedBoth = golfer('sep-both', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 71, -1]]);
+    const missedSecond = golfer('sep-missed', 'COMPLETE', [[1, 'COMPLETED', 72, 0]]);
+
+    const [both, missed] = toParticipantScores(field(playedBoth, missedSecond), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(both).toMatchObject({ score: -3, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+    expect(missed).toMatchObject({ score: 8, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [2] } });
+  });
+
   it('counts a last round with every hole its slot gives a round scored as played when the event completes before its status flips', () => {
     const lastGroup = golfer('sep-last', 'IN_PROGRESS', [
       [1, 'COMPLETED', 70, -2],

@@ -9,14 +9,14 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, StartPrecision, RoundStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { SlotResettlePreview } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
-import type { SlotStatusSetResult } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import type { SlotStatusSetResult } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
 import {
   IngestionService,
   type ProviderManualSyncSubmissionResult,
@@ -27,7 +27,7 @@ import { refusal } from '../../support/refusal';
 import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
 import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
-import { buildParticipant } from '../../factories';
+import { buildParticipant, eventSyncedBy } from '../../factories';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -51,8 +51,12 @@ const RESETTLE_PREVIEW: SlotResettlePreview = {
   canResettle: true,
   consequence: { resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 }, undoable: false },
 };
+/** What releasing the draft does: one slot to start, its tiers locking. */
+const RELEASE_CONSEQUENCE = { eventBecomes: SportEventStatus.SCHEDULED, slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
+const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true };
+
 const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
   toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventBecomes: null, undoable: false,
 };
@@ -65,6 +69,7 @@ function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
     id: EVENT_ID,
     providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'masters-2026' }],
     syncProviderId: 'balldontlie',
+    kindSyncProviders: eventSyncedBy('balldontlie'),
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     name: 'The Masters',
@@ -102,7 +107,7 @@ const PLAYER_ROW: SportEventPlayerFieldRow = {
 
 const EVENT_OVERVIEW: SportEventOverview = {
   syncHealth: 'OK',
-  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
+  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null }],
   issues: [],
   releaseMode: 'AUTO',
   releaseAt: AT,
@@ -121,7 +126,7 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   sportEventId: EVENT_ID,
   groups: [{ id: 'group-1', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],
-  seats: [{ id: 'seat-1', seedGroupId: 'group-1', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1' }],
+  seats: [{ id: 'seat-1', seedGroupId: 'group-1', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1', choices: [{ participantId: 'p1', name: 'Aces' }] }],
   playInLinks: [],
   providerSeeds: ProviderPlayoffSeeds.SENT,
 };
@@ -136,7 +141,6 @@ function fakes() {
     sportEvents: {
       listReleasedEvents: fn([summary]),
       listEventsForAdmin: fn([summary]),
-      listSyncableEvents: fn([adminSummary]),
       requireReleasedSummary: fn(summary),
       requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
@@ -147,7 +151,7 @@ function fakes() {
       createEvent: fn(adminSummary),
       updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
-      releaseEvent: fn(adminSummary),
+      releaseEvent: fn({ sportEventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE }),
     },
     rounds: { listRoundViews: fn([round]), reschedule: fn([round]) },
     contests: { listContests: fn([contest]) },
@@ -158,6 +162,8 @@ function fakes() {
       addParticipants: fn({ added: 1, skipped: 0, total: 89 }),
       listFieldCandidates: fn([buildParticipant({ id: 'p-candidate' })]),
       updateParticipants: fn([fieldRow]),
+      statusMoves: fn<FieldRowStatusConsequence[]>([WITHDRAW_CONSEQUENCE]),
+      setStatus: fn<FieldRowStatusConsequence | null>(WITHDRAW_CONSEQUENCE),
       removeParticipant: fn(undefined),
     },
     tiers: {
@@ -197,7 +203,9 @@ function fakes() {
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn<SlotStatusSetResult>({ changedCount: 1, consequence: CANCEL_CONSEQUENCE }), statusMoves: fn<SlotStatusMoveConsequence[]>([CANCEL_CONSEQUENCE]) };
-  const slotResettles = { preview: fn(RESETTLE_PREVIEW), resettle: fn(RESETTLE_PREVIEW.consequence) };
+  const resettleJob: BackgroundJobRequest = { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload: {}, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' } };
+  const slotResettles = { preview: fn(RESETTLE_PREVIEW), resettleJob: fn({ consequence: RESETTLE_PREVIEW.consequence, job: resettleJob }) };
+  const jobs = { enqueueAll: fn(1) };
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
   const typedServices: SportEventServices = {
     sportEvents: stubInstance(SportEventService, services.sportEvents),
@@ -228,8 +236,9 @@ function fakes() {
     slotResettles,
     slotGames: { slotGames: notCalledHere, setSlotGames: notCalledHere },
     slotWindows,
+    jobs,
   });
-  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, handlers };
+  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, jobs, handlers, resettleJob };
 }
 const params = { eventId: EVENT_ID };
 
@@ -241,15 +250,6 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga' });
     expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
-    expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
-  });
-
-  it('lists the Season\'s events the service says can run the chosen sync, as the page asked', async () => {
-    const { services, handlers } = fakes();
-
-    const reply = await callHandler(handlers.listSyncableEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026', kind: 'SCORES' }, authUser: admin }));
-
-    expect(services.sportEvents.listSyncableEvents).toHaveBeenCalledWith('season-2026', 'SCORES');
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
   });
 
@@ -317,11 +317,11 @@ describe('event writes', () => {
     ]);
   });
 
-  it('deletes an event with 204 and releases one with the event', async () => {
+  it('deletes an event with 204 and releases one answering the event\'s id and what the release did', async () => {
     const { handlers } = fakes();
 
     expect((await callHandler(handlers.deleteEvent, stubRequest({ params }))).statusCode).toBe(204);
-    expect((await callHandler(handlers.releaseEvent, stubRequest({ params }))).body).toMatchObject({ event: { id: EVENT_ID } });
+    expect((await callHandler(handlers.releaseEvent, stubRequest({ params }))).body).toEqual({ eventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE });
   });
 
 });
@@ -381,7 +381,7 @@ describe('the event overview', () => {
     expect(read.body).toEqual({
       overview: {
         syncHealth: 'OK',
-        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
+        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null }],
         issues: [],
         releaseMode: 'AUTO',
         releaseAt: ISO,
@@ -703,14 +703,31 @@ describe('a slot\'s status set by hand', () => {
   });
 });
 
+describe('a field row\'s status set by hand', () => {
+  it('answers the row with what the move did, null when the row already had the status, and lists the moves the service offers with their consequences', async () => {
+    const { handlers, services } = fakes();
+    const rowParams = { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' };
+    const request = () => stubRequest({ params: rowParams, body: { toStatus: 'WITHDRAWN' }, authUser: admin });
+
+    await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: WITHDRAW_CONSEQUENCE } }));
+    expect(services.field.setStatus).toHaveBeenCalledWith(EVENT_ID, 'sep-1', 'WITHDRAWN');
+    services.field.setStatus.mockResolvedValueOnce(null);
+    await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: null } }));
+
+    await expect(callHandler(handlers.listEventParticipantStatusMoves, stubRequest({ params: rowParams }))).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', moves: [WITHDRAW_CONSEQUENCE] } }));
+    expect(services.field.statusMoves).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
+  });
+});
+
 describe('a slot\'s Re-settle', () => {
   const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
 
-  it('records the signed-in root admin as the one who re-settled, answers the slot and what it does, and refuses to run with no one signed in', async () => {
-    const { handlers, slotResettles } = fakes();
+  it('records the signed-in root admin as the one who re-settled, queues the job the service answers, answers the slot and what it does, and refuses to run with no one signed in', async () => {
+    const { handlers, slotResettles, jobs, resettleJob } = fakes();
 
     await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', consequence: RESETTLE_PREVIEW.consequence } }));
-    expect(slotResettles.resettle).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', actorUserId: admin.userId });
+    expect(slotResettles.resettleJob).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', actorUserId: admin.userId });
+    expect(jobs.enqueueAll).toHaveBeenCalledWith([resettleJob]);
 
     await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams }))).rejects.toThrow('without a signed-in user');
   });
@@ -720,7 +737,7 @@ describe('a slot\'s Re-settle', () => {
 
     await expect(callHandler(handlers.previewEventSlotResettle, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', ...RESETTLE_PREVIEW } }));
     expect(slotResettles.preview).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
-    expect(slotResettles.resettle).not.toHaveBeenCalled();
+    expect(slotResettles.resettleJob).not.toHaveBeenCalled();
   });
 });
 

@@ -1,6 +1,6 @@
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { Lock } from 'lucide-react';
-import { PickEmMode } from '@poolmaster/shared/domain';
+import { PickEmMode } from '@poolmaster/contract';
 import {
   Chip,
   formatDateTimeDisplay,
@@ -134,6 +134,10 @@ function PickEmGameCard({
             <span className="inline-flex items-center gap-1" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-locked`}>
               <Lock aria-hidden size={13} />
               {displayString('page.contests.gamesLocked')}
+            </span>
+          ) : game.locksAt ? (
+            <span data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-locks`}>
+              {displayString('page.contests.gamesLocksAt', { when: formatDateTimeDisplay(game.locksAt, displayPreferences) })}
             </span>
           ) : null}
           {outcome ? <Chip data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-outcome`} tone={outcome.tone}>{outcome.label}</Chip> : null}

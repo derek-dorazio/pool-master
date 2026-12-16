@@ -4,7 +4,7 @@
  * score's feed ids name.
  */
 
-import type { BackgroundJobRequest, ProviderCode, SportStat } from '../domain';
+import type { ProviderCode, ProviderSyncStart, SportStat } from '../domain';
 
 /** One side of a Game's Match: the participant playing it (a team, or a golfer), null while it is not known. */
 export interface StatGameSide {
@@ -52,6 +52,8 @@ export interface FinalBoxScoreAwaitedGame {
     providerCode: ProviderCode;
     /** Its provider league's `finalBoxScoreWaitMinutes`. */
     waitMinutes: number;
+    /** What starts the provider's syncs (#3393): a box score read is asked for only when the clock does. */
+    syncStart: ProviderSyncStart;
     /** The provider's own id for the Game; null when it has none. */
     providerGameId: string | null;
   } | null;
@@ -91,12 +93,6 @@ export interface GamePlayerStatRepository {
   /** The Games' stat rows. One read. */
   findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<GamePlayerStatRow[]>;
   /**
-   * Replaces the Games' stat rows with these, in one transaction: each Game named keeps only the
-   * rows given for it, and `jobs` (the work that follows the change) commit with them; with no
-   * Game named, the jobs alone are written (a final read that changed nothing, #2670). The
-   * database refuses a side that is not one of its Game's Match's.
-   */
-  /**
    * The final Games of these Season slots that a box score is read for (no test event's) and
    * whose box score has not been read since they were final (#2670). Moved Games are left out.
    * One read, however many.
@@ -104,5 +100,10 @@ export interface GamePlayerStatRepository {
   findFinalBoxScoreAwaitedGames(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreAwaitedGame[]>;
   /** The latest `finalBoxScoreAt` of these Season slots' Games (#2688); null when none has one. One read. */
   findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null>;
-    replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void>;
+  /**
+   * Replaces the Games' stat rows with these: each Game named keeps only the rows given for it.
+   * With no Game named it writes nothing. The database refuses a side that is not one of its
+   * Game's Match's. The writer scores the Games in the same unit of work (#3118).
+   */
+  replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void>;
 }

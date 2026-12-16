@@ -1328,12 +1328,6 @@
       "reason": "renamed by #2192 from its SelectionType name, which goes to 0"
     },
     {
-      "file": "scripts/web-shared-imports-baseline.json",
-      "key": "sportAllowsContestType",
-      "now": 1,
-      "reason": "renamed by #2192 from its SelectionType name, which goes to 0"
-    },
-    {
       "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/profiles.dto.ts",
       "now": 10,
@@ -2785,12 +2779,6 @@
       "reason": "retired by #2121"
     },
     {
-      "file": "scripts/coverage-floors.json",
-      "key": "repositories:packages/core-api/src/adapters/prisma-sport-league-overview-reader.ts:branches",
-      "now": 22,
-      "reason": "#2095 dropped the run summary's empty-string branch, which held this file at the floor; the branches left uncovered guard rows the database's check constraints forbid, which the unit tests cover (merged floor met)."
-    },
-    {
       "file": "scripts/retired-names.json",
       "key": "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
       "now": 0,
@@ -3230,6 +3218,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "selectedProviderMapping",
+      "now": 8,
+      "reason": "retired by #3288"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "GolfRoundScoreUploadRequest",
       "now": 7,
       "reason": "retired by #3283"
@@ -3299,6 +3293,54 @@
       "key": "isLineupComplete",
       "now": 0,
       "reason": "retired by #3162"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getParticipants",
+      "now": 0,
+      "reason": "retired by #3282"
+    },
+    {
+      "file": "scripts/schema-shapes.json",
+      "key": "json:ProviderDocument.document",
+      "now": 1,
+      "reason": "new column of #3282: a loaded provider document kept whole as its kind's wire form, one zod schema per kind, allowed by the architecture verdict of 2026-12-15 on #3282"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "describeBracketClose",
+      "now": 0,
+      "reason": "retired by #3079"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listedContestStartsAt",
+      "now": 0,
+      "reason": "retired by #3079"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksCloseInRound",
+      "now": 0,
+      "reason": "retired by #3079"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "laterBracketFirstRound",
+      "now": 0,
+      "reason": "retired by #3079"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "entriesCloseAtFirstGame",
+      "now": 0,
+      "reason": "retired by #3079"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "entryTheEventStart",
+      "now": 0,
+      "reason": "retired by #3079"
     }
   ]
 }

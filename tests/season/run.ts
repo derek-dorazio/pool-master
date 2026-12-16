@@ -9,6 +9,7 @@ import type { FakeRoute } from '../support/balldontlie-fake-api';
 import type { SmtpSinkServer } from '../support/smtp-sink';
 import { FAKE_VENDOR_API_KEY, freshDatabase, makeCertificate, must, ROOT_ADMIN, signIn, startMailSink, startSeasonServer, type SeasonServer, type TestCertificate } from './harness';
 import { startFakeVendor, type FakeVendor } from './fake-vendor';
+import { unitDurations } from './unit-durations';
 
 /** How long after a game ends its stats may still be corrected: the shortest the API takes. */
 const STAT_CORRECTION_HOURS = 1;
@@ -56,11 +57,12 @@ export class SeasonRun {
     // First boot, no key: the adapter is not built, so nothing calls the vendor the reference data names.
     let server = await startSeasonServer({ certPath: certificate.certPath, smtpPort: mail.port });
     let admin = (await signIn(server.baseUrl, ROOT_ADMIN.username, ROOT_ADMIN.password)).client;
-    const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.at(0)?.settings;
-    if (!provider) throw new Error('The reference data has no provider');
+    // The provider the API calls over the network: the one the fake vendor stands in for.
+    const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings.connection !== null);
+    if (!provider) throw new Error('The reference data has no provider the API calls');
     // The fake plays a plan with player stats, as production's paid plan is, and with the highest
     // request rate the API takes: the reference data's is the free plan's five a minute.
-    await must(updateProviderSettings({ client: admin, path: { providerId: provider.id }, body: { baseUrl: vendor.url, webhooksEnabled: false, hasPlayerStats: true, requestsPerMinute: FAKE_VENDOR_REQUESTS_PER_MINUTE } }), 'Point the provider at the fake vendor');
+    await must(updateProviderSettings({ client: admin, path: { providerId: provider.id }, body: { connection: { baseUrl: vendor.url, requestsPerMinute: FAKE_VENDOR_REQUESTS_PER_MINUTE }, webhooksEnabled: false, hasPlayerStats: true } }), 'Point the provider at the fake vendor');
     const providerLeagueIds = new Map(provider.leagues.map((league) => [league.code, league.id] as const));
     for (const code of leagues) {
       const providerLeagueId = providerLeagueIds.get(code);
@@ -90,5 +92,7 @@ export class SeasonRun {
     await this.server.stop();
     await this.vendor.close();
     await this.mail.close();
+    // Report only (#3071): the longest unit per job type, and the units a lock timed out.
+    process.stdout.write(`\n${unitDurations.report()}\n`);
   }
 }

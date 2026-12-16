@@ -2,7 +2,7 @@ import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/mod
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -10,7 +10,7 @@ import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -103,7 +103,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     integrationAdapters(prisma), undefined, integrationTiers(prisma),
     createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
-    undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache,
+    undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma),
   );
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -136,12 +136,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     jobs: backgroundJobs.queue,
     registry: registryWith(fakeSportDataProvider()),
     schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-    notifiedProviderCadence: () => undefined,
-    // No provider league is quiet-checked here: the quiet live scores finding has its own tests.
-    quietAfterMs: () => 0,
-    leagueSendsNotifications: () => true,
-    statCorrectionHours: () => undefined,
-    providerHasPlayerStats: () => true,
+    notifiedProviderCadence: () => Promise.resolve(new Map()),
     jobLock: heldHere(),
     // A tick a day after the last, so each league's events sync is due again even off season,
     // whose default interval is the longest (these leagues' Seasons have not started).
@@ -168,13 +163,13 @@ describe('Synced event creation', () => {
 
     const events = await getPrisma().sportEvent.findMany({
       where: { sportLeagueId: { in: [synced.id, unsynced.id, inactive.id] } },
-      include: { sportLeagueSeason: true, providerMappings: { select: { externalId: true, provider: { select: { code: true } }, sportLeagueProviderMapping: { select: { selectedBy: { select: { id: true } } } } } } },
+      include: { sportLeagueSeason: true, providerMappings: { select: { externalId: true, provider: { select: { code: true } }, sportLeagueProviderMapping: { select: { syncKinds: { select: { sportLeagueId: true }, where: { syncKind: ProviderSyncKind.EVENTS } } } } } } },
       orderBy: { startDate: 'asc' },
     });
     // Each created event is kept under the provider's id for it, through the league's selected mapping (#2004).
     expect(events.map((event) => [event.sportLeagueId, event.sportLeagueSeason.championshipYear, event.providerMappings, event.status])).toEqual([
-      [synced.id, 2027, [{ externalId: `${synced.name}-2027`, provider: { code: ProviderCode.BALLDONTLIE }, sportLeagueProviderMapping: { selectedBy: { id: synced.id } } }], 'DRAFT'],
-      [synced.id, 2028, [{ externalId: `${synced.name}-2028`, provider: { code: ProviderCode.BALLDONTLIE }, sportLeagueProviderMapping: { selectedBy: { id: synced.id } } }], 'DRAFT'],
+      [synced.id, 2027, [{ externalId: `${synced.name}-2027`, provider: { code: ProviderCode.BALLDONTLIE }, sportLeagueProviderMapping: { syncKinds: [{ sportLeagueId: synced.id }] } }], 'DRAFT'],
+      [synced.id, 2028, [{ externalId: `${synced.name}-2028`, provider: { code: ProviderCode.BALLDONTLIE }, sportLeagueProviderMapping: { syncKinds: [{ sportLeagueId: synced.id }] } }], 'DRAFT'],
     ]);
     expect(new Set(listSeasonEvents.mock.calls.map(([sportLeagueId]) => sportLeagueId))).toEqual(new Set([synced.id]));
   });
@@ -309,16 +304,16 @@ describe('Synced event creation', () => {
     const suffix = randomUUID().slice(0, 8).toUpperCase();
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `FLAP${suffix}`, name: `Flapping League ${suffix}`, iconKey: 'TROPHY' } });
     const contest = await prisma.contest.create({ data: { leagueId: league.id, ...(await contestOnEvents(prisma, [moving.id])), name: `Flapping Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
-    const noticeCalls = () => notice.sportEventChangedJobs.mock.calls.filter(([sportEvent]) => sportEvent.id === moving.id);
+    const noticeCalls = () => notice.sportEventChangedJobs.mock.calls.filter(([sportEventId]) => sportEventId === moving.id);
     const noticeJobs = () => noticeCalls().length;
     const flapping = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: synced.id, kind: ProviderSyncFindingKind.EVENT_START_FLAPPING }, select: { severity: true, status: true, sportEventId: true } });
     const startOf = async () => (await prisma.sportEvent.findUniqueOrThrow({ where: { id: moving.id } })).startDate.toISOString();
-    /** The member's email of the move to `startsAt`, from a day before, as its job records it, recorded `hoursAgo` before now. */
+    /** The member's email of the move to `startsAt`, as its job records it, recorded `hoursAgo` before now. */
     const toldMembers = async (hoursAgo: number, startsAt: string) => {
       const movedTo = new Date(startsAt);
       const { message } = await new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
         templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
-        about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, previousStart: new Date(movedTo.getTime() - 24 * 3_600_000), startsAt: movedTo },
+        about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, backgroundJobId: randomUUID(), startsAt: movedTo },
         recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
         fromName: 'Flapping League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT',
       });
@@ -336,13 +331,10 @@ describe('Synced event creation', () => {
     expect(noticeJobs()).toBe(1);
     expect(await flapping()).toEqual([{ severity: 'WARNING', status: 'OPEN', sportEventId: moving.id }]);
 
-    // The feed settles on the held start: members are told it once, from the start they were told.
+    // The feed settles on the held start: members are told it once.
     await scheduler.runSweep();
     expect(noticeJobs()).toBe(2);
-    expect(noticeCalls().at(-1)?.slice(0, 2)).toEqual([
-      { id: moving.id, startDate: new Date('2027-06-12T12:00:00.000Z') },
-      { kind: ContestEventChangeKind.RESCHEDULED, previousStart: new Date('2027-06-11T12:00:00.000Z') },
-    ]);
+    expect(noticeCalls().at(-1)?.slice(0, 2)).toEqual([moving.id, { kind: ContestEventChangeKind.RESCHEDULED }]);
     expect(await flapping()).toEqual([expect.objectContaining({ sportEventId: moving.id, status: 'RESOLVED' })]);
     await toldMembers(0, '2027-06-12T12:00:00.000Z');
     await scheduler.runSweep();
@@ -371,7 +363,7 @@ describe('Synced event creation', () => {
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
       createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
-      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache,
+      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma),
     );
     const prisma = getPrisma();
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
@@ -382,17 +374,17 @@ describe('Synced event creation', () => {
     /** The members' email of a move to `startsAt`, as its job records it. */
     const toldMembers = async (startsAt: Date) => new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)).record({
       templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
-      about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: event.id, previousStart: new Date(startsAt.getTime() - DAY), startsAt },
+      about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: event.id, backgroundJobId: randomUUID(), startsAt },
       recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
       fromName: 'Settled League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT',
     });
     // Members were last told a start a day before the one the feed settled on.
     await toldMembers(new Date(event.startDate.getTime() - DAY));
 
-    await expect(endJobAnswer(sportEvents.tellSettledStart(event.id))).resolves.toEqual({ changedCount: 1 });
-    await expectSecondRunWritesNothing(() => endJobAnswer(sportEvents.tellSettledStart(event.id)));
+    await expect(endJobAnswer(() => sportEvents.tellSettledStart(event.id))).resolves.toEqual({ changedCount: 1 });
+    await expectSecondRunWritesNothing(() => endJobAnswer(() => sportEvents.tellSettledStart(event.id)));
     await toldMembers(event.startDate);
-    await expect(expectSecondRunWritesNothing(() => endJobAnswer(sportEvents.tellSettledStart(event.id)))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(expectSecondRunWritesNothing(() => endJobAnswer(() => sportEvents.tellSettledStart(event.id)))).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
     expect(await prisma.backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).toBe(1);
   });

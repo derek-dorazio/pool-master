@@ -1,8 +1,10 @@
+import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 /**
  * Sync findings (#1999) against real Postgres: one row per kind and subject however often the sync
  * raises it, what a raise does to a resolved or waived finding, the retention cleanup, the startup
  * webhook check, and the root admin's routes over them. No mocks.
  */
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { buildProviderMapping } from '../../factories';
 import { whileTableRefuses } from '../refused-writes';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
@@ -12,6 +14,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   BackgroundJobType,
   JobTrigger,
+  LeaguePhase,
   ProviderCode,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
@@ -23,13 +26,13 @@ import {
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
 import {
-  ErrorEnvelopeSchema,
   ProviderSyncFindingCountsResponseSchema,
   ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   SportLeagueOverviewListResponseSchema,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -39,7 +42,6 @@ import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderRateLimitWatch } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
-import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -53,6 +55,8 @@ import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition'
 import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { syncedBy } from '../../support/selected-mapping';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -113,12 +117,12 @@ describe('the sync findings table', () => {
   it('writes the follow-up jobs it is given in the raise\'s own transaction: both land, or, when the job fails after the finding is written, neither (#3060)', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
-    const job = (id: string) => testJobQueue().request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id }, { dedupeKey: `raise-test:${id}` });
+    const job = (id: string) => asTestLaidJob(() => testJobQueue().request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id }, { dedupeKey: `raise-test:${id}` }));
     const jobsOf = (id: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: `raise-test:${id}` } });
 
     await repository().raise([unmapped(league.id, provider.id, 'g-1')], NOW, [job('kept')]);
-    // The finding is written first; its job, keyed to a Provider row that is not there, fails after it.
-    await expect(repository().raise([unmapped(league.id, provider.id, 'g-2')], NOW, [{ ...job('rolled-back'), providerId: randomUUID() }])).rejects.toThrow();
+    // The finding is written first; its job, started by a user who is not there, fails after it.
+    await expect(repository().raise([unmapped(league.id, provider.id, 'g-2')], NOW, [{ ...job('rolled-back'), start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() } }])).rejects.toThrow();
 
     await expect(jobsOf('kept')).resolves.toBe(1);
     await expect(jobsOf('rolled-back')).resolves.toBe(0);
@@ -227,6 +231,33 @@ describe('the sync findings table', () => {
     ]));
   });
 
+  it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfLeagueCompetitionValues resolves the open unmapped-group findings of each competition and value named, leaving the same value of another competition and another value of the same competition open (#3398)', async () => {
+    const prisma = getPrisma();
+    const provider = await balldontlie();
+    const league = await golfLeague();
+    const phase = await prisma.sportLeaguePhase.create({ data: { sportLeagueId: league.id, phase: LeaguePhase.POSTSEASON, isSynced: true }, select: { id: true, phase: true } });
+    const competition = (code: string, orderIndex: number) => prisma.sportLeagueCompetition.create({
+      data: { sportLeagueId: league.id, sportLeaguePhaseId: phase.id, leaguePhase: phase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code, orderIndex },
+      select: { id: true },
+    });
+    const [east, west] = [await competition('EAST_CUP', 101), await competition('WEST_CUP', 102)];
+    const unmappedGroup = (sportLeagueCompetitionId: string, providerValue: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue, providerValueName: null, sportLeagueCompetitionId,
+    });
+    await repository().raise([unmappedGroup(east.id, 'A'), unmappedGroup(west.id, 'A'), unmappedGroup(east.id, 'B')], NOW);
+
+    const resolved = await repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerIds: [provider.id], competitionValues: [{ sportLeagueCompetitionId: east.id, providerValue: 'A' }] }, NOW);
+
+    expect(resolved).toBe(1);
+    const statuses = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { sportLeagueCompetitionId: true, providerValue: true, status: true } });
+    expect(new Set(statuses.map((row) => [row.sportLeagueCompetitionId === east.id ? 'east' : 'west', row.providerValue, row.status].join(' ')))).toEqual(new Set([
+      `east A ${ProviderSyncFindingStatus.RESOLVED}`,
+      `west A ${ProviderSyncFindingStatus.OPEN}`,
+      `east B ${ProviderSyncFindingStatus.OPEN}`,
+    ]));
+    await expect(repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerIds: [provider.id], competitionValues: [] }, NOW)).resolves.toBe(0);
+  });
+
   it('resolves a Season\'s open findings about its events but those still found, leaving another Season\'s of the same league open (#2431)', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
@@ -297,7 +328,7 @@ describe('the sync findings table', () => {
       kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue, providerValueName: providerValue,
     });
     await repository().raise([unlisted('players'), unlisted('memorial'), unlisted('masters')], NOW);
-    await repository().resolveOpenOfLeagueValues({ kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerId: provider.id, providerValues: ['masters'] }, NOW);
+    await repository().resolveOpenOfLeagueValues({ kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerIds: [provider.id], providerValues: ['masters'] }, NOW);
     const later = new Date(NOW.getTime() + 60_000);
 
     const escalated = await repository().escalateOpenOfLeagueValues(
@@ -552,12 +583,12 @@ describe('the startup webhook check', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const syncedLeagues = synced.map(({ id }) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
+    const syncedLeagues = synced.map(({ id }) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
 
     await service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => true });
     const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
@@ -580,12 +611,12 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const synced = (ids: string[]) => ids.map((id) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
+    const synced = (ids: string[]) => ids.map((id) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
 
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id, dropped.id]), isMissingSecret: () => true });
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id]), isMissingSecret: () => true });
@@ -603,9 +634,8 @@ describe('the rate-limit finding', () => {
     const league = await golfLeague();
     await syncLeagueTo(getPrisma(), league.id, 'pga');
     const provider = await balldontlie();
-    const providers = new ProviderSettingsStore(new PrismaProviderSettingsRepository(getPrisma()));
-    await providers.load();
-    const pgaQuietMinutes = providers.enabledLeagues(ProviderCode.BALLDONTLIE).find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;
+    const providers = new PrismaProviderSettingsRepository(getPrisma());
+    const pgaQuietMinutes = (await providers.findByCode(ProviderCode.BALLDONTLIE))?.leagues.find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;
     let clock = NOW.getTime();
     const watch = new ProviderRateLimitWatch({
       findings: new ProviderSyncFindingService({
@@ -676,7 +706,7 @@ describe('the sync findings routes (contract)', () => {
     });
     expect(ProviderSyncFindingResponseSchema.parse(oneRes.json()).finding).toEqual(listed);
     expect(missingRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(missingRes.json()).error.code).toBe('SYNC_FINDING_NOT_FOUND');
+    expect(zErrorEnvelope.parse(missingRes.json()).error.code).toBe('SYNC_FINDING_NOT_FOUND');
     expect(memberRes.statusCode).toBe(403);
   });
 
@@ -735,7 +765,7 @@ describe('the sync findings routes (contract)', () => {
     const reopenedRes = await post({ action: 'REOPEN' });
 
     expect(noNoteRes.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(noNoteRes.json()).error.code).toBe('SYNC_FINDING_WAIVE_NOTE_REQUIRED');
+    expect(zErrorEnvelope.parse(noNoteRes.json()).error.code).toBe('SYNC_FINDING_WAIVE_NOTE_REQUIRED');
     expect(ProviderSyncFindingResponseSchema.parse(waivedRes.json()).finding).toMatchObject({
       status: ProviderSyncFindingStatus.WAIVED,
       waiveNote: 'An amateur the feed lists; never scored',
@@ -743,7 +773,7 @@ describe('the sync findings routes (contract)', () => {
       actions: [ProviderSyncFindingAction.REOPEN],
     });
     expect(resolveRes.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.parse(resolveRes.json()).error.code).toBe('SYNC_FINDING_ACTION_NOT_OFFERED');
+    expect(zErrorEnvelope.parse(resolveRes.json()).error.code).toBe('SYNC_FINDING_ACTION_NOT_OFFERED');
     expect(ProviderSyncFindingResponseSchema.parse(reopenedRes.json()).finding).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, waiveNote: null });
   });
 
@@ -771,7 +801,7 @@ describe('the sync findings routes (contract)', () => {
       .toEqual(expect.arrayContaining([[memorial, ['the memorial tournament']], [open, ['u.s. open']]]));
     expect(ProviderSyncFindingResponseSchema.parse(linkedRes.json()).finding).toMatchObject({ id: finding.id, status: ProviderSyncFindingStatus.RESOLVED });
     expect(takenRes.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.parse(takenRes.json()).error.code).toBe('SLOT_NAME_PATTERN_TAKEN');
+    expect(zErrorEnvelope.parse(takenRes.json()).error.code).toBe('SLOT_NAME_PATTERN_TAKEN');
     expect(await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { sportLeagueCompetitionSlotId: open }, select: { providerValue: true } })).toEqual([{ providerValue: 'u.s. open' }]);
   });
 
@@ -852,9 +882,9 @@ describe('the sync findings routes (contract)', () => {
     const againRes = await map(participant.id);
 
     expect(otherLeagueRes.statusCode).toBe(422);
-    expect(ErrorEnvelopeSchema.parse(otherLeagueRes.json()).error.code).toBe('SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE');
+    expect(zErrorEnvelope.parse(otherLeagueRes.json()).error.code).toBe('SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE');
     expect(missingRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(missingRes.json()).error.code).toBe('PARTICIPANT_NOT_FOUND');
+    expect(zErrorEnvelope.parse(missingRes.json()).error.code).toBe('PARTICIPANT_NOT_FOUND');
     expect(ProviderSyncFindingResponseSchema.parse(mappedRes.json()).finding).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, actions: [ProviderSyncFindingAction.REOPEN] });
     const finding = await prisma.providerSyncFinding.findUniqueOrThrow({ where: { id: findingId } });
     expect(await prisma.participantProviderMapping.findMany({ where: { participantId: participant.id }, select: { providerId: true, externalId: true } }))
@@ -921,7 +951,7 @@ describe('the failed sync finding (#2092)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
@@ -973,7 +1003,7 @@ describe('the failed sync finding (#2092)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
-      providers: { all: () => [{ ...provider, leagues: [] }] },
+      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
@@ -1025,12 +1055,13 @@ describe('the failed sync finding (#2092)', () => {
     expect((await failedFindings()).map((row) => [row.syncKind, row.status])).toEqual([['FIELD', ProviderSyncFindingStatus.RESOLVED], ['SCORES', ProviderSyncFindingStatus.OPEN]]);
   });
 
-  it('refuses a failed sync finding with no sync kind, and a finding of another kind with one, as its check constraint says', async () => {
+  it('refuses a failed sync or overdue load finding with no sync kind, and a finding of another kind with one, as its check constraint says', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
     const data = { severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: league.id, providerId: provider.id, firstSeenAt: NOW, lastSeenAt: NOW, statusChangedAt: NOW };
 
     await expect(getPrisma().providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SYNC_FAILED } })).rejects.toThrow(/provider_sync_findings_sync_kind_check/);
     await expect(getPrisma().providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SEASON_MISSING, syncKind: 'FIELD' } })).rejects.toThrow(/provider_sync_findings_sync_kind_check/);
+    await expect(getPrisma().providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE } })).rejects.toThrow(/provider_sync_findings_sync_kind_check/);
   });
 });

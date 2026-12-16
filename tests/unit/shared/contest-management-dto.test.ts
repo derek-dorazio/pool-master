@@ -160,12 +160,12 @@ describe('contest-management dto schemas', () => {
       active: true,
       rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, rankedTopNMax: null },
       fixedEntryLimit: null,
-      scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
       scoringBounds: contestScoringBounds(),
       byeCountsAsWin: true,
       configuration: {
         maxEntriesPerSquad: 1,
         contestType: 'TIERED',
+        scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
         picksPerTier: 1,
         countedScores: 4,
         tierSource: 'ODDS',
@@ -198,7 +198,7 @@ describe('contest-management dto schemas', () => {
 
   it('answers a survivor\'s rules with its lives and team reuse always there, while a request may leave either out', () => {
     const survivor = { contestType: 'SURVIVOR', maxEntriesPerSquad: 1 };
-    const stored = { id: 'configuration-1', contestId: 'contest-1', ...survivor };
+    const stored = { id: 'configuration-1', contestId: 'contest-1', ...survivor, scoring: { scoringDefinition: 'CORRECT_PICK' } };
 
     expect(ContestConfigurationDtoSchema.safeParse({ ...stored, lives: 2, reuseTeamsOnceAllUsed: false }).success).toBe(true);
     expect(ContestConfigurationDtoSchema.safeParse({ ...stored, lives: 2 }).success).toBe(false);
@@ -208,12 +208,40 @@ describe('contest-management dto schemas', () => {
 
   it('answers a pick\'em\'s rules with its ranked top N always there (null for every game), while a request may leave it out', () => {
     const pickEm = { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 };
-    const stored = { id: 'configuration-1', contestId: 'contest-1', ...pickEm };
+    const stored = { id: 'configuration-1', contestId: 'contest-1', ...pickEm, scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } };
 
     expect(ContestConfigurationDtoSchema.safeParse({ ...stored, rankedTopN: null }).success).toBe(true);
     expect(ContestConfigurationDtoSchema.safeParse({ ...stored, rankedTopN: 25 }).success).toBe(true);
     expect(ContestConfigurationDtoSchema.safeParse(stored).success).toBe(false);
     expect(ContestConfigurationRequestSchema.safeParse(pickEm).success).toBe(true);
+  });
+
+  it('answers each contest type\'s configuration with the scoring of its own kind only, so a pairing the model forbids does not parse (#3379)', () => {
+    const stored = { id: 'configuration-1', contestId: 'contest-1', maxEntriesPerSquad: 1 };
+    const golf = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } };
+    const knockout = { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } };
+    const correctPick = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } };
+    const tiered = { ...stored, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 };
+    const bracket = { ...stored, contestType: 'BRACKET' };
+    const pickEm = { ...stored, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null };
+    const survivor = { ...stored, contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true };
+    const squares = { ...stored, contestType: 'SQUARES', maxSquaresPerEntry: 10 };
+
+    // Each type with its own kind of scoring.
+    expect(ContestConfigurationDtoSchema.safeParse({ ...tiered, scoring: golf }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...tiered, scoring: knockout }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...bracket, scoring: knockout }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...pickEm, scoring: correctPick }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...survivor, scoring: { scoringDefinition: 'CORRECT_PICK' } }).success).toBe(true);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...squares, scoring: { scoringDefinition: 'SQUARES_PERIOD_WIN' } }).success).toBe(true);
+
+    // Never another type's, and never none.
+    expect(ContestConfigurationDtoSchema.safeParse({ ...bracket, scoring: golf }).success).toBe(false);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...tiered, scoring: correctPick }).success).toBe(false);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...pickEm, scoring: { scoringDefinition: 'CORRECT_PICK' } }).success).toBe(false);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...pickEm, scoring: knockout }).success).toBe(false);
+    expect(ContestConfigurationDtoSchema.safeParse({ ...squares, scoring: correctPick }).success).toBe(false);
+    expect(ContestConfigurationDtoSchema.safeParse(tiered).success).toBe(false);
   });
 
   // pool-master-41t — the commissioner management detail echoes the linked
@@ -227,6 +255,7 @@ describe('contest-management dto schemas', () => {
         status: 'OPEN',
         salaryCap: null,
         openBlockedBy: null,
+        squadsYetToEnter: [{ squadId: "11111111-1111-4111-8111-111111111111", name: "Absent Ants", hasUnsubmittedEntry: false }],
         canEditRules: false,
         canChangeCoverage: false,
         canChangeBoxLimit: false,
@@ -238,7 +267,6 @@ describe('contest-management dto schemas', () => {
         fixedEntryLimit: null,
         cupWeight: 'NORMAL',
         tiebreaker: null,
-        scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
         scoringBounds: contestScoringBounds(),
         configuration: {
           id: 'config-1',
@@ -247,6 +275,7 @@ describe('contest-management dto schemas', () => {
           contestType: 'TIERED',
           picksPerTier: 1,
           countedScores: 4,
+          scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
         },
         sportEvents: [{
           sportEventId: '11111111-1111-4111-8111-111111111111',
@@ -259,7 +288,6 @@ describe('contest-management dto schemas', () => {
                 sportEventParticipantId: 'sep-1',
                 participantId: 'golfer-1',
                 tierOrderIndex: 1,
-                price: null,
               },
             ],
           },

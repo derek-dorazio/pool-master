@@ -4,6 +4,7 @@
  * start finding; the route judges each and answers with its DTO; its statement count is fixed.
  */
 
+import { createFeedGame } from '../../support/feed-game-writes';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
@@ -16,6 +17,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
+  SeasonSlotStatus,
   Sport,
   StartPrecision,
   StartWatchAction,
@@ -36,7 +38,8 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
+import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
@@ -64,15 +67,23 @@ async function syncedLeague({ active = true }: { active?: boolean } = {}): Promi
   return league.id;
 }
 
-/** An event of the league with its one synced slot posted to start at `startsAt` (null: undated). */
+/**
+ * An event of the league with a synced slot posted to start at `startsAt`; with null, its slot the
+ * sync has not dated yet, beside its first round, played and completed a month ago.
+ */
 async function eventStarting(sportLeagueId: string, startsAt: Date | null) {
   const prisma = getPrisma();
   const event = await linkedProviderEvent(prisma, {
-    providerId: 'balldontlie', externalId: `starts-${randomUUID()}`, name: 'Starts Open', startDate: startsAt ?? NOW, sportLeagueId,
+    providerId: 'balldontlie', externalId: `starts-${randomUUID()}`, name: 'Starts Open', startDate: startsAt ?? at(-30 * 24 * HOUR), sportLeagueId,
   });
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-  if (startsAt === null) await undateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId);
-  else await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: at(4 * HOUR, startsAt) });
+  if (startsAt === null) {
+    await setSlotStatusByHand(prisma, [slot.sportLeagueSeasonCompetitionSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    const undatedId = await linkUndatedSyncedSlot(prisma, event);
+    const undated = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: undatedId }, select: { id: true } });
+    return { id: event.id, sportEventSlotId: undated.id, seasonSlotId: undatedId };
+  }
+  await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: at(4 * HOUR, startsAt) });
   return { id: event.id, sportEventSlotId: slot.id, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
 }
 
@@ -81,10 +92,11 @@ async function gameOf(event: { id: string; sportEventSlotId: string }, kickoff: 
   const prisma = getPrisma();
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
   const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
-  const data = { sportEventId: event.id, sportEventRoundId: round.id, matchNumber, scheduledDate: kickoff, scheduledDatePrecision: kickoff === null ? null : precision, status };
-  // poolmaster-allow-computed-write: a Match as the feed's Game sync leaves it, which is not under test
-  const match = await prisma.sportEventRoundMatch.create({ data });
-  return prisma.sportEventRoundMatchGame.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, status } });
+  // A Match and its Game as the feed's Game sync leaves them.
+  return createFeedGame(getAppPrisma(), {
+    sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: event.sportEventSlotId, matchNumber,
+    kickoff: kickoff === null ? null : { scheduledDate: kickoff, scheduledDatePrecision: precision }, status,
+  });
 }
 
 /** An open start finding, as the provider findings check raises it (#3064). */

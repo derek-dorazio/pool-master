@@ -5,6 +5,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
+  ContestSquadYetToEnter,
   CoverableSeasonSlotRow,
   ContestYearLimits,
   LeagueChampionshipYearRepository,
@@ -15,8 +16,7 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import { offeringAtSlot, type ContestOffering, type OfferingEvent } from './offerings';
-import { contestOnSlotSet } from './slot-set';
+import { offeringAtSlot, type ContestOffering, type LeagueContestOffering, type OfferingEvent } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
@@ -24,6 +24,7 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ContestManagementDetailDto, ContestManagementSportEventDto, ContestConfigurationRequest, UpdateContestConfigurationRequest, CreateContestRequest, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import {
+  CONTEST_ALREADY_RUNNING,
   CONTEST_BUDGET_SALARY_CAP_MISMATCH,
   CONTEST_BRACKET_SINGLE_EVENT,
   CONTEST_CLUTCH_CARD_SINGLE_EVENT,
@@ -114,8 +115,10 @@ import {
   picksByTier,
   contestTierCounts,
   isPicksByTierRules,
+  alreadyRunningContest,
+  formatContestTypeName,
 } from '@poolmaster/shared/domain';
-import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
+import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
 import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type CoveredSlotTiming, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
@@ -393,22 +396,27 @@ export class ContestManagementService {
   }
 
   /**
-   * What a commissioner can make a contest of now (#2020): every active template of every sport
-   * league, with the slots of its league's current Season a contest of it would cover
+   * What a league's commissioner can make a contest of now (#2020): every active template of every
+   * sport league, with the slots of its league's current Season a contest of it would cover
    * (`offeringsOf`) and the teams seated in them, and each of their events' next slot to start
    * (`offeringEventsOf`), read by `ContestOfferingsReader` in five reads however many templates,
-   * slots and events.
+   * slots and events. Each offering names the league's contest already running it
+   * (`alreadyRunningContest`, #3460), from one more read of the league's unfinished contests.
    */
-  async listOfferings(): Promise<{ offerings: ContestOffering[]; events: OfferingEvent[] }> {
-    const { offerings, events, templates } = await this.offeringsReader.read({});
-    this.logger.debug({ templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
-    return { offerings, events };
+  async listOfferings(leagueId: string): Promise<{ offerings: LeagueContestOffering[]; events: OfferingEvent[] }> {
+    const [{ offerings, events, templates }, contests] = await Promise.all([
+      this.offeringsReader.read({}),
+      this.contestRepo.findCurrentByLeague(leagueId, this.now()),
+    ]);
+    const leagueOfferings = offerings.map((offering) => ({ ...offering, existingContestId: alreadyRunningContest(contests, offering)?.id ?? null }));
+    this.logger.debug({ leagueId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length }, 'contest management offerings listed');
+    return { offerings: leagueOfferings, events };
   }
 
   /**
    * A template's offering on one Season slot for a league (#2693), as an event page's offer names
-   * it (`offeringAtSlot`), with the league's current contest of its contest type on exactly its
-   * slots (`contestOnSlotSet`, the rule the commissioner notices skip a league by). A contest on
+   * it (`offeringAtSlot`), with the league's contest already running it (`alreadyRunningContest`,
+   * #3460: its contest type on exactly its slots, the rule Create contest refuses a second by). A contest on
    * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
    * Seven reads: the template, the five of the offerings, and the league's current contests.
    */
@@ -424,7 +432,7 @@ export class ContestManagementService {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
       return { offering: null, existingContestId: null };
     }
-    const existing = contestOnSlotSet(await this.contestRepo.findCurrentByLeague(input.leagueId, this.now()), offering.contestType, offering.seasonSlotIds);
+    const existing = alreadyRunningContest(await this.contestRepo.findCurrentByLeague(input.leagueId, this.now()), offering);
     this.logger.debug({ ...input, existingContestId: existing?.id ?? null }, 'contest management offering at slot read');
     return { offering, existingContestId: existing?.id ?? null };
   }
@@ -558,7 +566,11 @@ export class ContestManagementService {
         scoring,
         tiebreaker: template.tiebreaker,
       },
-    }, limits);
+    }, limits, this.now());
+    if (created.status === 'alreadyRunning') {
+      this.logger.warn({ leagueId: context.leagueId, contestType, templateId: template.id, existingContestId: created.contest.id }, 'contest management create contest refused: the league already runs it');
+      throw alreadyRunningError(created.contest);
+    }
     if (created.status === 'sportsLeagueLimitReached') {
       this.logger.warn({ leagueId: context.leagueId, championshipYear, sportLeagueId: sportEvent.sportLeagueId, used: created.sportLeagueCount, cap: limits.sportLeaguesPerYear }, 'contest management create contest refused past the plan\'s sports leagues a year');
       throw sportsLeagueLimitError(created.sportLeaguesPerYear, championshipYear, created.sportLeagueCount, 'New contests can only be in those.');
@@ -647,6 +659,11 @@ export class ContestManagementService {
       contestType: contest.contestType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
+    return this.detailOf(contest, configuration);
+  }
+
+  /** The commissioner's view of a contest whose configuration the caller has already read. */
+  private async detailOf(contest: Contest, configuration: ContestConfiguration): Promise<ContestManagementDetailDto> {
     return buildContestManagementDetail(
       contest,
       configuration,
@@ -654,6 +671,7 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, configuration),
       await this.pollRankCountOf(contest),
+      await this.squadsYetToEnterOf(contest),
     );
   }
 
@@ -721,6 +739,7 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, refreshedConfiguration),
       await this.pollRankCountOf(contest),
+      await this.squadsYetToEnterOf(contest),
     );
   }
 
@@ -787,7 +806,13 @@ export class ContestManagementService {
     }
     await this.onContestOpened(contest.id, contest.leagueId);
 
-    return this.getContest(leagueId, contestId);
+    // Answered as getContest answers it, from the contest read again now it is open; opening
+    // changes no configuration, so the one read above stands.
+    const openContest = await this.contestRepo.findById(contestId);
+    if (!openContest) {
+      throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
+    }
+    return this.detailOf(openContest, configuration);
   }
 
   /**
@@ -870,9 +895,15 @@ export class ContestManagementService {
     // The write checks Set up again under the contest row lock, which opening's guarded status
     // write waits on, so a contest opened since it was read keeps its coverage. A contest in Set up has no
     // reminders to move: opening it sets them (#1170).
-    if (!await this.contestRepo.replaceCoveredSlots(contestId, seasonSlotIds, [ContestStatus.DRAFT])) {
+    const replaced = await this.contestRepo.replaceCoveredSlots(contestId, contest.leagueId, seasonSlotIds, [ContestStatus.DRAFT], this.now());
+    if (replaced.status === 'notInStatus') {
       this.logger.warn({ contestId }, 'contest management set coverage refused: the contest opened meanwhile');
       throw coverageLockedError();
+    }
+    // A league runs one contest per format on the same slots (#3460), whether made there or moved there.
+    if (replaced.status === 'alreadyRunning') {
+      this.logger.warn({ contestId, existingContestId: replaced.contest.id }, 'contest management set coverage refused: the league already runs a contest on those slots');
+      throw alreadyRunningError(replaced.contest);
     }
     this.logger.info({
       contestId,
@@ -982,6 +1013,14 @@ export class ContestManagementService {
     if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER
       && !await this.sportEventReader.isPlayerSetBuilt(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.PICKS_NOT_TIERED;
     return null;
+  }
+
+  /**
+   * The teams an Open contest is still waiting on (#3437), as the repository reads them; none for
+   * a contest in any other status, where nobody can enter. One read, for an Open contest only.
+   */
+  private async squadsYetToEnterOf(contest: Contest): Promise<ContestSquadYetToEnter[]> {
+    return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest.id) : [];
   }
 
   /**
@@ -1566,6 +1605,19 @@ export class ContestManagementService {
   }
 }
 
+/**
+ * The league already runs a contest of this type on exactly these slots (#3460, Derek 12-16): a
+ * second is refused, so two for one event are never set up by accident. Another one is run in
+ * another league, with its own members.
+ */
+function alreadyRunningError(existing: Pick<Contest, 'name' | 'contestType'>): ContestManagementError {
+  return new ContestManagementError(
+    `This league already runs "${existing.name}", a ${formatContestTypeName(existing.contestType)} contest on the same games. A league runs one contest of each format on them; to run another, set it up in a second league.`,
+    CONTEST_ALREADY_RUNNING,
+    409,
+  );
+}
+
 /** A season without room for the contest's sports league (#947); `outcome` says what is refused. */
 function sportsLeagueLimitError(cap: number, championshipYear: number, used: number, outcome: string): ContestManagementError {
   return new ContestManagementError(
@@ -1729,6 +1781,7 @@ function buildContestManagementDetail(
   openBlockedBy: ContestOpenRefusal | null,
   /** How many teams the contest's league's weekly poll ranks (#2165); null with no poll. */
   pollRankCount: number | null,
+  squadsYetToEnter: readonly ContestSquadYetToEnter[],
 ): ContestManagementDetailDto {
   // Every event of a contest that picks by tier has the same number of tiers (the set it picks
   // from is checked equal across them), so the first event's tiers are the contest's.
@@ -1742,11 +1795,11 @@ function buildContestManagementDetail(
     ...contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null),
     rulesLimits: contestRulesLimits(pollRankCount),
     fixedEntryLimit: fixedEntryLimitOf(contest.contestType),
-    scoring: configuration.scoring,
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(contest.contestType),
     salaryCap,
     openBlockedBy,
+    squadsYetToEnter: squadsYetToEnter.map(({ squadId, name, hasUnsubmittedEntry }) => ({ squadId, name, hasUnsubmittedEntry })),
     canEditRules: canChangeRules(contest),
     canChangeCoverage: coverageChangeRefusal(contest) === null,
     canChangeBoxLimit: canChangeBoxLimitOnly(contest),
@@ -1759,7 +1812,7 @@ function buildContestManagementDetail(
     configuration: {
       id: configuration.id,
       contestId: configuration.contestId,
-      ...configuration.rules,
+      ...withScoringOfType(configuration.rules, configuration.scoring, `Contest ${contest.id}`),
       maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null,
     },
   };

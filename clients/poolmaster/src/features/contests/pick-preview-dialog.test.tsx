@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -40,7 +41,7 @@ const golfEvent = { id: 'event-golf', name: 'The Masters', weekName: null, sport
 const nflEvent = { id: 'event-nfl', name: null, weekName: { league: 'NFL', weekNumber: 12 }, sport: 'FOOTBALL', sportLeagueId: 'sl-nfl', participantCount: 32, pricing: null } as const;
 
 function golferRow(id: string, name: string, selected: readonly string[]) {
-  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, seedNumber: null, isAvailable: true, isSelected: selected.includes(id) };
+  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, isAvailable: true, isSelected: selected.includes(id) };
 }
 
 /** The Masters' first two tiers, one pick from each, with `selected` the trial picks the server answers with. */
@@ -90,6 +91,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       isFinal: false,
       kickoff: '2099-11-22T18:00:00.000Z',
       kickoffScheduled: true,
+      locksAt: null,
       status: 'SCHEDULED',
       isNeutralSite: false,
       seedGroupId: null,

@@ -2836,26 +2836,46 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     return { findByContest, findBySportEvents, service };
   }
 
-  it('gives a squares contest its game\'s kickoff as its start and a field contest its event\'s, computed rather than stored (#2015)', async () => {
+  it('gives a squares contest its game\'s lock and its kickoff, and a field contest covering no slot its event\'s start for both, computed rather than stored (#2015, #3079)', async () => {
     const { service } = squaresService(new Date(KICKOFF.getTime() - 60_000));
     const field = buildContest({ ...squares, id: 'contest-field', contestType: ContestType.TIERED, squaresGame: undefined });
 
-    const starts = await service.findContestStarts([squares, field], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
+    const times = await service.findContestTimes([squares, field], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
 
-    expect(starts).toEqual(new Map([[squares.id, KICKOFF], [field.id, STARTED_EVENT.startDate]]));
+    expect(times.get(squares.id)?.startsAt).toEqual(KICKOFF);
+    expect(times.get(squares.id)?.locksAt).not.toBeNull();
+    expect(times.get(field.id)).toEqual({ locksAt: STARTED_EVENT.startDate, startsAt: STARTED_EVENT.startDate });
   });
 
-  it('starts a contest covering a synced slot at the slot\'s first game, and has no start while the sync has not scheduled it (#2015)', async () => {
+  it('gives a contest covering a synced slot the slot\'s lock as when entries close and its first game\'s start apart from it, and neither while the sync has not scheduled it (#2015, #3079)', async () => {
     const service = buildService();
-    const covering = (id: string, startsAt: Date | null) => buildContest({
+    const covering = (id: string, startsAt: Date | null, locksAt: Date | null) => buildContest({
       id, sportEventIds: [STARTED_EVENT.id],
-      coveredSlots: [buildCoveredSlot({ seasonSlotId: `slot-${id}`, sportEventId: STARTED_EVENT.id, status: SharedDomainEnums.SeasonSlotStatus.SCHEDULED, startsAt })],
+      coveredSlots: [buildCoveredSlot({ seasonSlotId: `slot-${id}`, sportEventId: STARTED_EVENT.id, status: SharedDomainEnums.SeasonSlotStatus.SCHEDULED, startsAt, locksAt })],
     });
     const slotStart = new Date(KICKOFF.getTime() + 24 * 60 * 60_000);
+    const slotLock = new Date(slotStart.getTime() - 5 * 60_000);
 
-    const starts = await service.findContestStarts([covering('scheduled', slotStart), covering('unscheduled', null)], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
+    const times = await service.findContestTimes([covering('scheduled', slotStart, slotLock), covering('unscheduled', null, null)], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
 
-    expect(starts).toEqual(new Map([['scheduled', slotStart], ['unscheduled', null]]));
+    expect(times).toEqual(new Map([['scheduled', { locksAt: slotLock, startsAt: slotStart }], ['unscheduled', { locksAt: null, startsAt: null }]]));
+  });
+
+  it('leaves a cancelled covered slot out of a contest\'s lock and first start, reading them from the slots still played (#3079)', async () => {
+    const service = buildService();
+    const early = new Date(KICKOFF.getTime() + 24 * 60 * 60_000);
+    const later = new Date(early.getTime() + 7 * 24 * 60 * 60_000);
+    const contest = buildContest({
+      id: 'two-weeks', sportEventIds: [STARTED_EVENT.id],
+      coveredSlots: [
+        buildCoveredSlot({ seasonSlotId: 'slot-cancelled', sportEventId: STARTED_EVENT.id, status: SharedDomainEnums.SeasonSlotStatus.CANCELLED, startsAt: early, locksAt: new Date(early.getTime() - 5 * 60_000) }),
+        buildCoveredSlot({ seasonSlotId: 'slot-played', sportEventId: STARTED_EVENT.id, status: SharedDomainEnums.SeasonSlotStatus.SCHEDULED, startsAt: later, locksAt: new Date(later.getTime() - 5 * 60_000) }),
+      ],
+    });
+
+    const times = await service.findContestTimes([contest], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
+
+    expect(times.get('two-weeks')).toEqual({ locksAt: new Date(later.getTime() - 5 * 60_000), startsAt: later });
   });
 
   it('stays open after the event has started while its game is still to kick off, reading the lone contest\'s rules by its point read', async () => {

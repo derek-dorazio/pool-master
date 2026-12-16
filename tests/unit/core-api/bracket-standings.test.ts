@@ -8,6 +8,7 @@
  * game to the better seed, T1 winning it all; Alice guesses the final's total at 140, Bob at 120.
  * Cara has T8 upsetting T1 and T4 going on to lose the final to T2. Dan never submits.
  */
+import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect } from '@jest/globals';
 import {
@@ -121,8 +122,8 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     matches: games.matchRepo(),
     now: () => now,
   });
-  const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
+  const contestService = calledVia(new ContestService(deps), viaMemberRequest);
+  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   return {
     entrySlotId,
@@ -276,7 +277,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
     let failNext = true;
-    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
         recordContestFinishes: async () => {
@@ -285,7 +286,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
           throw new Error('championship write failed');
         },
       },
-    });
+    }), viaJobHandler);
     const settle = () => settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT });
 
     await expect(settle()).rejects.toThrow('championship write failed');
@@ -325,7 +326,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const reads: string[] = [];
     const matches = context.games.matchRepo();
     const field = context.games.fieldService();
-    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
       ...context.deps,
       matches: {
@@ -350,7 +351,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       sportEvents: context.world.sportEventRepo(),
       squares: fakeSquaresRepo(),
       championship: { recordContestFinishes: async () => 0 },
-    });
+    }), viaJobHandler);
 
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
 
@@ -533,21 +534,16 @@ describe('Stored bracket leaderboards (#1435)', () => {
     expect(deleteAll.mock.calls).toEqual([[[defaultKey, slotKey]]]);
   });
 
-  it('logs a rebuild that fails for another reason, keeps the stored board and counts it as unchanged', async () => {
+  it('fails the rebuild when a board\'s write fails for another reason, so its job is tried again, and keeps the stored board (#3069)', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK);
     await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    const logger = fakeLogger();
-    const service = new ContestService({ ...context.deps, logger });
+    const service = calledVia(new ContestService({ ...context.deps, logger: fakeLogger() }), viaMemberRequest);
     jest.spyOn(context.deps.leaderboardSnapshots, 'save').mockRejectedValue(new Error('connection reset'));
     context.setNow(new Date(DURING.getTime() + 60_000));
 
-    await expect(service.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(0);
+    await expect(service.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).rejects.toThrow('connection reset');
     expect(context.world.leaderboardSnapshots.rows.size).toBe(1);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ contestId: context.contest.id, error: 'connection reset' }),
-      'leaderboard snapshot rebuild failed; the stored board stands until its next rebuild',
-    );
   });
 
   it('computes the board once for two viewers asking together, and both read the one stored version', async () => {

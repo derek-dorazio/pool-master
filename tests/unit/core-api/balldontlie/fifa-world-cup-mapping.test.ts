@@ -49,7 +49,6 @@ describe('World Cup teams', () => {
       sport: Sport.SOCCER,
       name: 'Argentina',
       abbreviation: 'ARG',
-      metadata: {},
     });
     expect(toWorldCupTeamParticipant(Sport.SOCCER, { id: 99, name: 'Wales', abbreviation: null }, '/fifa/worldcup/v1/teams').abbreviation).toBeUndefined();
   });

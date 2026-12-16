@@ -15,9 +15,12 @@ import { requireAuthUser } from '../../../plugins/auth-guard';
 import { schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
 import { AccessRole } from '../../../plugins/route-access';
+import type { JobStarter } from '../../background-jobs/background-job-queue';
 
 export interface SyncFindingsModuleOptions {
   syncFindings: ProviderSyncFindingService;
+  /** Starts the rating job a root admin's Re-run asks for (#3152); the service only builds it. */
+  jobs: Pick<JobStarter, 'enqueueAll'>;
 }
 
 const FINDING_PARAMS = {
@@ -146,7 +149,8 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(404, 409) },
     },
   }, async (request, reply) => {
-    const finding = await opts.syncFindings.rerunRatings(request.params.findingId, { userId: requireAuthUser(request).userId });
+    const { finding, job } = await opts.syncFindings.rerunRatingsJob(request.params.findingId, { userId: requireAuthUser(request).userId });
+    await opts.jobs.enqueueAll([job]);
     return reply.send({ finding: toProviderSyncFindingDto(finding) });
   });
 

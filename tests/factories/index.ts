@@ -23,8 +23,8 @@ import type {
   SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
-import type { CupContest, SportEventParticipantView } from '@poolmaster/shared/db';
-import type { ContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
+import type { CupContest, EventSyncedLeague, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { LeagueContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
   BracketLeaderboardResponse,
@@ -38,7 +38,7 @@ import type {
   PickEmLeaderboardResponse,
   SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestScoringBounds } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestScoringBounds, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
@@ -60,6 +60,8 @@ import {
   SeasonSlotStatus,
   SlotKind,
   ProviderCode,
+  ProviderSyncStart,
+  ProviderWebhookEventSet,
   BoardLayout,
   ContestEntryStatus,
   PickEmMode,
@@ -119,6 +121,11 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerLeagueName: 'NBA',
     providerCode: ProviderCode.BALLDONTLIE,
     providerName: 'BALLDONTLIE',
+    providerRowId: 'provider-bdl',
+    providerIsEnabled: true,
+    providerSyncStart: ProviderSyncStart.SCHEDULED,
+    providerHasPlayerStats: true,
+    providerLeagueStatCorrectionHours: 72,
     providerId: 'balldontlie',
     ...overrides,
   };
@@ -135,7 +142,7 @@ export function buildSportLeague(overrides: Partial<SportLeague> = {}): SportLea
     currentSeasonId: null,
     timeZone: 'UTC',
     isActive: true,
-    selectedProviderMapping: null,
+    syncProviders: [],
     autoReleaseDaysBeforeStart: 7,
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
     platformPricingProfileId: '00000000-0000-4000-8000-0000000000b1',
@@ -148,6 +155,38 @@ export function buildSportLeague(overrides: Partial<SportLeague> = {}): SportLea
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
+  };
+}
+
+/** A provider league's pace as its row holds it (#3384): a game's quiet window and length, webhooks on, a clock-started provider with stats. */
+export function buildProviderLeaguePace(overrides: Partial<ProviderLeaguePace> = {}): ProviderLeaguePace {
+  return {
+    isEnabled: true,
+    webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS,
+    quietAfterMinutes: 20,
+    typicalGameMinutes: 180,
+    statCorrectionHours: 120,
+    loadExpectations: [],
+    provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: true },
+    ...overrides,
+  };
+}
+
+/**
+ * An active sport league synced from a provider's league (#1997) as `findEventSynced` reads it,
+ * with that provider league's pace (#3384).
+ */
+export function buildEventSyncedLeague(
+  overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueProviderMapping } = {},
+  pace: Partial<ProviderLeaguePace> = {},
+): EventSyncedLeague {
+  const eventsMapping = overrides.eventsMapping ?? buildProviderMapping();
+  return {
+    ...buildSportLeague(overrides),
+    // One mapping for every kind (#3288), as the league settings Save sets it, unless the test names the rows.
+    syncProviders: overrides.syncProviders ?? Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping: eventsMapping })),
+    eventsMapping,
+    providerLeaguePace: buildProviderLeaguePace(pace),
   };
 }
 
@@ -269,11 +308,14 @@ export function buildPayoutConfig(overrides: Partial<PayoutConfig> = {}): Payout
 /**
  * A sport event as the event reads return it: a scheduled golf event on its Season, with the
  * sport's play and one slot unless the test gives its own. Derived fields (`roundCount`,
- * `slotDefinitions`) take what a fresh synced event reads with.
+ * `slotDefinitions`) take what a fresh synced event reads with. An event given a `syncProviderId`
+ * and no `kindSyncProviders` reads every sync kind from that provider, as a league whose syncs all
+ * read one provider does (#3288).
  */
 export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
   const sport = overrides.sport ?? Sport.GOLF;
   return {
+    kindSyncProviders: eventSyncedBy(overrides.syncProviderId),
     id: nextId(),
     providerMappings: [],
     sport,
@@ -293,6 +335,11 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
     ...sportPlay(sport),
     ...overrides,
   };
+}
+
+/** An event's provider of every sync kind (#3288): one provider for them all, or none. */
+export function eventSyncedBy(providerId: string | undefined): SportEvent['kindSyncProviders'] {
+  return providerId === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerId }));
 }
 
 /** A sport row: its URL segment and display order are the sport's own, as its reference row has them. */
@@ -486,14 +533,14 @@ export function buildContestManagementDetailDto(overrides: Partial<ContestManage
     rosterSize: null,
     name: 'Masters Pool 2026',
     status: ContestStatus.DRAFT,
-    configuration: { id: `config-${id}`, contestId: id, maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    configuration: { id: `config-${id}`, contestId: id, maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } },
     rulesLimits: contestRulesLimits(null),
     fixedEntryLimit: null,
-    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: true,
     salaryCap: null,
     openBlockedBy: null,
+    squadsYetToEnter: [],
     canEditRules: true,
     canChangeCoverage: true,
     canChangeBoxLimit: false,
@@ -523,10 +570,9 @@ export function buildContestConfigTemplateDto(overrides: Partial<ContestConfigTe
     sortOrder: 1,
     isDefault: true,
     active: true,
-    configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } },
     rulesLimits: contestRulesLimits(null),
     fixedEntryLimit: null,
-    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: true,
     tiebreaker: null,
@@ -611,7 +657,8 @@ export function buildSportEventTierGroup(overrides: Partial<SportEventTierGroup>
  * A tiered template's offering on one golf slot as the contest pickers list it: open, no teams,
  * scored by its template's default.
  */
-export function buildContestOffering(overrides: Partial<ContestOffering> = {}): ContestOffering {
+/** An offering as one league sees it, running no contest of it unless overridden (#3460). */
+export function buildContestOffering(overrides: Partial<LeagueContestOffering> = {}): LeagueContestOffering {
   return {
     templateId: 'template-1',
     contestType: ContestType.TIERED,
@@ -627,6 +674,7 @@ export function buildContestOffering(overrides: Partial<ContestOffering> = {}): 
     opening: ContestOpening.OPEN,
     openingReason: null,
     teams: [],
+    existingContestId: null,
     ...overrides,
   };
 }

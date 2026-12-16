@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
-import { PRODUCT_NAME } from '../../packages/contract/brand';
+import { PRODUCT_NAME } from '@poolmaster/contract';
 
 /** The browser tab reads the product name from the shared constant, like every other screen. */
 const PRODUCT_NAME_TOKEN = '__PRODUCT_NAME__';
@@ -84,6 +84,10 @@ export default defineConfig(() => {
           replacement: path.resolve(import.meta.dirname, './src'),
         },
         {
+          find: '@poolmaster/contract/sdk/schemas',
+          replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/zod.gen.ts'),
+        },
+        {
           find: '@poolmaster/contract/sdk/query-options',
           replacement: path.resolve(import.meta.dirname, '../../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts'),
         },
@@ -98,26 +102,6 @@ export default defineConfig(() => {
         {
           find: '@poolmaster/contract',
           replacement: path.resolve(import.meta.dirname, '../../packages/contract/index.ts'),
-        },
-        {
-          find: '@poolmaster/shared/dto',
-          replacement: path.resolve(import.meta.dirname, '../../packages/shared/dto/index.ts'),
-        },
-        {
-          find: '@poolmaster/shared/api-routes',
-          replacement: path.resolve(import.meta.dirname, '../../packages/shared/api-routes.ts'),
-        },
-        {
-          find: '@poolmaster/shared/display-strings',
-          replacement: path.resolve(import.meta.dirname, '../../packages/contract/display-strings/index.ts'),
-        },
-        {
-          find: '@poolmaster/shared/domain',
-          replacement: path.resolve(import.meta.dirname, '../../packages/shared/domain/index.ts'),
-        },
-        {
-          find: '@poolmaster/shared',
-          replacement: path.resolve(import.meta.dirname, '../../packages/shared'),
         },
       ],
     },

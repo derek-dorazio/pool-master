@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LeaguePlan } from '@poolmaster/shared/domain';
+import { LeaguePlan } from '@poolmaster/contract';
 import { previewOffer } from './preview-offer';
 
 describe('previewOffer', () => {

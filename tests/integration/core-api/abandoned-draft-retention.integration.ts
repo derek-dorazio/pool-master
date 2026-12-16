@@ -5,6 +5,7 @@
  * drafts with no slot, and contests that were opened are kept, at any age. A draft ages by its own
  * covered slots, never its event's start (#2976).
  */
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
@@ -14,8 +15,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { linkTestSlot } from '../../support/test-slots';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { linkTestSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -83,11 +84,14 @@ async function eventStarted(daysAgo: number) {
  * synced slot of its own starting `secondInDays` days from now (negative: in the past), as the
  * sync leaves each slot's start its first game's. The event's own start is its first slot's.
  */
-async function seasonLongEvent(firstDaysAgo: number, secondInDays: number) {
+async function seasonLongEvent(firstDaysAgo: number, secondInDays: number | null) {
   const prisma = getPrisma();
   const event = await eventStarted(firstDaysAgo);
   const first = await linkTestSlot(prisma, event, false);
-  const second = await linkTestSlot(prisma, { ...event, startDate: new Date(Date.now() + secondInDays * DAY) }, false);
+  // A second slot posted `secondInDays` ahead, or (null) one the sync has not dated yet.
+  const second = secondInDays === null
+    ? await linkUndatedSyncedSlot(prisma, event)
+    : await linkTestSlot(prisma, { ...event, startDate: new Date(Date.now() + secondInDays * DAY) }, false);
   return { event, first, second };
 }
 
@@ -171,8 +175,8 @@ describe('abandoned draft contest retention (#1195)', () => {
   it('deletes a draft whose only slot was cancelled more than 90 days ago, since a slot called off can never open it', async () => {
     const { league } = await seedLeagueWithTeams(0);
     const { event, first } = await seasonLongEvent(100, 7);
-    // poolmaster-allow-computed-write: the feed or a root admin calls a slot off; the test plays that call
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: first }, data: { status: SeasonSlotStatus.CANCELLED } });
+    // A root admin calls the slot off.
+    await setSlotStatusByHand(getPrisma(), [first], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
     await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first]);
 
     expect(await retention().purge(new Date())).toBe(1);
@@ -182,9 +186,8 @@ describe('abandoned draft contest retention (#1195)', () => {
 
   it('keeps a draft on a synced slot the sync has given no start yet, which has no date to age by, alone or beside a slot that started 100 days ago', async () => {
     const { league } = await seedLeagueWithTeams(0);
-    const { event, first, second } = await seasonLongEvent(100, 7);
-    // poolmaster-allow-computed-write: a slot's start is its first Game's, which the sync has not placed yet
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: second }, data: { startsAt: null } });
+    // A slot's start is its first Game's, which the sync has not placed yet.
+    const { event, first, second } = await seasonLongEvent(100, null);
     const kept = [
       await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]),
       await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first, second]),

@@ -1,3 +1,4 @@
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf, StartPrecision } from '@poolmaster/shared/domain';
@@ -28,6 +29,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId, putEventInSlot } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
+import { matchAdvancingIntoItself, matchRowForTableChecks, matchSendingItsLoserIntoItself, matchSideForTableChecks } from '../../support/unreachable-states';
 
 // An event's bracket against real Postgres (#698): the match port's one read and its writes, what
 // removing a field row or the event does to it, and every database check the
@@ -106,9 +108,9 @@ function neutralSides(sideOne: string | null, sideTwo: string | null): MatchSide
 function fourTeamBracket(entryOf: (name: string) => { id: string }): SportEventRoundMatchWrite[] {
   const finalId = randomUUID();
   return [
-    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Vermont').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: new Date('2027-03-18T19:10:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: finalId, advancesToSideNumber: 2, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Texas').id, entryOf('Houston').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: 1, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Vermont').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: new Date('2027-03-18T19:10:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: finalId, advancesToSideNumber: 2, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Texas').id, entryOf('Houston').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: 1, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
+    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
   ];
 }
 
@@ -781,7 +783,7 @@ const JOB_CARRYING_WRITES: ReadonlyArray<[string, JobCarryingWrite]> = [
 
 describe('Bracket and field writes carry the event\'s leaderboard rebuild (#1466)', () => {
   const rebuildJobs = (sportEventId: string) => getPrisma().backgroundJob.findMany({
-    where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, dedupeKey: eventRebuildJob(sportEventId).dedupeKey },
+    where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey },
     select: { type: true },
   });
 
@@ -789,7 +791,7 @@ describe('Bracket and field writes carry the event\'s leaderboard rebuild (#1466
     const context = await createBracketEvent();
     const { write } = await prepare(context);
 
-    await write([eventRebuildJob(context.event.id)]);
+    await write([eventRebuildJob(context.event.id, TEST_JOB_START)]);
 
     await expect(rebuildJobs(context.event.id)).resolves.toEqual([{ type: BackgroundJobType.REBUILD_LEADERBOARDS }]);
   });
@@ -799,7 +801,7 @@ describe('Bracket and field writes carry the event\'s leaderboard rebuild (#1466
     const { write, state } = await prepare(context);
     const before = await state();
 
-    await expect(withBackgroundJobsFailing(BackgroundJobType.REBUILD_LEADERBOARDS, () => write([eventRebuildJob(context.event.id)]))).rejects.toThrow();
+    await expect(withBackgroundJobsFailing(BackgroundJobType.REBUILD_LEADERBOARDS, () => write([eventRebuildJob(context.event.id, TEST_JOB_START)]))).rejects.toThrow();
 
     await expect(state()).resolves.toEqual(before);
     await expect(rebuildJobs(context.event.id)).resolves.toEqual([]);
@@ -810,13 +812,12 @@ describe('sport_event_round_matches and match side database checks', () => {
   /** Inserts one match of the event directly, as only a defect in the service could. */
   async function insertMatch(event: { id: string }, values: Record<string, unknown> = {}) {
     const round = await getPrisma().sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 } });
-    // poolmaster-allow-computed-write: a row written straight to the table, for the database's checks under test
-    return getPrisma().sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, ...values } });
+    return matchRowForTableChecks(getPrisma(), { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, ...values });
   }
 
   /** Inserts one side of a match directly. */
   function insertSide(match: { id: string; sportEventId: string }, values: { sideNumber: number } & Record<string, unknown>) {
-    return getPrisma().sportEventRoundMatchSide.create({ data: { sportEventId: match.sportEventId, sportEventRoundMatchId: match.id, ...values } });
+    return matchSideForTableChecks(getPrisma(), { sportEventId: match.sportEventId, sportEventRoundMatchId: match.id, ...values });
   }
 
   it('refuses one team on both sides of a match', async () => {
@@ -867,8 +868,7 @@ describe('sport_event_round_matches and match side database checks', () => {
     const { event } = await createBracketEvent();
     const match = await insertMatch(event);
 
-    // poolmaster-allow-computed-write: a link the database's check refuses
-    await expect(getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { advancesToMatchId: match.id, advancesToSideNumber: 1 } }))
+    await expect(matchAdvancingIntoItself(getPrisma(), match.id))
       .rejects.toThrow(/sport_event_round_matches_advances_elsewhere/);
   });
 
@@ -879,8 +879,7 @@ describe('sport_event_round_matches and match side database checks', () => {
     await expect(insertMatch(event, { loserAdvancesToSideNumber: 1 })).rejects.toThrow(/sport_event_round_matches_loser_advances_to_side_number_check/);
     await expect(insertMatch(event, { loserAdvancesToMatchId: thirdPlace.id })).rejects.toThrow(/sport_event_round_matches_loser_advances_to_side_number_check/);
     await expect(insertMatch(event, { loserAdvancesToMatchId: thirdPlace.id, loserAdvancesToSideNumber: 3 })).rejects.toThrow(/sport_event_round_matches_loser_advances_to_side_number_check/);
-    // poolmaster-allow-computed-write: a link the database's check refuses
-    await expect(getPrisma().sportEventRoundMatch.update({ where: { id: thirdPlace.id }, data: { loserAdvancesToMatchId: thirdPlace.id, loserAdvancesToSideNumber: 1 } }))
+    await expect(matchSendingItsLoserIntoItself(getPrisma(), thirdPlace.id))
       .rejects.toThrow(/sport_event_round_matches_loser_advances_elsewhere/);
   });
 

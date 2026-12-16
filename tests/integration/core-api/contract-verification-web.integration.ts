@@ -21,7 +21,6 @@ import {
   MyContestEntriesResponseSchema,
   SelectionStateResponseSchema,
   GamePicksResponseSchema,
-  ErrorEnvelopeSchema,
   SportEventListResponseSchema,
   SportLeagueSeasonListResponseSchema,
   GenerateInviteLinkResponseSchema,
@@ -36,6 +35,7 @@ import {
   SuccessResponseSchema,
   TokenRefreshResponseSchema,
 } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type {
   ContestConfigTemplateListResponse,
   ContestResponse,
@@ -127,7 +127,7 @@ describe('Contract verification (web)', () => {
     });
 
     expect(loginRes.statusCode).toBe(401);
-    expect(ErrorEnvelopeSchema.safeParse(loginRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(loginRes.json()).success).toBe(true);
 
     const meRes = await getApp().inject({
       method: 'GET',
@@ -135,7 +135,7 @@ describe('Contract verification (web)', () => {
     });
 
     expect(meRes.statusCode).toBe(401);
-    expect(ErrorEnvelopeSchema.safeParse(meRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(meRes.json()).success).toBe(true);
   });
 
   it('POST /api/v1/leagues matches LeagueContextResponseSchema, carrying the creator\'s commissioner membership', async () => {
@@ -239,7 +239,7 @@ describe('Contract verification (web)', () => {
       payload: {},
     });
     expect(resendLinkRes.statusCode).toBe(409);
-    expect(ErrorEnvelopeSchema.safeParse(resendLinkRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(resendLinkRes.json()).success).toBe(true);
     expect(resendLinkRes.json<ErrorEnvelope>().error.code).toBe('LEAGUE_INVITATION_NOT_RESENDABLE');
 
   });
@@ -465,7 +465,7 @@ describe('Contract verification (web)', () => {
     });
 
     expect(updateRes.statusCode).toBe(400);
-    expect(ErrorEnvelopeSchema.safeParse(updateRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(updateRes.json()).success).toBe(true);
     const stored = await getApp().inject({
       method: 'GET',
       url: API_ROUTES.leagues.byCode(league.leagueCode),
@@ -619,6 +619,8 @@ describe('Contract verification (web)', () => {
     expect(openRes.statusCode).toBe(200);
     const openParsed = ContestManagementResponseSchema.safeParse(openRes.json());
     expect(openParsed.success).toBe(true);
+    // Open, it names the league's teams yet to enter (#3437): the owner's own team, not started.
+    expect(openParsed.data?.contest.squadsYetToEnter).toEqual([expect.objectContaining({ hasUnsubmittedEntry: false })]);
 
     // The viewer's own entries across the league's open and live contests (#1197).
     const myEntriesRes = await getApp().inject({
@@ -980,7 +982,7 @@ describe('Contract verification (web)', () => {
     expect(submitted.success).toBe(true);
   });
 
-  it('active negative routes match ErrorEnvelopeSchema', async () => {
+  it('active negative routes match zErrorEnvelope', async () => {
     const owner = await createTestUser({ displayName: 'Contract Error Owner' });
 
     const unauthorizedLeaguesRes = await getApp().inject({
@@ -988,7 +990,7 @@ describe('Contract verification (web)', () => {
       url: API_ROUTES.leagues.list,
     });
     expect(unauthorizedLeaguesRes.statusCode).toBe(401);
-    expect(ErrorEnvelopeSchema.safeParse(unauthorizedLeaguesRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(unauthorizedLeaguesRes.json()).success).toBe(true);
 
     const leagueRes = await getApp().inject({
       method: 'POST',
@@ -1004,7 +1006,7 @@ describe('Contract verification (web)', () => {
       headers: withoutJsonBodyHeaders(owner.headers),
     });
     expect(missingInviteRes.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.safeParse(missingInviteRes.json()).success).toBe(true);
+    expect(zErrorEnvelope.safeParse(missingInviteRes.json()).success).toBe(true);
     expect(missingInviteRes.json<ErrorEnvelope>().error.code).toBe('LEAGUE_INVITATION_NOT_FOUND');
   });
 });

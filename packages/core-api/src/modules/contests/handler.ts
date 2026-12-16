@@ -32,7 +32,7 @@ import { toBracketLeaderboardSnapshotResponse } from '../../mappers/bracket-lead
 import { toPickEmLeaderboardSnapshotResponse } from '../../mappers/pick-em-leaderboard.mapper';
 import { toSurvivorLeaderboardSnapshotResponse } from '../../mappers/survivor-leaderboard.mapper';
 import { createRequestContextLogger } from '../../core/logger';
-import { sendError } from '../../core/error-handler';
+import { issueDetails, sendError } from '../../core/error-handler';
 import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
 import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
 import { planChangePreviews } from '../plans/plan-change-preview';
@@ -102,15 +102,15 @@ export function createContestHandlers(contestService: ContestService) {
     const currentSlotIds = contestService.findCurrentSlotIds(contests);
     // Which contests take entries now (#2881), read once: each contest says so, and canEnter starts from it.
     const open = await contestService.filterEntriesOpen(contests);
-    const [starts, openPickSlotIds, canEnter] = await Promise.all([
-      contestService.findContestStarts(contests, eventsById),
+    const [times, openPickSlotIds, canEnter] = await Promise.all([
+      contestService.findContestTimes(contests, eventsById),
       contestService.findOpenPickSlots(contests, eventsById),
       contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }, open),
     ]);
     const entriesOpen = new Set(open.map((contest) => contest.id));
     // Current contests go in the one order every screen lists them; finished ones come newest first as read.
-    const listed = finishedYear === undefined ? inCurrentContestOrder(contests, starts) : contests;
-    return toContestListResponse(listed, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter, entriesOpen }, eventsById);
+    const listed = finishedYear === undefined ? inCurrentContestOrder(contests, times) : contests;
+    return toContestListResponse(listed, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, times, canEnter, entriesOpen }, eventsById);
   }
 
   async function listFinishedYears(
@@ -159,17 +159,16 @@ export function createContestHandlers(contestService: ContestService) {
       myEntryCount: entrySummary.myEntryIds.length,
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest]).get(contest.id) ?? null;
-    // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const [starts, picking, { entriesOpen, canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
-      contestService.findContestStarts([contest], eventsById),
+    // The lock and first start are read from the slots and Games, never stored on the contest (#2015, #3079).
+    const [times, picking, { entriesOpen, canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
+      contestService.findContestTimes([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
       contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }, entrySummary.myEntryIds),
       contestService.canManageContests(contest.leagueId, readContestViewer(request)),
     ]);
-    const startsAt = starts.get(contest.id) ?? null;
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, entriesOpen, canEnter, canWithdraw, canEditPicks, canManage }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, times: times.get(contest.id) ?? null, entriesOpen, canEnter, canWithdraw, canEditPicks, canManage }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(
@@ -511,18 +510,21 @@ export function createCreateContestHandler(
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
-    // Fastify has already validated the structure against the published schema, so the one
-    // failure left for zod is the refine: neither a template nor a configuration.
+    // Fastify has already validated the structure against the published schema, so the failures
+    // left for zod are the refines it cannot carry: neither a template nor a configuration
+    // (CONTEST_CONFIGURATION_REQUIRED), or finishing places out of order or scoring more as they
+    // fall (FST_ERR_VALIDATION, its details naming the field).
     const parsed = CreateContestRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       const issue = parsed.error.issues.at(0);
-      const isPairingRule = issue?.code === 'custom';
+      const isPairingRule = issue?.code === 'custom' && issue.params?.['code'] === CONTEST_CONFIGURATION_REQUIRED;
       logger.warn({ leagueId: request.params.id, isPairingRule }, 'contest create route rejected');
       return sendError(
         reply,
         400,
         isPairingRule ? CONTEST_CONFIGURATION_REQUIRED : 'FST_ERR_VALIDATION',
         issue?.message ?? 'Invalid contest create request.',
+        issueDetails(parsed.error),
       );
     }
     try {
@@ -539,7 +541,7 @@ export function createCreateContestHandler(
         contestService.findEventsForContests([created]),
         contestService.findEntryCaps([created]),
       ]);
-      return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created]).get(created.id) ?? null, startsAt: (await contestService.findContestStarts([created], eventsById)).get(created.id) ?? null }));
+      return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created]).get(created.id) ?? null, times: (await contestService.findContestTimes([created], eventsById)).get(created.id) ?? null }));
     } catch (error) {
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;

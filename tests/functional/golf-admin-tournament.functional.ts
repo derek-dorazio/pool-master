@@ -20,6 +20,8 @@ import {
   replaceEventSlotTiers,
   updateEventParticipantGolfRoundScore,
   updateEventParticipants,
+  listEventParticipantStatusMoves,
+  setEventParticipantStatus,
   updateSportLeague,
   updateSportLeagueParticipantRankings,
 } from '@poolmaster/contract/sdk';
@@ -215,19 +217,22 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     // No odds are invented: odds come only from a feed.
     expect(expectDefined(field.data).participants.every((e) => e.oddsToWin == null)).toBe(true);
 
-    // --- Withdraw two golfers ---------------------------------------------------
-    const wd = await updateEventParticipants({
+    // --- Withdraw two golfers, one row at a time (#3300) --------------------------
+    // The grid save no longer takes a status: a status move answers what it does.
+    const [firstOut, secondOut] = expectDefined(field.data).participants.slice(0, 2);
+    const gridStatus = await updateEventParticipants({
       throwOnError: false,
       client: c,
       path: { eventId },
-      body: {
-        participants: expectDefined(field.data).participants.slice(0, 2).map((e) => ({
-          sportEventParticipantId: e.id,
-          status: 'WITHDRAWN' as const,
-        })),
-      },
+      body: { participants: [{ sportEventParticipantId: expectDefined(firstOut).id, status: 'WITHDRAWN' }] },
     });
-    expect(wd.response?.status).toBe(200);
+    expect(gridStatus.response?.status).toBe(400);
+    for (const row of [expectDefined(firstOut), expectDefined(secondOut)]) {
+      const offered = await listEventParticipantStatusMoves({ client: c, path: { eventId, sportEventParticipantId: row.id } });
+      const withdrawal = offered.data.moves.find((move) => move.toStatus === 'WITHDRAWN');
+      const wd = await setEventParticipantStatus({ client: c, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus: 'WITHDRAWN' } });
+      expect(wd.data.consequence).toEqual(withdrawal);
+    }
 
     // --- 21st participant, of another tour, added straight to the field -------
     const guestTour = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `LIV ${RUN}` });
@@ -341,7 +346,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(gone.response?.status).toBe(404);
     const released = await releaseEvent({ throwOnError: false, client: c, path: { eventId } });
     expect(released.response?.status).toBe(200);
-    expect(expectDefined(released.data).event.status).toBe('SCHEDULED');
+    expect((await getEvent({ client: c, path: { eventId } })).data.event.status).toBe('SCHEDULED');
     expectFunctionalError(
       await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } }),
       { status: 409, code: 'SPORT_EVENT_TIERS_LOCKED' },

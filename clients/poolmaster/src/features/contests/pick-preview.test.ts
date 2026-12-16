@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SportEventParticipantStatus } from '@poolmaster/contract';
 import type { GamePickPreviewResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 import {
@@ -25,6 +26,7 @@ function group(groupId: string, ids: string[], selected: string[], picksFromGrou
       sportEventParticipantId: id,
       participantId: `p-${id}`,
       participantName: id,
+      status: SportEventParticipantStatus.ACTIVE,
       seedNumber: null,
       isAvailable: true,
       isSelected: selected.includes(id),
@@ -45,6 +47,7 @@ function previewGame(matchNumber: number, pick: PreviewGame['pick'] = null): Pre
     isFinal: false,
     kickoff: '2099-09-13T17:00:00.000Z',
     kickoffScheduled: true,
+    locksAt: null,
     status: 'SCHEDULED',
     isNeutralSite: false,
     seedGroupId: null,
@@ -109,7 +112,7 @@ describe('previewRulesFor', () => {
       rules: { contestType: 'BRACKET' },
       pickBasis: undefined,
     });
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK', settings: null })).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK' })).toEqual({
       kind: 'games',
       rules: { contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false },
       pickBasis: undefined,

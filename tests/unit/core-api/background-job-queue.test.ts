@@ -1,4 +1,4 @@
-import { BackgroundJobStatus, BackgroundJobType, ProviderCode, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import {
   BackgroundJobQueue,
   InvalidBackgroundJobPayloadError,
@@ -6,7 +6,7 @@ import {
   combineJobsForWrite,
   type BackgroundJobPayload,
 } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
@@ -21,7 +21,8 @@ const PAYLOAD: SyncPayload = {
 
 function setup() {
   const jobs = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+  // The queue is the unit here: what started its jobs is an input it is given.
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START });
   const runner = { wake: jest.fn() };
   queue.wakes(runner);
   return { jobs, queue, runner };
@@ -128,19 +129,6 @@ describe('jobs a write carries (#1466)', () => {
     expect(jobs.rows).toHaveLength(1);
     expect(runner.wake).toHaveBeenCalledTimes(2);
   });
-  it('keys a job to the Provider row of the code the caller names, and to none when that code has no row (#2040)', () => {
-    const jobs = inMemoryBackgroundJobs();
-    const sportLeagueId = '00000000-0000-4000-8000-0000000000a1';
-    const keyed = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
-    const unknown = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: () => undefined });
-
-    const keyedRequest = keyed.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null, providerCode: ProviderCode.BALLDONTLIE });
-    const unknownRequest = unknown.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null, providerCode: ProviderCode.BALLDONTLIE });
-
-    expect(keyedRequest.providerId).toBe('provider-row-1');
-    expect(unknownRequest).not.toHaveProperty('providerId');
-  });
-
   it('answers a new job for each enqueue with no options, since without a dedupe key nothing coalesces', async () => {
     const { jobs, queue } = setup();
 

@@ -3,6 +3,7 @@
  * stored once with each squad's final place, and never reopens. The repository is an in-memory stand-in for its port; what
  * the year state counts is tested against Postgres.
  */
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import type { ChampionshipYearState, ClosedChampionshipYear, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow } from '@poolmaster/shared/db';
 import type { ChampionshipService, ChampionshipStandingView } from '../../../packages/core-api/src/modules/championship/service';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
@@ -66,9 +67,10 @@ const STANDINGS: Pick<ChampionshipService, 'getYear'> = {
   }),
 };
 
+// The year-end job closes the year (#3414).
 function build(now = NOW) {
   const years = new InMemoryChampionshipYears();
-  return { years, service: new ChampionshipYearCloseService({ years, standings: STANDINGS, domainEvents: testDomainEvents(), now: () => now }) };
+  return { years, service: calledVia(new ChampionshipYearCloseService({ years, standings: STANDINGS, domainEvents: testDomainEvents(), now: () => now }), viaJobHandler) };
 }
 
 describe('ChampionshipYearCloseService (#2021, #2666)', () => {
@@ -123,7 +125,7 @@ describe('ChampionshipYearCloseService (#2021, #2666)', () => {
     await service.closeYear(NFL_2025);
 
     years.setState(NFL_2025, { unfinishedContestCount: 1 });
-    const later = new ChampionshipYearCloseService({ years, standings: STANDINGS, domainEvents: testDomainEvents(), now: () => LATER });
+    const later = calledVia(new ChampionshipYearCloseService({ years, standings: STANDINGS, domainEvents: testDomainEvents(), now: () => LATER }), viaJobHandler);
 
     await expect(later.closeYear(NFL_2025)).resolves.toBe(false);
     expect(await years.findClosedYears('league-1')).toEqual([expect.objectContaining({ championshipYear: 2025, closedAt: NOW })]);

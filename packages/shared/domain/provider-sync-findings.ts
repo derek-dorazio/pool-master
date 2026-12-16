@@ -41,6 +41,8 @@ export interface ProviderSyncFindingSubject {
   cupId?: string | null;
   /** The root admin's override the finding is about, for a kind that declares it (#3281); left out otherwise. */
   adminOverrideId?: string | null;
+  /** The competition a seed load raised it for (SEED_GROUP_UNMAPPED, #3398); left out otherwise. */
+  sportLeagueCompetitionId?: string | null;
 }
 
 /** The sync raising a finding: its subject, how serious it is, and the feed's name for the value. */
@@ -74,7 +76,8 @@ export interface ProviderSyncFinding {
   sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
   /** Its event, named as every read names one (#2314). */
   sportEvent: ({ id: string } & EventNameFields) | null;
-  provider: { id: string; name: string } | null;
+  /** The Provider it is about, with whether that provider names our own keys (#3282). */
+  provider: { id: string; name: string; namesOurKeys: boolean } | null;
   providerValue: string | null;
   providerValueName: string | null;
   /** Why it was raised (#2677); null where its kind says it all. */
@@ -93,6 +96,8 @@ export interface ProviderSyncFinding {
   cup: ProviderSyncFindingCup | null;
   /** The root admin override it is about (#3281), and the fact that override is of; null for kinds that name none. */
   adminOverride: { id: string; fact: AdminOverrideFact } | null;
+  /** The competition it is about (a SEED_GROUP_UNMAPPED finding's, #3398); null for kinds that name none. */
+  competition: ProviderSyncFindingCompetition | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -101,6 +106,13 @@ export interface ProviderSyncFinding {
   statusChangedAt: Date;
   /** Null when the sync set its status, or the admin's account is gone. */
   statusChangedBy: ProviderSyncFindingChanger | null;
+}
+
+/** A finding's competition: its key, and the league's own proper name for it where it has one. */
+export interface ProviderSyncFindingCompetition {
+  id: string;
+  code: string;
+  name: string | null;
 }
 
 /** A finding's cup, with what the screens name a cup by: its league, year and name kind. */
@@ -202,6 +214,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
   [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE],
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: [ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL],
+  [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
 };
 
 /**
@@ -211,15 +224,30 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
  */
 const OVERRIDE_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingKind.ADMIN_FILL_REPLACED];
 
+/**
+ * The kinds about a provider value none of a league's mapping rows names, of the definitions the
+ * identity mapping action writes rows for (#3282). For a provider that names our own keys the
+ * value is a definition's key or code, so the finding's own action is to write the missing rows.
+ */
+export const IDENTITY_MAPPED_VALUE_KINDS = [
+  ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
+  ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
+  ProviderSyncFindingKind.DIVISION_UNMAPPED,
+  ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+] as const satisfies readonly ProviderSyncFindingKind[];
+
+/** One of `IDENTITY_MAPPED_VALUE_KINDS`: the identity mapping action states the values it mapped for each. */
+export type IdentityMappedValueKind = (typeof IDENTITY_MAPPED_VALUE_KINDS)[number];
+
 /** Whether the kind is about a root admin's override, so only its own actions close it. */
 function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
   return OVERRIDE_FINDING_KINDS.includes(kind);
 }
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
-export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId';
+export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId' | 'sportLeagueCompetitionId';
 
-const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
+const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
 
 /**
  * Each kind's own-row subject columns (#2347): a kind about one of our rows names it here, and
@@ -251,7 +279,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.SYNC_FAILED]: [],
   [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: [],
   [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
-  [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: [],
+  // The competition whose seed load found the value (#3398): a value may be a group of each of two.
+  [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: ['sportLeagueCompetitionId'],
   [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: ['seasonSlotId'],
   [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],
@@ -301,6 +330,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: [],
   [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: ['adminOverrideId'],
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: ['adminOverrideId'],
+  // The sync kind, in syncKind, as SYNC_FAILED names its own.
+  [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
 };
 
 /**
@@ -335,10 +366,11 @@ export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindi
  * kind's own action (an unmapped participant is mapped), resolved or waived; a resolved or
  * waived one can be opened again. The API sends these; the web app only draws them.
  */
-export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status'>): ProviderSyncFindingAction[] {
+export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider'>): ProviderSyncFindingAction[] {
   if (isOverrideFindingKind(finding.kind)) return finding.status === ProviderSyncFindingStatus.OPEN ? [...KIND_ACTIONS[finding.kind]] : [];
   if (finding.status !== ProviderSyncFindingStatus.OPEN) return [ProviderSyncFindingAction.REOPEN];
-  return [...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
+  const identity = (IDENTITY_MAPPED_VALUE_KINDS as readonly ProviderSyncFindingKind[]).includes(finding.kind) && finding.provider?.namesOurKeys === true ? [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS] : [];
+  return [...identity, ...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
 }
 
 /**

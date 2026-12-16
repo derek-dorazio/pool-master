@@ -5,16 +5,17 @@
  * fake standing in for BALLDONTLIE; the league rows are real. No mocks of the database.
  */
 import { randomUUID } from 'node:crypto';
-import { ParticipantType, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSeasonType, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { cleanupTestData, getAppPrisma, integrationAdapters, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { SYNCED_PROVIDER_ID, syncLeagueTo, syncMappingIdOf, syncSeasonsTo } from '../../support/league-sync';
 import { post, reg } from '../../support/provider-places';
 import { syncSlotsFor } from '../../support/sync-slots';
 import { sportPlay } from '../../support/sport-play';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { seededBalldontlieLeague } from '../../support/balldontlie-provider-rows';
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -55,7 +56,7 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
     const sportLeagueId = await syncedLeague();
 
     await expect(reader().listPlayoffSeeds(sportLeagueId, '2026')).resolves.toEqual(seeds);
-    expect(provider.getPlayoffSeeds).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerSeasonId: '2026' });
+    expect(provider.getPlayoffSeeds).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
     await expect(reader().listPlayoffSeeds(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -65,7 +66,7 @@ describe('ProviderSeasonScheduleReader.listRegularSeasonGames', () => {
     const sportLeagueId = await syncedLeague();
 
     await expect(reader().listRegularSeasonGames(sportLeagueId, '2026', SPAN)).resolves.toEqual(games);
-    expect(provider.getRegularSeasonGames).toHaveBeenLastCalledWith(Sport.BASKETBALL, SPAN, { providerLeagueCode: 'nba', providerSeasonId: '2026' });
+    expect(provider.getRegularSeasonGames).toHaveBeenLastCalledWith(Sport.BASKETBALL, SPAN, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
     await expect(reader().listRegularSeasonGames(randomUUID(), '2026', SPAN)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -75,7 +76,7 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
     const sportLeagueId = await syncedLeague();
 
     await expect(reader().listSeasonRoster(sportLeagueId, '2026')).resolves.toEqual(roster);
-    expect(provider.getRoster).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerSeasonId: '2026' });
+    expect(provider.getRoster).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
     await expect(reader().listSeasonRoster(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
@@ -84,9 +85,9 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
   it('asks the league\'s selected provider league for the games\' box scores by the provider\'s game ids, and refuses a league that does not exist', async () => {
     const sportLeagueId = await syncedLeague();
 
-    await expect(reader().listBoxScores(sportLeagueId, ['g-1'])).resolves.toEqual(boxScores);
-    expect(provider.getBoxScores).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerGameIds: ['g-1'] });
-    await expect(reader().listBoxScores(randomUUID(), ['g-1'])).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(reader().listBoxScores(sportLeagueId, 'e-1', ['g-1'])).resolves.toEqual(boxScores);
+    expect(provider.getBoxScores).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), eventReadId: 'e-1', providerGameIds: ['g-1'] });
+    await expect(reader().listBoxScores(randomUUID(), 'e-1', ['g-1'])).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 });
 
@@ -104,7 +105,7 @@ describe('SportLeagueRepository', () => {
         name,
         sport: Sport.BASKETBALL,
         participantType: ParticipantType.TEAM,
-        selectedProviderMapping: expect.objectContaining({ providerLeagueCode: 'nba', providerId: SYNCED_PROVIDER_ID }) as unknown,
+        syncProviders: expect.arrayContaining([{ syncKind: ProviderSyncKind.EVENTS, mapping: expect.objectContaining({ providerLeagueCode: 'nba', providerId: SYNCED_PROVIDER_ID }) as unknown }]) as unknown,
       });
       await expect(sportLeagues().findFeedSource(randomUUID())).resolves.toBeNull();
     });
@@ -114,8 +115,8 @@ describe('SportLeagueRepository', () => {
     it('names each season type the mapping\'s SEASON_PLACE slots name once, in season order, and spans the windows of the asked Season\'s date-window slots only', async () => {
       const prisma = getPrisma();
       const sportLeagueId = await syncedLeague();
-      const { selectedProviderMappingId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { selectedProviderMappingId: true } });
-      const sportLeagueProviderMappingId = selectedProviderMappingId as string;
+      const eventsMappingId = await syncMappingIdOf(prisma, sportLeagueId);
+      const sportLeagueProviderMappingId = eventsMappingId as string;
       const [season2027, season2028] = await syncSeasonsTo(prisma, sportLeagueId, sportLeagueProviderMappingId, [2027, 2028]);
       const slots = { sportLeagueId, sportLeagueProviderMappingId, covered: false };
       await syncSlotsFor(prisma, { ...slots, place: post(1), seasonIds: [season2027] });

@@ -11,6 +11,7 @@ import { mapGameAtProvider } from './game-provider-mappings';
 import { refreshEventLockRows } from './lock-rows';
 import { timedPrecisionOf } from './timed-starts';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { recordingDerivations } from './event-derivations';
 
 // Matches written straight to the database (#2046), for seeds below the repositories: each with
 // its two sides and its Game 1, and a decided one with its outcomes and Game 1's side scores.
@@ -45,6 +46,8 @@ export interface MatchRowCreate {
    * lock yet: for a test of that job's first run. Left out, the job runs and they lock.
    */
   locks?: 'queued';
+  /** The later match and side its winner goes to, written with the match as a bracket load writes it. */
+  advancesTo?: { matchId: string; sideNumber: number };
 }
 
 /** A match row with its two sides, by side number, as a raw seed reads it. */
@@ -73,7 +76,7 @@ export function rowSideId(match: { sides: readonly { id: string; sideNumber: num
  * standings. A result needs a released event and both teams.
  */
 export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate) {
-  const { sportEventId, sportEventRoundId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping, locks } = input;
+  const { sportEventId, sportEventRoundId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping, locks, advancesTo } = input;
   const homeAwayOf = (sideNumber: number) => {
     if (isNeutralSite) return HomeAway.NONE;
     return sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME;
@@ -89,11 +92,11 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     isNeutralSite,
     scheduledDate,
     scheduledDatePrecision: timedPrecisionOf(scheduledDate),
-    advancesToMatchId: null,
-    advancesToSideNumber: null,
+    advancesToMatchId: advancesTo?.matchId ?? null,
+    advancesToSideNumber: advancesTo?.sideNumber ?? null,
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
-    seedGroupId: null,
+    seedGroupId: null, gameOneLock: null,
   }]);
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
@@ -128,6 +131,11 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
       sides: result.scores.map((score, index) => ({ sideNumber: index + 1, score })),
     });
   }
+  return readMatchRow(prisma, id);
+}
+
+/** A match row with its sides as they stand now, side 1 first. */
+export async function readMatchRow(prisma: PrismaClient, id: string) {
   const match = await prisma.sportEventRoundMatch.findUniqueOrThrow({ where: { id }, include: { sides: { orderBy: { sideNumber: 'asc' } } } });
   const { sides, ...row } = match;
   return { ...row, sides };
@@ -135,18 +143,24 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
 
 /**
  * The head-to-head result writer as the app wires it, over test ports: nothing follows a result
- * here (no follow-up job is written with it; a test of those wires its own), and a result on a
- * settled slot raises no finding. `now` is when a result is recorded.
+ * here (no follow-up job is written with it and no derived fact, #3111; a test of those wires its
+ * own), and a result on a settled slot raises no finding. `now` is when a result is recorded.
  */
 export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultService {
   const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE };
-  return createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, () => now ?? new Date());
+  return createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date());
 }
 
 /** Where the match of `id` sits in its event, for the result writer, which finds a match by its place. */
 async function matchPlaceOf(prisma: PrismaClient, id: string) {
   const match = await prisma.sportEventRoundMatch.findUniqueOrThrow({ where: { id }, select: { sportEventId: true, matchNumber: true, sportEventRound: { select: { roundNumber: true } } } });
   return { sportEventId: match.sportEventId, place: { roundNumber: match.sportEventRound.roundNumber, matchNumber: match.matchNumber } };
+}
+
+/** Decides the match of `id` through the result writer, `winnerSideNumber` winning 1-0. */
+export async function decideMatch(prisma: PrismaClient, id: string, winnerSideNumber: 1 | 2): Promise<void> {
+  const { sportEventId, place } = await matchPlaceOf(prisma, id);
+  await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber, sides: [{ sideNumber: winnerSideNumber, score: 1 }, { sideNumber: winnerSideNumber === 1 ? 2 : 1, score: 0 }] });
 }
 
 /** Decides each match of `ids` through the result writer, side 1 winning 1-0. */

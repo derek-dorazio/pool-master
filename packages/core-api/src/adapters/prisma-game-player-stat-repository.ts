@@ -6,9 +6,9 @@
 
 import type { Prisma } from '@prisma/client';
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
-import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
+import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, type ProviderCode } from '@poolmaster/shared/domain';
 import { NOT_TEST_EVENT } from './prisma-synced-event';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 
@@ -91,9 +91,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
                 sportLeagueId: true,
                 sportLeague: {
                   select: {
-                    selectedProviderMapping: {
-                      select: { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } },
-                    },
+                    // The provider its box score sync reads (#3288).
+                    syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true, syncStart: true } } } } }),
                   },
                 },
               },
@@ -105,7 +104,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     });
     return games.flatMap((game) => {
       if (game.completedAt === null) return [];
-      const selected = game.eventSlot.sportEvent.sportLeague.selectedProviderMapping;
+      const selected = kindMappingOf(game.eventSlot.sportEvent.sportLeague.syncProviders);
       const providerLeague = selected?.providerLeague ?? null;
       return [{
         sportEventRoundMatchGameId: game.id,
@@ -117,6 +116,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
           providerId: providerLeague.provider.id,
           providerCode: providerLeague.provider.code,
           waitMinutes: providerLeague.finalBoxScoreWaitMinutes,
+          syncStart: providerLeague.provider.syncStart,
           // The Game's id at its league's selected mapping (#2678).
           providerGameId: game.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected?.id)?.externalId ?? null,
         },
@@ -156,12 +156,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     });
   }
 
-  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void> {
-    if (input.sportEventRoundMatchGameIds.length === 0) {
-      // No Game changed, but a final read's scoring may still follow (#2670).
-      if (input.jobs.length > 0) await backgroundJobsInsert(this.prisma, input.jobs);
-      return;
-    }
+  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void> {
+    if (input.sportEventRoundMatchGameIds.length === 0) return;
     const gameIds = [...input.sportEventRoundMatchGameIds];
     const named = new Set(gameIds);
     const stray = input.rows.find((row) => !named.has(row.sportEventRoundMatchGameId));
@@ -180,7 +176,6 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       await this.locks.gamePlayerStatsOf(gameIds);
       await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } });
       await tx.sportEventRoundMatchGamePlayerStat.createMany({ data });
-      if (input.jobs.length > 0) await backgroundJobsInsert(tx, input.jobs);
     });
   }
 }

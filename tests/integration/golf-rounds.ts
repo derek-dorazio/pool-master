@@ -1,6 +1,12 @@
+import { calledVia, viaJobHandler } from '../support/in-memory-background-jobs';
 import type { PrismaClient } from '@prisma/client';
 import { GameSideStatus, MatchStatus } from '../../packages/shared/domain';
 import { adaptersOver } from '../support/adapters-over';
+import { testDomainEvents } from '../support/domain-events';
+import { recordingDerivations } from '../support/event-derivations';
+import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
+import type { GolfRoundStatus } from '../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
+import { integrationAdapters, integrationSyncFindings, asRootAdminRequest, viaRootAdminRequest } from './helpers';
 
 /** One golfer's score in a round, as the stroke-play writer stores it. */
 export interface GolfRoundScore {
@@ -48,4 +54,29 @@ export async function writeGolfRounds(
     }),
     standings: [],
   });
+}
+
+/** One golfer's round as a root admin's upload enters it: the strokes, and how the round ended. */
+export interface EnteredGolfRound {
+  /** The golfer's `Participant` id, as the upload names them. */
+  participantId: string;
+  strokes: number;
+  scoreToPar: number;
+  /** FINISHED by default; null is a golfer still on the course; DID_NOT_FINISH is a withdrawal. */
+  status?: GolfRoundStatus;
+  /** Holes thru, for a golfer still on the course. */
+  thru?: number;
+  /** The round the cut ended the golfer's event in. */
+  missedCut?: boolean;
+}
+
+/**
+ * Enters one round's scores as a root admin's upload does (`StrokePlayResultService.applyRoundScores`),
+ * which writes each golfer's side result and works out their standing: its total and score to par
+ * are the sums of their rounds, and its status is their latest round's. The event keeps the status
+ * the test gives it: the upload's derivation is recorded, not run. The event must have the round.
+ */
+export async function enterGolfRound(sportEventId: string, roundNumber: number, rounds: readonly EnteredGolfRound[]): Promise<void> {
+  const scores = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
+  await asRootAdminRequest(() => scores.applyRoundScores(sportEventId, roundNumber, rounds.map((round) => ({ ...round, status: round.status === undefined ? GameSideStatus.FINISHED : round.status }))));
 }

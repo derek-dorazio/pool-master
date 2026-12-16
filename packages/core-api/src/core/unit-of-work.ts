@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { outsideQueryUsage } from './request-query-usage';
+import { readMemoMark } from './request-read-memo';
 
 /**
  * One unit of work: every write a request or a job makes commits together or not at all (#3005,
@@ -68,23 +69,74 @@ const WRITE_METHODS = new Set([
 /** Raw statements that write. `$queryRaw` only reads in this codebase: the row locks and due-row claims (`adapters/row-locks.ts`, `adapters/due-row-claims.ts`). */
 const RAW_WRITES = new Set(['$executeRaw', '$executeRawUnsafe']);
 
-/** How long one unit of work may hold its transaction open, and wait for a connection to start one. */
+/**
+ * How long one unit of work may hold its transaction open, wait for a connection to start one, and
+ * wait for any one row lock inside it (#3071). The lock wait is the unit's first statement, set for
+ * its transaction alone, so the pooled connection is back on the server's default afterwards.
+ */
 export interface UnitOfWorkLimits {
   readonly timeoutMs: number;
   readonly maxWaitMs: number;
+  readonly lockTimeoutMs: number;
 }
 
 /**
  * A write route's limits: the slowest write route (a commissioner's bulk invite or a root admin's
- * season import) finishes well inside them. `architecture-rules.md` §5 records them.
+ * season import) finishes well inside them. A route that meets a job's lock gives up after 5 s
+ * rather than hanging to its limit (#3071). `architecture-rules.md` §5 records them.
  */
-export const ROUTE_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 30_000, maxWaitMs: 10_000 };
+export const ROUTE_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 30_000, maxWaitMs: 10_000, lockTimeoutMs: 5_000 };
 
 /**
  * A job's limits: a job that writes a whole season or field in one unit of work. A job longer than
- * this splits its work into batches, each its own unit of work.
+ * this splits its work into batches, each its own unit of work. It waits longer for a lock than a
+ * route does: an attempt that gives up is tried again on the runner's delays, and nobody watches it.
  */
-export const JOB_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 120_000, maxWaitMs: 10_000 };
+export const JOB_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 120_000, maxWaitMs: 10_000, lockTimeoutMs: 30_000 };
+
+/**
+ * A unit of work that could not get its lock or its connection in time (#3071): 503, code
+ * `BUSY_TRY_AGAIN`, `Retry-After: 2`. Nothing is wrong with the request and no rule refused it; the
+ * same request goes through in a moment. A job's attempt that throws it fails and is tried again.
+ *
+ * Raised by code, never by message text, for exactly two cases today:
+ * - a lock read (`adapters/row-locks.ts`, `adapters/due-row-claims.ts`) that waited past the unit's
+ *   lock limit: Prisma's `P2010` carrying Postgres `55P03`;
+ * - a unit that could not get a pooled connection within its `maxWaitMs`: Prisma's `P2028`, read
+ *   only when the unit's work never started. `P2028` is every transaction-manager error, so one
+ *   after the work began (the unit ran past its `timeoutMs`, or its transaction is gone) stays the
+ *   error it is: a 500 for a route, a failed attempt for a job.
+ *
+ * A model call (`update`, `create`, ...) that meets a lock also gives up at the limit, but Prisma
+ * 6 reports it with no code, so it answers 500 and writes nothing until the client reports the
+ * Postgres code (driver adapters, the Prisma upgrade on #1308). Its pinned test is in
+ * `unit-of-work-lock-limits.integration.ts`.
+ */
+export class ServerBusyError extends Error {
+  readonly statusCode = 503;
+  readonly code = 'BUSY_TRY_AGAIN';
+  /** Seconds a client waits before trying again: the `Retry-After` header a route answers with. */
+  readonly retryAfterSeconds = 2;
+
+  constructor(cause: unknown) {
+    super('The server is busy with this data. Try again in a moment.', { cause });
+    this.name = 'ServerBusyError';
+  }
+}
+
+/** Postgres: a lock was not granted within `lock_timeout`. */
+const LOCK_NOT_AVAILABLE = '55P03';
+
+/**
+ * Whether a unit's error is one `ServerBusyError` answers, read from the error's codes alone.
+ * `started` is whether the transaction's work began: a `P2028` before it is the connection wait.
+ */
+function isBusy(error: unknown, started: boolean): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code === 'P2028') return !started;
+  const meta: unknown = error.meta;
+  return error.code === 'P2010' && typeof meta === 'object' && meta !== null && Reflect.get(meta, 'code') === LOCK_NOT_AVAILABLE;
+}
 
 /** A write made with no unit of work open: a GET that writes, or work that forgot to open one. */
 class WriteOutsideUnitOfWorkError extends Error {
@@ -166,6 +218,12 @@ export function storeFromRead<T>(reason: string, work: () => T): T {
  * transaction, and the first one's rollback would undo the other's savepoint. One started while
  * another is open beside it (not around it) throws, so the misuse fails instead of undoing the
  * wrong write.
+ *
+ * An undone savepoint leaves the unit as it was when the step began (#3061): the `afterCommit`
+ * hooks queued inside it are dropped, since a hook never runs after a rollback, and the request's
+ * read memo forgets every read made inside it, since those reads saw rows that are gone. The
+ * `afterUnitOfWork` hooks and `keepWhateverTheOutcome` records queued inside it stay: they run
+ * whatever the outcome by their own promise. A kept step keeps everything it queued.
  */
 export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T> {
   const open = scope.getStore();
@@ -179,13 +237,17 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
     // Transaction control, like BEGIN and COMMIT, is not one of the request's queries (its budget).
     // A savepoint, which Prisma's interactive transactions cannot open: one of the few raw statements (`repository-client.ts`).
     await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
+    const hooksBefore = open.afterCommit.length;
+    const restoreReads = readMemoMark();
     try {
       const result = await savepointDepth.run(depth + 1, work);
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
       return result;
     } catch (error) {
-      // Undoes only the failed write, keeping the transaction usable.
+      // Undoes only the failed write, keeping the transaction usable, and what the step queued in memory with it.
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
+      open.afterCommit.splice(hooksBefore);
+      restoreReads();
       throw error;
     }
   } finally {
@@ -220,15 +282,24 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
     }
   };
   let result: T;
+  let started = false;
   try {
     result = await base.$transaction(
-      async (tx) => scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0 }, work),
+      async (tx) => {
+        started = true;
+        // The unit's first statement, for this transaction alone (`is_local`): no other code sets a
+        // lock limit, and the next unit on this connection starts from the server's default. It
+        // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
+        // awaited, so the await sits inside the uncounted scope.
+        await outsideQueryUsage(async () => { await tx.$queryRaw`SELECT set_config('lock_timeout', ${`${limits.lockTimeoutMs}ms`}, true)`; });
+        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0 }, work);
+      },
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );
   } catch (error) {
     for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
     await writeKept();
-    throw error;
+    throw isBusy(error, started) ? new ServerBusyError(error) : error;
   }
   for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
   // The writes have committed: a hook that fails is reported and the rest still run.
@@ -301,9 +372,12 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
           if (typeof work === 'function') {
             const run = work as (tx: Prisma.TransactionClient) => Promise<unknown>;
             if (open) return run(open.tx);
+            // The route's limits, whoever calls: a job that still commits each write
+            // (`JOB_COMMITS_EACH_WRITE`) gets them too, until #3005 gives it a unit of its own.
             return unitOfWork(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
               timeoutMs: options?.timeout ?? ROUTE_UNIT_OF_WORK.timeoutMs,
               maxWaitMs: options?.maxWait ?? ROUTE_UNIT_OF_WORK.maxWaitMs,
+              lockTimeoutMs: ROUTE_UNIT_OF_WORK.lockTimeoutMs,
             });
           }
           const operations = work as readonly PromiseLike<unknown>[];

@@ -10,6 +10,7 @@
 
 import type { SportLeagueRepository } from '@poolmaster/shared/db';
 import {
+  syncProviderOf,
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
   type BackgroundJobOutcome,
@@ -36,7 +37,7 @@ export class EventBoxScoreSync {
     if (context.attempt > 1) await this.options.runLedger.failInterruptedRunsOfJob(context.jobId);
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
-    const selected = sportLeague.selectedProviderMapping;
+    const selected = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
 
     const { run, startedAt } = await this.options.runLedger.startRunOfJob({
@@ -49,7 +50,7 @@ export class EventBoxScoreSync {
 
     let result: GameBoxScoreSyncResult;
     try {
-      result = await this.options.boxScores.syncGames(sportLeague.id, payload.sportEventRoundMatchGameIds);
+      result = await this.options.boxScores.syncGames(sportLeague.id, payload.sportEventId, payload.sportEventRoundMatchGameIds);
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, { stats: {} });
       throw error;

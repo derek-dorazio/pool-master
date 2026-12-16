@@ -22,11 +22,9 @@ export function fakeSportDataProvider(overrides: Partial<SportDataProvider> = {}
   return {
     providerId: 'mock-provider',
     providerCode: ProviderCode.BALLDONTLIE,
-    providerName: 'Mock Provider',
-    servesLeague: jest.fn().mockReturnValue(true),
+    hasReaderFor: jest.fn().mockReturnValue(true),
     getUpcomingEvents: jest.fn().mockResolvedValue([]),
     getEventDetails: jest.fn().mockResolvedValue(null),
-    getParticipants: jest.fn().mockResolvedValue([]),
     getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', externalEventId: 'evt-ext', rounds: [] } satisfies LiveScoreResult),
     ...overrides,
   };
@@ -34,7 +32,7 @@ export function fakeSportDataProvider(overrides: Partial<SportDataProvider> = {}
 
 /**
  * A real `ProviderRegistry` with these providers registered by their Provider codes (or an empty
- * one for `null`), so `byCode` / `bySourceId` / `forLeague` are the real lookups rather than stubs
+ * one for `null`), so `byCode` / `forEvent` / `forLeague` are the real lookups rather than stubs
  * that agree with whatever the test assumed.
  */
 export function registryWith(...providers: Array<SportDataProvider | null>): ProviderRegistry {

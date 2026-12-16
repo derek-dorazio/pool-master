@@ -1,6 +1,7 @@
+import { formText } from '@/features/shared/ui/form-text';
+import { zEmailConfig, zEmailRecipientPattern } from '@poolmaster/contract/sdk/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { EmailConfigSchema, EmailRecipientPatternSchema } from '@poolmaster/shared/dto';
 import type { EmailConfig, SettingsGroup } from '@/lib/api';
 import { numberFieldErrors } from '@/lib/number-field-errors';
 import { useSettingsGroupForm } from './use-settings-group-form';
@@ -9,21 +10,21 @@ export type EmailSettingsGroup = Extract<SettingsGroup, { key: 'EMAIL_CONFIG' }>
 
 /** One allowed recipient per line; blank lines are ignored. */
 function recipientLines(text: string): string[] {
-  return text.split('\n').map((line) => line.trim()).filter(Boolean);
+  return text.split('\n').map((line) => formText().parse(line)).filter(Boolean);
 }
 
 /** Comma-separated hours; blanks are ignored. */
 function reminderHourItems(text: string): string[] {
-  return text.split(',').map((item) => item.trim()).filter(Boolean);
+  return text.split(',').map((item) => formText().parse(item)).filter(Boolean);
 }
 
-const ReminderHoursSchema = EmailConfigSchema.shape.entryReminderHours;
+const ReminderHoursSchema = zEmailConfig.shape.entryReminderHours;
 
 /**
  * The stored shape, except that the allowed recipients are one box, one address or @domain per
  * line, and the entry reminders one box of comma-separated hours.
  */
-const EmailSettingsFormSchema = EmailConfigSchema.extend({
+const EmailSettingsFormSchema = zEmailConfig.extend({
   entryReminderHours: z.string().superRefine((text, context) => {
     const parsed = ReminderHoursSchema.safeParse(reminderHourItems(text).map(Number));
     if (!parsed.success) {
@@ -32,7 +33,7 @@ const EmailSettingsFormSchema = EmailConfigSchema.extend({
   }),
   allowedRecipients: z.string().superRefine((text, context) => {
     const lines = recipientLines(text);
-    const invalid = lines.find((line) => !EmailRecipientPatternSchema.safeParse(line).success);
+    const invalid = lines.find((line) => !zEmailRecipientPattern.safeParse(line).success);
     if (invalid !== undefined) {
       context.addIssue({ code: 'custom', message: `"${invalid}" is not an email address or @domain.` });
     } else if (lines.length > 100) {
@@ -44,25 +45,25 @@ type EmailSettingsFormValues = z.infer<typeof EmailSettingsFormSchema>;
 
 const emailErrors = numberFieldErrors({
   sendRatePerSecond: {
-    schema: EmailConfigSchema.shape.sendRatePerSecond,
+    schema: zEmailConfig.shape.sendRatePerSecond,
     range: (min, max) => `From ${min} to ${max} emails a second.`,
     blank: 'Enter a number of emails a second.',
     whole: 'Whole emails a second only.',
   },
   standingsBufferMinutes: {
-    schema: EmailConfigSchema.shape.standingsBufferMinutes,
+    schema: zEmailConfig.shape.standingsBufferMinutes,
     range: (min, max) => `From ${min} to ${max} minutes.`,
     blank: 'Enter a number of minutes.',
     whole: 'Whole minutes only.',
   },
   rescheduleNoticeGapHours: {
-    schema: EmailConfigSchema.shape.rescheduleNoticeGapHours,
+    schema: zEmailConfig.shape.rescheduleNoticeGapHours,
     range: (min, max) => `From ${min} to ${max} hours.`,
     blank: 'Enter a number of hours.',
     whole: 'Whole hours only.',
   },
   weeklyDigestHour: {
-    schema: EmailConfigSchema.shape.weeklyDigestHour,
+    schema: zEmailConfig.shape.weeklyDigestHour,
     range: (min, max) => `An hour from ${min} to ${max}.`,
     blank: 'Enter an hour.',
     whole: 'A whole hour only.',
@@ -82,7 +83,7 @@ function toConfig(values: EmailSettingsFormValues): EmailConfig {
   return {
     ...values,
     allowedRecipients: recipientLines(values.allowedRecipients)
-      .map((line) => EmailRecipientPatternSchema.parse(line)),
+      .map((line) => zEmailRecipientPattern.parse(line)),
     entryReminderHours: ReminderHoursSchema.parse(reminderHourItems(values.entryReminderHours).map(Number)),
   };
 }

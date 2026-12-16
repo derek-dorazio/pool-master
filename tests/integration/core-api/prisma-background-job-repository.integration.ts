@@ -1,14 +1,14 @@
 /**
  * The background job repository's Activity read (#1819) against real Postgres, one test per named
- * case of `findActivity`: each filter narrows the jobs created inside the window, and each case
+ * case of `findActivity` and `findAttentionActivity`: each filter narrows the jobs created inside the window, and each case
  * seeds a job it must return and one it must leave out. The jobs are dated in 2019, a window no
  * other suite writes in. No mocks.
  */
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, JobTrigger, Sport } from '@poolmaster/shared/domain';
 import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { insertBackgroundJobs } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -56,11 +56,12 @@ async function league(withEvent: boolean) {
 async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
   const repository = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
-  const request = input.scope === 'none'
+  const { scope } = input;
+  const request = asTestLaidJob(() => scope === 'none'
     ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { dedupeKey: null })
-    : 'sportLeagueId' in input.scope
-      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: input.scope.sportLeagueId }, { dedupeKey: null })
-      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: input.scope.sportEventId }, { dedupeKey: null });
+    : 'sportLeagueId' in scope
+      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: scope.sportLeagueId }, { dedupeKey: null })
+      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: scope.sportEventId }, { dedupeKey: null }));
   const queued = await repository.enqueueReturning(request);
   jobIds.push(queued.id);
   const finished = input.status === BackgroundJobStatus.FAILED || input.status === BackgroundJobStatus.SUCCEEDED;
@@ -196,5 +197,76 @@ describe('PrismaBackgroundJobRepository.markClaimed', () => {
     const rows = await getPrisma().backgroundJob.findMany({ where: { id: { in: [mine.id, other.id] } }, select: { id: true, status: true, completedAt: true, leaseUntil: true } });
     expect(rows.find((row) => row.id === mine.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, completedAt: at(0), leaseUntil: null });
     expect(rows.find((row) => row.id === other.id)).toMatchObject({ status: BackgroundJobStatus.RUNNING, completedAt: null, leaseUntil: at(-1) });
+  });
+});
+
+describe('PrismaBackgroundJobRepository.findAttentionActivity', () => {
+  // Lists of the test's own choosing, so each case shows one list widening the read on its own.
+  const ATTENTION = { statuses: [BackgroundJobStatus.FAILED], types: [BackgroundJobType.SYNC_EVENT_FIELD], triggers: [JobTrigger.WEBHOOK] };
+  const scoresJob = async (sportEventId: string, input: { status?: BackgroundJobStatus; trigger?: JobTrigger } = {}) => {
+    const row = await job({ createdAt: at(1), scope: { sportEventId }, type: BackgroundJobType.SYNC_EVENT_SCORES, status: input.status });
+    return input.trigger === undefined ? row : getPrisma().backgroundJob.update({ where: { id: row.id }, data: { trigger: input.trigger } });
+  };
+
+  it('[failed] returns a FAILED job of a type and trigger no list names', async () => {
+    const sportEventId = expectDefined((await league(true)).sportEventId);
+    const failed = await scoresJob(sportEventId, { status: BackgroundJobStatus.FAILED });
+
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportEventId }, ATTENTION).then(ids)).resolves.toEqual([failed.id]);
+  });
+
+  it('[by-type] returns a job of a listed type that neither failed nor was started by a listed trigger', async () => {
+    const sportEventId = expectDefined((await league(true)).sportEventId);
+    const field = await job({ createdAt: at(1), scope: { sportEventId }, type: BackgroundJobType.SYNC_EVENT_FIELD });
+
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportEventId }, ATTENTION).then(ids)).resolves.toEqual([field.id]);
+  });
+
+  it('[by-trigger] returns a job a listed trigger started, whatever its type', async () => {
+    const sportEventId = expectDefined((await league(true)).sportEventId);
+    const webhook = await scoresJob(sportEventId, { trigger: JobTrigger.WEBHOOK });
+
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportEventId }, ATTENTION).then(ids)).resolves.toEqual([webhook.id]);
+  });
+
+  it('[none-of-them] leaves out a job no list names, and a failed one outside the window or another event\'s', async () => {
+    const sportEventId = expectDefined((await league(true)).sportEventId);
+    const otherEventId = expectDefined((await league(true)).sportEventId);
+    await scoresJob(sportEventId);
+    await job({ createdAt: at(30), scope: { sportEventId }, type: BackgroundJobType.SYNC_EVENT_SCORES, status: BackgroundJobStatus.FAILED });
+    await scoresJob(otherEventId, { status: BackgroundJobStatus.FAILED });
+
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportEventId }, ATTENTION).then(ids)).resolves.toEqual([]);
+  });
+
+  it('[window-only] returns every failed job inside the window across leagues and events, newest first, and leaves out a job no list names', async () => {
+    const { sportLeagueId, sportEventId } = await league(true);
+    const ofEvent = await scoresJob(expectDefined(sportEventId), { status: BackgroundJobStatus.FAILED });
+    const ofLeague = await job({ createdAt: at(2), scope: { sportLeagueId }, status: BackgroundJobStatus.FAILED });
+    const quiet = await scoresJob(expectDefined(sportEventId));
+
+    const found = ids(await repository().findAttentionActivity(WINDOW, ATTENTION));
+
+    const mine = [ofEvent.id, ofLeague.id, quiet.id];
+    expect(found.filter((id) => mine.includes(id))).toEqual([ofEvent.id, ofLeague.id]);
+  });
+
+  it('[by-league] returns the league\'s own failed jobs and its events\', leaving out another league\'s', async () => {
+    const mine = await league(true);
+    const other = await league(true);
+    const own = await job({ createdAt: at(1), scope: { sportLeagueId: mine.sportLeagueId }, status: BackgroundJobStatus.FAILED });
+    const ofEvent = await job({ createdAt: at(2), scope: { sportEventId: expectDefined(mine.sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES, status: BackgroundJobStatus.FAILED });
+    await job({ createdAt: at(1), scope: { sportLeagueId: other.sportLeagueId }, status: BackgroundJobStatus.FAILED });
+
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportLeagueId: mine.sportLeagueId }, ATTENTION).then(ids)).resolves.toEqual([own.id, ofEvent.id]);
+  });
+
+  it('[league-without-events] returns a league with no events by its own failed jobs alone, leaving out another league\'s', async () => {
+    const empty = await league(false);
+    const other = await league(true);
+    const own = await job({ createdAt: at(1), scope: { sportLeagueId: empty.sportLeagueId }, status: BackgroundJobStatus.FAILED });
+    await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES, status: BackgroundJobStatus.FAILED });
+
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportLeagueId: empty.sportLeagueId }, ATTENTION).then(ids)).resolves.toEqual([own.id]);
   });
 });

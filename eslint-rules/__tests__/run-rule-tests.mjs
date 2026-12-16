@@ -7,6 +7,8 @@
  * the backend suite transpiles to CommonJS -- the same reason the scanner tests
  * spawn their scripts instead of importing them.
  */
+import assert from 'node:assert/strict';
+
 import { RuleTester } from 'eslint';
 import tseslintParser from '@typescript-eslint/parser';
 
@@ -29,7 +31,7 @@ import noNodeEnvReads from '../no-node-env-reads.mjs';
 import oneClock from '../one-clock.mjs';
 import noSportBranching from '../no-sport-branching.mjs';
 import noClockYearOrLeagueTables from '../no-clock-year-or-league-tables.mjs';
-import noEnumStringLiterals from '../no-enum-string-literals.mjs';
+import noEnumStringLiterals, { contractEnumDeclarations } from '../no-enum-string-literals.mjs';
 import noDtoShapedLocalTypes from '../no-dto-shaped-local-types.mjs';
 import noLocalEnums from '../no-local-enums.mjs';
 import noPositionalPick from '../no-positional-pick.mjs';
@@ -42,8 +44,6 @@ import noRawThemeColors from '../no-raw-theme-colors.mjs';
 import noUnawaitedSendError from '../no-unawaited-send-error.mjs';
 import noQueryInLoop from '../no-query-in-loop.mjs';
 import noListLookup from '../no-list-lookup.mjs';
-import followUpsViaDomainEvents from '../follow-ups-via-domain-events.mjs';
-import jobPayloadShape from '../job-payload-shape.mjs';
 import guardedStatusWrites from '../guarded-status-writes.mjs';
 import noCatchAllUpdates from '../no-catch-all-updates.mjs';
 
@@ -1315,125 +1315,6 @@ ruleTester.run('no-inline-display-format', noInlineDisplayFormat, {
   ],
 });
 
-// A write's follow-up jobs come from the domain event handler map: a queuing call is recognised by
-// its receiver's declared type, so the names in the cases say nothing the types do not.
-const jobDeclarations = `
-  interface BackgroundJobRequest { type: string }
-  declare class BackgroundJobQueue {
-    request(type: string, payload: unknown): BackgroundJobRequest;
-    enqueue(type: string, payload: unknown): Promise<boolean>;
-    enqueueReturning(type: string, payload: unknown): Promise<unknown>;
-    enqueueRequestReturning(request: BackgroundJobRequest): Promise<unknown>;
-    enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number>;
-    queued(): void;
-  }
-  interface BackgroundJobRepository { enqueue(request: BackgroundJobRequest): Promise<boolean>; enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number>; claimDue(): Promise<unknown[]>; }
-  interface LeaderboardRebuilds { eventsChanged(ids: readonly string[]): Promise<void>; contestsChanged(ids: readonly string[]): Promise<void>; }
-  declare class JobLeaderboardRebuilds implements LeaderboardRebuilds { eventsChanged(ids: readonly string[]): Promise<void>; contestsChanged(ids: readonly string[]): Promise<void>; }
-  interface Http { request(url: string): Promise<unknown>; }
-  interface Collector { collect(event: { type: string }): Promise<{ jobs: BackgroundJobRequest[]; queued(): void }>; }
-  declare const deps: {
-    queue: BackgroundJobQueue;
-    jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
-    wake: Pick<BackgroundJobQueue, 'queued'>;
-    rows: Pick<BackgroundJobRepository, 'enqueueAll' | 'claimDue'>;
-    leaderboards?: Pick<LeaderboardRebuilds, 'eventsChanged'>;
-    rebuilds: JobLeaderboardRebuilds;
-    client: Http;
-    domainEvents: Collector;
-  };
-`;
-
-typedRuleTester.run('follow-ups-via-domain-events', followUpsViaDomainEvents, {
-  valid: [
-    {
-      // The map's way: collect the change's jobs and hand them to the write.
-      code: `${jobDeclarations} async function f() { const followUps = await deps.domainEvents.collect({ type: 'X' }); followUps.queued(); }`,
-      filename: typedFixture,
-    },
-    {
-      // Waking the runner after a write that carried its jobs queues nothing.
-      code: `${jobDeclarations} deps.wake.queued();`,
-      filename: typedFixture,
-    },
-    {
-      // A method of the same name on something that is not a job queue.
-      code: `${jobDeclarations} async function f() { await deps.client.request('https://example.test'); }`,
-      filename: typedFixture,
-    },
-    {
-      // A repository method that writes no job.
-      code: `${jobDeclarations} async function f() { await deps.rows.claimDue(); }`,
-      filename: typedFixture,
-    },
-    {
-      // An entry point that starts work says so where it queues.
-      code: `${jobDeclarations} async function f() {
-        // poolmaster-allow-direct-job: a root admin's Sync now starts the sync
-        await deps.queue.enqueue('SYNC', {});
-      }`,
-      filename: typedFixture,
-    },
-    {
-      // The marker covers the statement holding the call.
-      code: `${jobDeclarations} async function f() {
-        // poolmaster-allow-direct-job: a provider's webhook starts the syncs
-        const syncs = ['a', 'b'].map((id) =>
-          deps.jobs.request('SYNC', { id }));
-        return syncs;
-      }`,
-      filename: typedFixture,
-    },
-  ],
-  invalid: [
-    {
-      code: `${jobDeclarations} deps.jobs.request('SYNC', {});`,
-      filename: typedFixture,
-      errors: [{ messageId: 'directJob', data: { method: 'request', receiver: 'BackgroundJobQueue' } }],
-    },
-    {
-      code: `${jobDeclarations} async function f() { await deps.queue.enqueue('SYNC', {}); await deps.queue.enqueueReturning('SYNC', {}); }`,
-      filename: typedFixture,
-      errors: [{ messageId: 'directJob', data: { method: 'enqueue', receiver: 'BackgroundJobQueue' } }, { messageId: 'directJob', data: { method: 'enqueueReturning', receiver: 'BackgroundJobQueue' } }],
-    },
-    {
-      code: `${jobDeclarations} async function f(request: BackgroundJobRequest) { await deps.queue.enqueueRequestReturning(request); await deps.jobs.enqueueAll([request]); }`,
-      filename: typedFixture,
-      errors: [{ messageId: 'directJob', data: { method: 'enqueueRequestReturning', receiver: 'BackgroundJobQueue' } }, { messageId: 'directJob', data: { method: 'enqueueAll', receiver: 'BackgroundJobQueue' } }],
-    },
-    {
-      // The job table written to directly, past the queue.
-      code: `${jobDeclarations} async function f(request: BackgroundJobRequest) { await deps.rows.enqueueAll([request]); }`,
-      filename: typedFixture,
-      errors: [{ messageId: 'directJob', data: { method: 'enqueueAll', receiver: 'BackgroundJobRepository' } }],
-    },
-    {
-      // An optional dependency is still a queue, and a class implementing the interface is one too.
-      code: `${jobDeclarations} async function f() { await deps.leaderboards?.eventsChanged(['e']); await deps.rebuilds.contestsChanged(['c']); }`,
-      filename: typedFixture,
-      errors: [{ messageId: 'directJob', data: { method: 'eventsChanged', receiver: 'LeaderboardRebuilds' } }, { messageId: 'directJob', data: { method: 'contestsChanged', receiver: 'LeaderboardRebuilds' } }],
-    },
-    {
-      // A marker with no reason is an error of its own.
-      code: `${jobDeclarations} async function f() {
-        // poolmaster-allow-direct-job
-        await deps.queue.enqueue('SYNC', {});
-      }`,
-      filename: typedFixture,
-      errors: [{ messageId: 'missingReason' }],
-    },
-    {
-      // A marker left behind once its call is gone is reported, so a fix removes it.
-      code: `${jobDeclarations} async function f() {
-        // poolmaster-allow-direct-job: a sweep's timer starts it
-        await deps.client.request('https://example.test');
-      }`,
-      filename: typedFixture,
-      errors: [{ messageId: 'unusedAllow' }],
-    },
-  ],
-});
-
 ruleTester.run('no-clock-year-or-league-tables', noClockYearOrLeagueTables, {
   valid: [
     // The Season and its year come from the model.
@@ -1499,6 +1380,13 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     { code: "// poolmaster-allow-enum-literal: nothing here\nconst x = 1;", errors: [{ messageId: 'unusedAllow' }] },
   ],
 });
+
+// The rule's definition of a contract enum: a const object whose every value equals its key. An
+// object with other values, and a type, are not enums.
+assert.deepEqual(
+  [...contractEnumDeclarations('x.ts', "export const ContestStatus = { OPEN: 'OPEN', FINAL: 'FINAL' } as const;\nexport const LIMITS = { MAX: 'max' };\nexport type Thing = { a: string };\n")],
+  [['ContestStatus', ['OPEN', 'FINAL']]],
+);
 
 // #2107: no local copy of a generated hey-api type under another name. Shapes come from the real
 // generated file (LeagueDto: id, leagueCode, name, description, isActive, memberCount, ...).
@@ -2001,79 +1889,6 @@ typedRuleTester.run('guarded-status-writes (typed data)', guardedStatusWrites, {
     throw new Error(`guarded-status-writes should refuse a table with no owner; got: ${String(refused?.message)}`);
   }
 }
-
-ruleTester.run('job-payload-shape', jobPayloadShape, {
-  valid: [
-    // Ids, the moment of the change, and lists of ids.
-    'const SettleContestJobPayloadSchema = z.object({ contestId: z.string().min(1), settleAt: z.iso.datetime(), gameIds: z.array(z.uuid()).min(1), ids: z.array(z.string().min(1)) });',
-    // Cases named by a typed `of`, each with its own required fields.
-    "const SyncJobPayloadSchema = z.discriminatedUnion('of', [z.object({ of: z.literal('SEASON'), seasonId: z.uuid() }), z.object({ of: z.literal('ALL') })]);",
-    'const SettleGameContestJobPayloadSchema = SettleGameContestsJobPayloadSchema.extend({ contestId: z.string().min(1) });',
-    // Other schemas are not job payloads.
-    'const RouteBodySchema = z.object({ name: z.string().optional(), on: z.boolean() });',
-    // A payload waiting on a decision, with the ticket that settles it.
-    `// poolmaster-allow-job-payload-shape: #3005 settles the games field
-    export const GamesJobPayloadSchema = z.object({ eventId: z.string(), games: z.array(GameSchema).optional() });`,
-    // A same-file sub-schema's finding is excused by the payload's own marker.
-    `const ChangeSchema = z.object({ startsAt: z.iso.datetime().nullable() });
-    // poolmaster-allow-job-payload-shape: #1 settles the change's start
-    export const ChangedJobPayloadSchema = z.object({ change: ChangeSchema });`,
-  ],
-  invalid: [
-    {
-      code: 'const SyncJobPayloadSchema = z.object({ eventId: z.uuid(), syncRunId: z.uuid().optional() });',
-      errors: [{ messageId: 'optionalField', data: { method: 'optional' } }],
-    },
-    {
-      code: 'const BuildJobPayloadSchema = z.object({ slotId: z.string().nullable(), ratedAt: z.iso.datetime().nullable().default(null) });',
-      errors: [{ messageId: 'optionalField' }, { messageId: 'optionalField' }, { messageId: 'optionalField' }],
-    },
-    {
-      code: 'const SettleJobPayloadSchema = z.object({ slotId: z.string(), completed: z.boolean() });',
-      errors: [{ messageId: 'flag' }],
-    },
-    {
-      // Feed data, and a list of anything but ids.
-      code: 'const GamesJobPayloadSchema = z.object({ games: z.array(GameSchema), rows: z.array(z.object({ id: z.string() })) });',
-      errors: [{ messageId: 'notIds' }, { messageId: 'notIds' }],
-    },
-    {
-      code: 'const OpenJobPayloadSchema = z.object({ extra: z.record(z.string(), z.unknown()) });',
-      errors: [{ messageId: 'openValue', data: { method: 'record' } }, { messageId: 'openValue', data: { method: 'unknown' } }],
-    },
-    {
-      // Inside a case, a field is still never optional.
-      code: "const CaseJobPayloadSchema = z.discriminatedUnion('of', [z.object({ of: z.literal('A'), id: z.string().optional() })]);",
-      errors: [{ messageId: 'optionalField' }],
-    },
-    {
-      // A same-file sub-schema the payload names is part of the payload, reported where it is named.
-      code: `const ChangeSchema = z.object({ kind: z.literal('MOVED'), startsAt: isoInstant.nullable() });
-      const ChangedJobPayloadSchema = z.object({ contestId: z.string(), change: ChangeSchema });`,
-      errors: [{ messageId: 'optionalField', data: { method: 'nullable' }, line: 2 }],
-    },
-    {
-      // The method form of a list, a partial object, and null or undefined in a union.
-      code: "const RowsJobPayloadSchema = z.object({ rows: z.object({ id: z.string() }).array(), ids: z.string().array(), part: z.object({ id: z.string() }).partial(), at: z.union([z.iso.datetime(), z.null()]), by: z.union([z.string(), z.undefined()]) });",
-      errors: [
-        { messageId: 'notIds' },
-        { messageId: 'optionalField', data: { method: 'partial' } },
-        { messageId: 'optionalField', data: { method: 'null' } },
-        { messageId: 'optionalField', data: { method: 'undefined' } },
-      ],
-    },
-    {
-      code: `// poolmaster-allow-job-payload-shape
-      const GamesJobPayloadSchema = z.object({ games: z.array(GameSchema) });`,
-      errors: [{ messageId: 'missingReason' }],
-    },
-    {
-      code: `// poolmaster-allow-job-payload-shape: nothing waits here
-      const IdsJobPayloadSchema = z.object({ id: z.string() });`,
-      errors: [{ messageId: 'unusedAllow' }],
-    },
-  ],
-});
 
 // Last, so the Jest wrapper's check of this line means every suite above ran.
 console.log('Local ESLint rule tests passed.');

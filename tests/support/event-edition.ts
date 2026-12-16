@@ -252,7 +252,8 @@ export async function seasonSlotOfDefinition(
     },
     select: { id: true },
   });
-  if (options.dates !== undefined) await dateSyncedSlot(prisma, seasonSlot.id, options.dates);
+  // The sync dates a slot's both ends from its kickoffs: a slot given no end ends at its one kickoff.
+  if (options.dates !== undefined) await dateSyncedSlot(prisma, seasonSlot.id, { startsAt: options.dates.startsAt, endsAt: options.dates.endsAt ?? options.dates.startsAt });
   return seasonSlot.id;
 }
 
@@ -285,11 +286,14 @@ export function providerEventWhere(providerId: string, externalId: string | Pris
  * is linked to gets a job about an event that does not exist, so nothing is written.
  */
 export async function feedScopeOf(
-  prisma: Pick<PrismaClient, 'sportEvent'>,
+  prisma: Pick<PrismaClient, 'sportEvent' | 'provider'>,
   detail: { providerId: string; externalId: string },
-): Promise<{ sportEventId: string }> {
-  const event = await prisma.sportEvent.findFirst({ where: providerEventWhere(detail.providerId, detail.externalId), select: { id: true } });
-  return { sportEventId: event?.id ?? randomUUID() };
+): Promise<{ sportEventId: string; providerRowId: string }> {
+  const [event, provider] = await Promise.all([
+    prisma.sportEvent.findFirst({ where: providerEventWhere(detail.providerId, detail.externalId), select: { id: true } }),
+    prisma.provider.findUniqueOrThrow({ where: { code: requireProviderCodeOfSourceId(detail.providerId) }, select: { id: true } }),
+  ]);
+  return { sportEventId: event?.id ?? randomUUID(), providerRowId: provider.id };
 }
 
 /**
@@ -339,6 +343,11 @@ export async function linkedProviderEvent(
     startDate: Date;
     /** The event's sport league, the fixture tour unless named. */
     sportLeagueId?: string;
+    /**
+     * True gives the id in the insert, as the events sync does (#2004), which needs the league's
+     * events provider to be the one named; left out, the id is written after, under any provider.
+     */
+    asTheSyncMakesIt?: boolean;
   },
 ) {
   const edition = await freshEventEdition(prisma, { championshipYear: input.startDate.getUTCFullYear(), sportLeagueId: input.sportLeagueId });
@@ -349,8 +358,9 @@ export async function linkedProviderEvent(
   const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, await keyedSlotDefinitionId(prisma, edition.sportLeagueId, key), {
     isTestData: false, label: key, dates: { startsAt: input.startDate, endsAt: null },
   });
-  const event = await createEventOnSlots(prisma, { ...edition, name: input.name, seasonSlotIds: [seasonSlotId], rounds: LINKED_EVENT_ROUNDS });
-  await mapEventToProvider(prisma, event.id, { providerId: input.providerId, externalId: input.externalId });
+  const providerRef = { providerId: input.providerId, externalId: input.externalId };
+  const event = await createEventOnSlots(prisma, { ...edition, name: input.name, seasonSlotIds: [seasonSlotId], rounds: LINKED_EVENT_ROUNDS, ...(input.asTheSyncMakesIt === true && { providerRef }) });
+  if (input.asTheSyncMakesIt !== true) await mapEventToProvider(prisma, event.id, providerRef);
   return event;
 }
 

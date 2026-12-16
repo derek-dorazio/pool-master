@@ -1,18 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import {
-  BudgetContestRulesSchema,
-  ClutchCardContestRulesSchema,
-  ContestType,
-  MaxEntriesPerSquadSchema,
-  PickEmContestRulesSchema,
-  PickEmMode,
-  RandomDrawContestRulesSchema,
-  SquaresContestRulesSchema,
-  SurvivorContestRulesSchema,
-  TieredContestRulesSchema,
-  formatParticipantCount,
-  type SportNoun,
-} from '@poolmaster/shared/domain';
+import { zBudgetContestRules, zClutchCardContestRules, zMaxEntriesPerSquad, zPickEmContestRules, zRandomDrawContestRules, zSquaresContestRules, zSurvivorContestRules, zTieredContestRules } from '@poolmaster/contract/sdk/schemas';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ContestType, PickEmMode, formatParticipantCount, type SportNoun } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { ContestConfigTemplateDto, ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
 import { requestNumberRange } from '@/features/shared/ui/request-bounds';
@@ -26,21 +14,21 @@ type NumberRange = { min: number; max: number };
  * API's limit for the template or event, when it sends one.
  */
 const RULE_RANGES = {
-  maxEntriesPerSquad: requestNumberRange(MaxEntriesPerSquadSchema.unwrap()),
+  maxEntriesPerSquad: requestNumberRange(zMaxEntriesPerSquad.unwrap()),
   [ContestType.TIERED]: {
-    picksPerTier: requestNumberRange(TieredContestRulesSchema.shape.picksPerTier),
-    countedScores: requestNumberRange(TieredContestRulesSchema.shape.countedScores),
+    picksPerTier: requestNumberRange(zTieredContestRules.shape.picksPerTier),
+    countedScores: requestNumberRange(zTieredContestRules.shape.countedScores),
   },
   [ContestType.CLUTCH_CARD]: {
-    picksPerTier: requestNumberRange(ClutchCardContestRulesSchema.shape.picksPerTier),
-    countedScores: requestNumberRange(ClutchCardContestRulesSchema.shape.countedScores),
+    picksPerTier: requestNumberRange(zClutchCardContestRules.shape.picksPerTier),
+    countedScores: requestNumberRange(zClutchCardContestRules.shape.countedScores),
   },
-  rosterSize: requestNumberRange(BudgetContestRulesSchema.shape.rosterSize),
-  budgetCountedScores: requestNumberRange(BudgetContestRulesSchema.shape.countedScores),
-  picksPerEntry: requestNumberRange(RandomDrawContestRulesSchema.shape.picksPerEntry),
-  drawCountedScores: requestNumberRange(RandomDrawContestRulesSchema.shape.countedScores),
-  rankedTopN: requestNumberRange(PickEmContestRulesSchema.shape.rankedTopN.unwrap()),
-  maxSquaresPerEntry: requestNumberRange(SquaresContestRulesSchema.shape.maxSquaresPerEntry),
+  rosterSize: requestNumberRange(zBudgetContestRules.shape.rosterSize),
+  budgetCountedScores: requestNumberRange(zBudgetContestRules.shape.countedScores),
+  picksPerEntry: requestNumberRange(zRandomDrawContestRules.shape.picksPerEntry),
+  drawCountedScores: requestNumberRange(zRandomDrawContestRules.shape.countedScores),
+  rankedTopN: requestNumberRange(zPickEmContestRules.shape.rankedTopN.unwrap()),
+  maxSquaresPerEntry: requestNumberRange(zSquaresContestRules.shape.maxSquaresPerEntry),
 } as const;
 
 /** A range narrowed to the API's limit for the template or event, when it sends one. */
@@ -113,7 +101,7 @@ export const CONTEST_RULES_FORM_SHAPE = {
   picksPerEntry: z.string(),
   picksPerTier: z.string(),
   rosterSize: z.string(),
-  survivorLives: SurvivorContestRulesSchema.shape.lives.nullable(),
+  survivorLives: zSurvivorContestRules.shape.lives.nullable(),
   survivorReuseTeams: z.boolean(),
   unlimitedEntries: z.boolean(),
 } satisfies { [Field in keyof ContestRulesValues]: z.ZodType<ContestRulesValues[Field]> };
@@ -126,10 +114,12 @@ function parseWholeNumber(value: string, range: NumberRange) {
 
 /**
  * The rules the fields describe, every value set (#3162): the shape the API answers a template's
- * and a contest's rules in. The preview words it and the request sends it; nothing after the form
+ * and a contest's rules in, without the scoring it carries (#3379), which the scoring fields set. The preview words it and the request sends it; nothing after the form
  * fills in a value the commissioner left out, because the form starts from the setup's own.
  */
-export type ContestRulesDraft = ContestConfigTemplateDto['configuration'];
+export type ContestRulesDraft = ContestConfigTemplateDto['configuration'] extends infer Each
+  ? Each extends unknown ? Omit<Each, 'scoring'> : never
+  : never;
 
 type RulesResult =
   | { configuration: ContestRulesDraft; error: null }

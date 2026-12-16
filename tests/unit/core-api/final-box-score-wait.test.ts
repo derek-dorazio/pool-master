@@ -1,8 +1,8 @@
 import type { FinalBoxScoreAwaitedGame } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSyncFindingRaise, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 /**
  * A contest picking players waits on its Games' final box scores (#2670): it asks for a read of
@@ -26,7 +26,7 @@ function awaited(id: string, overrides: Partial<FinalBoxScoreAwaitedGame> = {}):
     sportLeagueId: LEAGUE,
     seasonSlotId: 'slot-super-bowl',
     completedAt: new Date(NOW.getTime() - 5 * MINUTE_MS),
-    provider: { providerId: 'provider-bdl', providerCode: ProviderCode.BALLDONTLIE, waitMinutes: 120, providerGameId: `feed-${id.slice(-1)}` },
+    provider: { providerId: 'provider-bdl', providerCode: ProviderCode.BALLDONTLIE, waitMinutes: 120, syncStart: ProviderSyncStart.SCHEDULED, providerGameId: `feed-${id.slice(-1)}` },
     ...overrides,
   };
 }
@@ -36,7 +36,8 @@ function harness(games: FinalBoxScoreAwaitedGame[]) {
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }> = [];
   const asked: Array<readonly string[]> = [];
-  const wait = new FinalBoxScoreWait({
+  // Settling waits on box scores in the settlement jobs (#3414).
+  const wait = calledVia(new FinalBoxScoreWait({
     stats: { findFinalBoxScoreAwaitedGames: async (seasonSlotIds) => { asked.push(seasonSlotIds); return games; } },
     jobs: queue,
     findings: {
@@ -44,7 +45,7 @@ function harness(games: FinalBoxScoreAwaitedGame[]) {
       resolveOfSeasonSlots: async (input) => { resolved.push(input); return 0; },
     },
     now: () => NOW,
-  });
+  }), viaJobHandler);
   return { wait, raised, resolved, asked };
 }
 
@@ -94,6 +95,15 @@ describe('FinalBoxScoreWait', () => {
       providerValue: 'feed-1',
       providerValueName: null,
     }]);
+  });
+
+  it('asks for no box score read of a Game whose provider\'s syncs start on load, and still tells a root admin once it is past its wait, so they load its document', async () => {
+    const onLoad = (id: string, completedAt: Date) => awaited(id, { completedAt, provider: { providerId: 'provider-pm', providerCode: ProviderCode.POOLMASTER, waitMinutes: 120, syncStart: ProviderSyncStart.ON_LOAD, providerGameId: null } });
+    const { wait, raised } = harness([onLoad(GAME_1, new Date(NOW.getTime() - 120 * MINUTE_MS)), onLoad(GAME_2, new Date(NOW.getTime() - 5 * MINUTE_MS))]);
+
+    await expect(wait.waitingOn(['slot-super-bowl'])).resolves.toMatchObject({ games: 2, readJobs: [] });
+
+    expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, sportEventId: EVENT_1, providerId: 'provider-pm' })]);
   });
 
   it('tells a root admin at once of a Game no provider reads, asking for no read of it', async () => {

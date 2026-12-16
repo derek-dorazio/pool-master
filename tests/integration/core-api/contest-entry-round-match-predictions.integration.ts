@@ -1,3 +1,4 @@
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
@@ -105,7 +106,7 @@ async function createWeek(label: string, startDate: Date) {
     advancesToSideNumber: null,
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
-    seedGroupId: null,
+    seedGroupId: null, gameOneLock: null,
   })));
   const games = await matchRepo.findBySportEvent(event.id);
   const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber));
@@ -467,7 +468,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
   it('writes the contest\'s leaderboard rebuild job in the same change as the submitted week (#1466)', async () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { contest, entry } = await createPickEmEntry([event.id]);
-    const job = contestRebuildJob(contest.id);
+    const job = contestRebuildJob(contest.id, TEST_JOB_START);
 
     await writePicks(repos().predictions, {
       contestEntryId: entry.id, sportEventId: event.id, clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at: AT, jobs: [job],
@@ -484,13 +485,13 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     const { contest, entry } = await createPickEmEntry([event.id]);
 
     await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => writePicks(repos().predictions, {
-      contestEntryId: entry.id, sportEventId: event.id, clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at: AT, jobs: [contestRebuildJob(contest.id)],
+      contestEntryId: entry.id, sportEventId: event.id, clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at: AT, jobs: [contestRebuildJob(contest.id, TEST_JOB_START)],
       saves: [{ sportEventRoundMatchId: game(1).id, sportEventParticipantId: expectDefined(sideParticipantId(game(1), 2)), fedSeasonSeatId: null, sideNumber: 2, confidence: null }],
     }))).rejects.toThrow();
 
     await expect(repos().predictions.findByEntryAndEvent(entry.id, event.id)).resolves.toEqual([]);
     expect(weekStatus(expectDefined(await repos().entries.findByIdWithSquad(entry.id)), event.id).status).toBe(ContestEntryStatus.DRAFT);
-    await expect(getPrisma().backgroundJob.count({ where: { dedupeKey: contestRebuildJob(contest.id).dedupeKey } })).resolves.toBe(0);
+    await expect(getPrisma().backgroundJob.count({ where: { dedupeKey: contestRebuildJob(contest.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(0);
   });
 });
 
@@ -539,7 +540,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository.voidOnMatches — pic
     const { contest, entry } = await createPickEmEntry([event.id]);
     await pickAll(entry.id, event.id, game);
     const voids = [{ sportEventRoundMatchId: game(2).id, reason: PredictionVoidReason.GAME_POSTPONED }];
-    const job = eventRebuildJob(event.id);
+    const job = eventRebuildJob(event.id, TEST_JOB_START);
     await repos().predictions.voidOnMatches(voids, [contest.id], AT, () => []);
 
     await expect(repos().predictions.voidOnMatches(voids, [contest.id], LATER, () => [job])).resolves.toEqual([]);
@@ -555,7 +556,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository.voidOnMatches — pic
     const { contest, entry } = await createPickEmEntry([event.id]);
     await pickAll(entry.id, event.id, game);
     const voids = [{ sportEventRoundMatchId: game(1).id, reason: PredictionVoidReason.GAME_MOVED }];
-    const job = eventRebuildJob(event.id);
+    const job = eventRebuildJob(event.id, TEST_JOB_START);
 
     await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => repos().predictions.voidOnMatches(voids, [contest.id], AT, () => [job]))).rejects.toThrow();
     expect((await repos().predictions.findByEntryAndEvent(entry.id, event.id)).map((pick) => pick.void)).toEqual([null, null, null]);
@@ -588,7 +589,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — the contests a vo
     const { contest: second, entry: secondEntry } = await createPickEmEntry([event.id]);
     await Promise.all([firstEntry, secondEntry].map((entry) => pickAll(entry.id, event.id, game)));
     const asked: string[][] = [];
-    const job = eventRebuildJob(event.id);
+    const job = eventRebuildJob(event.id, TEST_JOB_START);
 
     await repos().predictions.voidOnMatches(
       [{ sportEventRoundMatchId: game(1).id, reason: PredictionVoidReason.GAME_POSTPONED }, { sportEventRoundMatchId: game(2).id, reason: PredictionVoidReason.GAME_MOVED }],
@@ -871,7 +872,7 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
       });
     }
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, (await coverageOfEvents(getPrisma(), [week2.event.id])).seasonSlotIds, [contest.status])).resolves.toBe(true);
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [week2.event.id])).seasonSlotIds, [contest.status], new Date())).resolves.toEqual({ status: 'replaced' });
 
     await expect(repos().predictions.findByEntryAndEvent(entry.id, week1.event.id)).resolves.toEqual([]);
     expect((await repos().predictions.findByEntryAndEvent(entry.id, week2.event.id)).map((pick) => pick.sportEventRoundMatchId))

@@ -442,7 +442,7 @@ export interface ContestResultsEmailData {
 export type ContestEventChange =
   | {
     kind: typeof ContestEventChangeKind.RESCHEDULED;
-    previousStart: Date;
+    /** The start the event moved to; the start it left is not told (#3039). */
     newStart: Date;
     picksOpen: boolean;
   }
@@ -1706,7 +1706,7 @@ function renderContestOpenedEmail(
   const subject = displayString('email.contestOpened.subject', { contest: data.contestName }, language);
   // When picks close, to the minute: an entry made the evening before a start is still in time. A
   // round not scheduled yet closes at its first game, whenever that is.
-  const closesLine = data.closesAt === null ? displayString('email.contestOpened.whenFirstGameStarts', undefined, language) : formatInstant(data.closesAt, context);
+  const closesLine = data.closesAt === null ? displayString('email.contestOpened.beforeFirstGameOnceTimed', undefined, language) : formatInstant(data.closesAt, context);
   const closesLabel = data.events.length === 1
     ? displayString('email.common.picksClose', undefined, language)
     : displayString('email.contestOpened.firstPicksClose', undefined, language);
@@ -1741,7 +1741,7 @@ function renderContestOpenedEmail(
     preheader: displayString('email.contestOpened.preheader', {
       contest: data.contestName,
       closes: closesLabel,
-      when: data.closesAt === null ? displayString('email.contestOpened.whenFirstGameStartsInSentence', undefined, language) : closesLine,
+      when: data.closesAt === null ? displayString('email.contestOpened.beforeFirstGameOnceTimedInSentence', undefined, language) : closesLine,
     }, language),
     title: displayString('email.contestOpened.title', undefined, language),
     leagueName: data.leagueName,
@@ -2241,7 +2241,7 @@ function contestEventChangeWording(data: ContestEventChangedEmailData, dates: Em
         subject: displayString('email.contestEventChanged.movedSubject', { event }, language),
         title: displayString('email.contestEventChanged.movedTitle', undefined, language),
         sentences: [
-          displayString('email.contestEventChanged.moved', { event, move: formatMove(change.previousStart, change.newStart, dates) }, language),
+          displayString('email.contestEventChanged.moved', { event, when: formatInstant(change.newStart, dates) }, language),
           ...(change.picksOpen ? [displayString('email.contestEventChanged.picksStayOpen', { contest }, language)] : []),
         ],
       };
@@ -3302,13 +3302,6 @@ function formatInstant(date: Date, dates: EmailDateStyle): string {
     timeZone: dates.timeZone,
     timeZoneName: 'short',
   }).format(date);
-}
-
-/** "<old> to <new>" for a moved start: the days, or the times when it moved within one day. */
-function formatMove(previousStart: Date, newStart: Date, dates: EmailReaderStyle): string {
-  const sameDay = formatDay(previousStart, dates) === formatDay(newStart, dates);
-  const format = sameDay ? formatInstant : formatDay;
-  return displayString('email.common.moved', { from: format(previousStart, dates), to: format(newStart, dates) }, dates.language);
 }
 
 function escapeHtml(value: string): string {

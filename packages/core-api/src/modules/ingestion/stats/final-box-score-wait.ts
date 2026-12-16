@@ -18,7 +18,7 @@
 
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, syncsOnSchedule, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { syncEventBoxScoresJob } from './event-box-score-sync-job';
@@ -74,11 +74,15 @@ export class FinalBoxScoreWait {
     return { games: games.length, recheckAt: new Date(now.getTime() + every), readJobs: this.readJobs(games) };
   }
 
-  /** One read per event of its waiting Games, at the league's provider; a Game no provider reads asks for none. */
+  /**
+   * One read per event of its waiting Games, at the league's provider. A Game no provider reads asks
+   * for none, nor does one whose provider's syncs start on load: its box score comes with a loaded
+   * document, and the overdue finding is what tells a root admin to load it (#3393).
+   */
   private readJobs(games: readonly FinalBoxScoreAwaitedGame[]): BackgroundJobRequest[] {
     const byEvent = new Map<string, { sportLeagueId: string; providerCode: NonNullable<FinalBoxScoreAwaitedGame['provider']>['providerCode']; gameIds: string[] }>();
     for (const game of games) {
-      if (game.provider === null) continue;
+      if (game.provider === null || !syncsOnSchedule(game.provider.syncStart)) continue;
       const event = byEvent.get(game.sportEventId) ?? { sportLeagueId: game.sportLeagueId, providerCode: game.provider.providerCode, gameIds: [] };
       event.gameIds.push(game.sportEventRoundMatchGameId);
       byEvent.set(game.sportEventId, event);
@@ -87,7 +91,7 @@ export class FinalBoxScoreWait {
       sportLeagueId: event.sportLeagueId,
       sportEventId,
       sportEventRoundMatchGameIds: event.gameIds,
-    }, { providerCode: event.providerCode }));
+    }, {}));
   }
 }
 

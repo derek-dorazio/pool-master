@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { EmailTemplateKey } from '@poolmaster/shared/domain';
+import type { EmailTemplateKey } from '@poolmaster/contract';
 import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import type { EmailSettingsGroup } from './use-email-settings-form';

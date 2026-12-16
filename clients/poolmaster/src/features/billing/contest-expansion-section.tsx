@@ -1,4 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { formText } from '@/features/shared/ui/form-text';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import {
   expandContest,
@@ -181,7 +182,7 @@ function GrantExpansionForm({
     invalidates: [...invalidates],
   });
   const entriesValue = Number(entries);
-  const isValid = Number.isInteger(entriesValue) && entriesValue >= 1 && reason.trim().length > 0;
+  const isValid = Number.isInteger(entriesValue) && entriesValue >= 1 && formText().parse(reason).length > 0;
 
   return (
     <form

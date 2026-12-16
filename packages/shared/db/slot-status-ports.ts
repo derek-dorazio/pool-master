@@ -6,6 +6,8 @@ import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus, SeasonSlotSta
 
 /** One slot of an event as its status is computed from it. */
 export interface SlotStatusState {
+  /** The event that plays the slot. */
+  sportEventId: string;
   /** The Season slot (`SportLeagueSeasonCompetitionSlot`), whose status this is. */
   seasonSlotId: string;
   /** The slot's Season, which its contests' slot rows are found by with it. */
@@ -36,8 +38,11 @@ export interface SlotStatusSetBy {
 export type SeasonSlotStatusMoveWrite = SeasonSlotStatusMove & { movedAt: Date; setBy?: SlotStatusSetBy; startsNow?: Date };
 
 export interface SlotStatusRepository {
-  /** Every slot of the event with its Matches' statuses; empty for an event that covers no slot. */
-  findBySportEvent(sportEventId: string): Promise<SlotStatusState[]>;
+  /**
+   * Every slot of the events with its Matches' statuses, each naming its event, in one read however
+   * many events; empty for events that cover no slot, and for no events.
+   */
+  findBySportEvents(sportEventIds: readonly string[]): Promise<SlotStatusState[]>;
   /**
    * The one move of a Season slot's status the services make (#3160): a declared move of
    * `SEASON_SLOT_STATUS_MOVES`, with the jobs that follow it, only while the slot is still in one of
@@ -54,10 +59,11 @@ export interface SlotStatusRepository {
    */
   findUnplayedCandidate(seasonSlotId: string): Promise<UnplayedSlotCandidate | null>;
   /**
-   * Cancels the slot with the jobs that follow it, only while it is still such a slot; answers
-   * whether it moved. A move the feed made, so it clears whoever set the status last.
+   * Cancels the slot, only while it is still such a slot; answers whether it moved. A move the feed
+   * made, so it clears whoever set the status last. Its competition follows in the caller's unit
+   * of work (#3111).
    */
-  cancelUnplayed(seasonSlotId: string, jobs: readonly BackgroundJobRequest[], cancelledAt: Date): Promise<boolean>;
+  cancelUnplayed(seasonSlotId: string, cancelledAt: Date): Promise<boolean>;
 }
 
 /** A Season slot the feed may cancel as unplayed (26.4c): its league and its competition. */

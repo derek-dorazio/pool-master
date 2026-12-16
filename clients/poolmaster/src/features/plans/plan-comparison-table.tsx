@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Minus } from 'lucide-react';
-import type { LeaguePlan, PlanCap, PlanFeatureGroup } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import type { LeaguePlan, PlanCap, PlanFeatureGroup } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import {
   cn,
   HelpTip,

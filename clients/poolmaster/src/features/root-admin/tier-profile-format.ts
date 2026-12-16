@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { PlatformTierProfileLastTier, TierProfileType, type FieldOrderBasis } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { PlatformTierProfileLastTier, TierProfileType, type FieldOrderBasis } from '@poolmaster/contract';
 import type { PlatformTierProfileDto } from '@/lib/api';
 
 /** "All remaining", or "Capped at 15" with the most the last tier takes. */

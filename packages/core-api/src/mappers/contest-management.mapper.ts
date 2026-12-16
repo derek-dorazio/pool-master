@@ -1,7 +1,67 @@
-import type { ContestConfigTemplateDto, ContestOfferingDto, EffectiveTierDto } from '@poolmaster/shared/dto';
-import { byeCountsAsWin, contestRulesLimits, fixedEntryLimitOf, contestFormatForContestType, contestScoringBounds, type ContestConfigTemplate } from '@poolmaster/shared/domain';
+import type { ContestConfigTemplateDto, ContestOfferingDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import {
+  byeCountsAsWin,
+  contestRulesLimits,
+  fixedEntryLimitOf,
+  contestFormatForContestType,
+  contestScoringBounds,
+  ContestType,
+  isParticipantScoring,
+  isPickEmScoring,
+  ScoringDefinition,
+  type ContestConfigTemplate,
+  type ContestRules,
+  type ContestScoring,
+} from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
-import type { ContestOffering } from '../modules/contest-management/offerings';
+import type { LeagueContestOffering } from '../modules/contest-management/offerings';
+
+/**
+ * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
+ * update and a contest's create and rules change refuse any other), so this is a data defect. It
+ * names the template or contest and fails the read, never answering a guess.
+ */
+class ScoringNotOfContestTypeError extends Error {
+  constructor(owner: string, contestType: ContestType, scoringDefinition: ScoringDefinition) {
+    super(`${owner} is a ${contestType} contest but stores ${scoringDefinition} scoring it cannot take`);
+    this.name = 'ScoringNotOfContestTypeError';
+  }
+}
+
+/** Each contest type's rules with the scoring it takes (#3379), before the entry limit or row ids. */
+type RulesWithScoring = ContestTemplateConfigurationDto extends infer Each
+  ? Each extends unknown ? Omit<Each, 'maxEntriesPerSquad'> : never
+  : never;
+
+/**
+ * A contest's or template's rules with its scoring, as one value typed by its contest type
+ * (#3379): each type carries the scoring it takes. `owner` names the row for the error.
+ */
+export function withScoringOfType(rules: ContestRules, scoring: ContestScoring, owner: string): RulesWithScoring {
+  const refuse = (): never => {
+    throw new ScoringNotOfContestTypeError(owner, rules.contestType, scoring.scoringDefinition);
+  };
+  switch (rules.contestType) {
+    case ContestType.TIERED:
+    case ContestType.BUDGET_PICK:
+    case ContestType.RANDOM_DRAW:
+    case ContestType.CLUTCH_CARD:
+      return { ...rules, scoring: isParticipantScoring(scoring) ? scoring : refuse() };
+    case ContestType.BRACKET:
+      return { ...rules, scoring: scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS ? scoring : refuse() };
+    case ContestType.PICK_EM:
+      return { ...rules, scoring: isPickEmScoring(scoring) ? scoring : refuse() };
+    case ContestType.SURVIVOR:
+      return {
+        ...rules,
+        scoring: scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && scoring.settings === null
+          ? { scoringDefinition: scoring.scoringDefinition }
+          : refuse(),
+      };
+    case ContestType.SQUARES:
+      return { ...rules, scoring: scoring.scoringDefinition === ScoringDefinition.SQUARES_PERIOD_WIN ? scoring : refuse() };
+  }
+}
 
 /** A template as the API answers it; `pollRankCount` is its league's weekly poll size (#2165), null with no poll. */
 export function mapContestConfigTemplateDto(
@@ -21,18 +81,20 @@ export function mapContestConfigTemplateDto(
     sortOrder: template.sortOrder,
     isDefault: template.isDefault,
     active: template.active,
-    configuration: { ...template.rules, maxEntriesPerSquad: template.maxEntriesPerSquad },
+    configuration: { ...withScoringOfType(template.rules, template.scoring, `Contest template ${template.id}`), maxEntriesPerSquad: template.maxEntriesPerSquad },
     rulesLimits: contestRulesLimits(pollRankCount),
     fixedEntryLimit: fixedEntryLimitOf(template.contestType),
-    scoring: template.scoring,
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(template.contestType),
     tiebreaker: template.tiebreaker,
   };
 }
 
-/** An offering as Create contest reads it (#2020): the facts `offeringsOf` computed that a screen shows. */
-export function toContestOfferingDto(offering: ContestOffering): ContestOfferingDto {
+/**
+ * An offering as Create contest reads it (#2020): the facts `offeringsOf` computed that a screen
+ * shows, and the league's contest already running it (#3460).
+ */
+export function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
   return {
     templateId: offering.templateId,
     contestType: offering.contestType,
@@ -47,6 +109,7 @@ export function toContestOfferingDto(offering: ContestOffering): ContestOffering
     endsAt: offering.endsAt?.toISOString() ?? null,
     opening: offering.opening,
     teams: offering.teams.map((team) => ({ ...team })),
+    existingContestId: offering.existingContestId,
   };
 }
 
@@ -66,8 +129,8 @@ export function toEffectiveTierDtoList(
     assignments: tier.participants.map((participant) => ({
       sportEventParticipantId: participant.sportEventParticipantId,
       participantId: participant.participantId,
+      // No salary: only a tiered contest has tiers here, and salary is budget-only (#3450).
       tierOrderIndex: participant.tierOrderIndex,
-      price: participant.price,
     })),
   }));
 }

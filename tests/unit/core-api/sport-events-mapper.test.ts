@@ -14,6 +14,7 @@ function event(overrides: Partial<SportEvent> = {}): SportEvent {
   return {
     id: '11111111-1111-4111-8111-111111111111',
     providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'mock-major-2026' }],
+    kindSyncProviders: [],
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     name: 'Mock Major',

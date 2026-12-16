@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bracketTeamOf, buildBracketRounds, describeBracketClose, describeOpenSide, pickedHolderId } from './bracket-layout';
-import { TEAMS, emptyBracketGames, secondChanceBracketGames } from './test/bracket-fixtures';
+import { bracketTeamOf, buildBracketRounds, describeOpenSide, pickedHolderId } from './bracket-layout';
+import { TEAMS, secondChanceBracketGames } from './test/bracket-fixtures';
 
 describe('bracket layout from a later starting round', () => {
   it('names a second-chance bracket\'s rounds for where they fall in the whole bracket, its first round being the Elite Eight', () => {
@@ -11,14 +11,6 @@ describe('bracket layout from a later starting round', () => {
       [6, 'National Championship'],
     ]);
     expect(rounds[0]?.regions.map((region) => region.seedGroupName)).toEqual(['East', 'West']);
-  });
-
-  it('closes a bracket at the first game of the round the API names, and at the event\'s start when it names none', () => {
-    expect(describeBracketClose(buildBracketRounds(secondChanceBracketGames()), 4, 'opening tip-off'))
-      .toBe('the first game of the Elite Eight');
-    expect(describeBracketClose(buildBracketRounds(emptyBracketGames()), null, 'opening tip-off'))
-      .toBe('the opening tip-off');
-    expect(describeBracketClose([], null, 'opening tip-off')).toBe('the opening tip-off');
   });
 
   it('has a second-chance bracket\'s first round wait on no earlier round, and its later rounds wait on the round before', () => {

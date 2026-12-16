@@ -1,5 +1,10 @@
-import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { ContestFormat, ContestStatus, type ContestScoring, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
+import { formText } from '@/features/shared/ui/form-text';
+import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { ContestFormat, ContestStatus, formatContestTypeName, sportVocabulary } from '@poolmaster/contract';
+import type { ContestScoringDto, ContestScoringRequest,
+  ContestDto,
+  ContestManagementDetailDto,
+  SportEventDto } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
@@ -8,9 +13,6 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import {
   updateContestConfiguration,
-  type ContestDto,
-  type ContestManagementDetailDto,
-  type SportEventDto,
 } from '@/lib/api';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -47,6 +49,7 @@ import { membersWillSeeRules } from './members-will-see';
 import {
   EMPTY_SCORING_SETTINGS_VALUES,
   SCORING_SETTINGS_FORM_SHAPE,
+  scoringRefusal,
   scoringSettingsUiFor,
   type ScoringSettingsValues,
 } from './contest-scoring-settings';
@@ -55,14 +58,14 @@ import { leagueContestReads } from './use-league-contests-query';
 const editContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.editNameRequired') }),
+  contestName: formText().min(1, { error: () => displayString('page.contests.editNameRequired') }),
 });
 
 type EditContestFormValues = z.infer<typeof editContestFormSchema>;
 
 /** The rules and scoring settings Edit contest sends, or the first thing wrong with them. */
 type EditContestParse =
-  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null; draft: ContestScoring }
+  | { configuration: ContestRulesDraft & { scoring?: ContestScoringRequest }; error: null; scoring: ContestScoringRequest | null; draft: ContestScoringDto }
   | { configuration: null; error: string; scoring: null; draft: null };
 
 function FixedValue({ children, label }: { children: string; label: string }) {
@@ -115,7 +118,7 @@ function EditContestForm({
   const { salaryCap } = managedContest;
   // The contest's scoring settings (#2018, #2452): its definition is fixed, its settings change
   // within the API's bounds, and a pick'em's pick basis stays its setup's (#2378).
-  const scoringSettingsUi = scoringSettingsUiFor(managedContest.scoring);
+  const scoringSettingsUi = scoringSettingsUiFor(configuration.scoring);
   const { Fields: ScoringFields } = scoringSettingsUi;
   const [rulesError, setRulesError] = useState<string | null>(null);
   const form = useForm<EditContestFormValues>({
@@ -123,7 +126,7 @@ function EditContestForm({
     defaultValues: {
       contestName: contest.name,
       ...toContestRulesValues(configuration),
-      ...scoringSettingsUi.toValues(managedContest.scoring, EMPTY_SCORING_SETTINGS_VALUES),
+      ...scoringSettingsUi.toValues(configuration.scoring, EMPTY_SCORING_SETTINGS_VALUES),
     },
   });
   const values = form.watch();
@@ -131,7 +134,7 @@ function EditContestForm({
   // configuration to send, with the scoring settings when the definition takes any.
   const parseRules = (submitted: EditContestFormValues): EditContestParse => {
     const rules = parseContestRules(submitted, contestType, bounds, participant);
-    const scoring = scoringSettingsUi.parse(submitted, managedContest.scoring);
+    const scoring = scoringSettingsUi.parse(submitted, configuration.scoring);
     if (rules.error !== null) {
       return { configuration: null, error: rules.error, scoring: null, draft: null };
     }
@@ -155,7 +158,7 @@ function EditContestForm({
       // One write (#2626): the rules and the name land together or not at all.
       await updateContestConfiguration({
         path: { id: leagueId, contestId: contest.id },
-        body: { ...parsed.configuration, name: submitted.contestName.trim() },
+        body: { ...parsed.configuration, name: formText().parse(submitted.contestName) },
       });
     },
     onSuccess: () => {
@@ -191,7 +194,7 @@ function EditContestForm({
   const errorMessage = rulesError
     ?? form.formState.errors.contestName?.message
     ?? (saveMutation.isError
-      ? extractErrorMessage(saveMutation.error, {
+      ? scoringRefusal(saveMutation.error) ?? extractErrorMessage(saveMutation.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.editSaveFailed'),
       })
@@ -210,7 +213,7 @@ function EditContestForm({
           participant={participant}
           rulesError={parsedPreview.error}
           contestType={contestType}
-          scoring={managedContest.scoring}
+          scoring={configuration.scoring}
           tiebreaker={managedContest.tiebreaker}
           tierCount={tierCount}
         />

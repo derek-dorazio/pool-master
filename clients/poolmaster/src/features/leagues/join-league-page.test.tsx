@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { TeamIconKey } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -394,6 +394,23 @@ describe('Joining a league from an invite link', () => {
       body: { inviteCode: 'LEAGUE123', teamIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD },
     });
     expectNoCallBesideTheJoin();
+  });
+
+  it('tells a viewer already in the invite\'s league that they are a member of it by name, with the way to it, when the API refuses the join', async () => {
+    signIn();
+    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
+    acceptInvitationMock.mockResolvedValue({
+      error: { error: { code: 'LEAGUE_ALREADY_MEMBER', message: 'You are already a member of this league' } },
+    });
+
+    renderJoinLeaguePage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Join league' }));
+
+    expect(await screen.findByTestId('join-league-already-member')).toHaveTextContent('You are already a member of Big Dawgs.');
+    expect(screen.queryByTestId('join-league-accept-error')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Big Dawgs' }));
+    expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
   });
 
   it('keeps the viewer on the join page with the refusal when their team name is taken, and joins once they change it', async () => {

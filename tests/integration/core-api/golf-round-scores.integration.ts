@@ -1,3 +1,4 @@
+import { TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
@@ -12,8 +13,11 @@ import {
   teardownIntegrationTests,
   withBackgroundJobsFailing,
   drainBackgroundJobs,
-  integrationBackgroundJobs, integrationSlotStatuses, integrationSportEventServices, integrationSyncFindings, integrationAdapters } from '../helpers';
-import { CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+  integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, integrationAdapters,
+  integrationEventDerivations, providerRowIdOf,
+  viaRootAdminRequest,
+} from '../helpers';
+import { CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -25,9 +29,9 @@ import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/sc
 import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
-const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
+const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps));
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
-import { writeGolfRounds } from '../golf-rounds';
+import { enterGolfRound, writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';
 import { setEventSlotPeriods } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
@@ -37,11 +41,14 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
+
 // The admin round-score surface against real Postgres. A golfer's round is their side result in
 // that round's FIELD Game (#2008), and their standing carries their event totals; these cases
 // assert what the service reads and writes there, not how it calls the client.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -99,9 +106,8 @@ async function onlyRoundOf(sportEventParticipantId: string) {
 describe('Golf round scores — admin correction surface', () => {
   it('reads every field golfer, with round scores and standing where they exist and nulls where they do not', async () => {
     const { event, round1, rory } = await createField('read');
-    await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: round1.roundNumber, scores: [{ sportEventParticipantId: rory.sep.id, strokes: 69, scoreToPar: -3 }] }]);
-    // poolmaster-allow-computed-write: a standing at a set score is the read's input, not its subject
-    await getPrisma().sportEventParticipantStanding.create({ data: { sportEventParticipantId: rory.sep.id, status: 'COMPLETE', scoreToPar: -3, total: 69 } });
+    // Rory's round entered as an upload enters it; his standing (-3, 69, complete) follows from it.
+    await enterGolfRound(event.id, round1.roundNumber, [{ participantId: rory.participant.id, strokes: 69, scoreToPar: -3 }]);
 
     // #236 — the per-round score read is the field read now: every field row with its
     // FIELD Game results (#2008) and its standing.
@@ -118,7 +124,7 @@ describe('Golf round scores — admin correction surface', () => {
   it('previews CREATE for a new round, UNCHANGED for an identical one, UPDATE for a changed one, and never fakes a match', async () => {
     const { event, round1, rory, jordan } = await createField('preview');
     await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: round1.roundNumber, scores: [{ sportEventParticipantId: rory.sep.id, strokes: 68, scoreToPar: -4 }] }]);
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     const preview = await service.previewRoundScores(event.id, 1, [
       row(rory.participant.id),
@@ -140,7 +146,7 @@ describe('Golf round scores — admin correction surface', () => {
 
   it('refuses an upload with any unresolved row with 422 ROUND_SCORE_ROWS_UNRESOLVED, and writes nothing', async () => {
     const { event, rory } = await createField('unresolved');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     const attempt = service.applyRoundScores(event.id, 1, [
       row(rory.participant.id),
@@ -155,7 +161,7 @@ describe('Golf round scores — admin correction surface', () => {
 
   it('applies an upload: the round written as the golfer\'s side in the round\'s FIELD Game, completed once every golfer in it finished, and the standing recomputed', async () => {
     const { event, rory } = await createField('apply');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await service.applyRoundScores(event.id, 1, [row(rory.participant.id)]);
 
@@ -172,7 +178,7 @@ describe('Golf round scores — admin correction surface', () => {
 
   it('skips a row with no strokes, as the sync path does, persisting neither a round nor a standing', async () => {
     const { event, rory } = await createField('null-strokes');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await service.applyRoundScores(event.id, 1, [row(rory.participant.id, { strokes: null })]);
 
@@ -184,7 +190,7 @@ describe('Golf round scores — admin correction surface', () => {
     const { event, round1, rory } = await createField('patch');
     await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: round1.roundNumber, scores: [{ sportEventParticipantId: rory.sep.id, strokes: 68, scoreToPar: -4 }] }]);
 
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).updateRoundScore(event.id, 1, rory.sep.id, { strokes: 70, scoreToPar: -2 });
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(event.id, 1, rory.sep.id, { strokes: 70, scoreToPar: -2 });
 
     await expect(onlyRoundOf(rory.sep.id)).resolves.toMatchObject({ status: 'FINISHED', score: 70, scoreToPar: -2, periodsCompleted: 18 });
     await expect(getPrisma().sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: rory.sep.id } }))
@@ -193,7 +199,7 @@ describe('Golf round scores — admin correction surface', () => {
 
   it('a PATCH correcting strokes and to par stores both as sent, and the standing and rank follow the corrected to par', async () => {
     const { event, rory, jordan } = await createField('patch-route');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
     await service.applyRoundScores(event.id, 1, [
       row(rory.participant.id, { strokes: 68, scoreToPar: -4 }),
       row(jordan.participant.id, { strokes: 70, scoreToPar: -2 }),
@@ -227,7 +233,7 @@ describe('Golf round scores — admin correction surface', () => {
 
   it('a PATCH changing only the completion time writes nothing: a round\'s completion time is its Game\'s, stamped when its last golfer finished', async () => {
     const { event, rory } = await createField('patch-clear');
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).applyRoundScores(event.id, 1, [
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).applyRoundScores(event.id, 1, [
       row(rory.participant.id, { completedAt: '2026-05-07T22:15:00.000Z' }),
     ]);
     const admin = await createTestUser({ isRootAdmin: true });
@@ -247,7 +253,7 @@ describe('Golf round scores — admin correction surface', () => {
 
   it('a PATCH with thru null clears the stored thru, so the golfer no longer shows as mid-round', async () => {
     const { event, rory } = await createField('patch-clear-thru');
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).applyRoundScores(event.id, 1, [
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).applyRoundScores(event.id, 1, [
       row(rory.participant.id, { thru: 12, status: null }),
     ]);
     const admin = await createTestUser({ isRootAdmin: true });
@@ -269,7 +275,7 @@ describe('Golf round scores — admin correction surface', () => {
     ['a negative thru', { thru: -1 }],
   ])('a PATCH with %s is refused with 400 and leaves the stored round as it was', async (_label, payload) => {
     const { event, rory } = await createField(`patch-bounds-${Object.keys(payload)[0]}-${Object.values(payload)[0]}`);
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).applyRoundScores(event.id, 1, [row(rory.participant.id)]);
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).applyRoundScores(event.id, 1, [row(rory.participant.id)]);
     const admin = await createTestUser({ isRootAdmin: true });
 
     const res = await getApp().inject({
@@ -307,7 +313,7 @@ describe('Golf round scores — admin correction surface', () => {
 describe('Golf round scores — holes completed are bounded by the round\'s slot', () => {
   it('refuses a correction and an upload with more holes completed than the round\'s 18 with 422 ROUND_THRU_BEYOND_HOLES, leaving the stored round as it was', async () => {
     const { event, rory } = await createField('thru-beyond-holes');
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings()).applyRoundScores(event.id, 1, [row(rory.participant.id)]);
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).applyRoundScores(event.id, 1, [row(rory.participant.id)]);
     const admin = await createTestUser({ isRootAdmin: true });
 
     const patch = await getApp().inject({
@@ -352,7 +358,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [1, 2, 3, 4].map((round) => update('ext-rory', round)).concat(update('ext-rory', 5), update('ext-jordan', 1, 19)),
-    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: 'balldontlie', domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() });
+    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     expect(result).toMatchObject({ updatesReturned: 6, updatesPersisted: 4, updatesSkipped: 2 });
     const roundNumbers = (await prisma.sportEventRound.findMany({ where: { sportEventId: event.id } })).map((round) => round.roundNumber).sort((left, right) => left - right);
@@ -366,7 +372,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
 
   it('refuses an admin upload for round 2 of an event that has only round 1 with 422 ROUND_BEYOND_SCHEDULE, creating no round', async () => {
     const { event, rory } = await createField('beyond-schedule-admin');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(service.applyRoundScores(event.id, 2, [row(rory.participant.id)]))
       .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
@@ -375,7 +381,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
 
   it('refuses a thru-only correction for a golfer with no stored round with 422 ROUND_VALUES_REQUIRED, writing no round and no standing', async () => {
     const { event, rory } = await createField('thru-only-no-round');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(service.updateRoundScore(event.id, 1, rory.sep.id, { thru: 9 }))
       .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED', statusCode: 422 });
@@ -403,7 +409,7 @@ describe('Golf round scores — a live sync writes only what changed', () => {
         { participantExternalId: 'ext-rory', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null },
         { participantExternalId: 'ext-jordan', round: 1, strokes: 36 + jordanToPar, scoreToPar: jordanToPar, thru: 9, status: null },
       ],
-    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: 'balldontlie', domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() });
+    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
     const stamps = async (): Promise<Record<string, Array<string | undefined>>> => {
       const byEntry: Record<string, Array<string | undefined>> = {};
       for (const { sep } of [rory, jordan]) {
@@ -438,12 +444,12 @@ describe('Golf round scores — a live sync writes only what changed', () => {
 });
 
 describe('Golf round scores — the leaderboard rebuild an admin upload carries (#1466)', () => {
-  const rebuildJobCount = (sportEventId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+  const rebuildJobCount = (sportEventId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
 
   it('writes the event\'s rebuild job with the round and the standing it changes', async () => {
     const { event, round1, rory } = await createField('ranks-carry');
 
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings()).applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id)]);
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id)]);
 
     await expect(rebuildJobCount(event.id)).resolves.toBe(1);
     expect(await roundCount(rory.sep.id)).toBe(1);
@@ -451,7 +457,7 @@ describe('Golf round scores — the leaderboard rebuild an admin upload carries 
 
   it('stores no round and no standing when the rebuild job cannot be written', async () => {
     const { event, round1, rory } = await createField('ranks-fail');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id)])))
       .rejects.toThrow();
@@ -472,9 +478,9 @@ describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () 
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],
-    }, { now: () => new Date(), ports: integrationAdapters(), providerId: 'balldontlie', domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings() });
+    }, { now: () => new Date(), ports: integrationAdapters(), providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
-    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id).dedupeKey } })).resolves.toBe(1);
+    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
   });
 });
 
@@ -487,10 +493,10 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
       data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: 'Called Off Pool', status: 'ACTIVE', contestType: 'TIERED' },
     });
 
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings())
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler })
       .persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
-    // The REFRESH_SLOT_STATUS job the cancelled rounds queued, which the app's test runner leaves waiting.
-    await integrationSlotStatuses().refreshSlots(event.id);
+    // What the score publisher runs once the call-off's batch is written (#3111).
+    await integrationEventDerivations().afterWrite([event.id], []);
     await drainBackgroundJobs();
 
     const matches = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { status: true } });
@@ -523,12 +529,12 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
       data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Both golfers', slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
     });
     await prisma.contestEntryPick.createMany({ data: [rory, jordan].map((golfer) => ({ entryId: entry.id, sportEventParticipantId: golfer.sep.id })) });
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
     await service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })]);
 
     await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
-    // The REFRESH_SLOT_STATUS job the call-off queued, which the app's test runner leaves waiting.
-    await integrationSlotStatuses().refreshSlots(event.id);
+    // What the score publisher runs once the call-off's batch is written (#3111).
+    await integrationEventDerivations().afterWrite([event.id], []);
     await drainBackgroundJobs();
 
     const rounds = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { status: true, sportEventRound: { select: { roundNumber: true } } }, orderBy: { sportEventRound: { roundNumber: 'asc' } } });
@@ -560,7 +566,7 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
 
   it('stores a round corrected in a COMPLETED slot and raises RESULT_CHANGED_AFTER_SETTLEMENT for that slot', async () => {
     const { event, round1, rory, jordan } = await createField('corrected after settled');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
     await service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })]);
     const seasonSlotId = await slotOf(event.id, SeasonSlotStatus.COMPLETED);
 
@@ -572,7 +578,7 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
 
   it('raises nothing when a COMPLETED slot\'s rounds are sent again unchanged, or a round is corrected while its slot is still being played', async () => {
     const { event, round1, rory, jordan } = await createField('unchanged after settled');
-    const service = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings());
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
     const rows = [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })];
     await service.applyRoundScores(event.id, round1.roundNumber, rows);
     await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 });

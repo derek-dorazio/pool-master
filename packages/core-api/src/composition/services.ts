@@ -24,6 +24,7 @@ import { SeasonSlotGamesService, type SeasonSlotGamesServiceDeps } from '../modu
 import { SeasonSlotWindowService, type SeasonSlotWindowServiceDeps } from '../modules/events/season-slot-window-service';
 import { EventSyncJobs, type EventSyncJobsDependencies } from '../modules/ingestion/event-sync-jobs';
 import { ProviderSyncRunLedger } from '../modules/ingestion/persistence/provider-sync-run-ledger';
+import { ProviderDocumentService } from '../modules/ingestion/provider-document-service';
 import { ProviderSettingsService, type ProviderSettingsServiceDeps } from '../modules/ingestion/provider-settings-service';
 import { BackgroundJobQueue } from '../modules/background-jobs';
 import { SportEventTierService, type SportEventTierServiceDeps } from '../modules/events/sport-event-tier-service';
@@ -33,6 +34,7 @@ import { SelectionService, type SelectionServiceDeps } from '../modules/selectio
 import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
 import { SlotResettleService, type SlotResettleServiceDeps } from '../modules/events/slot-resettle-service';
 import { SlotStatusService, type SlotStatusServiceDeps } from '../modules/events/slot-status-service';
+import { AdminSlotStatusService, type AdminSlotStatusServiceDeps } from '../modules/events/admin-slot-status-service';
 import { SeasonCompetitionStatusService, type SeasonCompetitionStatusServiceDeps } from '../modules/events/season-competition-status-service';
 import { ProviderSyncFindingService, type ProviderSyncFindingServiceDeps } from '../modules/ingestion/findings/provider-sync-finding-service';
 import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/auth/password-reset-service';
@@ -124,8 +126,16 @@ export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotRese
   });
 }
 
-export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests'>): SlotStatusService {
+export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents'>): SlotStatusService {
   return new SlotStatusService({
+    ...deps,
+    slots: adapters.slotStatuses,
+    sportEvents: adapters.sportEvents,
+  });
+}
+
+export function buildAdminSlotStatusService(adapters: Adapters, deps: Omit<AdminSlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests'>): AdminSlotStatusService {
+  return new AdminSlotStatusService({
     ...deps,
     slots: adapters.slotStatuses,
     sportEvents: adapters.sportEvents,
@@ -232,6 +242,11 @@ export function buildEventSyncJobs(adapters: Adapters, deps: Omit<EventSyncJobsD
 
 export function buildProviderSettingsService(adapters: Adapters, deps: Omit<ProviderSettingsServiceDeps, 'repository'>): ProviderSettingsService {
   return new ProviderSettingsService({ ...deps, repository: adapters.providerSettings });
+}
+
+/** Loading a provider document (#3282). */
+export function buildProviderDocumentService(adapters: Adapters, deps: Omit<ConstructorParameters<typeof ProviderDocumentService>[0], 'providers' | 'documents' | 'sportEvents'>): ProviderDocumentService {
+  return new ProviderDocumentService({ ...deps, providers: adapters.providerSettings, documents: adapters.providerDocuments, sportEvents: adapters.sportEvents });
 }
 
 /** The one way to queue a background job, over the job table. */

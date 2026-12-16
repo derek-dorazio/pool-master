@@ -27,6 +27,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { PlayInLinkInput } from '../../../packages/core-api/src/modules/events/play-in-links';
+import { calledVia, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
 
 const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
@@ -68,10 +69,23 @@ function season(
   event: SeasonSlotBracketSeats['event'],
   provider: Pick<SeasonSlotBracketSeats, 'providerSeeds' | 'providerSeasonId'> = { providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: '2025' },
 ): SeasonSlotBracketSeats {
-  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), providerId: 'provider', providerGroupValues: new Map(), ...provider };
+  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), providerId: 'provider', providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(), ...provider };
 }
 
 const SENT = { providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025' };
+
+/**
+ * How the app calls the seat service (#3414): a root admin sets seats, teams, seed groups and
+ * play-in links through the admin routes; the provider game slate's sync job follows a loaded bracket.
+ */
+const SEAT_ENTRIES: TestEntryPoints<BracketSeatService> = {
+  setSeasonSlotSeats: viaAdmin(),
+  setSeasonTeams: viaAdmin(),
+  setSeasonSeedGroupNames: viaAdmin(),
+  loadProviderSeeds: viaAdmin(),
+  setPlayInLinks: viaAdmin(),
+  followLoadedBracket: viaJobHandler,
+};
 
 function harness(options: {
   seats: EventBracketSeats | null;
@@ -96,7 +110,7 @@ function harness(options: {
   /** The field reads and field follows, in the order they ran. */
   const reads: string[] = [];
   const event = { id: EVENT_ID, sportLeagueId: LEAGUE_ID, status: SportEventStatus.DRAFT } as SportEvent;
-  const service = new BracketSeatService({
+  const service = calledVia(new BracketSeatService({
     now: () => new Date(),
     seats: {
       findForEvent: () => Promise.resolve(options.seats),
@@ -145,7 +159,7 @@ function harness(options: {
         resolved.push(subject);
         return Promise.resolve(1);
       },
-      resolveLeagueValuesOfProvider: (subject) => {
+      resolveCompetitionValuesExceptOfProvider: (subject) => {
         valuesResolved.push(subject);
         return Promise.resolve(0);
       },
@@ -157,7 +171,7 @@ function harness(options: {
         return Promise.resolve([...(options.providerSeeds ?? [])]);
       },
     },
-  });
+  }), SEAT_ENTRIES);
   return { service, event, written, groupWrites, raised, resolved, valuesResolved, providerReads, seasonTeamWrites, nameWrites, followed, reads, linkWrites };
 }
 
@@ -276,7 +290,7 @@ describe('BracketSeatService', () => {
     expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: null, teamSetAt: null }]]);
   });
 
-  it('offers every Season team for a slot whose postseason has no event yet, and writes a root admin\'s seats with no finding', async () => {
+  it('offers every Season team on each seat of a slot whose postseason has no event yet, and writes a root admin\'s seats with no finding', async () => {
     const { service, written, raised, resolved } = harness({ seats: null, season: season(EMPTY, null) });
 
     expect(await service.seasonSlotSeats('SF')).toEqual({
@@ -285,7 +299,9 @@ describe('BracketSeatService', () => {
       sportEventId: null,
       groups: [{ id: 'LEAGUE', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
       teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),
-      seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', groupSetPerSeason: false, seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null })),
+      seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', groupSetPerSeason: false, seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null,
+        // A league-wide group's seat, every seat empty: each offers every Season team (#3295).
+        choices: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })) })),
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     });
@@ -470,10 +486,20 @@ describe('BracketSeatService', () => {
 
       await service.loadProviderSeeds('SF', 'admin-1');
 
-      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', exceptProviderValues: ['M'] }]);
+      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', sportLeagueCompetitionId: 'competition', exceptProviderValues: ['M'] }]);
 
       expect(written).toEqual([[{ seatId: 'SF-A-1', participantId: 'a', teamSetAt: expect.any(Date) }, { seatId: 'SF-A-2', participantId: 'b', teamSetAt: expect.any(Date) }]]);
-      expect(raised).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE_ID, sportEventId: null, providerId: 'provider', providerValue: 'M', providerValueName: null }]);
+      expect(raised).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE_ID, sportEventId: null, providerId: 'provider', providerValue: 'M', providerValueName: null, sportLeagueCompetitionId: 'competition' }]);
+    });
+
+    it('raises nothing for a group value another competition of the league maps, as the provider\'s seeds read is league-wide, and seats nothing from it (#3398)', async () => {
+      const providerSeeds = [{ externalId: 'feed-a', seed: 1, groupValue: 'A' }, { externalId: 'feed-c', seed: 1, groupValue: 'M' }];
+      const { service, raised, valuesResolved } = harness({ seats: null, season: { ...worldCup(), providerGroupValuesOfOtherCompetitions: new Set(['M']) }, providerSeeds });
+
+      await service.loadProviderSeeds('SF', 'admin-1');
+
+      expect(raised).toEqual([]);
+      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', sportLeagueCompetitionId: 'competition', exceptProviderValues: [] }]);
     });
   });
 

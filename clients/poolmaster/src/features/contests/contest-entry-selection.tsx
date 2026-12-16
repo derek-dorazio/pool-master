@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from "react";
-import { formatParticipantStatusLabel, type Sport, type SportNoun } from "@poolmaster/shared/domain";
+import { formatParticipantStatusLabel, type Sport, type SportNoun } from "@poolmaster/contract";
 import { selectionParticipantLabel, unavailableParticipantLabel } from "./contest-sport";
 import { ParticipantLine } from "./participant-line";
 import type { EntryTiebreakerUi } from "./scoring-family-ui/types";
@@ -55,9 +55,7 @@ function getParticipantMetaSummary(participant: SelectionParticipant, sport: Spo
   if (participant.price !== undefined && participant.price !== null) {
     parts.push(displayString('page.contests.tierSalary', { price: participant.price }));
   }
-  if (participant.status) {
-    parts.push(displayString('page.contests.tierStatus', { status: formatParticipantStatusLabel(participant.status, sport) }));
-  }
+  parts.push(displayString('page.contests.tierStatus', { status: formatParticipantStatusLabel(participant.status, sport) }));
 
   return parts;
 }
@@ -311,7 +309,7 @@ export function LockedSelectionGroup({
               <SectionRow
                 aside={(
                   <StatusBadge data-testid={`${testId}-status`} tone="neutral">
-                    {formatParticipantStatusLabel(participant.status ?? "ACTIVE", sport)}
+                    {formatParticipantStatusLabel(participant.status, sport)}
                   </StatusBadge>
                 )}
                 facts={getLockedParticipantFacts(participant)}

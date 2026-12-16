@@ -57,6 +57,8 @@ import type {
   PointsProfileRepository,
   PollRankReader,
   ProviderRemapRepository,
+  ProviderDefinitionMappingRepository,
+  ProviderDocumentRepository,
   ProviderSettingsRepository,
   ProviderSyncFindingRepository,
   ProviderSyncRunRepository,
@@ -142,6 +144,8 @@ import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } fr
 import { PrismaPollRankReader } from '../adapters/prisma-poll-rank-reader';
 import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
+import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
+import { PrismaProviderDefinitionMappingRepository } from '../adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-settings-repository';
 import { PrismaProviderSyncFindingRepository } from '../adapters/prisma-provider-sync-finding-repository';
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
@@ -265,6 +269,8 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(prisma);
   const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(prisma, claims);
   const providerSettings: ProviderSettingsRepository = new PrismaProviderSettingsRepository(prisma);
+  const providerDocuments: ProviderDocumentRepository = new PrismaProviderDocumentRepository(prisma);
+  const providerDefinitionMappings: ProviderDefinitionMappingRepository = new PrismaProviderDefinitionMappingRepository(prisma);
   const providerSyncRuns: ProviderSyncRunRepository = new PrismaProviderSyncRunRepository(prisma);
   const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(prisma);
   const providerRemap: ProviderRemapRepository = new PrismaProviderRemapRepository(prisma);
@@ -352,6 +358,8 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
     emailSuppressions,
     backgroundJobs,
     providerSettings,
+    providerDocuments,
+    providerDefinitionMappings,
     providerSyncRuns,
     providerSyncFindings,
     providerRemap,

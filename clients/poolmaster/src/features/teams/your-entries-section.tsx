@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
-import { ContestEntryStatus, ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
+import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { entryCurrentSlotStatus } from '@/features/contests/contest-events';
 import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { shownCurrentContests } from '@/features/contests/current-contests';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
-import { listedContestStartsAt } from '@/features/contests/use-contest-schedule';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
 import { buildLeagueContestEntryPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
@@ -74,7 +73,6 @@ function EntryRows({
     <SectionRows>
       {rows.map(({ contest, entry }) => {
         const testId = `my-team-entry-${entry.id}`;
-        const startsAt = listedContestStartsAt(contest);
         // Whether the entry can still change is the API's answer (#2881).
         const isOpen = contest.entriesOpen === true;
         const status = entryCurrentSlotStatus(entry, contest);
@@ -82,8 +80,8 @@ function EntryRows({
         let facts: ReactNode;
         if (contest.status === ContestStatus.ACTIVE) {
           facts = place ? displayString('page.teams.entriesLivePlace', { place: formatPlace(place), n: formatNumber(contest.entryCount ?? 0, locale) }) : displayString('page.teams.yourEntriesLive');
-        } else if (isOpen && startsAt) {
-          facts = <>{enumLabel('ContestEntryStatus', status)} · {displayString('page.teams.entriesCloses')} <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></>;
+        } else if (isOpen && contest.locksAt) {
+          facts = <>{enumLabel('ContestEntryStatus', status)} · {displayString('page.teams.entriesCloses')} <DateDisplay timeStyle={null} tone="inherit" value={contest.locksAt} /></>;
         } else {
           facts = enumLabel('ContestEntryStatus', status);
         }

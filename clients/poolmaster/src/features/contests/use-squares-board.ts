@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus } from '@poolmaster/contract';
 import { getSquaresBoardOptions, type ContestDto } from '@/lib/api';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 

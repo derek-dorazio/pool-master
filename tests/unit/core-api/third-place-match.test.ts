@@ -4,6 +4,7 @@
  * a champion nor carries anyone further. The Prisma adapter and the database checks are covered in
  * sport-event-matches.integration.
  */
+import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expect } from '@jest/globals';
 import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
@@ -11,7 +12,8 @@ import { findBracketProblems, SportEventBracketService, type BracketMatchInput }
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { recordingDerivations } from '../../support/event-derivations';
 
 const AS_OF = new Date('2030-07-18T20:00:00.000Z');
 // The semifinals are round 1, the third-place match round 2, the final round 3.
@@ -51,7 +53,7 @@ async function setup() {
     return store.addToField(event.id, team.id, { seedNumber: index + 1 }).id;
   });
   let sequence = 0;
-  const brackets = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS,
+  const brackets = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE,
     domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
@@ -63,10 +65,10 @@ async function setup() {
       sequence += 1;
       return `match-${String(sequence)}`;
     },
-  });
+  }), viaAdmin());
   const loaded = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
   event.status = SportEventStatus.IN_PROGRESS;
-  const results = new MatchResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
+  const results = calledVia(new MatchResultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF }), viaAdmin(), { recordResult: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => results.recordResult(event.id, { roundNumber, matchNumber }, {
     winnerSideNumber,
     sides: [{ sideNumber: 1, score: winnerSideNumber === 1 ? 2 : 1 }, { sideNumber: 2, score: winnerSideNumber === 2 ? 2 : 1 }],

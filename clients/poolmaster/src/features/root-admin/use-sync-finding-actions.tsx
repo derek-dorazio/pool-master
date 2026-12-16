@@ -1,6 +1,7 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useState, type ReactNode } from 'react';
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import {
   Button,
   ConfirmDialog,
@@ -18,7 +19,7 @@ import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './
 import { syncFindingTitle } from './sync-finding-labels';
 import { SyncFindingResettleConfirm } from './sync-finding-resettle-confirm';
 import type { AdminOverrideAction } from './use-admin-overrides';
-import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
+import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery, useWriteSyncFindingIdentityMappings } from './use-sync-findings';
 
 const NONE = '—';
 
@@ -77,11 +78,18 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
       showToast({ title: `${enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.RERUN_RATINGS)}: ${syncFindingTitle(saved)}`, tone: 'success' });
     },
   });
+  const identityMutation = useWriteSyncFindingIdentityMappings(finding.sportLeague.id, {
+    onSuccess: () => {
+      showToast({ title: `${enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS)}: ${syncFindingTitle(finding)}`, tone: 'success' });
+    },
+  });
   const errorText = statusMutation.isError
     ? extractErrorMessage(statusMutation.error, { fallback: 'We could not change this finding.' })
     : rerunMutation.isError
       ? extractErrorMessage(rerunMutation.error, { fallback: 'We could not re-run the ratings.' })
-      : null;
+      : identityMutation.isError
+        ? extractErrorMessage(identityMutation.error, { fallback: 'We could not map this sports league\'s definitions.' })
+        : null;
 
   /** Each action's button, and the page's sentence on what it does. */
   const partsOf = (action: ProviderSyncFindingAction): SyncFindingActionParts => {
@@ -121,6 +129,15 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
           description: 'Rates this sports league\'s players again. Once the team\'s missing games have box scores, the run resolves the finding.',
           control: (
             <Button data-testid={buttonTestId} disabled={rerunMutation.isPending} onClick={() => rerunMutation.mutate()} size="sm" type="button" variant="secondary">
+              {label}
+            </Button>
+          ),
+        };
+      case ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS:
+        return {
+          description: 'This provider names slots, positions, conferences, divisions and seed groups by this sports league\'s own keys. Maps every one the league has that is not mapped yet, and resolves the findings about them.',
+          control: (
+            <Button data-testid={buttonTestId} disabled={identityMutation.isPending} onClick={() => identityMutation.mutate()} size="sm" type="button" variant="secondary">
               {label}
             </Button>
           ),
@@ -185,7 +202,7 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
       <ConfirmDialog
         confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.WAIVE)}
         error={isWaiving ? errorText : null}
-        isConfirmDisabled={waiveNote.trim() === ''}
+        isConfirmDisabled={formText().parse(waiveNote) === ''}
         isPending={statusMutation.isPending}
         onCancel={() => setIsWaiving(false)}
         onConfirm={() => statusMutation.mutate({ action: ProviderSyncFindingAction.WAIVE, waiveNote })}

@@ -6,7 +6,7 @@
  * that both the read offering the action and the action itself call.
  */
 
-import type { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
+import type { SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
 
 /**
  * Shared part: the contests an action reaches and the leagues they are in. Counts only: the
@@ -87,4 +87,35 @@ export interface SlotResettleConsequence extends ConsequenceBase {
   resettles: ContestReach;
   /** Those covering the slot whose league closed the championship year: their results stand. */
   standsYearClosed: ContestReach;
+}
+
+/**
+ * A root admin's release of a draft event for contests (#431), a family of one action: the status
+ * it lands at, the slots it serves and those already started that it does not (#2049), and what
+ * it locks for good. It reaches no contest: none can be made on a draft.
+ */
+export interface EventReleaseConsequence extends ConsequenceBase, EventFollowsConsequence {
+  /** The status it lands at: SCHEDULED, or where its slots put it once its status refresh runs. Never null: a release always moves it. */
+  eventBecomes: SportEventStatus;
+  /** Its slots still to start, which commissioners can make contests on. */
+  slotsToStart: number;
+  /** Its slots already started by the one rule (`hasSeasonSlotStarted`): a late release serves none of them. */
+  slotsStarted: number;
+  /** Whether its tiers and prices lock with it (`isTierSetEditable`): an event with a tier-set slot. */
+  locksTiers: boolean;
+  /** Whether its seeds lock with it (`areEventSeedsLocked`): an event that plays matches. */
+  locksSeeds: boolean;
+}
+
+/**
+ * A root admin's move of one field row's status by hand (#3300): withdrawing it, returning it to
+ * the field, or marking it eliminated or disqualified, a family discriminated by the status it moves
+ * to. Its result is what the event's contests' boards are computed from, so the move rebuilds the
+ * boards of every contest on the event that has one, counted by the filter the rebuild lists them by.
+ */
+export interface FieldRowStatusConsequence extends ConsequenceBase {
+  /** The status the row moves to: one its status may move to (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`). */
+  toStatus: SportEventParticipantStatus;
+  /** The contests on the event whose boards are rebuilt with the row's new status. */
+  rebuildsBoards: ContestReach;
 }

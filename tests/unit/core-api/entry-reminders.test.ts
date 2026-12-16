@@ -22,11 +22,11 @@ import {
   UserStatus,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
-import { EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
+import { EntryRemindersSweep, EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -69,7 +69,7 @@ describe('dueReminderHours', () => {
   });
 });
 
-describe('EntryReminders.queueDue', () => {
+describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
   let matches: SportEventRoundMatch[];
@@ -93,7 +93,11 @@ describe('EntryReminders.queueDue', () => {
     logger = fakeLogger();
   });
 
+  /** The settings the latest `reminders` was built with, which the sweep reads too. */
+  let sweepConfig = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+
   function reminders(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })): EntryReminders {
+    sweepConfig = config;
     const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
@@ -107,7 +111,6 @@ describe('EntryReminders.queueDue', () => {
     });
     return new EntryReminders({
       contests: world.contestRepo(),
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       sportEvents: {
         findByIds: async (ids) => {
           reads.push(`events:${ids.join(',')}`);
@@ -139,8 +142,8 @@ describe('EntryReminders.queueDue', () => {
           predictions.filter((pick) => entryIds.includes(pick.contestEntryId) && sportEventIds.includes(pick.sportEventId)),
       },
       tiers: {
-        getEffectiveTiersForSportEvent: async (sportEventId) =>
-          (world.eventTiers.get(sportEventId) ?? []).map((tier) => ({ ...tier, participants: [] })),
+        listTiers: async (sportEventId) =>
+          world.eventTiers.get(sportEventId) ?? [],
         salaryCaps: async () => new Map(),
       },
       sportLeagues: {
@@ -164,10 +167,15 @@ describe('EntryReminders.queueDue', () => {
   /**
    * One sweep at `now` as the app runs it (#2848): the sweep queues each due contest's check as a
    * CONTEST_ENTRY_REMINDERS job, and the runner then runs every job queued, each at the same time.
+   * The sweep is built apart, from its due read and the job starter only (#3415).
    */
   async function sweep(service: EntryReminders, now: Date): Promise<void> {
-    await service.queueDue(now);
-    await new BackgroundJobRunner({ now: () => new Date(),
+    await calledVia(new EntryRemindersSweep({
+      contests: world.contestRepo(),
+      readConfig: () => sweepConfig,
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    }), viaSweep).queueDue(now);
+    await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(service, () => now) }),
@@ -234,6 +242,21 @@ describe('EntryReminders.queueDue', () => {
     expect(outbox.rows.every((row) => row.templateKey === 'CONTEST_ENTRY_REMINDER' && row.fromName === 'Office League')).toBe(true);
   });
 
+  it('queues no contest\'s check while no reminder hours are set, and the same contest\'s once they are', async () => {
+    const league = world.addLeague({ name: 'Office League' });
+    const masters = world.addSportEvent({ name: 'The Masters', startDate: CLOSES_AT });
+    contestWithRules(league.id, { name: 'Masters Pick 6', sportEventIds: [masters.id] });
+    member(league.id, 'Nora');
+    const at = before(CLOSES_AT, 48, 3);
+
+    await sweep(reminders({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: [] }), at);
+    expect(jobRows.rows).toEqual([]);
+    expect(outbox.rows).toEqual([]);
+
+    await sweep(reminders(), at);
+    expect(outbox.rows).toHaveLength(1);
+  });
+
   it('reminds nobody in an inactive league, which is read-only, and reminds again at the next time once the league is active', async () => {
     const league = world.addLeague({ isActive: false });
     const event = world.addSportEvent({ startDate: CLOSES_AT });
@@ -266,6 +289,31 @@ describe('EntryReminders.queueDue', () => {
     expect(remindedUserIds()).toEqual([nora.user.id, nora.user.id, nora.user.id]);
     expect(abouts()).toEqual([48, 24, 3].map((hoursBefore) =>
       ({ kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId: [...world.contests.keys()][0], sportEventId: event.id, hoursBefore })));
+  });
+
+  it('sends no reminder twice when the lock moves two days later after it went, and the next reminder at the new lock\'s own time', async () => {
+    const league = world.addLeague();
+    const event = world.addSportEvent({ startDate: CLOSES_AT });
+    const contest = contestWithRules(league.id, { sportEventIds: [event.id] });
+    const nora = member(league.id, 'Nora');
+    const service = reminders();
+    await sweep(service, before(CLOSES_AT, 48, 1));
+    await sweep(service, before(CLOSES_AT, 24, 1));
+    expect(outbox.rows).toHaveLength(2);
+
+    // The game moves two days later before the lock passed, and the lock follows it.
+    const movedLock = new Date(CLOSES_AT.getTime() + 48 * 60 * 60_000);
+    const moved = expectDefined(world.contests.get(contest.id), 'the contest');
+    world.contests.set(contest.id, { ...moved, coveredSlots: moved.coveredSlots.map((slot) => ({ ...slot, locksAt: movedLock })) });
+
+    await sweep(service, before(movedLock, 48, 1));
+    await sweep(service, before(movedLock, 24, 1));
+    expect(outbox.rows).toHaveLength(2);
+
+    await sweep(service, before(movedLock, 3, 1));
+    expect(remindedUserIds()).toEqual([nora.user.id, nora.user.id, nora.user.id]);
+    expect(abouts()).toEqual([48, 24, 3].map((hoursBefore) =>
+      ({ kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId: contest.id, sportEventId: event.id, hoursBefore })));
   });
 
   it('logs at info only the sweep that queues a reminder, not the later sweeps in its grace hour', async () => {

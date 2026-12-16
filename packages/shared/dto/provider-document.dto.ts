@@ -1,0 +1,399 @@
+/**
+ * Provider documents (#3282): what a provider whose reads return loaded documents answers, one
+ * schema per sync kind. These schemas are the one definition of the normalized shapes
+ * `SportDataProvider` returns: the types its reads name (`ProviderEvent`, `ProviderEventDetail`,
+ * `ProviderParticipant`, `ProviderRosterPlayer`, `ProviderPlayerGameStats`,
+ * `ProviderRegularSeasonGame`) are inferred from them, so a licensed feed's adapter and a loaded
+ * document are held to the same shape by the compiler.
+ *
+ * Each schema has two sides. Its wire side is JSON: what the load route takes and the template
+ * download answers, with every date an ISO 8601 string. Its decoded side is what the sync reads,
+ * with every date a `Date`. One codec, `WireDateSchema`, is every date leaf. A route that takes or
+ * answers a document converts the schema with `zodToWireJsonSchema`, never `zodToJsonSchema`.
+ *
+ * A document of a kind holds every read that kind's sync makes for its scope: a Season for EVENTS
+ * and ROSTER, an event for FIELD, SCORES and BOX_SCORES. Every id in one is the provider's own and
+ * opaque to the API. A slot's place, a position and a conference are the provider's own values,
+ * mapped to our rows by the league's provider mapping rows, as any provider's are.
+ */
+import { z } from 'zod';
+import {
+  CompetitionFormat,
+  ProviderCode,
+  ProviderEventIdKind,
+  ProviderSeasonType,
+  ProviderSyncKind,
+  SlotProviderMatchType,
+  Sport,
+  SportEventParticipantStatus,
+  SportStat,
+  StartPrecision,
+  type ProviderPlace,
+  type ProviderSession,
+  type ProviderSlotPlay,
+  type StartWithPrecision,
+} from '@poolmaster/shared/domain';
+import { LiveScoreResultSchema } from './live-score.dto';
+import { registerSchema, registerWireSchema } from './schema-registry';
+
+/**
+ * A date in a provider document: an ISO 8601 string on the wire, a `Date` once decoded. The one
+ * codec every date leaf of these schemas uses.
+ */
+const WireDateSchema = z.codec(z.iso.datetime(), z.date(), {
+  decode: (wire) => new Date(wire),
+  encode: (date) => date.toISOString(),
+}).describe('ISO 8601 datetime string.');
+
+/** One of the provider's own ids, opaque to the API; as long as the longest mapping column that holds one. */
+const ProviderIdSchema = z.string().min(1).max(255);
+
+// --- Shapes whose types the domain owns; `DomainShapes` below proves each schema equal to its type ---
+
+const StartWithPrecisionSchema = z.object({
+  at: WireDateSchema,
+  precision: z.enum(StartPrecision).describe('DATE when the source states a day only; DATE_TIME when it states a time of day.'),
+}).describe('A start and how precisely the source states it.');
+
+const ProviderPlaceSchema = z.discriminatedUnion('matchType', [
+  z.object({
+    matchType: z.literal(SlotProviderMatchType.SEASON_PLACE),
+    seasonType: z.enum(ProviderSeasonType),
+    place: z.number().int().nullable().describe('The provider\'s own week or round within the season type; null where it names none.'),
+  }),
+  z.object({
+    matchType: z.literal(SlotProviderMatchType.PROVIDER_CODE),
+    code: z.string().min(1).describe('The provider\'s own code for the place, such as a tournament id.'),
+  }),
+]).describe('The place the provider puts a game in, by its own values; the league\'s slot provider mappings map it to a Season slot.');
+
+const ProviderSlotPlaySchema = z.object({
+  place: ProviderPlaceSchema.nullable().describe('Null for a game the provider names no place for.'),
+  startsAt: WireDateSchema,
+  endsAt: WireDateSchema,
+  teams: z.array(ProviderIdSchema).readonly().optional().describe('For a game with no place: the provider\'s ids of the teams playing it.'),
+  gameIds: z.array(ProviderIdSchema).readonly().optional().describe('The provider\'s ids for the play\'s games, where it names them.'),
+}).describe('One place the event\'s games are in, with its games\' earliest and latest start.');
+
+const ProviderSessionSchema = z.object({
+  providerSessionId: ProviderIdSchema.describe('The provider\'s own id for the session.'),
+  sessionType: z.string().min(1).describe('The session\'s type exactly as the provider names it; the league\'s session type mappings name it.'),
+  startsAt: WireDateSchema.nullable().describe('When the session starts; null while it is not scheduled.'),
+}).describe('One session of an event, where the provider lists them.');
+
+/** `true` when two types are assignable to each other. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+/**
+ * Compiler proof that each schema above decodes to exactly the domain's type: a schema that drifts
+ * from its type turns its entry to `false`, which `true` does not satisfy, and this file stops compiling.
+ */
+({ startWithPrecision: true, providerPlace: true, providerSlotPlay: true, providerSession: true }) satisfies {
+  startWithPrecision: Same<z.output<typeof StartWithPrecisionSchema>, StartWithPrecision>;
+  providerPlace: Same<z.output<typeof ProviderPlaceSchema>, ProviderPlace>;
+  providerSlotPlay: Same<z.output<typeof ProviderSlotPlaySchema>, ProviderSlotPlay>;
+  providerSession: Same<z.output<typeof ProviderSessionSchema>, ProviderSession>;
+};
+
+// --- Participants ---
+
+const ProviderTeamConferenceSchema = z.object({
+  providerCode: z.string().min(1).describe('The provider\'s own code for the conference, read through the league\'s conference provider mappings.'),
+  divisionProviderCode: z.string().min(1).optional().describe('The provider\'s own code for the division, read within the conference.'),
+}).describe('A team\'s conference, and its division within it, by the provider\'s own codes.');
+export type ProviderTeamConference = z.output<typeof ProviderTeamConferenceSchema>;
+
+const ProviderParticipantOddsSchema = z.object({
+  toWin: z.number(),
+  eventExternalId: ProviderIdSchema.describe('The provider\'s id of the event the odds were quoted for.'),
+}).describe('A participant\'s odds to win, valid only for the event they were quoted for.');
+export type ProviderParticipantOdds = z.output<typeof ProviderParticipantOddsSchema>;
+
+/** A participant as a provider's adapter returns it: the document's participant, with whose it is. */
+const ProviderParticipantSchema = z.object({
+  externalId: ProviderIdSchema.describe('The provider\'s own id for the participant.'),
+  providerId: z.string().min(1).describe('The adapter\'s id, as its events and sync runs name it.'),
+  sport: z.enum(Sport),
+  name: z.string().min(1),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  nationality: z.string().optional(),
+  abbreviation: z.string().optional().describe('A team\'s abbreviation as the provider states it; none for a player.'),
+  status: z.enum(SportEventParticipantStatus).optional().describe(
+    'The participant\'s status as the provider states it: ACTIVE, or how it went out. Left out, the stored status is kept and a new row starts ACTIVE.',
+  ),
+  ranking: z.number().int().optional().describe('The participant\'s ranking as the provider\'s field reports it. Left out, the stored ranking is kept.'),
+  seed: z.number().int().optional().describe('The participant\'s seed in the event, where the provider seeds the field.'),
+  odds: ProviderParticipantOddsSchema.optional(),
+  conference: ProviderTeamConferenceSchema.optional().describe('A team\'s conference and division; left out where the provider names none.'),
+});
+export type ProviderParticipant = z.output<typeof ProviderParticipantSchema>;
+
+/** What a document states of a participant: the provider and the sport are its provider league's. */
+const DocumentParticipantSchema = ProviderParticipantSchema.omit({ providerId: true, sport: true })
+  .describe('One participant (a team, a golfer, a driver) as the provider states it.');
+
+// --- Events ---
+
+const ProviderGameTeamsSchema = z.object({
+  homeExternalId: ProviderIdSchema,
+  awayExternalId: ProviderIdSchema,
+}).describe('A scheduled game\'s two teams by the provider\'s ids.');
+export type ProviderGameTeams = z.output<typeof ProviderGameTeamsSchema>;
+
+const ProviderScheduledGameIdSchema = z.object({
+  providerGameId: ProviderIdSchema,
+  gameNumber: z.number().int().min(1).describe('1 for a single game and a series\' first; a series\' games in the order they are played.'),
+  startsAt: StartWithPrecisionSchema.optional().describe(
+    'A series\' later game\'s own scheduled start. Left out for Game 1, whose start is its match\'s scheduledAt, and for a later game with no start.',
+  ),
+}).describe('The provider\'s id for one game of a match, with the game\'s number in it.');
+export type ProviderScheduledGameId = z.output<typeof ProviderScheduledGameIdSchema>;
+
+const ProviderScheduledGameSchema = z.object({
+  games: z.array(ProviderScheduledGameIdSchema).min(1).describe('The provider\'s games of the match: one for a single game, a series\' games scheduled so far, Game 1 first.'),
+  slotPlace: ProviderPlaceSchema.optional().describe(
+    'The place the provider puts the game in, where it names one: the match is in the event\'s round whose Season slot that place maps to. Left out where it names none.',
+  ),
+  teams: ProviderGameTeamsSchema.nullable().describe('Both teams, or null while the game is listed with its teams still to come. Never one without the other.'),
+  scheduledAt: StartWithPrecisionSchema.nullable().describe('Game 1\'s kickoff and how precisely it is stated; null when none is.'),
+}).describe('One match of an event as its provider schedules it.');
+export type ProviderScheduledGame = z.output<typeof ProviderScheduledGameSchema>;
+
+const SportEventCommonSchema = z.object({
+  externalId: ProviderIdSchema.describe('The provider\'s own id for the event.'),
+  providerId: z.string().min(1).describe('The adapter\'s id, as its events and sync runs name it.'),
+  sport: z.enum(Sport),
+  venue: z.string().optional(),
+  location: z.string().optional(),
+  startDate: WireDateSchema,
+  endDate: WireDateSchema.optional(),
+  rounds: z.number().int().min(1).optional(),
+  providerLeagueCode: z.string().min(1).optional().describe('The provider\'s own code for the league the event belongs to.'),
+  providerSlots: z.array(ProviderSlotPlaySchema).describe(
+    'The places the event\'s games are in, as the provider names them, each with its games\' earliest and latest start. Empty where it names no place.',
+  ),
+  teams: z.array(ProviderIdSchema).readonly().optional().describe(
+    'The provider\'s ids of the teams the event\'s games name, each once. Left out where the event has no games with teams (a golf tournament, a race).',
+  ),
+  sessions: z.array(ProviderSessionSchema).optional().describe('The event\'s sessions, where the provider lists them. Left out where it lists none.'),
+  format: z.enum(CompetitionFormat).optional().describe('How the event is decided, where the provider names it.'),
+});
+
+const ProviderOwnEventSchema = SportEventCommonSchema.extend({
+  idKind: z.literal(ProviderEventIdKind.EVENT).describe('The id names one of our events.'),
+  name: z.string().min(1).describe('The provider\'s own name for the event.'),
+});
+/** A provider event that is one of our events: the provider names it. */
+export type ProviderOwnEvent = z.output<typeof ProviderOwnEventSchema>;
+
+const ProviderSeasonSlateSchema = SportEventCommonSchema.extend({
+  idKind: z.literal(ProviderEventIdKind.SEASON_SLATE).describe('The id names a Season\'s slate of games; its events are named by their competitions.'),
+  name: z.never().optional(),
+});
+/** A provider event that is a Season's slate of games: the provider names none of our events by it. */
+export type ProviderSeasonSlate = z.output<typeof ProviderSeasonSlateSchema>;
+
+/**
+ * A provider's event, discriminated on what its id names: one of our events carries the provider's
+ * own name for it; a Season's slate carries none.
+ */
+export type ProviderEvent = ProviderOwnEvent | ProviderSeasonSlate;
+
+const SportEventDetailPartsSchema = z.object({
+  participants: z.array(ProviderParticipantSchema),
+  games: z.array(ProviderScheduledGameSchema).optional().describe(
+    'The event\'s games as the provider schedules them, for an event whose games it lists up front. Left out where it does not.',
+  ),
+});
+/** One event with its field and, where the provider lists them, its games. */
+export type ProviderEventDetail = ProviderEvent & z.output<typeof SportEventDetailPartsSchema>;
+
+/** What a document's event leaves out: the provider, the sport and the league code are its provider league's, which the document names once. */
+const NOT_STATED_IN_A_DOCUMENT = { providerId: true, sport: true, providerLeagueCode: true } as const;
+
+const DocumentEventSchema = z.discriminatedUnion('idKind', [
+  ProviderOwnEventSchema.omit(NOT_STATED_IN_A_DOCUMENT),
+  ProviderSeasonSlateSchema.omit(NOT_STATED_IN_A_DOCUMENT),
+]).describe('One event as the provider states it.');
+
+const DocumentEventDetailPartsSchema = z.object({
+  participants: z.array(DocumentParticipantSchema).describe('The event\'s field.'),
+  games: SportEventDetailPartsSchema.shape.games,
+});
+const DocumentEventDetailSchema = z.discriminatedUnion('idKind', [
+  ProviderOwnEventSchema.omit(NOT_STATED_IN_A_DOCUMENT).extend(DocumentEventDetailPartsSchema.shape),
+  ProviderSeasonSlateSchema.omit(NOT_STATED_IN_A_DOCUMENT).extend(DocumentEventDetailPartsSchema.shape),
+]).describe('One event with its field and, where the provider lists them, its games.');
+
+const ProviderRegularSeasonGameSchema = z.object({
+  providerGameId: ProviderIdSchema,
+  startsAt: WireDateSchema,
+  completed: z.boolean(),
+  teams: z.tuple([ProviderIdSchema, ProviderIdSchema]).readonly().describe('The two teams by the provider\'s ids, home first.'),
+}).describe('A regular-season game: its start, whether it is completed, and its two teams.');
+export type ProviderRegularSeasonGame = z.output<typeof ProviderRegularSeasonGameSchema>;
+
+// --- Roster and box scores ---
+
+const ProviderRosterPlayerSchema = z.object({
+  externalId: ProviderIdSchema.describe('The provider\'s own id for the player.'),
+  name: z.string().min(1),
+  teamExternalId: ProviderIdSchema.nullable().describe('The provider\'s id for the player\'s team; null when they are on no team, or on several with none stated (teamsUnstated).'),
+  teamsUnstated: z.literal(true).optional().describe('True when the provider lists the player on several teams and does not say which is theirs now. Left out otherwise.'),
+  teamName: z.string().nullable().describe('The team\'s name as the provider states it with the player; null when it states none.'),
+  positionCode: z.string().nullable().describe('The provider\'s code for the player\'s position, mapped by the league\'s position provider mappings; null when it states none.'),
+  crossReferenceIds: z.array(z.object({ providerCode: z.enum(ProviderCode), externalId: ProviderIdSchema })).readonly().optional().describe(
+    'The player\'s ids at other providers, where this provider states them. Left out where it states none.',
+  ),
+}).describe('One player of a provider league\'s roster.');
+export type ProviderRosterPlayer = z.output<typeof ProviderRosterPlayerSchema>;
+
+const ProviderPlayerGameStatsSchema = z.object({
+  providerGameId: ProviderIdSchema.describe('The provider\'s own id for the game.'),
+  playerExternalId: ProviderIdSchema.describe('The provider\'s own id for the player.'),
+  playerName: z.string().nullable().describe('The player\'s name as the provider states it with the line; null where it states none.'),
+  teamExternalId: ProviderIdSchema.nullable().describe('The provider\'s id for the team the player played for in this game; null where it names none.'),
+  stats: z.array(z.object({ stat: z.enum(SportStat), value: z.number() })).readonly().describe('Each stat the provider states a value for; a stat it leaves out is not here.'),
+}).describe('One player\'s line in one game\'s box score.');
+export type ProviderPlayerGameStats = z.output<typeof ProviderPlayerGameStatsSchema>;
+
+// --- The documents ---
+
+/**
+ * The version of each kind's document shape. A change to a kind's schema that a stored document
+ * of the old shape would not satisfy raises its number; a load or a read of another version is
+ * refused.
+ */
+export const PROVIDER_DOCUMENT_SHAPE_VERSIONS = {
+  [ProviderSyncKind.EVENTS]: 1,
+  [ProviderSyncKind.FIELD]: 1,
+  [ProviderSyncKind.SCORES]: 1,
+  [ProviderSyncKind.ROSTER]: 1,
+  [ProviderSyncKind.BOX_SCORES]: 1,
+} as const satisfies Record<ProviderSyncKind, number>;
+
+/** The kinds whose documents cover one event; every other kind's documents cover a Season. */
+type EventScopedDocumentKind = typeof ProviderSyncKind.FIELD | typeof ProviderSyncKind.SCORES | typeof ProviderSyncKind.BOX_SCORES;
+
+/**
+ * Whether each kind's document covers one event (true) or a Season (false): the one statement of
+ * it outside the schemas below, which a compile-time check holds to them.
+ */
+const DOCUMENT_COVERS_ONE_EVENT = {
+  [ProviderSyncKind.EVENTS]: false,
+  [ProviderSyncKind.FIELD]: true,
+  [ProviderSyncKind.SCORES]: true,
+  [ProviderSyncKind.ROSTER]: false,
+  [ProviderSyncKind.BOX_SCORES]: true,
+} as const satisfies { [Kind in ProviderSyncKind]: Kind extends EventScopedDocumentKind ? true : false };
+
+/** Whether a document of this kind covers one event, read by its `eventReadId`, rather than a Season. */
+export function documentCoversOneEvent(kind: ProviderSyncKind): kind is EventScopedDocumentKind {
+  return DOCUMENT_COVERS_ONE_EVENT[kind];
+}
+
+const SourceShape = {
+  providerCode: z.enum(ProviderCode).describe('The provider the document is loaded for.'),
+  providerLeagueCode: z.string().min(1).max(50).describe('That provider\'s own code for the league (a ProviderLeague\'s code).'),
+} as const;
+
+const SeasonScopeShape = { providerSeasonId: z.string().min(1).max(64).describe('The provider\'s own id for the Season the document covers (a Season\'s provider id).') } as const;
+const EventScopeShape = {
+  eventReadId: ProviderIdSchema.describe(
+    'The id the event\'s syncs read it by: the provider\'s own id for the event, or, for a league whose events are found by their Season\'s slots, the provider\'s id for the Season. '
+    + 'A document keyed by a Season\'s id holds the Season\'s games, and each event takes the games its slots place.',
+  ),
+} as const;
+
+function shapeVersionOf<Kind extends ProviderSyncKind>(kind: Kind) {
+  return z.literal(PROVIDER_DOCUMENT_SHAPE_VERSIONS[kind]).describe('The version of this kind\'s shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.');
+}
+
+const EventsProviderDocumentSchema = z.object({
+  kind: z.literal(ProviderSyncKind.EVENTS),
+  shapeVersion: shapeVersionOf(ProviderSyncKind.EVENTS),
+  ...SourceShape,
+  ...SeasonScopeShape,
+  events: z.array(DocumentEventSchema).describe('Every event of the Season, as the provider states them. An event left out is one the provider no longer states.'),
+  leagueParticipants: z.array(DocumentParticipantSchema).optional().describe(
+    'The league\'s teams, each with its conference and division codes, for a league whose participants are teams. Left out, the sync adds no Season team from a list.',
+  ),
+  regularSeasonGames: z.array(ProviderRegularSeasonGameSchema).optional().describe(
+    'The Season\'s regular-season games, for a league whose slots are placed by calendar week. Left out, none is read.',
+  ),
+}).describe('A Season\'s schedule: what the league events sync reads.');
+
+const FieldProviderDocumentSchema = z.object({
+  kind: z.literal(ProviderSyncKind.FIELD),
+  shapeVersion: shapeVersionOf(ProviderSyncKind.FIELD),
+  ...SourceShape,
+  ...EventScopeShape,
+  event: DocumentEventDetailSchema,
+}).describe('One event\'s field and, where they are listed, its games: what the event field sync reads.');
+
+const ScoresProviderDocumentSchema = z.object({
+  kind: z.literal(ProviderSyncKind.SCORES),
+  shapeVersion: shapeVersionOf(ProviderSyncKind.SCORES),
+  ...SourceShape,
+  ...EventScopeShape,
+  scores: LiveScoreResultSchema,
+}).describe('One event\'s scores so far: what the event scores sync reads.');
+
+const RosterProviderDocumentSchema = z.object({
+  kind: z.literal(ProviderSyncKind.ROSTER),
+  shapeVersion: shapeVersionOf(ProviderSyncKind.ROSTER),
+  ...SourceShape,
+  ...SeasonScopeShape,
+  players: z.array(ProviderRosterPlayerSchema).describe('Every player of the league\'s roster for the Season.'),
+}).describe('A league\'s roster for one Season: what the roster sync reads.');
+
+const BoxScoresProviderDocumentSchema = z.object({
+  kind: z.literal(ProviderSyncKind.BOX_SCORES),
+  shapeVersion: shapeVersionOf(ProviderSyncKind.BOX_SCORES),
+  ...SourceShape,
+  ...EventScopeShape,
+  lines: z.array(ProviderPlayerGameStatsSchema).describe('Every player\'s line in each of the event\'s games the provider has a box score for.'),
+}).describe('One event\'s box scores: what the box score sync reads.');
+
+/** A provider document of any kind, discriminated by `kind`. */
+export const ProviderDocumentSchema = z.discriminatedUnion('kind', [
+  EventsProviderDocumentSchema,
+  FieldProviderDocumentSchema,
+  ScoresProviderDocumentSchema,
+  RosterProviderDocumentSchema,
+  BoxScoresProviderDocumentSchema,
+]).describe(
+  'A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. '
+  + 'Every id is the provider\'s own. For the POOLMASTER provider, a slot\'s place, a position and a conference are named by our own keys.',
+);
+/** A provider document as the sync reads it: every date a `Date`. */
+export type ProviderDocument = z.output<typeof ProviderDocumentSchema>;
+/** A provider document as JSON: what is loaded, stored and downloaded, every date an ISO string. */
+export type ProviderDocumentWire = z.input<typeof ProviderDocumentSchema>;
+/** One kind's document, decoded. */
+export type ProviderDocumentOf<Kind extends ProviderSyncKind> = Extract<ProviderDocument, { kind: Kind }>;
+
+registerWireSchema('ProviderDocument', ProviderDocumentSchema);
+
+/** What a load reads before the document's own shape: its kind and the shape version it claims. */
+export const ProviderDocumentHeaderSchema = z.object({ kind: z.enum(ProviderSyncKind), shapeVersion: z.number().int() });
+
+const ProviderDocumentLoadResponseSchema = z.object({
+  providerDocumentId: z.uuid().describe('The stored document.'),
+  syncsQueued: z.number().int().min(1).describe('How many syncs of the document\'s kind the load queued: one for each Season or event it is for. Follow them on Activity.'),
+  gamesNotHeld: z.array(z.string()).describe('Each game a game scores document names that no Game of a league syncing its scores from the provider league holds an id for (#3288): left out of every event\'s scores, never placed by its teams. Empty for every other document.'),
+}).describe('What loading a provider document did.');
+export type ProviderDocumentLoadResponse = z.infer<typeof ProviderDocumentLoadResponseSchema>;
+
+registerSchema('ProviderDocumentLoadResponse', ProviderDocumentLoadResponseSchema);
+
+const NewestProviderDocumentQuerySchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league whose sync the document was loaded for.'),
+  kind: z.enum(ProviderSyncKind).describe('The sync kind.'),
+  sportEventId: z.uuid().optional().describe('The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).'),
+  sportLeagueSeasonId: z.uuid().optional().describe('The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league\'s current Season. Not read for an event\'s kind.'),
+}).describe('Which of a sport league\'s loaded documents to answer.');
+export type NewestProviderDocumentQuery = z.infer<typeof NewestProviderDocumentQuerySchema>;
+
+registerSchema('NewestProviderDocumentQuery', NewestProviderDocumentQuerySchema);

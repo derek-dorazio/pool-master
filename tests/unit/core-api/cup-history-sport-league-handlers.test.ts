@@ -4,7 +4,8 @@
  * not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { createCupHandlers } from '../../../packages/core-api/src/modules/cups/handler';
@@ -22,12 +23,14 @@ import { SportLeagueService, type SportLeagueSummary } from '../../../packages/c
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
 import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
+import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
 import { buildCup, buildCupDefinition, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
 import { mockFn } from '../../support/mock-fn';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { entitlementsWith } from '../../support/plan-entitlements';
 import { stubInstance } from '../../support/stub-instance';
+import { pageSyncProviders } from '../../support/selected-mapping';
 
 const boom = new Error('database down');
 const definition = buildCupDefinition({
@@ -235,6 +238,13 @@ describe('sport league handlers', () => {
     updateRankings: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     createTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve(testSlot)),
     deleteTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve()),
+    selectSyncProviders: jest.fn((..._args: unknown[]) => Promise.resolve({ covered: [ProviderSyncKind.EVENTS], uncovered: [ProviderSyncKind.FIELD] })),
+    previewSyncProviderChange: jest.fn((..._args: unknown[]) => Promise.resolve({
+      state: SyncProviderChangeState.BLOCKED, syncKinds: [ProviderSyncKind.EVENTS], switching: [ProviderSyncKind.EVENTS], covered: [ProviderSyncKind.EVENTS], uncovered: [],
+      blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0, providersLeft: [], remapOffered: false,
+      strandedRankedContests: [{ id: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
+      overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, sportEventId: 'e1', sportEventName: { name: 'Opening Night', weekName: null }, gameId: 'g1', sideNumber: null, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
+    })),
   } satisfies Partial<SportLeagueService>;
   const overviews = new SportLeagueOverviewService({
     findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) },
@@ -254,7 +264,7 @@ describe('sport league handlers', () => {
     now: () => AT,
   });
   const pageLeague = {
-    id: 'sl1', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
+    id: 'sl1', sport: Sport.GOLF, isActive: true, syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
   const page = new SportLeaguePageService({ now: () => new Date(),
@@ -291,8 +301,11 @@ describe('sport league handlers', () => {
         roster: null,
       }]),
     },
-    webhookProviderIds: () => [],
+    webhooks: { isOn: () => false },
   });
+  const identityMappings = {
+    apply: jest.fn((..._args: unknown[]) => Promise.resolve({ slots: 2, positions: 1, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 })),
+  } satisfies Partial<ProviderIdentityMappingService>;
   const seasonAdmin = {
     propose: mockFn<SeasonAdminService['propose']>(() => Promise.resolve({
       previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029,
@@ -301,7 +314,7 @@ describe('sport league handlers', () => {
     create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
     addProviderSeasonId: jest.fn((..._args: unknown[]) => Promise.resolve('season-mapping-new')),
   } satisfies Partial<SeasonAdminService>;
-  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), () => new Date());
+  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), stubInstance(ProviderIdentityMappingService, identityMappings), () => new Date());
   const params = { sportLeagueId: 'sl1' };
 
   it('answers the root admin\'s overview with every sport league mapped to its row', async () => {
@@ -359,6 +372,23 @@ describe('sport league handlers', () => {
     expect(deleted.statusCode).toBe(204);
   });
 
+  it('chooses the provider of the syncs asked, answering which read one, and previews a change of the syncs asked, each override naming its event, or of every sync turned off when no provider league is named (#3288)', async () => {
+    const selected = await callHandler(handlers.selectSyncProviders, stubRequest({ params, body: { providerLeagueId: 'pl-1', syncKinds: [ProviderSyncKind.EVENTS] } }));
+    const preview = await callHandler(handlers.previewSyncProviderChange, stubRequest({ params, query: { providerLeagueId: 'pl-1', syncKinds: [ProviderSyncKind.EVENTS] } }));
+    await callHandler(handlers.previewSyncProviderChange, stubRequest({ params, query: {} }));
+
+    expect(service.selectSyncProviders).toHaveBeenCalledWith('sl1', { providerLeagueId: 'pl-1', syncKinds: [ProviderSyncKind.EVENTS] });
+    expect(selected.body).toEqual({ covered: [ProviderSyncKind.EVENTS], uncovered: [ProviderSyncKind.FIELD] });
+    expect(service.previewSyncProviderChange).toHaveBeenNthCalledWith(1, 'sl1', { providerLeagueId: 'pl-1', syncKinds: [ProviderSyncKind.EVENTS] });
+    expect(service.previewSyncProviderChange).toHaveBeenNthCalledWith(2, 'sl1', { providerLeagueId: null, syncKinds: undefined });
+    expect(preview.body).toMatchObject({
+      state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT],
+      strandedRankedContests: [{ contestId: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
+      overrides: [{ adminOverrideId: 'ov-1', sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
+      remapOffered: false,
+    });
+  });
+
   it('lists a sport league\'s roster and, apart from it, its test participants, and re-ranks its participants', async () => {
     const listed = await callHandler(handlers.listParticipants, stubRequest({ params }));
     const testOnes = await callHandler(handlers.listTestParticipants, stubRequest({ params }));
@@ -400,7 +430,7 @@ describe('sport league handlers', () => {
     const participants = await callHandler(handlers.listParticipantOverviews, stubRequest({ params }));
     const missing = { params: { sportLeagueId: 'nope' } };
 
-    expect(syncs.body).toMatchObject({ syncs: [{ kind: 'EVENTS', health: 'NOT_RUN_YET' }, { kind: 'FIELD' }, { kind: 'SCORES' }] });
+    expect(syncs.body).toMatchObject({ provider: { providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', offersIdentityMappings: false }, syncs: [{ kind: 'EVENTS', health: 'NOT_RUN_YET' }, { kind: 'FIELD' }, { kind: 'SCORES' }] });
     expect(events.body).toMatchObject({ events: [{ id: 'e1', releaseMode: 'MANUAL', releaseAt: null, fieldSize: null, issues: [] }] });
     expect(participants.body).toMatchObject({ participants: [{ id: 'p1', addedBy: 'ADMIN', feedId: null }] });
     expect(structure.body).toEqual({ phases: [] });

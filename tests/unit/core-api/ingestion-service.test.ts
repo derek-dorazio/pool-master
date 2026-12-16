@@ -5,15 +5,19 @@ import {
   type IngestionServiceDependencies,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
-import { BackgroundJobType, Sport } from '../../../packages/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderSyncKind, Sport } from '../../../packages/shared/domain';
+import { eventSyncedBy } from '../../factories';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, withTestJobStart, calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { reg } from '../../support/provider-places';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedScope } from '../../support/balldontlie-feed-scope';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
@@ -23,7 +27,7 @@ function ports(overrides: Partial<Omit<IngestionPorts, 'syncRuns'>> & { syncRuns
     sportEvents: fakeSportEventRepo(),
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
-    providerSettings: { all: () => [] },
+    providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     ...overrides,
@@ -36,24 +40,25 @@ const EVENT_ID = '5d0b8f2e-7c1a-4e3b-9f60-2a4c8e1d7b35';
 
 describe('IngestionService manual sync submission', () => {
   describe('a root admin\'s sync of one event, by its own id (#2004)', () => {
-    function buildEventSyncService(findById: jest.Mock, findFeedScope: jest.Mock = jest.fn().mockResolvedValue(null)) {
+    function buildEventSyncService(findById: jest.Mock, findFeedScope: jest.Mock = jest.fn().mockResolvedValue(feedScope('nfl', null))) {
       const registry = registryWith(fakeSportDataProvider({
         providerId: 'balldontlie',
-        providerName: 'Mock Contest Feed Provider',
-        }));
+      }));
       const syncRuns = inMemorySyncRuns();
-      const service = new IngestionService({
+      const service = calledVia(new IngestionService({
         now: () => new Date(),
         ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findById, findFeedScope, findByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
         registry,
         logger: fakeLogger(),
         syncOrchestrator: new SyncOrchestrator({ now: () => new Date('2026-05-30T12:00:00.000Z') }),
-      });
+      }), { syncSportEvent: viaAdmin('admin-1') });
       return { service, syncRuns };
     }
     const event = (overrides: Record<string, unknown> = {}) => ({
       id: EVENT_ID, sportLeagueId: 'pga-tour', sport: Sport.GOLF, status: 'SCHEDULED', syncProviderId: 'balldontlie',
       providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
+      // Every kind from the event's provider.
+      kindSyncProviders: eventSyncedBy('balldontlie'),
       ...overrides,
     });
 
@@ -68,7 +73,7 @@ describe('IngestionService manual sync submission', () => {
 
     it('queues a Season slate\'s event, which holds no id of its own, for its Season\'s provider id, and refuses one with no Season id to read it by with 409 EVENT_NOT_LINKED', async () => {
       const slotFound = event({ providerMappings: [] });
-      const scope = { providerLeagueCode: 'NFL', providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', slotPlaces: [{ seasonSlotId: 'slot-REG:5', place: reg(5) }] };
+      const scope = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', slotPlaces: [{ seasonSlotId: 'slot-REG:5', place: reg(5) }] };
       const withSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue(scope));
       const withoutSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue({ ...scope, providerSeasonId: null }));
 
@@ -78,8 +83,17 @@ describe('IngestionService manual sync submission', () => {
       expect(withoutSeason.syncRuns.rows).toEqual([]);
     });
 
+    it('refuses an event whose provider row its feed scope read as switched off, though the adapter is built here, queuing nothing', async () => {
+      const on = balldontlieLeague('pga');
+      const scope = { providerLeague: { ...on, provider: { ...on.provider, isEnabled: false } }, providerSeasonId: null, eventGrouping: 'ONE_EVENT', slotPlaces: [] };
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event()), jest.fn().mockResolvedValue(scope));
+
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ name: 'SportProviderNotFoundError' });
+      expect(syncRuns.rows).toEqual([]);
+    });
+
     it('refuses a test event, which no provider syncs, with 409 EVENT_NOT_LINKED, and an unknown one with 404 EVENT_NOT_FOUND, queuing nothing', async () => {
-      const testEvent = buildEventSyncService(jest.fn().mockResolvedValue(event({ syncProviderId: undefined, providerMappings: [] })));
+      const testEvent = buildEventSyncService(jest.fn().mockResolvedValue(event({ syncProviderId: undefined, providerMappings: [], kindSyncProviders: [] })));
       const missing = buildEventSyncService(jest.fn().mockResolvedValue(null));
 
       await expect(testEvent.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
@@ -89,6 +103,24 @@ describe('IngestionService manual sync submission', () => {
       await expect(missing.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
         .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
       expect([...testEvent.syncRuns.rows, ...missing.syncRuns.rows]).toEqual([]);
+    });
+
+    it('refuses with 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS a Sync now of kinds whose syncs read different providers, and syncs each alone (#3288)', async () => {
+      const split = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.FIELD, providerId: 'poolmaster' }, { syncKind: ProviderSyncKind.SCORES, providerId: 'balldontlie' }] });
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(split));
+
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
+        .rejects.toMatchObject({ code: 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS', statusCode: 422 });
+      expect(syncRuns.rows).toEqual([]);
+      await expect(service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com')).resolves.toMatchObject({ requestedKinds: ['SCORES'] });
+    });
+
+    it('refuses with 409 EVENT_NOT_LINKED a Sync now of a kind its league syncs from no provider, queuing nothing (#3288)', async () => {
+      const scoresOnly = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES, providerId: 'balldontlie' }] });
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(scoresOnly));
+
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
+      expect(syncRuns.rows).toEqual([]);
     });
 
     it('refuses a sync kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE: live scores of a cancelled event, queuing nothing', async () => {
@@ -102,7 +134,8 @@ describe('IngestionService manual sync submission', () => {
     it('submits one run per distinct kind asked for, each with the job that runs it naming the event and the run, and calls no provider', async () => {
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event({ status: 'IN_PROGRESS' })));
 
-      const result = await service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES', 'SCORES'], 'admin-1', 'admin@example.com');
+      // Inside the root admin route's scope, which the job's start comes from (#3152).
+      const result = await withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, () => service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES', 'SCORES'], 'admin-1', 'admin@example.com'));
 
       expect(result.requestedKinds).toEqual(['FIELD', 'SCORES']);
       expect(syncRuns.rows).toEqual([

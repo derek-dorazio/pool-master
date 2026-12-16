@@ -13,6 +13,7 @@ import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/inges
 import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import type { Sport } from '@poolmaster/shared/domain';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -35,11 +36,9 @@ async function readsRegularSeasonGames(league: { code: string; sport: Sport; nam
   try {
     const adapter = new BalldontlieAdapter({
       now: () => new Date(),
-      connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 6000 }),
       apiKey: 'test-api-key',
-      leagues: [league],
     });
-    await adapter.getRegularSeasonGames(league.sport, { startsAt: new Date('2025-10-01T00:00:00Z'), endsAt: new Date('2025-10-08T00:00:00Z') }, { providerLeagueCode: league.code, providerSeasonId: '2025' });
+    await adapter.getRegularSeasonGames(league.sport, { startsAt: new Date('2025-10-01T00:00:00Z'), endsAt: new Date('2025-10-08T00:00:00Z') }, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }, { requestsPerMinute: 6000 }), providerSeasonId: '2025' });
     return requests > 0;
   } finally {
     global.fetch = originalFetch;
@@ -61,11 +60,9 @@ async function slateRequests(league: { code: string; sport: Sport; name: string 
   try {
     const adapter = new BalldontlieAdapter({
       now: () => new Date(),
-      connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 6000 }),
       apiKey: 'test-api-key',
-      leagues: [league],
     });
-    await adapter.getUpcomingEvents(league.sport, undefined, { providerLeagueCode: league.code, providerSeasonId: '2025', seasonTypes, dateWindow: null });
+    await adapter.getUpcomingEvents(league.sport, undefined, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }, { requestsPerMinute: 6000 }), providerSeasonId: '2025', seasonTypes, dateWindow: null });
     return requests.sort();
   } finally {
     global.fetch = originalFetch;

@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { DateDisplay, QueryState, ReadOnlyDetailModal } from '@/features/shared/ui';
 import type { SystemEmailDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

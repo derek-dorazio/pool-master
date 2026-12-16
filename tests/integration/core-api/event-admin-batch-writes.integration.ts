@@ -364,10 +364,31 @@ describe('Entering a bracket match\'s result (#1252)', () => {
         teams: [expectDefined(away).id, expectDefined(home).id],
         isNeutralSite: false,
       });
-      // poolmaster-allow-computed-write: a standing an earlier result wrote, the row the write under test must keep
-      const earlier = await getPrisma().sportEventParticipantStanding.create({ data: { sportEventParticipantId: expectDefined(home).id, position: 4, status: ParticipantStandingStatus.ACTIVE } });
+      // An earlier match's result wrote the home team's standing: the row the write under test must keep.
+      const earlierMatch = await createMatchRow(getPrisma(), {
+        sportEventId: event.id,
+        sportEventRoundId: round.id,
+        sportEventSlotId: round.sportEventSlotId,
+        matchNumber: 2,
+        teams: [expectDefined(away).id, expectDefined(home).id],
+        isNeutralSite: false,
+      });
+      const repo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+      await repo.applyResult({
+        result: {
+          id: earlierMatch.id,
+          status: MatchStatus.COMPLETED,
+          ending: MatchEnding.PLAYED,
+          completedAt: AS_OF,
+          outcomes: [{ sideNumber: AWAY_SIDE, outcome: MatchSideOutcome.LOST }, { sideNumber: HOME_SIDE, outcome: MatchSideOutcome.WON }],
+          gameOne: null,
+        },
+        sideFills: [],
+        standings: [{ sportEventParticipantId: expectDefined(home).id, position: 4, displayPosition: '4', status: ParticipantStandingStatus.ACTIVE, asOf: AS_OF }],
+      });
+      const earlier = await getPrisma().sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: expectDefined(home).id } });
 
-      await measure(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).applyResult({
+      await measure(() => repo.applyResult({
         result: {
           id: match.id,
           status: MatchStatus.COMPLETED,

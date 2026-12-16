@@ -3,7 +3,7 @@
  * contest's one tournament, an NFL pick'em's weeks, a bracket's rounds of one tournament. These
  * read a contest's slots, their events and an entry's per-event status as the API gives them.
  */
-import { ContestEntryStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus } from '@poolmaster/contract';
 import type { ContestDto, ContestEntryDto } from '@/lib/api';
 
 export type ContestEvent = ContestDto['sportEvents'][number];

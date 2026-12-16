@@ -12,10 +12,12 @@ import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { fakeLogger } from '../../support/fake-logger';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { buildProviderMapping, buildSportEvent, buildSportLeague } from '../../factories';
-import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { buildEventSyncedLeague, buildProviderMapping, buildSportEvent } from '../../factories';
+import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -25,7 +27,7 @@ const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
 
 /** The provider settings store over these Provider rows. */
 function settingsOf(...rows: ProviderSettings[]): IngestionServiceDependencies['providerSettings'] {
-  return { all: () => rows };
+  return providerRowsReading(rows);
 }
 
 function syncRuns(overrides: Partial<ProviderSyncRunRepository> = {}): InMemorySyncRuns {
@@ -42,7 +44,7 @@ function service(
     now: () => new Date(),
     sportEvents: fakeSportEventRepo(),
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
-    providerSettings: { all: () => [] },
+    providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     logger: fakeLogger(),
@@ -53,18 +55,17 @@ function service(
 }
 
 describe('IngestionService.listProviders', () => {
-  it('lists a provider with its event activity, and no health while it has no Provider row to own runs', async () => {
-    const provider = fakeSportDataProvider({ providerId: 'zebra', providerName: 'Zebra Feed' });
+  it('lists a provider that has a row with its event activity, and no health while none of its runs has finished', async () => {
     const lastChangedAt = new Date('2026-05-30T09:00:00.000Z');
     const sportEvents = fakeSportEventRepo({
-      summarizeByProviders: jest.fn().mockResolvedValue(new Map([['zebra', { activeEventCount: 3, lastChangedAt }]])),
+      summarizeByProviders: jest.fn().mockResolvedValue(new Map([['balldontlie', { activeEventCount: 3, lastChangedAt }]])),
     });
 
-    const providers = await service({ registry: registryWith(provider), sportEvents }).listProviders();
+    const providers = await service({ registry: registryWith(null), providerSettings: settingsOf(balldontlieTestProvider()), sportEvents }).listProviders();
 
     expect(providers).toEqual([
       expect.objectContaining({
-        providerId: 'zebra', status: null, errorRate: null, lastEventAt: lastChangedAt, activeEventCount: 3,
+        providerId: 'balldontlie', status: null, errorRate: null, lastEventAt: lastChangedAt, activeEventCount: 3,
       }),
     ]);
   });
@@ -72,7 +73,7 @@ describe('IngestionService.listProviders', () => {
   it('reads a provider\'s health from its sync runs of the last hour: DEGRADED with the failed share when some failed, ignoring older and unfinished runs, and calling the provider never', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-05-30T12:00:00.000Z'));
     try {
-      const provider = fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' });
+      const provider = fakeSportDataProvider({ providerId: 'balldontlie' });
       const runs = syncRuns();
       const run = (status: 'COMPLETED' | 'FAILED' | 'IN_PROGRESS', createdAt: string) => runs.seed({
         ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
@@ -98,7 +99,7 @@ describe('IngestionService.listProviders', () => {
   });
 
   it('shows a provider as HEALTHY when none of its runs of the hour failed, DOWN when all did, and unknown (null) when none finished', async () => {
-    const provider = fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' });
+    const provider = fakeSportDataProvider({ providerId: 'balldontlie' });
     const health = async (counts: { finished: number; failed: number } | null) => {
       const runs = syncRuns({
         countFinishedByProvider: jest.fn().mockResolvedValue(counts === null ? [] : [{ providerId: balldontlieTestProvider().id, ...counts }]),
@@ -112,73 +113,63 @@ describe('IngestionService.listProviders', () => {
     await expect(health(null)).resolves.toEqual({ status: null, errorRate: null });
   });
 
-  it('shows a null last-event time for a running provider none of whose events changed', async () => {
-    const [summary] = await service({ registry: registryWith(fakeSportDataProvider()) }).listProviders();
+  it('shows a null last-event time for a provider none of whose events changed', async () => {
+    const [summary] = await service({ registry: registryWith(fakeSportDataProvider()), providerSettings: settingsOf(balldontlieTestProvider()) }).listProviders();
 
-    expect(summary).toMatchObject({ providerId: 'mock-provider', lastEventAt: null });
+    expect(summary).toMatchObject({ providerId: 'balldontlie', lastEventAt: null });
   });
 
-  it('lists every provider running here, each once, by its Provider code', async () => {
+  it('lists every provider that has a row, each once, in name order, and none for an adapter built here that has no row', async () => {
     const providers = await service({
       registry: registryWith(
-        fakeSportDataProvider({ providerId: 'mock', providerName: 'Mock' }),
-        fakeSportDataProvider({ providerId: 'feed', providerName: 'Feed', providerCode: OTHER_PROVIDER }),
+        fakeSportDataProvider({ providerId: 'balldontlie' }),
+        fakeSportDataProvider({ providerId: 'feed', providerCode: OTHER_PROVIDER }),
       ),
+      providerSettings: settingsOf(poolmasterTestProvider(), balldontlieTestProvider()),
     }).listProviders();
 
-    expect(providers.map((summary) => summary.providerId)).toEqual(['feed', 'mock']);
+    expect(providers.map((summary) => summary.providerId)).toEqual(['balldontlie', 'poolmaster']);
   });
 
   it('shows each provider\'s request rate, whether its webhooks are on, and how many active sport leagues its sync creates', async () => {
-    const paced = { ...fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' }), requestsPerMinute: 600 };
-    const unpaced = fakeSportDataProvider({ providerId: 'mock', providerName: 'Mock', providerCode: OTHER_PROVIDER });
-    const registry = registryWith(paced, unpaced);
-    const nba = buildSportLeague({ name: 'NBA', selectedProviderMapping: buildProviderMapping() });
+    const registry = registryWith(fakeSportDataProvider({ providerId: 'balldontlie' }));
+    const nba = buildEventSyncedLeague({ name: 'NBA', eventsMapping: buildProviderMapping() });
     const findEventSynced = jest.fn().mockResolvedValue([
-      buildSportLeague({ name: 'PGA TOUR', selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }) }),
+      buildEventSyncedLeague({ name: 'PGA TOUR', eventsMapping: buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }) }),
       nba,
     ]);
 
     const providers = await service({
       registry,
       sportLeagues: { findEventSynced },
-      providerSettings: settingsOf(balldontlieTestProvider({ requestsPerMinute: 600 })),
-      webhooks: { isOn: () => true, isSecretSet: () => true },
+      providerSettings: settingsOf(balldontlieTestProvider({}, { requestsPerMinute: 600 }), poolmasterTestProvider()),
+      webhooks: { isOn: (row) => row.code === ProviderCode.BALLDONTLIE, isSecretSet: () => true },
     }).listProviders();
 
     expect(findEventSynced).toHaveBeenCalledTimes(1);
     expect(providers).toEqual([
       expect.objectContaining({ providerId: 'balldontlie', requestsPerMinute: 600, webhooksEnabled: true, syncedSportLeagueCount: 2 }),
-      expect.objectContaining({ providerId: 'mock', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0 }),
+      expect.objectContaining({ providerId: 'poolmaster', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0 }),
     ]);
-  });
-
-  it('counts no league for any provider when the synced league read has no selected mapping', async () => {
-    const providers = await service({
-      registry: registryWith(fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' })),
-      sportLeagues: { findEventSynced: jest.fn().mockResolvedValue([buildSportLeague({ name: 'Unmapped', selectedProviderMapping: null })]) },
-    }).listProviders();
-
-    expect(providers).toEqual([expect.objectContaining({ providerId: 'balldontlie', syncedSportLeagueCount: 0 })]);
   });
 
   it('lists a provider that has a row but is not running here, as when its key is not set, with no status and its row\'s settings', async () => {
     const [summary] = await service({
       registry: registryWith(null),
-      providerSettings: settingsOf(balldontlieTestProvider({ requestsPerMinute: 5 })),
+      providerSettings: settingsOf(balldontlieTestProvider({}, { requestsPerMinute: 5 })),
       webhooks: { isOn: () => false, isSecretSet: () => false },
     }).listProviders();
 
     expect(summary).toMatchObject({
       providerId: 'balldontlie', providerName: 'BALLDONTLIE', status: null, requestsPerMinute: 5, webhooksEnabled: false,
-      settings: { code: 'BALLDONTLIE', requestsPerMinute: 5, webhooksEnabled: true, webhookSecretSet: false },
+      settings: { code: 'BALLDONTLIE', connection: { requestsPerMinute: 5 }, webhooksEnabled: true, webhookSecretSet: false },
     });
   });
 
   it('shows a provider\'s webhooks off while its row switches them on but its signing secret is not set', async () => {
     const isOn = jest.fn().mockReturnValue(false);
     const [summary] = await service({
-      registry: registryWith(fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' })),
+      registry: registryWith(fakeSportDataProvider({ providerId: 'balldontlie' })),
       providerSettings: settingsOf(balldontlieTestProvider({ webhooksEnabled: true })),
       webhooks: { isOn, isSecretSet: () => false },
     }).listProviders();
@@ -188,11 +179,8 @@ describe('IngestionService.listProviders', () => {
   });
 
   it('counts each provider\'s rate-limited jobs of the last 24 hours: league jobs by the league\'s sync provider, event jobs by the event\'s provider', async () => {
-    const registry = registryWith(
-      fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE' }),
-      fakeSportDataProvider({ providerId: 'mock', providerName: 'Mock', providerCode: OTHER_PROVIDER }),
-    );
-    const nba = buildSportLeague({ name: 'NBA', selectedProviderMapping: buildProviderMapping() });
+    const registry = registryWith(fakeSportDataProvider({ providerId: 'balldontlie' }));
+    const nba = buildEventSyncedLeague({ name: 'NBA', eventsMapping: buildProviderMapping() });
     const countByScope = jest.fn().mockResolvedValue([
       { sportLeagueId: nba.id, sportEventId: null, count: 2 },
       { sportLeagueId: null, sportEventId: 'event-bdl', count: 3 },
@@ -204,11 +192,12 @@ describe('IngestionService.listProviders', () => {
     ]);
     const findLinks = jest.fn().mockResolvedValue([
       { id: 'event-bdl', name: 'Masters', sportLeagueId: 'pga', providerId: 'balldontlie' },
-      { id: 'event-mock', name: 'Mock Open', sportLeagueId: 'pga', providerId: 'mock' },
+      { id: 'event-mock', name: 'Mock Open', sportLeagueId: 'pga', providerId: 'poolmaster' },
     ]);
 
     const providers = await service({
       registry,
+      providerSettings: settingsOf(balldontlieTestProvider(), poolmasterTestProvider()),
       sportEvents: fakeSportEventRepo({ findLinks }),
       sportLeagues: { findEventSynced: () => Promise.resolve([nba]) },
       jobHistory: { countByScope },
@@ -219,7 +208,7 @@ describe('IngestionService.listProviders', () => {
     expect(findLinks).toHaveBeenCalledWith(['event-bdl', 'event-mock', 'event-deleted']);
     expect(providers).toEqual([
       expect.objectContaining({ providerId: 'balldontlie', rateLimitedJobsLast24h: 5 }),
-      expect.objectContaining({ providerId: 'mock', rateLimitedJobsLast24h: 1 }),
+      expect.objectContaining({ providerId: 'poolmaster', rateLimitedJobsLast24h: 1 }),
     ]);
   });
 });

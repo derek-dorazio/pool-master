@@ -20,6 +20,7 @@ import {
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { eventsDocumentWire } from '../../support/provider-documents';
 import { refusal } from '../../support/refusal';
 import { buildProviderSyncRun } from '../../factories';
 import { stubInstance } from '../../support/stub-instance';
@@ -35,7 +36,7 @@ function service(overrides: Partial<IngestionService> = {}) {
   const defaults = {
     listProviders: jest.fn((..._args: unknown[]) => Promise.resolve<ProviderSummary[]>([{
       providerId: 'feed', providerName: 'Feed', status: null, errorRate: null, lastEventAt: null, activeEventCount: 0, requestsPerMinute: null,
-      webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null,
+      webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...balldontlieTestProvider(), webhookSecretSet: false },
     }])),
     getSyncRun: jest.fn((..._args: unknown[]) => Promise.resolve({ ...run, details: null })),
     syncSportEvent: jest.fn((..._args: unknown[]) => Promise.resolve({ sport: Sport.GOLF, eventId: 'e1', requestedKinds: ['SCORES'], submittedAt: AT, syncRuns: [run] })),
@@ -43,15 +44,16 @@ function service(overrides: Partial<IngestionService> = {}) {
   return Object.assign(defaults, overrides);
 }
 /** The Providers page's saves, answering with BALLDONTLIE's row unless told otherwise. */
-function providerSettings(overrides: Partial<Record<'updateProvider' | 'updateLeague', jest.Mock>> = {}) {
+function providerSettings(overrides: Partial<Record<'updateProvider' | 'updateLeague' | 'createLeague', jest.Mock>> = {}) {
   return {
     updateProvider: jest.fn().mockResolvedValue({ provider: balldontlieTestProvider(), webhookSecretSet: true }),
     updateLeague: jest.fn().mockResolvedValue(BALLDONTLIE_TEST_LEAGUES[0]),
+    createLeague: jest.fn().mockResolvedValue(BALLDONTLIE_TEST_LEAGUES[0]),
     ...overrides,
   };
 }
-const handlersOver = (fake: ReturnType<typeof service>, settings = providerSettings()) =>
-  createIngestionHandlers(stubInstance(IngestionService, fake), stubInstance(ProviderSettingsService, settings));
+const handlersOver = (fake: ReturnType<typeof service>, settings = providerSettings(), documents = { load: jest.fn() }, newest = { read: jest.fn() }) =>
+  createIngestionHandlers(stubInstance(IngestionService, fake), stubInstance(ProviderSettingsService, settings), documents, newest);
 
 describe('ingestion provider and run handlers', () => {
   it('lists the registered providers with the range the API holds each setting to', async () => {
@@ -72,11 +74,11 @@ describe('ingestion provider and run handlers', () => {
     const settings = providerSettings();
     const reply = await callHandler(
       handlersOver(service(), settings).updateProvider,
-      stubRequest({ params: { providerId: 'p1' }, body: { requestsPerMinute: 600 } }),
+      stubRequest({ params: { providerId: 'p1' }, body: { connection: { requestsPerMinute: 600 } } }),
     );
 
-    expect(settings.updateProvider).toHaveBeenCalledWith('p1', { requestsPerMinute: 600 });
-    expect(reply.body).toMatchObject({ provider: { code: 'BALLDONTLIE', name: 'BALLDONTLIE', requestsPerMinute: 600, webhookSecretSet: true } });
+    expect(settings.updateProvider).toHaveBeenCalledWith('p1', { connection: { requestsPerMinute: 600 } });
+    expect(reply.body).toMatchObject({ provider: { code: 'BALLDONTLIE', name: 'BALLDONTLIE', connection: { requestsPerMinute: 600 }, webhookSecretSet: true } });
   });
 
   it('sends a refused provider save with its status and code, and passes any other failure on', async () => {
@@ -107,8 +109,76 @@ describe('ingestion provider and run handlers', () => {
 
     await expect(callHandler(
       handlersOver(service(), failing).updateProviderLeague,
-      stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body: {} }),
+      stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body: { isEnabled: false } }),
     )).rejects.toBe(boom);
+  });
+
+  it('answers 400 and saves nothing for a provider league save naming no setting, or one sync kind\'s expected gap twice', async () => {
+    const settings = providerSettings();
+    const gap = { syncKind: 'SCORES', expectedGapMinutes: 30 };
+    const send = (body: Record<string, unknown>) => callHandler(handlersOver(service(), settings).updateProviderLeague, stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body }));
+
+    const refusals = [await send({}), await send({ loadExpectations: [gap, gap] })];
+
+    expect(refusals.map((res) => res.statusCode)).toEqual([400, 400]);
+    expect(refusals.map((res) => res.body)).toEqual([
+      { error: { code: 'FST_ERR_VALIDATION', message: ': At least one league setting must be given.' } },
+      { error: { code: 'FST_ERR_VALIDATION', message: 'loadExpectations: A sync kind may have one expected gap.' } },
+    ]);
+    expect(settings.updateLeague).not.toHaveBeenCalled();
+  });
+
+  it('adds a provider league and answers it with 201, and passes a refusal to add one on unchanged', async () => {
+    const settings = providerSettings();
+    const refused = providerSettings({ createLeague: jest.fn().mockRejectedValue(refusal('PROVIDER_LEAGUE_CODE_TAKEN', 409, 'Taken.')) });
+    const body = { code: 'pga', name: 'PGA TOUR', sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 48 };
+    const request = () => stubRequest({ params: { providerId: 'p1' }, body });
+
+    const added = await callHandler(handlersOver(service(), settings).createProviderLeague, request());
+
+    expect(settings.createLeague).toHaveBeenCalledWith('p1', body);
+    expect(added).toMatchObject({ statusCode: 201, body: { league: { code: 'pga', name: 'PGA TOUR' } } });
+    await expect(callHandler(handlersOver(service(), refused).createProviderLeague, request()))
+      .rejects.toMatchObject({ statusCode: 409, code: 'PROVIDER_LEAGUE_CODE_TAKEN' });
+  });
+
+  it('loads a document that fits its kind: the decoded document and the caller go to the load, and its answer is sent with 202', async () => {
+    const documents = { load: jest.fn().mockResolvedValue({ providerDocumentId: 'doc-1', syncsQueued: 2 }) };
+    const body = eventsDocumentWire();
+
+    const loaded = await callHandler(handlersOver(service(), providerSettings(), documents).loadProviderDocument, stubRequest({ body, authUser: authUser('admin-1') }));
+
+    expect(loaded).toMatchObject({ statusCode: 202, body: { providerDocumentId: 'doc-1', syncsQueued: 2 } });
+    expect(documents.load).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'EVENTS', events: [expect.objectContaining({ startDate: new Date(body.events[0].startDate) })] }),
+      'admin-1',
+    );
+  });
+
+  it('answers the last loaded document as the reader gives it, asking with null for an event or Season the query leaves out', async () => {
+    const wire = eventsDocumentWire();
+    const newest = { read: jest.fn().mockResolvedValue(wire) };
+    const handlers = handlersOver(service(), providerSettings(), { load: jest.fn() }, newest);
+
+    const season = await callHandler(handlers.getNewestProviderDocument, stubRequest({ query: { sportLeagueId: 'league-1', kind: 'EVENTS' } }));
+    await callHandler(handlers.getNewestProviderDocument, stubRequest({ query: { sportLeagueId: 'league-1', kind: 'FIELD', sportEventId: 'event-1', sportLeagueSeasonId: 'season-1' } }));
+
+    expect(season).toMatchObject({ statusCode: 200, body: wire });
+    expect(newest.read).toHaveBeenNthCalledWith(1, { sportLeagueId: 'league-1', kind: 'EVENTS', sportEventId: null, sportLeagueSeasonId: null });
+    expect(newest.read).toHaveBeenNthCalledWith(2, { sportLeagueId: 'league-1', kind: 'FIELD', sportEventId: 'event-1', sportLeagueSeasonId: 'season-1' });
+  });
+
+  it('refuses a document in another shape version with 422 PROVIDER_DOCUMENT_SHAPE_VERSION before reading its content, and one that does not fit its kind with 400 naming the field; neither is loaded', async () => {
+    const documents = { load: jest.fn() };
+    const handlers = handlersOver(service(), providerSettings(), documents);
+    const eventless = { ...eventsDocumentWire(), events: undefined };
+
+    await expect(callHandler(handlers.loadProviderDocument, stubRequest({ body: { ...eventless, shapeVersion: 2 }, authUser: authUser() })))
+      .rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SHAPE_VERSION' });
+    const unfit = await callHandler(handlers.loadProviderDocument, stubRequest({ body: eventless, authUser: authUser() }));
+
+    expect(unfit).toMatchObject({ statusCode: 400, body: { error: { code: 'FST_ERR_VALIDATION', message: expect.stringContaining('events') } } });
+    expect(documents.load).not.toHaveBeenCalled();
   });
 
   it('answers a run with its details, and a missing run with 404 SYNC_RUN_NOT_FOUND', async () => {

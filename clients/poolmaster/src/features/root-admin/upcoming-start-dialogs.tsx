@@ -1,7 +1,8 @@
+import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncFindingAction } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncFindingAction } from '@poolmaster/contract';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import {
   Button,
@@ -92,11 +93,11 @@ export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: 
     <ConfirmDialog
       confirmLabel={enumLabel('StartWatchAction', 'ENTER_KICKOFF')}
       error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not enter the kickoff.' }) : null}
-      isConfirmDisabled={kickoff === undefined || note.trim() === ''}
+      isConfirmDisabled={kickoff === undefined || formText().parse(note) === ''}
       isPending={mutation.isPending}
       onCancel={onClose}
       onConfirm={() => {
-        if (kickoff !== undefined) mutation.mutate({ eventId, gameId: game.id, kickoff, note });
+        if (kickoff !== undefined) mutation.mutate({ eventId, gameId: game.id, kickoff, note: formText().parse(note) });
       }}
       onOpenChange={closeOnShut(onClose)}
       open
@@ -133,10 +134,10 @@ export function WaiveStartFindingDialog({ row, onClose }: { row: UpcomingStartRo
     <ConfirmDialog
       confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.WAIVE)}
       error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not waive the finding.' }) : null}
-      isConfirmDisabled={note.trim() === ''}
+      isConfirmDisabled={formText().parse(note) === ''}
       isPending={mutation.isPending}
       onCancel={onClose}
-      onConfirm={() => mutation.mutate({ action: ProviderSyncFindingAction.WAIVE, waiveNote: note })}
+      onConfirm={() => mutation.mutate({ action: ProviderSyncFindingAction.WAIVE, waiveNote: formText().parse(note) })}
       onOpenChange={closeOnShut(onClose)}
       open
       pendingLabel="Waiving..."

@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { buildLeagueChampionshipsPath, buildLeagueHistoryPath } from '@/features/leagues/league-routing';
 import { PageHeader, PageTabs, YearPicker } from '@/features/shared/ui';
 import { type ChampionshipsYearTab, championshipsYearTabPaths } from './championship-year';

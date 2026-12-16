@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../packages/core-api/src/index';
 import { buildApp as buildMockContestFeedProvider } from '../../packages/mock-contest-feed-provider/src/app';
-import { buildProvidersFromRows } from '../../packages/core-api/src/modules/ingestion/core/provider-wiring';
+import { buildProviderAdapters } from '../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { MockContestFeedAdapter, servePinControls, type MockFeedEventState } from '../support/mock-contest-feed-provider';
 import {
   startMailInboxServer,
@@ -159,9 +159,9 @@ async function main(): Promise<void> {
   const mockProviderBaseUrl = await startMockContestFeedProviderForDaemon();
   const app = buildApp({
     // The fake answers as BALLDONTLIE (#2040), so it stands in for the adapter that row would build.
-    buildSportDataProviders: (rows, env, logger) => {
+    buildSportDataProviders: (documents, env, logger) => {
       const fake = new MockContestFeedAdapter(mockProviderBaseUrl, pinnedMockFeedStates);
-      return [fake, ...buildProvidersFromRows(rows, env, logger).filter((provider) => provider.providerId !== fake.providerId)];
+      return [fake, ...buildProviderAdapters(documents, env, logger).filter((provider) => provider.providerId !== fake.providerId)];
     },
   });
   observeQueryBudget(app, queryBudgetRecorder);

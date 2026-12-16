@@ -5,10 +5,12 @@
  * field reads and counts that leave player rows out, and the root admin's player field read. Only
  * the provider is stood in for.
  */
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema, SportEventPlayerFieldListResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventPlayerFieldListResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { writePlayerFieldRows } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
@@ -24,6 +26,7 @@ import { seasonTeamIdOf } from '../../support/season-team';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { playerRowOfAnotherEventsTeam } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -79,8 +82,9 @@ async function eventWithRosters(sportLeagueId: string, positions: { qb: string; 
   return { event, teams: teamRows };
 }
 
-const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) =>
-  writePlayerFieldRows(integrationAdapters(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents());
+/** The field sync job's player rows write (#3414). */
+const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) => viaJobHandler(() =>
+  writePlayerFieldRows(integrationAdapters(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents()));
 
 const playerRowsOf = (sportEventId: string) => getPrisma().sportEventParticipant.findMany({
   where: { sportEventId, teamSportEventParticipantId: { not: null } },
@@ -105,8 +109,7 @@ describe('the player field rows migration', () => {
     const home = await eventWithRosters(sportLeagueId, positions, { teams: 1, players: 1 });
     const away = await eventWithRosters(sportLeagueId, positions, { teams: 1, players: 0 });
 
-    // poolmaster-allow-computed-write: a player row naming another event's team row, which the database's key refuses
-    await expect(prisma.sportEventParticipant.create({ data: { sportEventId: home.event.id, participantId: home.teams[0].playerIds[0], teamSportEventParticipantId: away.teams[0].rowId } })).rejects.toThrow(/sport_event_participants_team_row_fkey/);
+    await expect(playerRowOfAnotherEventsTeam(prisma, { sportEventId: home.event.id, participantId: home.teams[0].playerIds[0], teamSportEventParticipantId: away.teams[0].rowId })).rejects.toThrow(/sport_event_participants_team_row_fkey/);
   });
 
   it('removes a team row\'s player rows with it', async () => {
@@ -235,7 +238,7 @@ describe('the player rows write', () => {
 describe('a draft\'s field sync writes its players', () => {
   /** A team as the feed sends it. */
   const feedTeam = (externalId: string): ProviderParticipant => ({
-    externalId, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Feed Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {},
+    externalId, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Feed Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE,
   });
 
   it('writes the rostered players of the feed\'s teams after their team rows, and only for a draft', async () => {
@@ -249,8 +252,8 @@ describe('a draft\'s field sync writes its players', () => {
     };
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.DRAFT } });
-    const findings = { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (..._input: unknown[]) => 0) };
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+    const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0) };
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
     await persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(prisma, detail));
     const teamRows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } });
     expect(teamRows).toHaveLength(2);
@@ -342,7 +345,7 @@ describe('GET /api/v1/events/{eventId}/player-field', () => {
     const refused = await get(`/api/v1/events/${randomUUID()}/player-field`, member);
 
     expect(missing.statusCode).toBe(404);
-    expect(ErrorEnvelopeSchema.parse(missing.json()).error.code).toBe('EVENT_NOT_FOUND');
+    expect(zErrorEnvelope.parse(missing.json()).error.code).toBe('EVENT_NOT_FOUND');
     expect(refused.statusCode).toBe(403);
   });
 

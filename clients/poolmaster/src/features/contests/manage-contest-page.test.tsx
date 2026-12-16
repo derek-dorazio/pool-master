@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
-import { PlanFeature, ContestType } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { PlanFeature, ContestType } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -30,6 +30,11 @@ import {
   offeringFixture,
 } from './test/contest-admin-fixtures';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
+
+/** The scoring each fixture contest's configuration carries, typed by its contest type (#3379). */
+const GOLF_SCORING = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } as const;
+const BRACKET_SCORING = { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } as const;
+const SQUARES_SCORING = { scoringDefinition: 'SQUARES_PERIOD_WIN' } as const;
 
 const deleteContestMock = vi.fn();
 const expandContestMock = vi.fn();
@@ -223,6 +228,7 @@ describe('Commissioner tools › Contests › one contest', () => {
           contestType: ContestType.RANDOM_DRAW,
           picksPerEntry: 3,
           countedScores: 2,
+          scoring: GOLF_SCORING,
         },
       }),
     });
@@ -237,7 +243,7 @@ describe('Commissioner tools › Contests › one contest', () => {
 
   it('lists the event\'s tiers in the order the API sends them, Tier 1 on top, each with its golfer count', async () => {
     primeMocks({
-      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(1, 8), buildTier(2, 1), buildTier(3, 14)], tieredRosterChoices: tieredChoices([8, 1, 14]) }] }),
+      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(1, 8), buildTier(2, 1), buildTier(3, 14)], tieredRosterChoices: tieredChoices(3, 1) }] }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -364,18 +370,39 @@ describe('Commissioner tools › Contests › one contest', () => {
     // Two submitted entries, both team-1's, and team-2's draft: as the contest read counts them (#1197).
     primeMocks({
       contest: buildContest({ status: 'OPEN', entryCount: 2, enteredSquadCount: 1, allEntryCount: 3 }),
-      managedContest: buildManagedContest({ status: 'OPEN' }),
+      managedContest: buildManagedContest({
+        status: 'OPEN',
+        squadsYetToEnter: [
+          { squadId: 'team-2', name: 'Started Sharks', hasUnsubmittedEntry: true },
+          { squadId: 'team-3', name: 'Absent Ants', hasUnsubmittedEntry: false },
+        ],
+      }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     expect(await screen.findByText('1 of 3 members have entered')).toBeInTheDocument();
+    // Who to chase, as the API names them (#3437): a team that started an entry says so.
+    expect(screen.getByTestId('contest-yet-to-enter')).toHaveTextContent('Yet to enter: Started Sharks (started) and Absent Ants');
     // The active team count comes with the league context, not from the team list.
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('contest-stat-entries')).toHaveTextContent('2');
     expect(screen.getByTestId('contest-stat-teams-to-go')).toHaveTextContent('2');
     expect(screen.getByRole('link', { name: 'View in league' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
     expect(screen.queryByTestId('manage-contest-danger-zone')).not.toBeInTheDocument();
+  });
+
+  it('tells the commissioner entries close at the contest\'s lock the API sends, never its first game\'s start', async () => {
+    primeMocks({
+      contest: buildContest({ status: 'OPEN', startsAt: '2099-04-09T12:40:00.000Z', locksAt: '2099-04-08T12:00:00.000Z' }),
+      managedContest: buildManagedContest({ status: 'OPEN' }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    fireEvent.click(await screen.findByTestId('contest-status-card-help'));
+    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('Entries close 4/8/2099, 8:00 AM EDT');
+    expect(screen.getByTestId('contest-status-card-help-callout')).not.toHaveTextContent('8:40');
   });
 
   it('says members can enter now, with no entry stats, for an open contest whose read carries no entry counts', async () => {
@@ -583,6 +610,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
           contestType: ContestType.RANDOM_DRAW,
           picksPerEntry: 3,
           countedScores: 2,
+          scoring: GOLF_SCORING,
         },
       }),
     });
@@ -692,7 +720,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
 function templateOffering(overrides: Partial<ContestOfferingDto> = {}): ContestOfferingDto {
   const offering = offeringFixture(
     { id: 'event-2', name: 'PGA Championship', weekName: null, startDate: '2099-05-14T12:00:00.000Z' },
-    { id: 'template-1', contestType: ContestType.TIERED, sportLeagueId: 'sport-league-1', scoring: buildManagedContest().scoring },
+    { id: 'template-1', contestType: ContestType.TIERED, sportLeagueId: 'sport-league-1' },
   );
   return { ...offering, sportLeagueSeasonId: 'season-2099', ...overrides };
 }
@@ -704,11 +732,12 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
       configuration: {
         id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1,
         contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4,
+        scoring: GOLF_SCORING,
       },
       salaryCap: 50_000,
     })],
     ['bracket', ContestType.BRACKET, buildManagedContest({
-      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.BRACKET },
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.BRACKET, scoring: BRACKET_SCORING },
     })],
   ] as const)('offers a set-up %s contest\'s event a Change button, since its event can change until it opens', async (_label, contestType, managedContest) => {
     primeMocks({ contest: buildContest({ contestType }), managedContest });
@@ -724,7 +753,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
     primeMocks({
       contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES }),
       managedContest: buildManagedContest({
-        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10, scoring: SQUARES_SCORING },
         canChangeCoverage: false,
       }),
     });
@@ -739,7 +768,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
   it('changes an open squares contest\'s boxes per team before the draw, sending only the new box limit with the fixed entry limit', async () => {
     const squares = buildManagedContest({
       status: 'OPEN',
-      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10, scoring: SQUARES_SCORING },
       fixedEntryLimit: 1,
       canChangeCoverage: false,
       canChangeBoxLimit: true,
@@ -766,7 +795,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
       contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES, status: 'OPEN' }),
       managedContest: buildManagedContest({
         status: 'OPEN',
-        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10, scoring: SQUARES_SCORING },
         canChangeBoxLimit: false,
       }),
     });
@@ -952,7 +981,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
   it('saves the name and rules in one request, unlimited entries sent as unlimited, previewing what members will see as they change, then returns to the contest page', async () => {
     primeMocks({
       managedContest: buildManagedContest({
-        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4, scoring: GOLF_SCORING },
       }),
     });
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
@@ -984,7 +1013,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
   it('previews the picks page from the rules as edited, unsaved, beside the form\'s buttons, and saves nothing', async () => {
     primeMocks({
       managedContest: buildManagedContest({
-        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4, scoring: GOLF_SCORING },
       }),
     });
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
@@ -1013,6 +1042,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
         configuration: {
           id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1,
           contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4,
+          scoring: GOLF_SCORING,
         },
         salaryCap: 50_000,
       }),
@@ -1058,6 +1088,22 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     expect(updateContestConfigurationMock).toHaveBeenCalled();
   });
 
+  it('says what the API refused when it refuses the place points as rising, instead of a generic failure', async () => {
+    primeMocks();
+    updateContestConfigurationMock.mockResolvedValue({
+      error: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+      status: 400,
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    fireEvent.change(await screen.findByTestId('contest-name'), { target: { value: 'Masters Best Four' } });
+    fireEvent.click(screen.getByTestId('edit-contest-save'));
+
+    expect(await screen.findByText('A better finishing place cannot score fewer points than a worse one.')).toBeInTheDocument();
+    expect(screen.queryByText('We could not save that contest. Please try again.')).not.toBeInTheDocument();
+  });
+
   it('goes back to the contest page once the contest is open, since its settings are locked', async () => {
     primeMocks({ contest: buildContest({ status: 'OPEN' }), managedContest: buildManagedContest({ status: 'OPEN' }) });
 
@@ -1086,7 +1132,7 @@ function bracketContest(overrides: Partial<ContestDto> = {}) {
 
 function bracketManagedContest() {
   return buildManagedContest({
-    configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.BRACKET },
+    configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.BRACKET, scoring: BRACKET_SCORING },
   });
 }
 
@@ -1104,12 +1150,12 @@ describe('Commissioner tools › Contests › one bracket contest', () => {
     await waitFor(() => expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('Fill in the whole bracket before the first game'));
     expect(screen.getByTestId('contest-readiness-can-open')).toHaveAttribute('data-met', 'true');
     fireEvent.click(screen.getByTestId('contest-status-card-help'));
-    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until the opening tip-off');
+    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until entries close, just before the opening tip-off');
   });
 });
 
 describe('Commissioner tools › Contests › one bracket contest › Edit', () => {
-  it('shows the bracket\'s rules with no round to choose, and saves its entry limit alone', async () => {
+  it('shows the bracket\'s rules with no round to choose, and saves its entry limit with its own round points unchanged', async () => {
     primeBracketMocks();
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: bracketManagedContest() }));
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
@@ -1119,7 +1165,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { contestType: 'BRACKET', maxEntriesPerSquad: 2, name: 'March Madness Bracket' },
+      body: { contestType: 'BRACKET', maxEntriesPerSquad: 2, scoring: BRACKET_SCORING, name: 'March Madness Bracket' },
     })));
   });
 });
@@ -1127,8 +1173,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
 describe('Commissioner tools › Contests › one pick\'em contest › Edit', () => {
   function primePickEmMocks() {
     const managedContest = buildManagedContest({
-      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null },
-      scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null, scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } } },
     });
     primeMocks({
       contest: buildContest({ name: 'Week 1 Pick’em', sport: 'BASKETBALL', contestFormat: 'PREDICTION', contestType: ContestType.PICK_EM }),

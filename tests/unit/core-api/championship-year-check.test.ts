@@ -37,7 +37,7 @@ function build(years: Partial<CheckReads>, written: (requests: readonly Backgrou
   };
   const check = new ChampionshipYearCheck({
     years: repo,
-    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: options.start ?? { trigger: JobTrigger.SCHEDULE } }) },
+    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }) },
     findings: {
       raise: async (findings) => { raised.push(...findings.map((finding) => `${finding.kind}:${finding.sportLeagueId}`)); },
       resolveOfLeagues: async ({ sportLeagueIds }) => { resolveCalls.push([...sportLeagueIds]); return sportLeagueIds.length; },

@@ -2,8 +2,9 @@
  * The root admin's League page (#1865): one sport league's syncs, events and participants, each
  * read whole and never paged.
  */
-import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason } from '@poolmaster/contract';
+import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason } from '@poolmaster/contract';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
+import type { ProviderLoadExpectation } from './provider-settings';
 
 /** A sync's latest run, as the Syncs card shows it. */
 export interface SportLeagueSyncLastRun {
@@ -28,7 +29,41 @@ export interface SportLeagueSync {
   mode: SportLeagueSyncMode;
   /** Why it is off, whenever its health is OFF; null otherwise. */
   offReason: SportLeagueSyncOffReason | null;
+  /** The name of the provider it reads; null when no provider syncs the league. */
+  providerName: string | null;
+  /** The one thing a root admin may do from its row (#3282); null when it is off or its row offers nothing. */
+  action: SportLeagueSyncAction | null;
+  /** How long its provider league may go between loads of it while an event is in play, in minutes (#3282); null where none is set. */
+  expectedGapMinutes: number | null;
+  /**
+   * Whether the last document loaded for it can be fetched from this row (#3282): its row offers
+   * a load, and the row names all the document's scope needs (a league's row does for a kind whose
+   * documents cover a Season; a kind whose documents cover one event needs an event's row).
+   */
+  offersLastLoadedDocument: boolean;
   lastRun: SportLeagueSyncLastRun | null;
+}
+
+/** The provider league that syncs a sport league, as its Syncs card names and edits it (#3282). */
+export interface SportLeagueSyncProvider {
+  /** The Provider row, as the provider settings routes take it. */
+  providerId: string;
+  providerLeagueId: string;
+  name: string;
+  /** Whether its syncs start on a load of a document, never on a schedule. */
+  startsOnLoad: boolean;
+  /** Whether its documents name slots, positions, conferences, divisions and seed groups by our own keys, so the identity mapping action is offered. */
+  namesOurKeys: boolean;
+  /** The expected gaps between its loads, one per sync kind at most. */
+  loadExpectations: readonly ProviderLoadExpectation[];
+}
+
+/** A sport league's syncs with the provider league that feeds them. */
+export interface SportLeagueSyncs {
+  provider: SportLeagueSyncProvider | null;
+  /** Whether a provider some sync of the league reads names our keys, so the identity mapping action is offered (#3288). */
+  offersIdentityMappings: boolean;
+  syncs: SportLeagueSync[];
 }
 
 /** One event on the League page's Events grid. */

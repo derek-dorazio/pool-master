@@ -55,14 +55,16 @@ import { expectConstantQueries } from '../query-scaling';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
 import { makeSeasonCurrent } from '../../support/current-season';
-import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { createMatchRow, rowSideTeam } from '../../support/match-rows';
+import { HOME_SIDE } from '../../support/match-sides';
+import { rowSideTeam } from '../../support/match-rows';
 import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
+import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
 
 // No mocks.
 
@@ -140,6 +142,38 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
   return { ...seeded, contest, majors, entries: contestEntries };
 }
 
+/** An OPEN tiered contest on one upcoming major in a league of `teams` teams, none entered, every other one with a draft entry (#3437). */
+async function seedOpenContestAwaitingTeams(teams: number) {
+  const prisma = getPrisma();
+  const seeded = await seedLeagueWithTeams(teams);
+  const major = await seedEventWithField(2, { startsInDays: 7, status: SportEventStatus.SCHEDULED });
+  await seedTiers(major.event.id, major.field, 2);
+  const contest = await prisma.contest.create({
+    data: {
+      leagueId: seeded.league.id,
+      ...(await contestOnEvents(prisma, [major.event.id])),
+      name: `Open major ${seeded.suffix}`,
+      status: ContestStatus.OPEN,
+      contestType: ContestType.TIERED,
+    },
+  });
+  await prisma.contestConfiguration.create({
+    data: {
+      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
+      contestId: contest.id,
+      templateId: await contestTemplateId(prisma, contest.id),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+    },
+  });
+  for (const [index, squad] of seeded.squads.entries()) {
+    if (index % 2 === 1) continue;
+    await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id, {}) },
+    });
+  }
+  return { ...seeded, contest };
+}
+
 /** A league whose commissioner has a team with one draft entry in each of `contests` OPEN contests, each over `events` upcoming majors of its own. */
 async function seedMyEntries({ contests, events, contestType = ContestType.TIERED }: { contests: number; events: number; contestType?: ContestType }) {
   const prisma = getPrisma();
@@ -167,6 +201,17 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
   }
   return { ...seeded, viewer };
 }
+
+/**
+ * The time a case seeded by `seedMyLiveEntries` may take. Its seed is most of it: 22 live contests
+ * over 44 events of their own, each with tiers, entries, picks and frozen standings, and 22 boards
+ * built through the leaderboard route for 'stored' and 'stale'. Measured: about 7 s a case locally
+ * (the measured requests well under 1 s of it), the whole file 90 to 125 s on a CI shard, where
+ * one 'stale' run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
+ * own, so a read per event still shows as growth. 90 s is about 12 times the local time, three
+ * times what the shard that timed out needed.
+ */
+const LIVE_ENTRIES_CASE_TIMEOUT_MS = 90_000;
 
 /**
  * A league whose commissioner's team has a submitted entry in each of `contests` ACTIVE golf
@@ -207,6 +252,7 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
       },
     });
     const settledAt = new Date();
+    const frozen: SettledPlace[] = [];
     for (const [place, squad] of [mySquad, rivalSquad].entries()) {
       const entry = await prisma.contestEntry.create({
         data: {
@@ -222,19 +268,17 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
           entryId: entry.id, sportEventParticipantId: row.id, pickedAt: settledAt,
         }))),
       });
-      await prisma.contestEntrySlotStanding.create({
-        // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
-        data: { contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, played.event.id), position: place + 1, displayPosition: String(place + 1), scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: place },
-      });
+      frozen.push({ contestEntryId: entry.id, position: place + 1, scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: place });
     }
+    // Frozen standings at set places are the leaderboard read's input, not its subject.
+    await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, played.event.id), frozen);
     contestIds.push(contest.id);
   }
   if (boards !== 'computed') {
     for (const contestId of contestIds) await get(`/api/v1/contests/${contestId}/leaderboard`, seeded.viewer);
   }
   if (boards === 'stale') {
-    // poolmaster-allow-computed-write: stands in for boards an earlier deploy stored under an older format
-    await prisma.contestLeaderboardSnapshot.updateMany({ where: { contestId: { in: contestIds } }, data: { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 } });
+    await boardsStoredByAnEarlierDeploy(prisma, contestIds, { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });
   }
   return seeded;
 }
@@ -448,24 +492,16 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
 async function seedBracketContest(entries: number) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(entries);
-  const { event, games: semifinals } = await seedFootballWeek({
-    games: 2, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS, played: 2, rounds: 2,
+  // The week loads as a knockout: each semifinal advancing into the final, the first's winner to
+  // its home side and the second's to its away side, so the played semifinals fill the final.
+  const { event, games: semifinals, final: loadedFinal } = await seedFootballWeek({
+    games: 2, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS, played: 2, rounds: 2, final: true,
   });
   const [first, second] = semifinals.map((game) => expectDefined(game));
+  const final = expectDefined(loadedFinal);
   await Promise.all([first, second].map((game, index) => prisma.sportEventParticipant.update({
     where: { id: expectDefined(rowSideTeam(game, HOME_SIDE)) }, data: { seedNumber: index + 1 },
   })));
-  const finalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 2 } } });
-  // The first semifinal's winner fills the final's side 2, the second's its side 1.
-  const final = await createMatchRow(prisma, {
-    sportEventId: event.id, sportEventRoundId: finalRound.id, sportEventSlotId: finalRound.sportEventSlotId, matchNumber: 3, isNeutralSite: true,
-    teams: [rowSideTeam(second, HOME_SIDE), rowSideTeam(first, HOME_SIDE)],
-  });
-  // The shared week seed writes its games with no bracket links; these are the links a bracket write stores with them.
-  // poolmaster-allow-computed-write: the week seed's games carry no bracket; the links are a bracket write's
-  await prisma.sportEventRoundMatch.update({ where: { id: first.id }, data: { advancesToMatchId: final.id, advancesToSideNumber: HOME_SIDE } });
-  // poolmaster-allow-computed-write: the week seed's games carry no bracket; the links are a bracket write's
-  await prisma.sportEventRoundMatch.update({ where: { id: second.id }, data: { advancesToMatchId: final.id, advancesToSideNumber: AWAY_SIDE } });
   const contest = await prisma.contest.create({
     data: {
       leagueId: seeded.league.id,
@@ -609,7 +645,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
     });
-  });
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
   it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards stored (#1565)", async () => {
     await expectConstantQueries({
@@ -618,7 +654,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
     });
-  });
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
   it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their stored boards stale, asking for every rebuild in one write (#1788)", async () => {
     await expectConstantQueries({
@@ -627,7 +663,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
     });
-  });
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
   it("GET my entries in a league's current contests: the same statements for an entry with 2 slot rows as with 20 (#1197, #2016)", async () => {
     await expectConstantQueries({
@@ -714,6 +750,15 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: (events) => seedRosterContest({ entries: 1, events }),
       call: ({ league, contest, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/contests/${contest.id}`, commissioner),
       rowsShown: (response) => okBody(response, ContestManagementResponseSchema).contest.sportEvents.length,
+    });
+  });
+
+  it('GET an open contest to manage: the same statements for 2 teams yet to enter as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/contests/{contestId}',
+      seed: seedOpenContestAwaitingTeams,
+      call: ({ league, contest, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/contests/${contest.id}`, commissioner),
+      rowsShown: (response) => okBody(response, ContestManagementResponseSchema).contest.squadsYetToEnter.length,
     });
   });
 

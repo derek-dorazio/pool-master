@@ -1,5 +1,5 @@
-import { slotLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncKind, TierSetKind } from '@poolmaster/shared/domain';
+import { slotLabel } from '@poolmaster/contract/display-strings';
+import { ProviderSyncKind, TierSetKind } from '@poolmaster/contract';
 import { useMemo, useState } from 'react';
 import { Button, FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
 import type { SportEventDto } from '@/lib/api';
@@ -27,7 +27,7 @@ type TierSet = SportEventDto['tierSets'][number];
  * is never edited by hand, so it offers no tools.
  */
 export function EventFieldTab() {
-  const { event, isSynced, overview } = useEventPage();
+  const { event, isSynced, overview, sportLeague } = useEventPage();
   const [addOpen, setAddOpen] = useState(false);
   const [chosenSlotId, setChosenSlotId] = useState<string | null>(null);
   const [chosenPlayerSlotId, setChosenPlayerSlotId] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export function EventFieldTab() {
 
   return (
     <div className="space-y-6" data-testid="root-admin-event-field-tab">
-      <EventSyncsCard event={event} kind={ProviderSyncKind.FIELD} overview={overview} />
+      <EventSyncsCard event={event} kind={ProviderSyncKind.FIELD} overview={overview} sportLeagueId={sportLeague?.id} />
 
       {teamSets.length > 1 ? (
         <FormField help="Each slot a tiered or budget contest can start at has its own tiers and prices." label="Tiers and prices for">

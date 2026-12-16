@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -28,6 +28,12 @@ type ModalProps = {
   isCloseDisabled?: boolean;
   onClose?: () => void;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Makes the body and footer one form (#3435) whose submit calls this: Enter in a field submits
+   * it, as the footer's submit button does. The browser's own field checks stay off; the page's
+   * validation speaks for the form.
+   */
+  onSubmit?: () => void;
   open: boolean;
   size?: "sm" | "md" | "lg" | "xl";
   testId?: string;
@@ -60,6 +66,7 @@ function Modal({
   isCloseDisabled = false,
   onClose,
   onOpenChange,
+  onSubmit,
   open,
   size = "md",
   testId,
@@ -155,16 +162,37 @@ function Modal({
             </Dialog.Close>
           </div>
 
-          <div className={cn("mt-6", contentClassName)}>{children}</div>
-
-          {footer ? (
-            <div className="mt-6 flex flex-wrap justify-end gap-3">
-              {footer}
-            </div>
-          ) : null}
+          {onSubmit ? (
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit();
+              }}
+            >
+              <ModalBody contentClassName={contentClassName} footer={footer}>{children}</ModalBody>
+            </form>
+          ) : (
+            <ModalBody contentClassName={contentClassName} footer={footer}>{children}</ModalBody>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** A dialog's content, then its footer of buttons. */
+function ModalBody({ children, contentClassName, footer }: { children: ReactNode; contentClassName?: string; footer?: ReactNode }) {
+  return (
+    <>
+      <div className={cn("mt-6", contentClassName)}>{children}</div>
+
+      {footer ? (
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          {footer}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -230,11 +258,16 @@ export function FormModal({
           onAction={onSave}
           onCancel={onCancel}
           pendingLabel={pendingLabel}
+          submitsForm
         />
       )}
       isCloseDisabled={isPending}
       onClose={onCancel}
       onOpenChange={onOpenChange}
+      // Enter in a field saves, as Save does (#3435); a held or refused Save refuses it too.
+      onSubmit={() => {
+        if (canSave && !isPending) onSave();
+      }}
       open={open}
       size={size}
       testId={testId}

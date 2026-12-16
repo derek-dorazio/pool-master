@@ -4,7 +4,8 @@
  */
 
 import type { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobScope, type ProviderCode } from '@poolmaster/shared/domain';
+import type { PayloadShapeRefusals, PayloadShapesHold } from './payload-shape';
+import { BackgroundJobType, type BackgroundJobScope } from '@poolmaster/shared/domain';
 import { SyncLeagueEventsJobPayloadSchema } from '../events/league-events-sync-job';
 import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests';
 import {
@@ -19,7 +20,7 @@ import { SettleGameContestJobPayloadSchema, SettleGameContestsJobPayloadSchema }
 import { CloseResettledSlotFindingsJobPayloadSchema, ResettleContestJobPayloadSchema, ResettleSlotContestsJobPayloadSchema } from '../events/slot-resettle-job-requests';
 import { LeaderboardRebuildSubject, RebuildLeaderboardsJobPayloadSchema } from '../contests/leaderboard-rebuild-job-requests';
 import { ReleaseSportEventJobPayloadSchema } from '../events/release-sport-event-job';
-import { SyncEventGamesAndTiersJobPayloadSchema } from '../events/synced-field-follow-up-job';
+import { ValueSyncedFieldJobPayloadSchema } from '../events/value-synced-field-job';
 import { EventContestsJobPayloadSchema } from '../events/event-contests-job-requests';
 import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/findings/mapped-participant-findings-job';
 import { RefreshSeasonSlotDatesJobPayloadSchema } from '../events/season-slot-dates-job';
@@ -29,8 +30,6 @@ import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSch
 import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { TellSettledEventStartJobPayloadSchema } from '../events/settled-start-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
-import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
-import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema, SeasonCompetitionRefreshOf } from '../events/season-competition-status-job-requests';
 import { SyncEventBoxScoresJobPayloadSchema } from '../ingestion/stats/event-box-score-sync-job';
 import { ScoreGamePlayersJobPayloadSchema } from '../player-scores/score-game-players-job';
 import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league-players-job';
@@ -46,9 +45,10 @@ import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-rece
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
 import { MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
-import { CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
-import { ContestLiveStandingsJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
+import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
+import { MoveEndedPlansToFreeJobPayloadSchema } from '../plans/move-ended-plans-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
@@ -70,7 +70,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.REBUILD_LEADERBOARDS]: RebuildLeaderboardsJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: SyncLeagueEventsJobPayloadSchema,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ReleaseSportEventJobPayloadSchema,
-  [BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS]: SyncEventGamesAndTiersJobPayloadSchema,
+  [BackgroundJobType.VALUE_SYNCED_FIELD]: ValueSyncedFieldJobPayloadSchema,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: ResolveMappedParticipantFindingsJobPayloadSchema,
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: RefreshSlotTiebreakersJobPayloadSchema,
@@ -79,10 +79,6 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: RecheckEventRemindersJobPayloadSchema,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: RecheckAllRemindersJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: SyncLeagueRosterJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: RefreshStatusJobPayloadSchema,
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: RefreshStatusJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: RefreshSeasonCompetitionStatusJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: RefreshSeasonPhaseStatusJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: YearInReviewEmailsJobPayloadSchema,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: VoidUnplayedGamePicksJobPayloadSchema,
@@ -105,10 +101,21 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: MemberJoinedNextDayJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: CommissionerNoticesJobPayloadSchema,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: CommissionerNoticeJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: SportEventLiveStandingsJobPayloadSchema,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: ContestLiveStandingsJobPayloadSchema,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: ContestStandingsMomentJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: SportEventStillDraftEmailsJobPayloadSchema,
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: MoveEndedPlansToFreeJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
+
+/**
+ * Every payload holds only ids, moments and cases (#3416): a payload that holds anything else fails
+ * typecheck here, its message the job type, the field and why (`payload-shape.ts`). With two or
+ * more refused at once the compiler prints the refusals' alias instead: hover `PayloadShapesHeld`
+ * to list each by name.
+ */
+export type PayloadShapesHeld = PayloadShapesHold<PayloadShapeRefusals<typeof BACKGROUND_JOB_PAYLOADS>>;
 
 /** What a job of type `T` carries. */
 export type BackgroundJobPayload<T extends BackgroundJobType> = z.infer<(typeof BACKGROUND_JOB_PAYLOADS)[T]>;
@@ -119,9 +126,8 @@ export type BackgroundJobPayload<T extends BackgroundJobType> = z.infer<(typeof 
  * must say what it is about. A job on an event names the event only; its league is the event's.
  */
 export const BACKGROUND_JOB_SCOPES: {
-  [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>) => BackgroundJobScope & { providerCode?: ProviderCode };
+  [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>) => BackgroundJobScope;
 } = {
-  // An event sync's Provider is named by whoever queues it (#2040, #2009): its payload holds our ids only.
   [BackgroundJobType.SYNC_EVENT_FIELD]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_EVENT_SCORES]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
@@ -141,7 +147,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.REBUILD_LEADERBOARDS]: ({ subject, id }) => (subject === LeaderboardRebuildSubject.EVENT ? { sportEventId: id } : {}),
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: ({ sportLeagueId }) => ({ sportLeagueId }),
-  [BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.VALUE_SYNCED_FIELD]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: ({ sportEventId }) => ({ sportEventId }),
@@ -150,10 +156,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: () => ({}),
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: ({ sportLeagueId }) => ({ sportLeagueId }),
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: (payload) => (payload.of === SeasonCompetitionRefreshOf.EVENT_FINALS ? { sportEventId: payload.sportEventId } : { sportLeagueId: payload.sportLeagueId }),
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A league's year spans its sports leagues and events, so the job names none.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
   // A league's year in review spans its sports leagues too.
@@ -189,8 +191,12 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: () => ({}),
   // An office league's notices span every sport league it hears about, so the job names none.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: () => ({}),
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: () => ({}),
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: ({ sportEventId }) => ({ sportEventId }),
   // A contest may cover several events, so the job names none.
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: () => ({}),
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: () => ({}),
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
+  // Every league whose preview has ended, whatever it plays, so the job names none.
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: () => ({}),
 };

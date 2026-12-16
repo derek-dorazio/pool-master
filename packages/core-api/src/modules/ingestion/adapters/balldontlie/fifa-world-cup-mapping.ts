@@ -108,7 +108,6 @@ export function toWorldCupTeamParticipant(sport: Sport, team: FifaTeam, path: st
     sport,
     name: required(team.name, path, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
-    metadata: {},
   };
 }
 

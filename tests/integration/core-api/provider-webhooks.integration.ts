@@ -1,7 +1,9 @@
 import { expect } from '@jest/globals';
+import { createFeedGame } from '../../support/feed-game-writes';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { BackgroundJobType, MatchStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
@@ -12,7 +14,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
-import { timedPrecisionOf } from '../../support/timed-starts';
+import { selectSyncProvider } from '../../support/league-sync';
 
 // BALLDONTLIE's webhook notifications reach POST /api/v1/provider-webhooks/balldontlie (#1498),
 // signed with the endpoint secret. A verified notification about a game queues one live-score sync,
@@ -67,16 +69,13 @@ async function linkedEvent(input: {
   await mapEventToProvider(prisma, event.id, { providerId: PROVIDER, externalId: input.externalId }, input.providerLeagueCode);
   if (input.synced === true) {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: sportLeague.id }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   if (input.gameId !== undefined) {
     await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id } });
-    // poolmaster-allow-computed-write: the round's FIELD match, the game the webhook names; no field result is loaded to make it
-    const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 } });
-    const game = await prisma.sportEventRoundMatchGame.create({
-      data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1 },
-    });
+    // The round's FIELD match, the game the webhook names, as the field sync adds it.
+    const game = await createFeedGame(getAppPrisma(), { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1 });
     // Under the league's mapping of the provider league the event is linked through (#2678).
     await mapGameAtProvider(prisma, game, input.gameId);
   }
@@ -154,13 +153,11 @@ describe('BALLDONTLIE webhook receiver', () => {
     ]);
     const rounds = await prisma.sportEventRound.findMany({ where: { sportEventId: tournament.id }, orderBy: { roundNumber: 'asc' } });
     const [played, current] = await Promise.all(rounds.map(async (round) => {
-      // poolmaster-allow-computed-write: each round's FIELD match, the games the read names; no field result is loaded to make them
-      const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: tournament.id, sportEventRoundId: round.id, matchNumber: 1 } });
-      return prisma.sportEventRoundMatchGame.create({
-        data: {
-          sportEventId: tournament.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1,
-          scheduledDate: round.scheduledDate, scheduledDatePrecision: timedPrecisionOf(round.scheduledDate), status: round.roundNumber === 1 ? 'COMPLETED' : 'IN_PROGRESS',
-        },
+      // Each round's FIELD match, the games the read names, as the field sync adds them and the scores sync moves them.
+      return createFeedGame(getAppPrisma(), {
+        sportEventId: tournament.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1,
+        kickoff: { scheduledDate: round.scheduledDate, scheduledDatePrecision: StartPrecision.DATE_TIME },
+        status: round.roundNumber === 1 ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS,
       });
     }));
 
@@ -290,9 +287,28 @@ describe('BALLDONTLIE webhook receiver', () => {
 
     for (const answer of answers) {
       expect(answer.statusCode).toBe(403);
-      expect(expectMatchesSchema(ErrorEnvelopeSchema, answer.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
+      expect(expectMatchesSchema(zErrorEnvelope, answer.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
     }
     expect(await queuedSyncs()).toHaveLength(0);
+  });
+
+  it('refuses with 403 the very next delivery once BALLDONTLIE\'s webhooks are switched off on its row, and accepts again once they are back on, with no restart (#3383)', async () => {
+    await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095', synced: true });
+    const prisma = getPrisma();
+    const before = await prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { webhooksEnabled: true } });
+    try {
+      await prisma.provider.update({ where: { code: 'BALLDONTLIE' }, data: { webhooksEnabled: false } });
+      const off = await post(signedBalldontlieDelivery(PAYLOADS.nflGameEnded));
+      expect(off.statusCode).toBe(403);
+      expect(await queuedSyncs()).toHaveLength(0);
+
+      await prisma.provider.update({ where: { code: 'BALLDONTLIE' }, data: { webhooksEnabled: true } });
+      const on = await post(signedBalldontlieDelivery(PAYLOADS.nflGameEnded));
+      expect(on.statusCode).toBe(200);
+      expect(await queuedSyncs()).not.toHaveLength(0);
+    } finally {
+      await prisma.provider.update({ where: { code: 'BALLDONTLIE' }, data: { webhooksEnabled: before.webhooksEnabled } });
+    }
   });
 
   it('verifies a delivery that carries no delivery id like any other: acknowledges it signed, refuses it unsigned with 403', async () => {
@@ -305,7 +321,7 @@ describe('BALLDONTLIE webhook receiver', () => {
 
     expect(signed.statusCode).toBe(200);
     expect(unsigned.statusCode).toBe(403);
-    expect(expectMatchesSchema(ErrorEnvelopeSchema, unsigned.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
+    expect(expectMatchesSchema(zErrorEnvelope, unsigned.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
   });
 
   it('refuses with 403, not 400, an unsigned body that is not a notification, so its shape stays hidden', async () => {
@@ -315,13 +331,13 @@ describe('BALLDONTLIE webhook receiver', () => {
     const response = await post({ headers, payload: unsigned.payload });
 
     expect(response.statusCode).toBe(403);
-    expect(expectMatchesSchema(ErrorEnvelopeSchema, response.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
+    expect(expectMatchesSchema(zErrorEnvelope, response.json()).error.code).toBe('PROVIDER_WEBHOOK_UNVERIFIED');
   });
 
   it('refuses with 400 a correctly signed body that is not a notification', async () => {
     const response = await post(signedBalldontlieDelivery({ event_type: 'nfl.game.ended', game: { id: 'not-a-game-id' } }));
 
     expect(response.statusCode).toBe(400);
-    expectMatchesSchema(ErrorEnvelopeSchema, response.json());
+    expectMatchesSchema(zErrorEnvelope, response.json());
   });
 });

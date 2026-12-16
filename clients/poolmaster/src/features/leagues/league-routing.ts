@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ContestStatus } from '@poolmaster/contract';
 import type { ContestDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
@@ -207,6 +207,11 @@ export function buildLeagueAdminPlanPath(leagueCode: string) {
 
 export function buildInvitePath(inviteCode: string) {
   return `/invite/${inviteCode}`;
+}
+
+/** The join page for an invite code someone typed (#3436): Welcome's and the league menu's one way in. */
+export function buildTypedInvitePath(typedCode: string) {
+  return buildInvitePath(encodeURIComponent(typedCode));
 }
 
 export function buildTeamInvitePath(inviteCode: string) {

@@ -1,4 +1,4 @@
-import { cupWords, enumLabel, eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { cupWords, enumLabel, eventNameLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import {
   DateDisplay,
   DetailEditModal,
@@ -42,6 +42,7 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           ...(finding.participant === null ? [] : [{ id: 'participant', label: 'Participant', value: finding.participant.name, testId: `${testId}-participant` }]),
           ...(finding.seasonSlot === null ? [] : [{ id: 'slot', label: 'Slot', value: slotLabel(finding.seasonSlot), testId: `${testId}-slot` }]),
           ...(finding.adminOverride === null ? [] : [{ id: 'override', label: 'Your entry', value: enumLabel('AdminOverrideFact', finding.adminOverride.fact), testId: `${testId}-override` }]),
+          ...(finding.competition === null ? [] : [{ id: 'competition', label: 'Competition', value: finding.competition.name ?? finding.competition.code, testId: `${testId}-competition` }]),
           ...(finding.cup === null ? [] : [{
             id: 'cup',
             label: 'Cup',

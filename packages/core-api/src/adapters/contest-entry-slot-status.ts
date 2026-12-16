@@ -10,6 +10,14 @@ import type { Prisma } from '@prisma/client';
 import { CONTEST_ENTRY_INITIAL_STATUS, ContestEntryStatus, type ContestEntryStatusMove } from '@poolmaster/shared/domain';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
+/**
+ * An entry that has entered its contest: one of its slots is submitted. A draft is not an entry
+ * until it submits (#481). The one filter every entered count and the yet-to-enter list read.
+ */
+export const SUBMITTED_ENTRY_WHERE = {
+  slots: { some: { status: ContestEntryStatus.SUBMITTED } },
+} as const satisfies Prisma.ContestEntryWhereInput;
+
 /** The rows a move is asked of: every row of these entries, or their rows for one slot. */
 export interface EntrySlotsToMove {
   contestEntryIds: readonly string[];

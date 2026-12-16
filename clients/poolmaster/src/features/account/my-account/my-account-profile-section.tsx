@@ -1,21 +1,28 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { zUserProfileUpdateRequest } from '@poolmaster/contract/sdk/schemas';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
-import { type z } from 'zod';
-import { UserProfileUpdateRequestSchema } from '@poolmaster/shared/dto';
+import { z } from 'zod';
 import { updateUserProfile, type UserDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { authMeReads, setAuthSessionUser } from '@/features/auth/auth-session-cache';
 import { FormField, FormModal, Input, SectionCard, SectionRow, SectionRows, showToast } from '@/features/shared/ui';
+import { formText } from '@/features/shared/ui/form-text';
 import { useSectionDialog } from './use-section-dialog';
 import { ownEmailPreferenceReads } from '../email-preferences';
 import { SELF_USER_ID } from '../user-routing';
 
-const ProfileFormSchema = UserProfileUpdateRequestSchema.pick({ email: true, firstName: true, lastName: true }).extend({
-  username: UserProfileUpdateRequestSchema.shape.username.unwrap(),
+const ProfileFormSchema = z.object({
+  email: formText(zUserProfileUpdateRequest.shape.email),
+  firstName: formText(zUserProfileUpdateRequest.shape.firstName),
+  lastName: formText(zUserProfileUpdateRequest.shape.lastName),
+  username: formText(zUserProfileUpdateRequest.shape.username.unwrap()),
 });
 type ProfileFormValues = z.infer<typeof ProfileFormSchema>;
+
+/** Whether a box holds something other than spaces: Save waits for every box, and the schema judges the rest on submit. */
+const isTyped = (text: string) => formText().min(1).safeParse(text).success;
 
 const PROFILE_FIELDS = [
   { name: 'firstName', get label() { return displayString('page.account.profileFirstName'); }, autoComplete: 'given-name', testId: 'my-account-first-name', wide: false },
@@ -46,12 +53,8 @@ export function MyAccountProfileSection({ user }: { user: UserDto }) {
 
   const mutation = useInvalidatingMutation({
     mutationFn: async (values: ProfileFormValues) => {
-      const profile = {
-        email: values.email.trim().toLowerCase(),
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
-      };
-      const nextUsername = values.username.trim().toLowerCase();
+      const profile = { email: values.email, firstName: values.firstName, lastName: values.lastName };
+      const nextUsername = values.username;
       const renames = nextUsername !== user.username;
       if (!renames && profile.email === user.email && profile.firstName === user.firstName && profile.lastName === user.lastName) return;
       const response = await updateUserProfile({
@@ -82,13 +85,7 @@ export function MyAccountProfileSection({ user }: { user: UserDto }) {
       </SectionCard>
 
       <FormModal
-        canSave={
-          !isPending
-          && email.trim().length > 0
-          && firstName.trim().length > 0
-          && lastName.trim().length > 0
-          && username.trim().length >= 3
-        }
+        canSave={!isPending && [email, firstName, lastName, username].every(isTyped)}
         {...dialog.modalProps}
         error={mutation.isError ? mutation.error : null}
         errorFallback={displayString('page.account.profileWeCouldNot')}

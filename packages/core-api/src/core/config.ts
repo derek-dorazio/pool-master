@@ -107,6 +107,26 @@ export function isDeployedEnvironment(environment: AppEnvironment): boolean {
 }
 
 /**
+ * Whether made-up test data may exist in an environment (#3282): the test data provider's row, a
+ * document loaded for it, a test slot. Every environment states its answer here, so a new one
+ * does not compile until it does; the environment itself comes from `readAppEnv`, which has no
+ * default, so an unset or unknown name is never read as one that allows it.
+ */
+const ALLOWS_TEST_DATA: Readonly<Record<AppEnvironment, boolean>> = {
+  [AppEnvironment.DEVELOPMENT]: true,
+  [AppEnvironment.TEST]: true,
+  [AppEnvironment.CI]: true,
+  [AppEnvironment.QA]: true,
+  [AppEnvironment.STAGING]: false,
+  [AppEnvironment.PROD]: false,
+};
+
+/** Whether made-up test data may exist in this environment. */
+export function allowsTestData(environment: AppEnvironment): boolean {
+  return ALLOWS_TEST_DATA[environment];
+}
+
+/**
  * Resolve `POOLMASTER_ENVIRONMENT` and throw if it is unset or not an `AppEnvironment`.
  *
  * There is no fallback to `NODE_ENV` or to a literal. Before #184 three variables answered

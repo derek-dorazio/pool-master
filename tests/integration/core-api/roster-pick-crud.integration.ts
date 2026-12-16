@@ -1,10 +1,8 @@
 /**
- * CRUD-style integration coverage for roster picks.
- *
- * This suite stays close to the database because roster picks are now the
- * durable selection record for a contest entry. We create a real contest,
- * real entry, and real sport-event participant, then verify the row can be
- * created, updated, read back, rejected on uniqueness, and deleted.
+ * Integration coverage for roster picks, the durable selection record of a contest entry. On a
+ * real contest, entry and sport-event participant, the pick writer adds a member's pick, the
+ * table's unique key refuses a second pick of the same golfer, and the pick is removed; a
+ * withdrawal takes the entry's picks with it.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -30,6 +28,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { templateForEvent } from '../../support/contest-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { adaptersOver } from '../../support/adapters-over';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -124,45 +123,23 @@ describe('RosterPick CRUD integration', () => {
     entryId = entryRes.json<ContestEntryResponse>().entry.id;
   });
 
-  it('creates, reads, updates, rejects duplicates, and deletes a roster pick', async () => {
+  it('adds a member\'s roster pick through the pick writer, refuses a second pick of the same golfer, and removes the pick', async () => {
     const prisma = getPrisma();
+    const picks = adaptersOver(prisma).contestEntryPickWriter;
 
-    // poolmaster-allow-computed-write: the table's own create, read, update and unique key are the subject, not the pick service's numbering
-    const createdPick = await prisma.contestEntryPick.create({ data: { entryId, sportEventParticipantId, lineupSlot: 1, pickSequence: 1, pickedAt: new Date('2026-04-10T12:05:00.000Z'), isAutoPicked: false } });
+    const pickId = await picks.addMemberPick({ entryId, sportEventParticipantId, lineupSlot: 1 });
 
-    expect(createdPick.entryId).toBe(entryId);
-    expect(createdPick.sportEventParticipantId).toBe(sportEventParticipantId);
-    expect(createdPick.isAutoPicked).toBe(false);
+    expect(await prisma.contestEntryPick.findUniqueOrThrow({ where: { id: pickId } })).toMatchObject({ entryId, sportEventParticipantId, lineupSlot: 1, isAutoPicked: false });
+    await expect(picks.addMemberPick({ entryId, sportEventParticipantId, lineupSlot: 3 })).rejects.toMatchObject({ code: 'P2002' });
 
-    const readBack = await prisma.contestEntryPick.findUniqueOrThrow({
-      where: { id: createdPick.id },
-    });
-    expect(readBack.id).toBe(createdPick.id);
-    expect(await prisma.contestEntryPick.findMany({ where: { entryId } })).toHaveLength(1);
-
-    // poolmaster-allow-computed-write: the table's own update is the subject
-    const updatedPick = await prisma.contestEntryPick.update({ where: { id: createdPick.id }, data: { lineupSlot: 2, pickSequence: 3, isAutoPicked: true } });
-
-    expect(updatedPick.lineupSlot).toBe(2);
-    expect(updatedPick.pickSequence).toBe(3);
-    expect(updatedPick.isAutoPicked).toBe(true);
-
-    await expect(
-      // poolmaster-allow-computed-write: a second pick of the same golfer, which the table's unique key refuses
-      prisma.contestEntryPick.create({ data: { entryId, sportEventParticipantId, lineupSlot: 3, pickSequence: 4, pickedAt: new Date('2026-04-10T12:06:00.000Z'), isAutoPicked: false } }),
-    ).rejects.toMatchObject({
-      code: 'P2002',
-    });
-
-    await prisma.contestEntryPick.delete({ where: { id: createdPick.id } });
-    expect(await prisma.contestEntryPick.findUnique({ where: { id: createdPick.id } })).toBeNull();
+    await picks.removePick(pickId);
     expect(await prisma.contestEntryPick.findMany({ where: { entryId } })).toHaveLength(0);
   });
 
   it('withdraws the member\'s entry with its roster picks before the entry cutoff, answering 200', async () => {
     const prisma = getPrisma();
-    // poolmaster-allow-computed-write: a saved pick for the withdrawal to remove; how it was numbered is not the subject
-    await prisma.contestEntryPick.create({ data: { entryId, sportEventParticipantId, lineupSlot: 1, pickSequence: 1, pickedAt: new Date('2026-04-10T12:05:00.000Z'), isAutoPicked: false } });
+    // A saved pick for the withdrawal to remove, added as the pick writer adds a member's pick.
+    await adaptersOver(prisma).contestEntryPickWriter.addMemberPick({ entryId, sportEventParticipantId, lineupSlot: 1 });
 
     const withdrawRes = await getApp().inject({
       method: 'DELETE',

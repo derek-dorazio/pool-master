@@ -99,6 +99,12 @@ export interface UndatedGameView {
   providerGameIds: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
 }
 
+/** A league with a Season slot in progress, and since when: the earliest posted start of its slots in progress (#3385). */
+export interface LeagueSlotInProgressView {
+  sportLeagueId: string;
+  inProgressSince: Date;
+}
+
 /** One Season's span, as the tick reads it to tell whether its league is in season (`syncSeasonStateOf`). */
 export interface SeasonSpanView {
   sportLeagueId: string;
@@ -127,6 +133,15 @@ export interface SyncDueWorkReader {
    * Due: a Game in play at `now` (its start come, not overdue): the tick syncs its scores.
    */
   findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]>;
+  /**
+   * The leagues with a Season slot in progress at `now` (`seasonSlotInProgressWhere`, #3385): its
+   * posted start passed, its play not over, its posted end not passed. Each league once, with the
+   * earliest posted start of its slots in progress. Judged by the slot's own dates, never by its
+   * Games, so a league whose Games carry no start time (a golf tournament's) counts too. A test slot
+   * never does. In one read.
+   * Due: a slot in progress: the findings check judges each expected load of its league against the gap.
+   */
+  findLeaguesWithSlotInProgress(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LeagueSlotInProgressView[]>;
   /**
    * Which of the leagues have a roster to sync (#2025): those whose provider mapping names the
    * provider's code for at least one of the league's positions. In one read.

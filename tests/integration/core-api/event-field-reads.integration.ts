@@ -13,7 +13,7 @@ import {
 import { countingQueries, RequestQueryUsage, runWithQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { createRoundRows } from '../../support/sport-event-rows';
-import { writeGolfRounds } from '../golf-rounds';
+import { enterGolfRound } from '../golf-rounds';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
 import {
   cleanupTestData,
@@ -25,6 +25,7 @@ import {
   teardownIntegrationTests,
   integrationEventLifecycle, integrationAdapters, integrationPlayerFieldRows,
   integrationEventFieldCache,
+  asRootAdminRequest,
 } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -81,12 +82,10 @@ async function golfEvent() {
   const bea = await golfer('Bea', 2, true);
   const ana = await golfer('Ana', 1, true);
   await valueByHand(prisma, await tierSetSlot(prisma, event.id), [{ sportEventParticipantId: ana.id, price: 12 }]);
-  await writeGolfRounds(prisma, event.id, ([[round2, 70], [round1, 68]] as const).map(([round, strokes]) => ({
-    roundNumber: round.roundNumber,
-    scores: [{ sportEventParticipantId: ana.id, strokes, scoreToPar: strokes - 72 }],
-  })));
-  // poolmaster-allow-computed-write: a standing at a set place is the field read's input, not its subject
-  await prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: ana.id, position: 1, status: 'ACTIVE', scoreToPar: -6, total: 138 } });
+  // Entered as a root admin's upload enters them, second round first; Ana's standing follows (-6, 138, first).
+  for (const [round, strokes] of [[round2, 70], [round1, 68]] as const) {
+    await enterGolfRound(event.id, round.roundNumber, [{ participantId: ana.participantId, strokes, scoreToPar: strokes - 72 }]);
+  }
   return { event, ana, bea, cal };
 }
 
@@ -147,6 +146,7 @@ describe('An event\'s field', () => {
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT sport_league_season_competition_slots', 2],
       ['SELECT sport_league_seasons', 1],
+      ['SELECT sport_league_sync_providers', 1], // each league read reads its per-kind sync providers (#3288)
       ['SELECT sport_leagues', 1],
       // The event's sport, read through its league (#2042).
       ['SELECT sports', 1],
@@ -239,17 +239,17 @@ describe('An event\'s field, for every scoring family', () => {
     const prisma = getPrisma();
     const { event, field: [duke, unc, kansas, baylor] } = await eventWithField(Sport.BASKETBALL, ['Duke', 'UNC', 'Kansas', 'Baylor']);
     // Released, as an event whose games take results is.
-    await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
+    await asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } }));
     const sportEventSlotId = await oneEventSlotId(prisma, event.id);
     const [round1, round2] = await createEventRounds(prisma, event.id, 2);
     // Duke is on side 1 of match 1 and side 2 of match 2; written match 2 first.
-    const match2 = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round2.id, sportEventSlotId, matchNumber: 2, teams: [null, duke.id], isNeutralSite: true });
+    // Match 1's winner goes to side 2 of match 2, linked as the bracket write links them.
+    const match2 = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round2.id, sportEventSlotId, matchNumber: 2, teams: [null, null], isNeutralSite: true });
     const match1 = await createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round1.id, sportEventSlotId, matchNumber: 1, teams: [duke.id, unc.id], isNeutralSite: true,
+      advancesTo: { matchId: match2.id, sideNumber: 2 },
       result: { winnerSideNumber: 1, scores: [75, 70] },
     });
-    // poolmaster-allow-computed-write: the matches carry no bracket; the link is a bracket write's, and the read of it is the subject
-    await prisma.sportEventRoundMatch.update({ where: { id: match1.id }, data: { advancesToMatchId: match2.id, advancesToSideNumber: 2 } });
     const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
     await matchRepo.update(match1.id, { spread: 3.5 }, new Date());
     const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match1.id, gameNumber: 1 } });

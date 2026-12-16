@@ -38,9 +38,10 @@ const PROVIDER_REMAP_TABLES: readonly { model: string; keyColumn: string; remapC
 /** Tables that name a Provider but hold no key for one of our rows, so a switch leaves them. */
 const PROVIDER_TABLES_NOT_REMAPPED: readonly { model: string; reason: string }[] = [
   { model: 'ProviderLeague', reason: 'the provider\'s own league catalog, which a mapping points at' },
+  { model: 'ProviderDocument', reason: 'what was loaded for one provider league, read only by that provider\'s syncs' },
+  { model: 'ProviderLeagueSyncExpectation', reason: 'a provider league\'s own expected gap between loads, whichever sport league syncs from it' },
   { model: 'ProviderSyncRun', reason: 'the history of a provider\'s sync runs' },
   { model: 'ProviderSyncFinding', reason: 'findings, which the switch closes or the gate counts' },
-  { model: 'BackgroundJob', reason: 'queued work, which names the provider it runs against' },
 ];
 
 const schema = readFileSync(join(__dirname, '../../../packages/core-api/prisma/schema.prisma'), 'utf8');

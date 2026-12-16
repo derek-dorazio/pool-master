@@ -5,6 +5,7 @@
  * once the event is under way its picks are scored and revealed. Against an in-memory world, so
  * each test asserts the stored picks, the entry's status and the view rather than the calls.
  */
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
@@ -100,7 +101,7 @@ function setup(options: {
   world.entries.set(aliceEntry.id, aliceEntry);
 
   let now = NOW;
-  const service = new PredictionService({
+  const service = calledVia(new PredictionService({
     polls: NO_POLLS,
     seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),
@@ -114,7 +115,7 @@ function setup(options: {
     participants: games.participantRepo(),
     predictions: games.predictionRepo(),
     now: () => now,
-  });
+  }), viaMemberRequest);
 
   const input = { contestId: contest.id, entryId: aliceEntry.id, contestSeasonSlotId: entrySlotId, actorUserId: alice.id };
   const entry = () => expectDefined(world.entries.get(aliceEntry.id));
@@ -266,18 +267,20 @@ describe('PredictionService on a bracket — filling it in', () => {
   });
 });
 
-describe('PredictionService on a bracket — the round its picks close in', () => {
-  it('names no later round for a bracket covering the whole event: its picks close at the event\'s start', async () => {
+describe('PredictionService on a bracket — when its picks lock', () => {
+  it('gives every game of a bracket the one lock the whole bracket is picked by, never each game\'s own', async () => {
     const context = setup();
     const view = await context.service.getGamePicks(context.input);
-    expect(view.picksCloseInRound).toBeNull();
+    const locks = new Set(view.games.map((game) => game.locksAt?.toISOString() ?? null));
+    expect(locks.size).toBe(1);
+    expect([...locks][0]).not.toBeNull();
   });
 
-  it('names the round a second-chance bracket starts in, which its picks close at, when it leaves the event\'s first round out', async () => {
+  it('gives a second-chance bracket\'s games the one lock of the round it starts in', async () => {
     const context = setup({ coversFromRound: 2 });
     const view = await context.service.getGamePicks(context.input);
     expect([...new Set(view.games.map((game) => game.match.roundNumber))]).toEqual([2, 3]);
-    expect(view.picksCloseInRound).toBe(2);
+    expect(new Set(view.games.map((game) => game.locksAt?.toISOString() ?? null)).size).toBe(1);
   });
 });
 

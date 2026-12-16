@@ -1,6 +1,7 @@
+import { viaAdmin } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'crypto';
 import { Sport } from '@poolmaster/shared/domain';
-import { SportEventParticipantListResponseSchema, type SportEventListResponse } from '@poolmaster/shared/dto';
+import { SportEventParticipantListResponseSchema, type SportEventListResponse, type SportEventResponse } from '@poolmaster/shared/dto';
 import {
   cleanupTestData,
   createTestUser,
@@ -37,10 +38,11 @@ afterAll(async () => {
  * it through the lifecycle (the release route's readiness checks are not this file's subject):
  * a released event's tier-set slot already holds its set, as one released in production does.
  */
-async function releaseWithFirstSetMade(headers: Record<string, string>, sportEventId: string, firstSeasonSlotId: string): Promise<void> {
-  const made = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/slots/${firstSeasonSlotId}/tiers`, headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });
+async function releaseWithFirstSetMade(admin: { headers: Record<string, string>; user: { id: string } }, sportEventId: string, firstSeasonSlotId: string): Promise<void> {
+  const made = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/slots/${firstSeasonSlotId}/tiers`, headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });
   expect(made.statusCode).toBe(200);
-  await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId, toStatus: 'SCHEDULED', actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
+  // The root admin's release request moves the event.
+  await viaAdmin(admin.user.id)(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId, toStatus: 'SCHEDULED', actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } }));
 }
 
 describe('events routes', () => {
@@ -256,6 +258,9 @@ describe('events routes', () => {
       const unpriced = unpricedRes.json<{ error: { code: string; message: string } }>();
       expect(unpriced.error.code).toBe('SPORT_EVENT_NOT_READY');
       expect(unpriced.error.message).toContain('its prices have not been assigned');
+      // The read offers no release while the release is refused (#3300).
+      const readEvent = async () => (await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: withoutJsonBodyHeaders(admin.headers) })).json<SportEventResponse>().event;
+      expect((await readEvent()).releaseConsequence).toBeNull();
 
       const pricesRes = await getApp().inject({
         method: 'POST',
@@ -272,15 +277,19 @@ describe('events routes', () => {
         where: { id: eventId },
         data: { autoReleaseCheckedAt: new Date(), autoReleaseOutcome: 'HELD', autoReleaseFailedChecks: ['PRICES_ASSIGNED'] },
       });
+      // Once ready, the read offers what the release will do: one slot to start, its tiers and prices locking.
+      const offered = (await readEvent()).releaseConsequence;
+      expect(offered).toEqual({ eventBecomes: 'SCHEDULED', slotsToStart: 1, slotsStarted: 0, locksTiers: true, locksSeeds: false, undoable: false });
       const { result: releaseRes, statements } = await recordStatements(() => getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/release`,
         headers: withoutJsonBodyHeaders(admin.headers),
       }));
       expect(releaseRes.statusCode).toBe(200);
-      expect(releaseRes.json()).toMatchObject({
-        event: { id: eventId, status: 'SCHEDULED', readinessStatus: 'CONTEST_ELIGIBLE' },
-      });
+      // The release answers what the read offered, and the event then stands where it said.
+      expect(releaseRes.json()).toEqual({ eventId, consequence: offered });
+      const released = await readEvent();
+      expect(released).toMatchObject({ id: eventId, status: offered?.eventBecomes, readinessStatus: 'CONTEST_ELIGIBLE', releaseConsequence: null });
       // The status, the release time and the cleared check are one statement.
       expect(statementCounts(statements)).toEqual(expect.arrayContaining([['UPDATE sport_events', 1]]));
       await expect(getPrisma().sportEvent.findUniqueOrThrow({
@@ -296,7 +305,7 @@ describe('events routes', () => {
       });
       expect(lockedTierRes.statusCode).toBe(409);
       expect(lockedTierRes.json()).toMatchObject({ error: { code: 'SPORT_EVENT_TIERS_LOCKED' } });
-      expect(releaseRes.json()).toMatchObject({ event: { pricing: await standardPricingIn(getPrisma()) } });
+      expect(released).toMatchObject({ pricing: await standardPricingIn(getPrisma()) });
 
       const lockedPricesRes = await getApp().inject({
         method: 'POST',
@@ -583,7 +592,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     const first = slots.find((slot) => slot.id === roundOf64SlotId);
     if (!first) throw new Error('The round of 64 slot was not made');
     // Released once its first slot's set is made: only a released event's games take results, and a later slot's set stays open until that slot starts.
-    await releaseWithFirstSetMade(admin.headers, event.id, first.sportLeagueSeasonCompetitionSlotId);
+    await releaseWithFirstSetMade(admin, event.id, first.sportLeagueSeasonCompetitionSlotId);
     const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
     const game = (matchNumber: number, teams: readonly [string, string], result?: { winnerSideNumber: number; scores: readonly [number, number] }) => createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber, teams, isNeutralSite: true, ...(result ? { result } : {}),
@@ -641,7 +650,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
               return (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking } })).id;
             })) as [string, string]);
           }
-          await releaseWithFirstSetMade(admin.headers, event.id, first.sportLeagueSeasonCompetitionSlotId);
+          await releaseWithFirstSetMade(admin, event.id, first.sportLeagueSeasonCompetitionSlotId);
           for (const [game, [loser, winner]] of pairs.entries()) {
             await createMatchRow(prisma, {
               sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: game + 1, teams: [loser, winner], isNeutralSite: true,

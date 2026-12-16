@@ -340,6 +340,17 @@ export interface LeagueRepository {
   findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
 
   /**
+   * Whether any league not on Free has a renewal date at or before `now` (#3415): the preview
+   * notices sweep queues the move to Free only then. Active or not, as the move itself.
+   *
+   * Cases:
+   * - one-ended: a league not on Free whose date has passed answers true
+   * - none-ended: no such league (each on Free, or its date still ahead) answers false
+   * Due: a plan's renewal time has passed: the MOVE_ENDED_PLANS_TO_FREE job moves it.
+   */
+  hasEndedPlans(now: Date): Promise<boolean>;
+
+  /**
    * Moves every league not on Free whose renewal date is at or before `now` to Free (#986), each
    * logged as a plan change made by no one, in one transaction. Returns the leagues moved and the
    * plan each was on; run again, it finds none.
@@ -835,8 +846,22 @@ export interface SeasonSlotOfSeason {
   sportLeagueSeasonId: string;
 }
 
+/** A team of a contest's league that has not entered it (#3437): no entry of it submitted. */
+export interface ContestSquadYetToEnter {
+  squadId: string;
+  name: string;
+  /** It holds an entry with nothing submitted yet: started, not entered. */
+  hasUnsubmittedEntry: boolean;
+}
+
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
+  /**
+   * The active teams of the contest's league with no entry in it that submitted an event (#3437),
+   * the rule `ContestEntryRepository.countForContest` counts entered teams by, by name. Each says
+   * whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
+   */
+  findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
   /** The contest's own row in one read, remembered for the request; null when there is none (#2089). */
   findHeadById(id: string): Promise<ContestHead | null>;
   /** The contests under `ids`, in one read, missing ones left out (#1315). */
@@ -976,20 +1001,27 @@ export interface ContestRepository {
   recordDrawReceiptsFailed(contestIds: readonly string[]): Promise<void>;
   /**
    * Creates the contest unless the league's plan has no room for its sports league in its season
-   * (#947): under the league's row lock, the championship year's sports leagues are counted as
-   * `findSportLeagueIdsByYear` does, so two contests racing for the last one cannot both get it.
+   * (#947), or the league already runs it (#3460): under the league's row lock, the championship
+   * year's sports leagues are counted as `findSportLeagueIdsByYear` does, and the league's current
+   * contests as `findCurrentByLeague` reads them as of `now` are matched by `alreadyRunningContest`,
+   * so two contests racing for the last sports league, or for the same slots, cannot both be made.
+   * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft stops counting as running then, as in `findCurrentByLeague`.
    */
-  create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult>;
+  create(contest: ContestCreate, limits: ContestYearLimits, now: Date): Promise<ContestCreateResult>;
   /**
    * Sets the Season slots the contest covers to `seasonSlotIds` (#2014), resolved again as at
    * creation, but only while the contest is in one of the `whileIn` statuses. In one transaction
    * under the contest row lock, which every entry write takes and opening's status write waits on: the
    * status is read under the lock, and each entry gets a DRAFT status row for every added event
    * and loses its status row and its picks (roster and game picks) on every event it no longer
-   * covers. Returns whether it changed the coverage: false, changing nothing, for a contest that
-   * had moved out of `whileIn`.
+   * covers. `leagueId` is the contest's league, whose row lock is taken first, as create takes it
+   * (an id of another league's contest is refused, changing nothing), so the new slots are matched
+   * against the league's other current contests (`alreadyRunningContest`, #3460, as of `now`) with
+   * none made or moved meanwhile. Answers `replaced`; `notInStatus`, changing nothing, for a contest
+   * that had moved out of `whileIn`; or `alreadyRunning` with the league's other contest on them.
+   * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft stops counting as running then, as in `findCurrentByLeague`.
    */
-  replaceCoveredSlots(id: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][]): Promise<boolean>;
+  replaceCoveredSlots(id: string, leagueId: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][], now: Date): Promise<CoveredSlotsReplaceResult>;
   /**
    * The one write of a contest's status (#3160): moves every one of `ids` still in one of the
    * move's `from` statuses to its `to` (with its start or end time), in one guarded write (#1199).
@@ -1076,9 +1108,22 @@ export interface ContestYearFull {
   sportLeagueCount: number;
 }
 
+/** The league's unfinished contest a new or moved contest would duplicate (#3460): same type, same slots. */
+export interface ContestAlreadyRunning {
+  status: 'alreadyRunning';
+  contest: Contest;
+}
+
 export type ContestCreateResult =
   | { status: 'created'; contest: Contest }
-  | ContestYearFull;
+  | ContestYearFull
+  | ContestAlreadyRunning;
+
+/** What `replaceCoveredSlots` did: changed the coverage, or refused for the contest's status or a duplicate. */
+export type CoveredSlotsReplaceResult =
+  | { status: 'replaced' }
+  | { status: 'notInStatus' }
+  | ContestAlreadyRunning;
 
 /** A draft contest the nightly cleanup deleted (#1195), with its league for the run's log line. */
 export interface DeletedDraftContest {

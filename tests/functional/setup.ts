@@ -5,6 +5,7 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { createClient, createConfig, type Client } from '@poolmaster/contract/sdk';
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
+import { automaticResettlesDueNow } from '../support/automatic-resettle';
 const FUNCTIONAL_TEST_EMAIL_DOMAIN = '@functional.test';
 
 const FunctionalServerStateSchema = z.object({
@@ -182,14 +183,28 @@ export async function runYearEnd(leagueId: string, championshipYear: number): Pr
 }
 
 /**
+ * A correction's automatic Re-settle of an event's slots (#3060), made due now, run by the server's
+ * job runner as it would be half an hour on: waits for the slot jobs, then for the contest's own
+ * Re-settle job they queue, which writes its standings. Answers how many slot jobs it made due. Waits
+ * on the jobs, never on the clock, so a busy runner is not a timeout.
+ */
+export async function runAutomaticResettles(sportEventId: string, contestId: string): Promise<number> {
+  const since = new Date();
+  const madeDue = await automaticResettlesDueNow(getFunctionalPrisma(), { sportEventId });
+  await awaitJobs(`Event ${sportEventId}'s Re-settles`, { type: 'RESETTLE_SLOT_CONTESTS', sportEventId, runAt: { lte: new Date() } });
+  await awaitJobs(`Contest ${contestId}'s Re-settle`, { type: 'RESETTLE_CONTEST', payload: { path: ['contestId'], equals: contestId }, createdAt: { gte: since } });
+  return madeDue;
+}
+
+/**
  * Waits until the jobs an event's write queued for its contests have run: taking them live when it
- * starts (#1952), settling them when a slot of it finishes (18.A), or a decided game's squares contests, and choosing
- * each slot's tiebreaker game after its games change (#2048), then crowning the cups they finish and closing their years (#2036). The server runs these after the write answers, and the scenarios read the contests
+ * starts (#1952), settling them when a slot of it finishes (18.A), or a decided game's squares contests (each
+ * slot's tiebreaker game is chosen in the write itself, #3117), then crowning the cups they finish and closing their years (#2036). The server runs these after the write answers, and the scenarios read the contests
  * next, as a member would once the jobs are done.
  */
 async function awaitEventContestJobs(sportEventId: string, since: Date): Promise<void> {
   await awaitJobs(`Event ${sportEventId}'s contest jobs`, {
-    type: { in: ['ACTIVATE_EVENT_CONTESTS', 'SETTLE_SLOT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'SETTLE_GAME_CONTEST', 'REFRESH_SLOT_TIEBREAKERS'] },
+    type: { in: ['ACTIVATE_EVENT_CONTESTS', 'SETTLE_SLOT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'SETTLE_GAME_CONTEST'] },
     payload: { path: ['sportEventId'], equals: sportEventId },
     createdAt: { gte: since },
   });

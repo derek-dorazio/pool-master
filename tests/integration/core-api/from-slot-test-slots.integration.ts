@@ -13,7 +13,9 @@ import { ContestType, ParticipantType, Sport, SportEventStatus, TemplateCoverage
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type { ContestResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
 import { freshEventEdition } from '../../support/event-edition';
-import { LEVEL_TEST_DEFINITION_KEY, testSlotDefinitionId, uniqueTestSlotLabel, withTestDefinition } from '../../support/test-slots';
+import { LEVEL_TEST_DEFINITION_KEY, testSlotIdIn, withTestDefinition } from '../../support/test-slots';
+import { createEventOnSlots } from '../../support/slotted-events';
+import { adaptersOver } from '../../support/adapters-over';
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
 import { copiedScoringConfigurationId } from '../../support/scoring-configuration';
 import { createMatchRow } from '../../support/match-rows';
@@ -66,54 +68,32 @@ async function survivorLeague() {
 }
 
 /**
- * Two Season slot ids, the lower first. Postgres hands back rows of one definition in id order (or
- * the order they were written, which `testWeek` keeps the same), so writing the first week with the
- * lower id fixes the order the coverage read sees: a test of a tie-break must not pass by luck.
- */
-function ascendingIds(): [string, string] {
-  const [low, high] = [randomUUID(), randomUUID()].sort();
-  return [low, high];
-}
-
-/**
  * A scheduled test event, starting `days` from now, with a two-team field and one game between
- * them, on a new test slot (id `seasonSlotId`) of the league's one test week definition.
+ * them, on a new test slot of the league's one test week definition, made as a root admin makes
+ * one (`createTestSlot`). Postgres hands back rows of one definition in id order (or the order they
+ * were written), so with `idAbove` the slot is made again (deleted as a root admin deletes an unused
+ * test slot) until its id sorts after that slot's: a test of a tie-break must not pass by luck.
  */
-async function testWeek(sportLeagueId: string, days: number, seasonSlotId: string) {
+async function testWeek(sportLeagueId: string, days: number, idAbove?: string) {
   const prisma = getPrisma();
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId, championshipYear: YEAR });
   const startDate = new Date(Date.now() + days * DAY);
-  const event = await prisma.sportEvent.create({
-    // poolmaster-allow-computed-write: the rows a test-data load writes for a test week; the sync that computes them reads a provider feed this test has none of
-    data: { ...edition, name: `Test week ${randomUUID().slice(0, 8)}`, startDate, status: SportEventStatus.SCHEDULED },
-  });
-  const definitionId = await testSlotDefinitionId(prisma, sportLeagueId, edition.sportLeagueSeasonId);
-  const seasonCompetition = await prisma.sportLeagueSeasonCompetition.findFirstOrThrow({
-    where: { sportLeagueSeasonId: edition.sportLeagueSeasonId, competition: { slots: { some: { id: definitionId } } } },
-    select: { id: true },
-  });
-  await prisma.sportLeagueSeasonCompetitionSlot.create({
-    data: {
-      id: seasonSlotId, sportLeagueId, sportLeagueSeasonId: edition.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: seasonCompetition.id,
-      // poolmaster-allow-computed-write: the rows a test-data load writes for a test week; the sync that computes them reads a provider feed this test has none of
-      sportLeagueCompetitionSlotId: definitionId, startsAt: startDate, seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-      isTestData: true, label: uniqueTestSlotLabel(),
-    },
-  });
-  const eventSlot = await prisma.sportEventSlot.create({
-    data: { sportEventId: event.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId },
-    select: { id: true },
-  });
+  const events = adaptersOver(prisma).sportEvents;
+  let seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
+  while (idAbove !== undefined && seasonSlotId < idAbove) {
+    await events.deleteTestSlot(seasonSlotId, null);
+    seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
+  }
+  const event = await createEventOnSlots(prisma, { ...edition, name: `Test week ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });
   const teams = await prisma.participant.createManyAndReturn({
     data: ['Home', 'Away'].map((name) => ({ sportLeagueId, name: `${name} ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.TEAM })),
     select: { id: true },
   });
   const sides = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })), select: { id: true } });
   // A survivor week is picked from its games.
-  // poolmaster-allow-computed-write: the rows a test-data load writes for a test week; the sync that computes them reads a provider feed this test has none of
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: eventSlot.id, roundNumber: 1, scheduledDate: startDate } });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   await createMatchRow(prisma, {
-    sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: eventSlot.id, matchNumber: 1,
+    sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1,
     teams: [sides[0].id, sides[1].id], isNeutralSite: false, scheduledDate: startDate,
   });
   return { eventId: event.id, seasonSlotId };
@@ -136,18 +116,16 @@ async function coveredBySurvivor(templateId: string, sportEventIds: readonly str
 describe('FROM_SLOT coverage on test slots of one definition (#2855)', () => {
   it('covers only the starting test slot, never a stranger\'s later test slot of the same definition made after it', async () => {
     const { sportLeagueId, templateId } = await survivorLeague();
-    const [mineId, strangerId] = ascendingIds();
-    const mine = await testWeek(sportLeagueId, 7, mineId);
-    await testWeek(sportLeagueId, 14, strangerId);
+    const mine = await testWeek(sportLeagueId, 7);
+    await testWeek(sportLeagueId, 14, mine.seasonSlotId);
 
     expect(await coveredBySurvivor(templateId, [mine.eventId])).toEqual([mine.seasonSlotId]);
   });
 
   it('covers both test weeks of its own two events when started at the earlier, even when the later was made first', async () => {
     const { sportLeagueId, templateId } = await survivorLeague();
-    const [laterId, earlierId] = ascendingIds();
-    const later = await testWeek(sportLeagueId, 14, laterId);
-    const earlier = await testWeek(sportLeagueId, 7, earlierId);
+    const later = await testWeek(sportLeagueId, 14);
+    const earlier = await testWeek(sportLeagueId, 7, later.seasonSlotId);
 
     expect(await coveredBySurvivor(templateId, [later.eventId, earlier.eventId], earlier.seasonSlotId)).toEqual([earlier.seasonSlotId, later.seasonSlotId]);
   });

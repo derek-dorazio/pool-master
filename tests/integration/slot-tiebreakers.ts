@@ -8,7 +8,12 @@ import { getAppPrisma, integrationAdapters } from './helpers';
  */
 export async function applySlotTiebreakerRule(sportEventId: string): Promise<void> {
   const slots = integrationAdapters(getAppPrisma()).slotTiebreakers;
-  const writes = (await slots.findBySportEvent(sportEventId))
-    .map((slot) => ({ sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: chooseSlotTiebreakerGame(slot.games)?.id ?? null, chosen: null }));
-  await slots.saveTiebreakerGames(writes, []);
+  const writes = (await slots.findBySportEvents([sportEventId]))
+    .map((slot) => ({
+      sportEventSlotId: slot.sportEventSlotId,
+      tiebreakerGameId: chooseSlotTiebreakerGame(slot.games)?.id ?? null,
+      chosen: null,
+      read: { tiebreakerGameId: slot.tiebreakerGameId, chosenAt: slot.chosen?.at ?? null },
+    }));
+  await slots.saveTiebreakerGames(writes, async () => []);
 }

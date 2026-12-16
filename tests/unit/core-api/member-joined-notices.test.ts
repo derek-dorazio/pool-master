@@ -7,10 +7,10 @@
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { BackgroundJobStatus, BackgroundJobType, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
-import { MemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
+import { MemberJoinedNotices, MemberJoinedNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { emailServiceInto } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
@@ -51,25 +51,30 @@ describe('MemberJoinedNotices', () => {
       squadMemberships: world.squadMemberships,
       users: world.users,
       email: emailServiceInto(outbox),
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger,
     });
+    // The sweep is built apart, from its due reads and the job starter only (#3415).
+    const sweepPart = calledVia(new MemberJoinedNoticesSweep({
+      memberships: world.memberships,
+      email: emailServiceInto(outbox),
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    }), viaSweep);
     /**
      * One sweep at `now` as the app runs it (#2851): the sweep queues each busy league's next day
      * email as a LEAGUE_MEMBER_JOINED_EMAILS job, and the runner then runs every job queued.
      */
     const sweep = async (now: Date): Promise<void> => {
-      await service.queueDue(now);
-      await new BackgroundJobRunner({ now: () => new Date(),
+      await sweepPart.queueDue(now);
+      await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({ LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(service) }),
         logger: fakeLogger(),
       }).drain();
     };
-    return { service, logger, sweep, jobRows };
+    return { service, sweepPart, logger, sweep, jobRows };
   }
 
   /**
@@ -106,6 +111,19 @@ describe('MemberJoinedNotices', () => {
     expect(email.textBody).toContain('Members and owners: https://app.example.test/league/OFFICE/admin/teams');
   });
 
+  it('counts joins made in the same instant in one fixed order, so the same three are told at once and the next day lists the rest by membership', async () => {
+    const joined = [];
+    for (const name of ['Ann', 'Ben', 'Cal', 'Dee', 'Eve']) {
+      joined.push(await join(name, THURSDAY_MORNING));
+    }
+    const byMembership = [...joined].sort((left, right) => left.membership.id.localeCompare(right.membership.id));
+
+    await notices().sweep(FRIDAY_OVERNIGHT);
+
+    const email = expectDefined(nextDayEmails()[0]);
+    expect(email.textBody).toContain(byMembership.slice(3).map(({ user }) => `${user.firstName} Joiner (${user.firstName} Joiner)`).join('\n'));
+  });
+
   it('tells every commissioner the next day on the next sweep when the outbox write fails part way, so none is lost to the told check, and a sweep after that tells nobody again', async () => {
     const second = world.addUser({ firstName: 'Robin', lastName: 'Commish', email: 'robin@example.com' });
     world.addMember({ league, user: second, role: LeagueRole.COMMISSIONER });
@@ -129,10 +147,10 @@ describe('MemberJoinedNotices', () => {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
       await join(`${name}2`, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { inLeague: other });
     }
-    const { service, sweep } = notices();
+    const { sweepPart, sweep } = notices();
     const toldReads = [jest.spyOn(outbox, 'findLeaguesTold'), jest.spyOn(outbox, 'findTold')];
 
-    await service.queueDue(FRIDAY_OVERNIGHT);
+    await sweepPart.queueDue(FRIDAY_OVERNIGHT);
     expect(toldReads.map((read) => read.mock.calls.length)).toEqual([1, 1]);
     const leagueRead = jest.spyOn(world.leagues, 'findById');
     await sweep(FRIDAY_OVERNIGHT);
@@ -347,6 +365,17 @@ describe('MemberJoinedNotices', () => {
     await expect(service.tellNextDay(league.id, '2026-10-21')).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
     expect(nextDayEmails()).toHaveLength(1);
+  });
+
+  it('answers a next day job with no row when nobody joined the league that day, reading no told check', async () => {
+    await join('Ann', new Date(THURSDAY_MORNING.getTime()));
+    const { service } = notices();
+    const toldReads = [jest.spyOn(outbox, 'findLeaguesTold'), jest.spyOn(outbox, 'findTold')];
+
+    await expect(service.tellNextDay(league.id, '2026-10-20')).resolves.toBe(DISCARD_BACKGROUND_JOB);
+
+    expect(toldReads.map((read) => read.mock.calls.length)).toEqual([0, 0]);
+    expect(nextDayEmails()).toEqual([]);
   });
 
   it('tells nobody of joins to a league closed since, neither at once nor the next day', async () => {

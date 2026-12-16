@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
 import { LeaguePickerOrderReader, type LeaguePickerOrder } from '../../../packages/core-api/src/modules/contest-management/picker-order';
-import { Sport } from '@poolmaster/shared/domain';
+import { ContestType, ScoringDefinition, Sport } from '@poolmaster/shared/domain';
 import { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
 import { MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
@@ -119,6 +119,14 @@ describe('league member handlers', () => {
 
 describe('contest management handlers', () => {
   const contest = buildContestManagementDetailDto({ id: 'c1' });
+  /** A tiered contest's rules change scoring 5, 3 and 1 for the first three places. */
+  const tieredEdit = {
+    contestType: ContestType.TIERED,
+    picksPerTier: 1,
+    countedScores: 4,
+    maxEntriesPerSquad: null,
+    scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 } },
+  } as const;
   const service = (fail?: Error) => {
     const answer = (..._args: unknown[]) => (fail === undefined ? Promise.resolve(contest) : Promise.reject(fail));
     return {
@@ -130,7 +138,7 @@ describe('contest management handlers', () => {
   };
   const requests = {
     getContest: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' } }),
-    updateContestConfiguration: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: { rosterSize: 4 } }),
+    updateContestConfiguration: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: tieredEdit }),
     openContest: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' } }),
     setContestCoverage: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: { sportEventIds: ['e1'], startingSlotId: 's1' } }),
   };
@@ -144,9 +152,23 @@ describe('contest management handlers', () => {
       expect((await callHandler(handlers[name], requests[name]())).body).toEqual({ contest });
     }
     expect(fake.getContest).toHaveBeenCalledWith('league-1', 'c1');
-    expect(fake.updateContestConfiguration).toHaveBeenCalledWith('league-1', 'c1', { rosterSize: 4 });
+    expect(fake.updateContestConfiguration).toHaveBeenCalledWith('league-1', 'c1', tieredEdit);
     expect(fake.openContest).toHaveBeenCalledWith('league-1', 'c1');
     expect(fake.setContestCoverage).toHaveBeenCalledWith('league-1', 'c1', { sportEventIds: ['e1'], startingSlotId: 's1' });
+  });
+
+  it('refuses a rules change whose place points rise with 400 FST_ERR_VALIDATION, naming the places, and changes nothing', async () => {
+    const fake = service();
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), noFavorites);
+    const rising = { ...tieredEdit, scoring: { ...tieredEdit.scoring, settings: { ...tieredEdit.scoring.settings, places: [{ place: 1, points: 3 }, { place: 2, points: 5 }] } } };
+
+    const reply = await callHandler(handlers.updateContestConfiguration, stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: rising }));
+
+    expect(reply).toMatchObject({
+      statusCode: 400,
+      body: { error: { code: 'FST_ERR_VALIDATION', message: 'The contest rules break a rule of the request; details name each field.', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+    });
+    expect(fake.updateContestConfiguration).not.toHaveBeenCalled();
   });
 
   it.each(names)('%s answers a refused change with the error\'s own status and code', async (name) => {
@@ -169,7 +191,7 @@ describe('contest management handlers', () => {
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' } }));
 
-    expect(listOfferings).toHaveBeenCalledWith();
+    expect(listOfferings).toHaveBeenCalledWith('league-1');
     expect(reply.body).toEqual({ offerings: [{ ...offering, openingReason: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
   });
 

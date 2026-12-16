@@ -127,7 +127,7 @@ type GolferNames = Pick<PgaPlayerSummary, 'id' | 'display_name'>
 function toGolfer(
   player: GolferNames,
   sport: Sport,
-  details: { status?: SportEventParticipantStatus; ranking: number | undefined; metadata: ProviderParticipant['metadata'] },
+  details: { status?: SportEventParticipantStatus; ranking: number | undefined },
 ): ProviderParticipant {
   return {
     externalId: String(player.id),
@@ -159,7 +159,6 @@ export function toFieldParticipants(
       // The competitor list states no status, so the row keeps the one it has (#2356).
       return toGolfer(player, sport, {
         ranking: owgrByPlayerId.get(player.id) ?? undefined,
-        metadata: { competitorId: competitor.id },
       });
     });
 }
@@ -176,7 +175,7 @@ export function fieldPlayerIds(competitors: readonly PgaTournamentCompetitor[], 
  * `active` flag is missing is active by that request.
  */
 export function toTourParticipant(player: PgaPlayer, sport: Sport): ProviderParticipant {
-  return toGolfer(player, sport, { status: player.active ?? true ? SportEventParticipantStatus.ACTIVE : SportEventParticipantStatus.WITHDRAWN, ranking: player.owgr ?? undefined, metadata: {} });
+  return toGolfer(player, sport, { status: player.active ?? true ? SportEventParticipantStatus.ACTIVE : SportEventParticipantStatus.WITHDRAWN, ranking: player.owgr ?? undefined });
 }
 
 /** How a golfer's last played round ended: its side status, and whether it ended their event at the cut. */

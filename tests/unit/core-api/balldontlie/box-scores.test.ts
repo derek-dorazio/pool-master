@@ -6,7 +6,7 @@ import { BOX_SCORE_ENDPOINTS } from '../../../../packages/core-api/src/modules/i
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
-import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 
 /**
@@ -118,9 +118,7 @@ function setup(league: LeagueCase, route: FakeRoute = boxScoreRoute(league)): { 
   global.fetch = api.fetch;
   const adapter = new BalldontlieAdapter({
     now: () => new Date(),
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
-    leagues: BALLDONTLIE_TEST_LEAGUES,
     sleep: () => Promise.resolve(),
   });
   return {
@@ -175,7 +173,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(league);
     restore = harness.restore;
 
-    const lines = await harness.adapter.getBoxScores(league.sport, { providerLeagueCode: league.code, providerGameIds: [league.firstLine.providerGameId] });
+    const lines = await harness.adapter.getBoxScores(league.sport, { providerLeague: balldontlieLeague(league.code), eventReadId: '2025', providerGameIds: [league.firstLine.providerGameId] });
 
     expect(lines[0]).toEqual(league.firstLine);
     expect(lines).toHaveLength(fixtureRows(league).length);
@@ -188,7 +186,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     restore = harness.restore;
     const ids = Array.from({ length: 150 }, (_, index) => String(20000 + index));
 
-    await harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerGameIds: [...ids, ids[0]] });
+    await harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: [...ids, ids[0]] });
 
     expect(harness.api.requests.map((request) => request.query.getAll('game_ids[]').length)).toEqual([100, 50]);
   });
@@ -198,7 +196,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(nba);
     restore = harness.restore;
 
-    const lines = await harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerGameIds: ['15001'] });
+    const lines = await harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: ['15001'] });
 
     expect(lines[1]).toMatchObject({ playerExternalId: '176', stats: [{ stat: SportStat.POINTS, value: 0 }, { stat: SportStat.REBOUNDS, value: 0 }, { stat: SportStat.ASSISTS, value: 0 }] });
   });
@@ -208,7 +206,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(nhl);
     restore = harness.restore;
 
-    const lines = await harness.adapter.getBoxScores(Sport.HOCKEY, { providerLeagueCode: 'nhl', providerGameIds: ['2025030411'] });
+    const lines = await harness.adapter.getBoxScores(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), eventReadId: '2025', providerGameIds: ['2025030411'] });
 
     expect(lines[1]).toMatchObject({ playerExternalId: '8471679', stats: [] });
   });
@@ -217,8 +215,8 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(LEAGUES[0]);
     restore = harness.restore;
 
-    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerGameIds: [] })).resolves.toEqual([]);
-    await expect(harness.adapter.getBoxScores(Sport.GOLF, { providerLeagueCode: 'pga', providerGameIds: ['1'] })).resolves.toEqual([]);
+    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), eventReadId: '2025', providerGameIds: [] })).resolves.toEqual([]);
+    await expect(harness.adapter.getBoxScores(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), eventReadId: '2025', providerGameIds: ['1'] })).resolves.toEqual([]);
     expect(harness.api.requests).toHaveLength(0);
   });
 
@@ -226,7 +224,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(LEAGUES[0]);
     restore = harness.restore;
 
-    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeagueCode: 'cfl', providerGameIds: ['1'] })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
+    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeague: balldontlieLeague('cfl'), eventReadId: '2025', providerGameIds: ['1'] })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
     expect(harness.api.requests).toHaveLength(0);
   });
 
@@ -234,7 +232,7 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(LEAGUES[0]);
     restore = harness.restore;
 
-    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerGameIds: ['nfl-7001'] })).rejects.toBeInstanceOf(BalldontlieContractError);
+    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), eventReadId: '2025', providerGameIds: ['nfl-7001'] })).rejects.toBeInstanceOf(BalldontlieContractError);
     expect(harness.api.requests).toHaveLength(0);
   });
 
@@ -242,13 +240,13 @@ describe('BalldontlieAdapter.getBoxScores', () => {
     const harness = setup(LEAGUES[0], () => ({ status: 401, body: { error: 'Unauthorized' } }));
     restore = harness.restore;
 
-    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerGameIds: ['7001'] })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
+    await expect(harness.adapter.getBoxScores(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), eventReadId: '2025', providerGameIds: ['7001'] })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
   });
 
   it('refuses a row that names no player, since its line cannot be placed', async () => {
     const harness = setup(LEAGUES[2], () => ({ body: { data: [{ pts: 3, game: { id: 15001, status_state: 'final' } }], meta: { per_page: 100 } } }));
     restore = harness.restore;
 
-    await expect(harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerGameIds: ['15001'] })).rejects.toThrow('a box score row names no player');
+    await expect(harness.adapter.getBoxScores(Sport.BASKETBALL, { providerLeague: balldontlieLeague('nba'), eventReadId: '2025', providerGameIds: ['15001'] })).rejects.toThrow('a box score row names no player');
   });
 });

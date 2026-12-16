@@ -1,11 +1,9 @@
+import { zAutoAssignSportEventPricesRequest } from '@poolmaster/contract/sdk/schemas';
 import { useState } from 'react';
-import { displayString, profileWords } from '@poolmaster/shared/display-strings';
-import {
-  formatDollars,
-  type BudgetPricingProfile,
-  type SlotPricing, SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import { AutoAssignSportEventPricesRequestSchema, type AutoAssignSportEventPricesRequest } from '@poolmaster/shared/dto';
-import { autoAssignEventSlotPrices, type SportEventOverviewDto } from '@/lib/api';
+import { displayString, profileWords } from '@poolmaster/contract/display-strings';
+import { formatDollars, SportEventParticipantStatus } from '@poolmaster/contract';
+import type { BudgetPricingProfile, SlotPricing, AutoAssignSportEventPricesRequest, SportEventOverviewDto } from '@/lib/api';
+import { autoAssignEventSlotPrices } from '@/lib/api';
 import {
   Button,
   ConfirmDialog,
@@ -53,7 +51,7 @@ function parseDraft(platformPricingProfileId: string, draft: PricingDraft): { pr
   if (platformPricingProfileId === '') {
     return { pricing: null, error: displayString('word.choosePricingProfile') };
   }
-  const parsed = AutoAssignSportEventPricesRequestSchema.safeParse({
+  const parsed = zAutoAssignSportEventPricesRequest.safeParse({
     platformPricingProfileId,
     salaryCap: Number(draft.salaryCap),
     unit: Number(draft.unit),

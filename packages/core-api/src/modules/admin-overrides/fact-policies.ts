@@ -8,7 +8,8 @@
  */
 
 import { z } from 'zod';
-import { AdminOverrideFact, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
+import { AdminOverrideFact, AdminOverrideKind, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -38,6 +39,11 @@ export interface AdminOverrideFactValues {
 /** One fact's policy, codec and equality. */
 export interface AdminOverrideFactPolicy<Value> {
   policy: AdminOverridePolicy;
+  /**
+   * The sync that writes the fact (#3288): a change of the provider that sync reads reaches the
+   * fact's standing overrides. Each sync kind reads its own provider, so a fact names exactly one.
+   */
+  syncKind: ProviderSyncKind;
   /** Whether the value is a full one: a feed's value that is less (a day with no time) leaves a fill standing. */
   isFull(value: Value): boolean;
   /** The one equality: the feed's value against the stored one, and against the one an admin kept theirs over. */
@@ -70,6 +76,8 @@ function readStored<Value>(schema: z.ZodType<Value>, fact: AdminOverrideFact, st
 
 const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
   policy: AdminOverridePolicy.FILL,
+  // The event sync writes a Game's kickoff with its schedule.
+  syncKind: ProviderSyncKind.EVENTS,
   isFull: (value) => value.precision === StartPrecision.DATE_TIME,
   // The same instant at another precision is another value: a day is not that day's midnight kickoff.
   equal: (a, b) => a.at.getTime() === b.at.getTime() && a.precision === b.precision,
@@ -79,6 +87,8 @@ const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
 
 const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   policy: AdminOverridePolicy.CORRECT,
+  // The score sync writes a side's period scores.
+  syncKind: ProviderSyncKind.SCORES,
   isFull: (value) => value.length > 0,
   // The whole set agrees or it does not: the same periods, each with the same points.
   equal: (a, b) => JSON.stringify(canonicalPeriods(a)) === JSON.stringify(canonicalPeriods(b)),
@@ -91,6 +101,22 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: periodScores,
 };
+
+/** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */
+export function adminOverrideFactsWrittenBy(syncKinds: readonly ProviderSyncKind[]): AdminOverrideFact[] {
+  return Object.values(AdminOverrideFact).filter((fact) => syncKinds.includes(ADMIN_OVERRIDE_FACT_POLICIES[fact].syncKind));
+}
+
+/**
+ * What the first sync from a new provider does to a standing override of this kind (#3288): what
+ * any sync does (`decideAutoWrite`), since the override names no provider. A fill gives way to the
+ * first full value; a correction is kept, a differing value held out on it.
+ */
+export function syncSwitchOutcomeOf(kind: AdminOverrideKind): SyncSwitchOverrideOutcome {
+  return kind === AdminOverrideKind.CORRECTION
+    ? SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE
+    : SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE;
+}
 
 /** A side's periods in the one canonical order: by kind as played, then by number. */
 function canonicalPeriods(periods: readonly SidePeriodScore[]): SidePeriodScore[] {
@@ -109,7 +135,7 @@ export function periodsThatDiffer(a: readonly SidePeriodScore[], b: readonly Sid
  * less putting a replaced fill's value back where the override's fact is one an admin may only
  * fill in, since the feed now states it.
  */
-export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'adminOverride'>): ProviderSyncFindingAction[] {
+export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider' | 'adminOverride'>): ProviderSyncFindingAction[] {
   const actions = providerSyncFindingActions(finding);
   if (finding.adminOverride === null || ADMIN_OVERRIDE_FACT_POLICIES[finding.adminOverride.fact].policy === AdminOverridePolicy.CORRECT) return actions;
   return actions.filter((action) => action !== ProviderSyncFindingAction.PUT_VALUE_BACK);

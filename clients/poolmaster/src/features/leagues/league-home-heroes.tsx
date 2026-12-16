@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { contestBoardOf } from '@/features/contests/contest-board';
-import { ContestStatus, formatContestTypeName } from '@poolmaster/shared/domain';
+import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { firstEntryAction } from '@/features/contests/start-entry-action';
@@ -12,7 +12,6 @@ import {
   usePickEmLeaderboardQuery,
   useSurvivorLeaderboardQuery,
 } from '@/features/contests/use-contest-leaderboard';
-import { listedContestStartsAt } from '@/features/contests/use-contest-schedule';
 import {
   Countdown,
   Eyebrow,
@@ -229,8 +228,8 @@ function HeroStandingRow({ row, testId }: { row: StandingRow; testId: string }) 
 
 /**
  * A contest taking entries: "Open for entries" and its kind, its name, when entries close and a
- * countdown, then the viewer's next step in gold (Make your picks, or Edit picks and Add entry)
- * with a muted note: how many have entered, or which of the viewer's entries is in.
+ * countdown, then the viewer's next step in gold (Make your picks, or Edit picks and Add entry),
+ * View contest, and a muted note: how many have entered, or which of the viewer's entries is in.
  */
 function OpenHero({
   contest,
@@ -259,7 +258,8 @@ function OpenHero({
     myEntries: entries,
     placeByEntryId: myEntries.placeByEntryId,
   });
-  const closesAt = listedContestStartsAt(contest);
+  // The contest's lock, the one deadline every screen shows (#3079).
+  const closesAt = contest.locksAt ?? null;
   const note = step.kind === 'note'
     ? step.note
     : step.kind === 'entered' && entries?.length
@@ -280,6 +280,10 @@ function OpenHero({
               ) : null}
             </>
           ) : null}
+          {/* The contest page, in plain sight (#3438): who else is in, and the rules. */}
+          <LinkButton data-testid={`${testId}-view`} size="sm" to={buildLeagueContestPath(leagueCode, contest.id)} variant="inverse">
+            {displayString('page.leagues.homeHeroesViewContest')}
+          </LinkButton>
           <Text data-testid={`${testId}-note`} tone="onInverseMuted">{note}</Text>
         </>
       )}
@@ -297,7 +301,9 @@ function OpenHero({
           </Text>
           <Countdown label={displayString('page.leagues.homeHeroesEntriesCloseIn')} now={now} testId={`${testId}-countdown`} tone="inverseAccent" until={closesAt} />
         </>
-      ) : null}
+      ) : (
+        <Text data-testid={`${testId}-closes`} tone="onInverseMuted">{displayString('word.opensOnceGameTimeSet')}</Text>
+      )}
     </HeroTile>
   );
 }

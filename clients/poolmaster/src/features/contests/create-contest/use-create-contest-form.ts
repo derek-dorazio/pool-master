@@ -3,14 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
-import {
-  ContestFormat,
-  ContestOpening,
-  PlanCap,
-  ContestType,
-  type Sport,
-  sportVocabulary,
-} from '@poolmaster/shared/domain';
+import { ContestFormat, ContestOpening, PlanCap, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
 import { listContestConfigTemplatesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type LeagueDto, type SportEventDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
@@ -266,9 +259,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // type (a requested template starting the page) keeps the old setup's id for a render, and its
   // scoring is another type's.
   const setup = selectedTemplate?.contestType === contestType ? selectedTemplate : null;
-  const scoringSettingsUi = scoringSettingsUiFor(setup?.scoring ?? null);
+  const scoringSettingsUi = scoringSettingsUiFor(setup?.configuration.scoring ?? null);
   // Before a setup is chosen there is no scoring to parse: the form shows no settings and no preview.
-  const parsedScoring = setup === null ? null : scoringSettingsUi.parse(values, setup.scoring);
+  const parsedScoring = setup === null ? null : scoringSettingsUi.parse(values, setup.configuration.scoring);
   const scoringError = parsedScoring?.error ?? null;
 
   // The range of each scoring setting, as the API checks it (#2018).
@@ -276,10 +269,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
 
   // A preset's rules, and its scoring definition and settings: the template's definition is the
   // contest's (#2018), and its settings start the form.
-  const presetValues = useCallback((preset: Pick<(typeof presets)[number], 'configuration' | 'scoring'>) => {
+  const presetValues = useCallback((preset: Pick<(typeof presets)[number], 'configuration'>) => {
     const current = form.getValues();
     const rules = toContestRulesValues(preset.configuration, current);
-    const { scoring } = preset;
+    const { scoring } = preset.configuration;
     return {
       ...rules,
       ...scoringSettingsUiFor(scoring).toValues(scoring, {

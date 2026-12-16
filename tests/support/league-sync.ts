@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { ensureChampionshipYears } from './championship-years';
-import { ProviderCode, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, providerSourceIdOf } from '@poolmaster/shared/domain';
 import { makeSeasonCurrent } from './current-season';
 
 /**
@@ -10,25 +10,45 @@ import { makeSeasonCurrent } from './current-season';
 export const SYNCED_PROVIDER_ID = providerSourceIdOf(ProviderCode.BALLDONTLIE);
 
 /**
- * Turns a test sport league's event sync on (#1997): maps it to one of the BALLDONTLIE provider
- * leagues the migration seeds (by its code, `pga`) and selects that mapping, as the league
- * settings Save does. Returns the mapping's id.
+ * Turns a test sport league's event sync on (#1997): maps it to a provider league by its code (one
+ * of the BALLDONTLIE leagues the migration seeds, `pga`, unless `providerCode` names another
+ * provider) and selects that mapping, as the league settings Save does. Returns the mapping's id.
  */
 export async function syncLeagueTo(
-  prisma: Pick<PrismaClient, 'providerLeague' | 'sportLeagueProviderMapping' | 'sportLeague'>,
+  prisma: Pick<PrismaClient, 'providerLeague' | 'sportLeagueProviderMapping' | 'sportLeagueSyncProvider'>,
   sportLeagueId: string,
   providerLeagueCode: string,
+  /** The provider whose league it is: BALLDONTLIE's unless a test made a league of another provider. */
+  providerCode: ProviderCode = ProviderCode.BALLDONTLIE,
 ): Promise<string> {
   const providerLeague = await prisma.providerLeague.findFirstOrThrow({
-    where: { code: providerLeagueCode, provider: { code: ProviderCode.BALLDONTLIE } },
+    where: { code: providerLeagueCode, provider: { code: providerCode } },
     select: { id: true },
   });
   const mapping = await prisma.sportLeagueProviderMapping.create({
     data: { sportLeagueId, providerLeagueId: providerLeague.id },
     select: { id: true },
   });
-  await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+  await selectSyncProvider(prisma, sportLeagueId, mapping.id);
   return mapping.id;
+}
+
+/**
+ * Selects one mapping as the provider of every sync kind of a test league (#3288), as the league
+ * settings Save does today, or turns every sync off when `mappingId` is null. Replaces the rows
+ * already there.
+ */
+export async function selectSyncProvider(
+  prisma: Pick<PrismaClient, 'sportLeagueSyncProvider'>,
+  sportLeagueId: string,
+  mappingId: string | null,
+  kinds: readonly ProviderSyncKind[] = Object.values(ProviderSyncKind),
+): Promise<void> {
+  await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId } });
+  if (mappingId === null) return;
+  await prisma.sportLeagueSyncProvider.createMany({
+    data: kinds.map((syncKind) => ({ sportLeagueId, syncKind, sportLeagueProviderMappingId: mappingId })),
+  });
 }
 
 /**
@@ -62,4 +82,17 @@ export async function syncSeasonsTo(
   }
   if (ids.length > 0) await makeSeasonCurrent(prisma, sportLeagueId, ids[0]);
   return ids;
+}
+
+/** The mapping a test league reads `kind` from (#3288), or null when that sync is off. */
+export async function syncMappingIdOf(
+  prisma: Pick<PrismaClient, 'sportLeagueSyncProvider'>,
+  sportLeagueId: string,
+  kind: ProviderSyncKind = ProviderSyncKind.EVENTS,
+): Promise<string | null> {
+  const row = await prisma.sportLeagueSyncProvider.findUnique({
+    where: { sportLeagueId_syncKind: { sportLeagueId, syncKind: kind } },
+    select: { sportLeagueProviderMappingId: true },
+  });
+  return row?.sportLeagueProviderMappingId ?? null;
 }

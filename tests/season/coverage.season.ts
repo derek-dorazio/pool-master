@@ -16,7 +16,7 @@
 import { appendFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues, updateSportLeague } from '@poolmaster/contract/sdk';
+import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues, selectSyncProviders } from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { COVERED, PENDING } from './rows';
 import { SeasonRun } from './run';
@@ -76,7 +76,7 @@ test('every contest type a feed league offers is played by a row or held by an o
     const [code] = codes;
     const providerLeagueId = run.providerLeagueIds.get(code);
     if (providerLeagueId === undefined) throw new Error(`${league.name}'s slots are mapped to ${code}, which the provider does not list`);
-    await must(updateSportLeague({ client: admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeagueId } }), `Turn on ${league.name}'s sync`);
+    await must(selectSyncProviders({ client: admin, path: { sportLeagueId: league.id }, body: { providerLeagueId } }), `Turn on ${league.name}'s sync`);
     const { templates } = await must(listContestConfigTemplates({ client: admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s setups`);
     for (const template of templates.filter((each) => each.active)) offered.add(pairKey(league.urlSegment, template.contestType));
   }

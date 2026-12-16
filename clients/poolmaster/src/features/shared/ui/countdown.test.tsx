@@ -38,6 +38,12 @@ describe("Countdown", () => {
     expect(screen.getByRole("timer")).toHaveAccessibleName("Entries close in 2 days 3 hours 4 minutes");
   });
 
+  it("reads one day, one hour and one minute in the singular, never \"1 days\"", () => {
+    render(<Countdown label="Entries close in" now={NOW} until="2026-05-02T13:01:00.000Z" />);
+
+    expect(screen.getByRole("timer")).toHaveAccessibleName("Entries close in 1 day 1 hour 1 minute");
+  });
+
   it("reads all zeros once the moment has passed, never a negative figure", () => {
     render(<Countdown label="Picks close in" now={NOW} until="2026-04-30T12:00:00.000Z" />);
 

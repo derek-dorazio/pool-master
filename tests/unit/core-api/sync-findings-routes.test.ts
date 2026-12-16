@@ -41,6 +41,7 @@ const finding: ProviderSyncFinding = {
   seasonSlot: null,
   cup: null,
   adminOverride: null,
+  competition: null,
   waiveNote: null,
   firstSeenAt: new Date('2026-11-01T00:00:00.000Z'),
   lastSeenAt: new Date('2026-11-02T00:00:00.000Z'),
@@ -65,7 +66,7 @@ beforeEach(async () => {
   app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus, countNeedingAction }) });
+  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus, countNeedingAction }), jobs: { enqueueAll: jest.fn() } });
   await app.ready();
 });
 

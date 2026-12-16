@@ -1,5 +1,5 @@
-import { ContestOpeningReason } from '@poolmaster/shared/domain';
-import { displayString, enumLabel, sportWord } from '@poolmaster/shared/display-strings';
+import { ContestOpeningReason } from '@poolmaster/contract';
+import { displayString, enumLabel, sportWord } from '@poolmaster/contract/display-strings';
 import type { ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import { daysUntil } from '@/features/shared/ui';
 
@@ -36,8 +36,8 @@ export function formatEventStartsIn(startDate: string, now: Date = new Date()) {
 
 export type ContestReadinessCheck = { id: string; isMet: boolean; label: string };
 
-/** What the readiness checks read of the contest: its computed start and what holds Open back, both the API's (#2015). */
-type ReadinessContest = Pick<ContestManagementDetailDto, 'openBlockedBy'> & { startsAt: string | null | undefined };
+/** What the readiness checks read of the contest: its lock and what holds Open back, both the API's (#2015, #3079). */
+type ReadinessContest = Pick<ContestManagementDetailDto, 'openBlockedBy'> & { locksAt: string | null | undefined };
 
 /**
  * What must hold before a contest can open to its league, as the API decides it (#2015, #2672):
@@ -67,7 +67,7 @@ export function getContestReadinessChecks(
       isMet: contest.openBlockedBy === null,
       label: contest.openBlockedBy !== null
         ? enumLabel('ContestOpeningReason', contest.openBlockedBy)
-        : contest.startsAt ? displayString('page.contests.readyEntriesClose', { when: formatEventStartsIn(contest.startsAt, now) }) : displayString('word.entriesCloseAtFirstGame'),
+        : contest.locksAt ? displayString('page.contests.readyEntriesClose', { when: formatEventStartsIn(contest.locksAt, now) }) : displayString('word.opensOnceGameTimeSet'),
     },
   ];
 }

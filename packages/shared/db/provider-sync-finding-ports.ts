@@ -23,6 +23,12 @@ interface OfLeagueAtProvider extends OpenOfKind {
   providerId: string;
 }
 
+/** A league's findings against any of these Providers (the identity action maps at every provider that names our keys, #3288). */
+interface OfLeagueAtProviders extends OpenOfKind {
+  sportLeagueId: string;
+  providerIds: readonly string[];
+}
+
 /** One event's findings in its league. */
 interface OfEvent extends OpenOfKind {
   sportLeagueId: string;
@@ -80,7 +86,7 @@ export interface ProviderSyncFindingRepository {
    * kind (#2032): the switch away from it, after which nothing syncs that feed for the league.
    * One statement; returns how many.
    */
-  resolveOpenBelowError(filter: { sportLeagueId: string; providerId: string }, resolvedAt: Date): Promise<number>;
+  resolveOpenBelowError(filter: { sportLeagueId: string; providerIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The provider values of a league's OPEN findings of the kind against a Provider, among those given (#2032). One read. */
   findOpenLeagueValues(filter: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
   // Each question below resolves, as the sync, the OPEN findings of one kind about one subject, in
@@ -100,6 +106,14 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */
   resolveOpenOfSyncRun(question: OpenOfKind & { sportLeagueId: string; sportEventId: string | null; providerId: string; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
+  /** A Provider's findings about one sync kind in these leagues (#3282): the leagues a load of the kind is for. */
+  resolveOpenOfLeaguesAtSyncKind(question: OpenOfKind & { providerId: string; sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
+  /**
+   * A Provider's findings about a sync kind in every league, but those about a league and sync
+   * kind in `except` (#3282): the loads still overdue. A finding naming no sync kind always stays
+   * open, the list empty or not: missing data never resolves a finding (#2997).
+   */
+  resolveOpenOfProviderExceptLeagueSyncKinds(question: OpenOfKind & { providerId: string; except: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[] }, resolvedAt: Date): Promise<number>;
   /**
    * Providers' findings in every league, in one statement however many Providers are named (#3150).
    *
@@ -152,14 +166,19 @@ export interface ProviderSyncFindingRepository {
    * Due: a sync run's stamp: an open finding not seen since this run started is resolved.
    */
   resolveOpenOfLeagueAtProvider(question: OfLeagueAtProvider & { lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
-  /** A league's findings against a Provider about one of these provider values, on any event or none (#2069, #2433). */
-  resolveOpenOfLeagueValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A league's findings against one of these Providers about one of these provider values, on any event or none (#2069, #2433). */
+  resolveOpenOfLeagueValues(question: OfLeagueAtProviders & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A league's findings against one of these Providers about one of these values within its competition (a seed group's, #3398): each pair a competition and a value it now maps. */
+  resolveOpenOfLeagueCompetitionValues(question: OfLeagueAtProviders & { competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings against a Provider but those about one of `exceptProviderValues`, on any event or none: the players a roster sync still finds. A finding naming no subject always stays open (#2997). */
   resolveOpenOfLeagueExceptValues(question: OfLeagueAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings about no event against a Provider, about one of these provider values (#2092, #2621). */
   resolveOpenOfLeagueWithoutEventValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /** A league's findings about no event against a Provider, but those about one of `exceptProviderValues` (10h.3a): the values a check still finds. A finding naming no subject always stays open (#2997). */
-  resolveOpenOfLeagueWithoutEventExceptValues(question: OfLeagueAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * A competition's findings about no event against a Provider, but those about one of `exceptProviderValues` (10h.3a, #3398): the
+   * group values a seed load still finds unmapped. Another competition's stay open. A finding naming no subject always stays open (#2997).
+   */
+  resolveOpenOfCompetitionWithoutEventExceptValues(question: OfLeagueAtProvider & { sportLeagueCompetitionId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings against a Provider naming one of these Season slots (#2909): the slots a check now passes. */
   resolveOpenOfLeagueSlots(question: OfLeagueAtProvider & { seasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**

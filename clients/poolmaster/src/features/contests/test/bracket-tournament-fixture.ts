@@ -94,6 +94,7 @@ export function tournamentGames({
         isFinal: roundNumber === TOURNAMENT_ROUND_SLOTS.length,
         kickoff: '2026-03-20T16:00:00.000Z',
         kickoffScheduled: true,
+        locksAt: '2026-03-20T15:55:00.000Z',
         status: played ? 'COMPLETED' : 'SCHEDULED',
         isNeutralSite: true,
         ...seedGroupOf(regionSize >= 2 ? REGIONS[Math.floor(index / regionSize)] : null),

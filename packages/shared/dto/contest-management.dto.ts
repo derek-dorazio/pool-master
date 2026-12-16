@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
-import { ContestScoringBoundsDtoSchema, ContestScoringDtoSchema } from './contest-scoring.dto';
+import {
+  BracketScoringDtoSchema,
+  ContestScoringBoundsDtoSchema,
+  PickEmScoringDtoSchema,
+  RosterScoringDtoSchema,
+  SquaresScoringDtoSchema,
+  SurvivorScoringDtoSchema,
+} from './contest-scoring.dto';
 import { registerSchema } from './schema-registry';
 import { TieredRosterChoiceDtoSchema } from './events.dto';
 import {
@@ -10,7 +17,6 @@ import {
   ContestOpeningReason,
   ContestRulesEditRequestSchema,
   ContestRulesRequestSchema,
-  ContestRulesWithEntryLimitSchema,
   ContestStatus,
   ContestFormat,
   extendRules,
@@ -28,6 +34,7 @@ import {
   TemplateCoverageMode,
   ClutchCardContestRulesSchema,
   TieredContestRulesSchema,
+  MaxEntriesPerSquadSchema,
 } from '@poolmaster/shared/domain';
 
 const contestTypeValues = Object.values(ContestType) as [ContestType, ...ContestType[]];
@@ -85,7 +92,7 @@ export type ContestConfigurationRequest = z.infer<
  * A Set up contest's edit (#2626): its rules and, when sent, its new name, written in one request
  * under the one status check, so a rename can never land without the rules or the other way round.
  */
-const UpdateContestConfigurationRequestSchema = ContestRulesEditRequestSchema.describe('Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest\'s.');
+export const UpdateContestConfigurationRequestSchema = ContestRulesEditRequestSchema.describe('Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest\'s.');
 export type UpdateContestConfigurationRequest = z.infer<typeof UpdateContestConfigurationRequestSchema>;
 
 /** Error code for budget rules on an event whose field was never priced (#93). */
@@ -169,6 +176,13 @@ export const CONTEST_COVERAGE_SLOT_NOT_COVERABLE = 'CONTEST_COVERAGE_SLOT_NOT_CO
  */
 export const CONTEST_EVENTS_LOCKED = 'CONTEST_EVENTS_LOCKED';
 
+/**
+ * Error code for a contest the league already runs (#3460): another of the same contest type on
+ * exactly the same Season slots (a squares contest, on the same Game). A league runs one contest per
+ * format on them; a second is run in another league.
+ */
+export const CONTEST_ALREADY_RUNNING = 'CONTEST_ALREADY_RUNNING';
+
 /** Error code for a random-draw contest given more than one event: the draw deals one field (#713). */
 export const CONTEST_DRAW_SINGLE_EVENT = 'CONTEST_DRAW_SINGLE_EVENT';
 
@@ -232,18 +246,46 @@ const persistedConfigurationFields = {
   maxEntriesPerSquad: nullablePositiveIntSchema,
 };
 
+/**
+ * Each contest type's scoring, carried by that type's rules (#3379): the one place a contest
+ * type is paired with the scoring it takes, for the contest's answer and its setup's.
+ */
+const SCORING_OF = {
+  roster: { scoring: RosterScoringDtoSchema.describe('How the contest scores (#2018): its participant scoring definition with its settings.') },
+  pickEm: { scoring: PickEmScoringDtoSchema.describe('How the pick\'em scores (#2018, #2452): correct picks, with what one scores and names.') },
+  survivor: { scoring: SurvivorScoringDtoSchema.describe('How the survivor scores: correct picks, with no settings.') },
+  squares: { scoring: SquaresScoringDtoSchema.describe('How the grid scores (#711): a box wins a period.') },
+  bracket: { scoring: BracketScoringDtoSchema.describe('How the bracket scores (#721): knockout round points.') },
+} as const;
+
 export const ContestConfigurationDtoSchema = z.discriminatedUnion('contestType', [
-  extendRules(TieredContestRulesSchema, persistedConfigurationFields),
-  extendRules(BudgetContestRulesSchema, persistedConfigurationFields),
-  extendRules(RandomDrawContestRulesSchema, persistedConfigurationFields),
-  extendRules(ClutchCardContestRulesSchema, persistedConfigurationFields),
-  extendRules(PickEmContestRulesSchema, persistedConfigurationFields),
-  extendRules(SquaresContestRulesSchema, persistedConfigurationFields),
+  extendRules(TieredContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(BudgetContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(RandomDrawContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(ClutchCardContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(PickEmContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.pickEm }),
+  extendRules(SquaresContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.squares }),
   // Last, with bracket, as in every rules union: see the note above `ContestRules`.
-  extendRules(SurvivorContestRulesSchema, persistedConfigurationFields),
-  extendRules(BracketContestRulesSchema, persistedConfigurationFields),
-]).describe('Persisted commissioner-managed contest rules, one shape per contest type.');
+  extendRules(SurvivorContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.survivor }),
+  extendRules(BracketContestRulesSchema, { ...persistedConfigurationFields, ...SCORING_OF.bracket }),
+]).describe('The contest\'s rules and its scoring, one shape per contest type (#3379).');
 export type ContestConfigurationDto = z.infer<typeof ContestConfigurationDtoSchema>;
+
+const templateConfigurationFields = { maxEntriesPerSquad: MaxEntriesPerSquadSchema };
+
+/** A template's rules, entries-per-team limit and scoring, one shape per contest type (#3379). */
+const ContestTemplateConfigurationDtoSchema = z.discriminatedUnion('contestType', [
+  extendRules(TieredContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(BudgetContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(RandomDrawContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(ClutchCardContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.roster }),
+  extendRules(PickEmContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.pickEm }),
+  extendRules(SquaresContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.squares }),
+  // Last, with bracket, as in every rules union: see the note above `ContestRules`.
+  extendRules(SurvivorContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.survivor }),
+  extendRules(BracketContestRulesSchema, { ...templateConfigurationFields, ...SCORING_OF.bracket }),
+]).describe('A template\'s rules, entries-per-team limit and scoring, one shape per contest type (#3379).');
+export type ContestTemplateConfigurationDto = z.infer<typeof ContestTemplateConfigurationDtoSchema>;
 
 const ContestRulesLimitsDtoSchema = registerSchema('ContestRulesLimitsDto', z.object({
   rosterSizeMax: z.number().int().min(1).describe('The most members of the field a budget entry may pick (BudgetContestRules.rosterSize).'),
@@ -280,10 +322,9 @@ export const ContestConfigTemplateDtoSchema = z.object({
   sortOrder: z.number().int().describe('Display order for template selection.'),
   isDefault: z.boolean().describe('Whether the template should be preselected in the create flow.'),
   active: z.boolean().describe('Whether the template is currently selectable.'),
-  configuration: ContestRulesWithEntryLimitSchema.describe('The rules and entries-per-team limit a contest made from the template copies.'),
+  configuration: ContestTemplateConfigurationDtoSchema.describe('The rules, entries-per-team limit and scoring a contest made from the template copies (#3379); a commissioner may change the scoring\'s settings, never its definition.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules a contest from the template may set (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
-  scoring: ContestScoringDtoSchema.describe('How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting a contest from the template may set (#2018).'),
   byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.'),
@@ -343,7 +384,6 @@ const EffectiveTierAssignmentDtoSchema = z.object({
   sportEventParticipantId: z.string().describe('Field entry the assignment belongs to.'),
   participantId: z.string().describe('Global participant identity.'),
   tierOrderIndex: z.number().int().nullable().describe('Within-tier ordering position; null when the participant has no explicit order.'),
-  price: z.number().nullable().describe('Per-participant budget price when the event defines one; null otherwise.'),
 }).describe("One participant's inherited tier placement for the contest's linked event.");
 export type EffectiveTierAssignmentDto = z.infer<typeof EffectiveTierAssignmentDtoSchema>;
 
@@ -363,6 +403,12 @@ export const ContestManagementSportEventDtoSchema = z.object({
 }).describe('One event of a managed contest, with the tiers it inherits from it (#713).');
 export type ContestManagementSportEventDto = z.infer<typeof ContestManagementSportEventDtoSchema>;
 
+const ContestSquadYetToEnterDtoSchema = z.object({
+  squadId: z.uuid().describe('The team.'),
+  name: z.string().describe('The team\'s name.'),
+  hasUnsubmittedEntry: z.boolean().describe('Whether the team holds an entry in the contest with nothing submitted yet: started, not entered.'),
+}).describe('A team of the contest\'s league that has not entered it (#3437).');
+
 export const ContestManagementDetailDtoSchema = z.object({
   id: z.string().describe('Contest identifier.'),
   leagueId: z.string().describe('League that owns the contest.'),
@@ -380,11 +426,11 @@ export const ContestManagementDetailDtoSchema = z.object({
   configuration: ContestConfigurationDtoSchema.describe('Current commissioner-managed contest configuration.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds of the rules the commissioner may set on the contest (#2107).'),
   fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
-  scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
   openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.EVENT_NOT_RELEASED, ContestOpeningReason.FIELD_NOT_LOADED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED]).nullable().describe('Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot\'s player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.'),
+  squadsYetToEnter: z.array(ContestSquadYetToEnterDtoSchema).describe('For an Open contest, the league\'s active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.'),
   canEditRules: z.boolean().describe('Whether the contest\'s rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest\'s box limit alone is `canChangeBoxLimit`.'),
   canChangeCoverage: z.boolean().describe('Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.'),
   canChangeBoxLimit: z.boolean().describe('Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn.'),
@@ -428,6 +474,7 @@ const ContestOfferingDtoSchema = z.object({
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
   teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
+  existingContestId: z.uuid().nullable().describe('The league\'s unfinished contest (ContestDto.id) already running the offering (#3460): the same contest type covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the format "Already running" and links here. Null when the league runs none.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 
@@ -445,7 +492,7 @@ const GetContestOfferingAtSlotQuerySchema = z.object({
 export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtSlotQuerySchema>;
 
 export const ContestOfferingAtSlotResponseSchema = z.object({
-  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) of the offering\'s contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
+  existingContestId: z.uuid().nullable().describe('The league\'s unfinished contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460): the same contest type covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
 }).describe('The league\'s contest already on a template\'s offering on one Season slot (#2693).');
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
@@ -466,3 +513,14 @@ registerSchema('ListContestConfigTemplatesQuery', ListContestConfigTemplatesQuer
 registerSchema('ContestConfigTemplateListResponse', ContestConfigTemplateListResponseSchema);
 registerSchema('UpdateContestConfigTemplateRequest', UpdateContestConfigTemplateRequestSchema);
 registerSchema('ContestConfigTemplateResponse', ContestConfigTemplateResponseSchema);
+
+// Each contest type's rules and the entries cap, named so a form reads their bounds from the
+// generated schemas (#3162 D3): the shapes are the ones every request and answer inlines.
+registerSchema('TieredContestRules', TieredContestRulesSchema);
+registerSchema('ClutchCardContestRules', ClutchCardContestRulesSchema);
+registerSchema('BudgetContestRules', BudgetContestRulesSchema);
+registerSchema('RandomDrawContestRules', RandomDrawContestRulesSchema);
+registerSchema('PickEmContestRules', PickEmContestRulesSchema);
+registerSchema('SurvivorContestRules', SurvivorContestRulesSchema);
+registerSchema('SquaresContestRules', SquaresContestRulesSchema);
+registerSchema('MaxEntriesPerSquad', MaxEntriesPerSquadSchema);

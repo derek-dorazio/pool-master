@@ -47,7 +47,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderSyncKind, providerSourceIdOf, syncProviderOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -153,6 +153,11 @@ export const NO_PICKS_ON_EVENT: Pick<SportEventBracketServiceDeps, 'predictions'
 /** An event with no Season seats: no team enters a reseeded round on a bye (#2749). */
 export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
   seats: { findSeatsForEvent: async () => null },
+};
+
+/** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
+export const UTC_BRACKET_LOCK_RULE: Pick<SportEventBracketServiceDeps, 'seasons'> = {
+  seasons: { findEventLockRule: async () => ({ timeZone: 'UTC', profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 } }) },
 };
 
 /** The sport league of an event or participant made without one. */
@@ -422,7 +427,7 @@ export class InMemorySportEvents {
 
   addSportLeague(sportId: string, name = 'PGA Tour'): SportLeague {
     const play = sportPlay(this.sports.find((row) => row.id === sportId)?.sport ?? Sport.GOLF);
-    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, selectedProviderMapping: null, autoReleaseDaysBeforeStart: 7 });
+    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, syncProviders: [], autoReleaseDaysBeforeStart: 7 });
     this.sportLeagues.push(sportLeague);
     return sportLeague;
   }
@@ -472,7 +477,10 @@ export class InMemorySportEvents {
       id: this.id('event'), providerMappings: providerRef === undefined ? [] : [providerMappingOf(providerRef)], sport: 'GOLF', sportUrlSegment: 'golf', name: 'Open', weekName: null,
       slotDefinitions: sportEventSlots(overrides.sport ?? Sport.GOLF), sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: UNPLACED_SPORT_LEAGUE_ID,
       startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED',
-      autoLifecycleEnabled: true, ...sportPlay(overrides.sport ?? Sport.GOLF), ...overrides,
+      autoLifecycleEnabled: true, ...sportPlay(overrides.sport ?? Sport.GOLF),
+      // Every sync kind reads the event's provider, as a league whose syncs all read one does (#3288).
+      kindSyncProviders: overrides.syncProviderId === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerId: overrides.syncProviderId ?? '' })),
+      ...overrides,
       championshipYear: 0,
     });
     event.championshipYear = overrides.championshipYear ?? this.seasonYears.get(event.sportLeagueSeasonId) ?? IN_MEMORY_SEASON_YEAR;
@@ -641,6 +649,9 @@ export class InMemorySportEvents {
       deleteUnlessUsed: async () => { throw new Error('not used'); },
       findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),
       findSeasonSlateScope: unexercised('SportLeagueRepository.findSeasonSlateScope'),
+      setSyncProviders: unexercised('SportLeagueRepository.setSyncProviders'),
+      ensureMapping: unexercised('SportLeagueRepository.ensureMapping'),
+      findSyncKindOffer: unexercised('SportLeagueRepository.findSyncKindOffer'),
     };
   }
 
@@ -737,7 +748,7 @@ export class InMemorySportEvents {
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
       findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
-      createMany: async (inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }) => {
+      createMany: async (inputs: readonly SportEventCreate[], written: { ids: readonly string[] }) => {
         // A Season slot belongs to at most one event: its unique key, raised the same way.
         const taken = new Set([...this.slotsByEvent.values()].flat().map((slot) => slot.id));
         for (const slotId of inputs.flatMap((input) => input.seasonSlotIds ?? [])) {
@@ -749,7 +760,6 @@ export class InMemorySportEvents {
           }
           taken.add(slotId);
         }
-        this.backgroundJobs.push(...written.jobs);
         return inputs.map(({ seasonSlotIds, ...input }, index) => {
           const event = this.addEvent({ ...input, status: SPORT_EVENT_INITIAL_STATUS, id: written.ids[index] });
           const slots = this.seasonSlots.filter((slot) => seasonSlotIds?.includes(slot.id));
@@ -842,12 +852,13 @@ export class InMemorySportEvents {
         const slots = this.slotsByEvent.get(row.id) ?? [];
         const nextSlotStart = nextSlotToStart(slots, row, now);
         if (row.status !== 'DRAFT' || nextSlotStart === null || nextSlotStart > horizon) return [];
-        if (!league?.isActive || league.selectedProviderMapping === null || league.autoReleaseDaysBeforeStart === null) return [];
+        const eventsMapping = league === undefined ? null : syncProviderOf(league, ProviderSyncKind.EVENTS);
+        if (!league?.isActive || eventsMapping === null || league.autoReleaseDaysBeforeStart === null) return [];
         // A test event is released by hand only (#2004).
         if (slots.some((slot) => slot.isTestData)) return [];
         return [{
           id: row.id, nextSlotStart,
-          syncProviderId: league.selectedProviderMapping.providerId, autoReleaseDaysBeforeStart: league.autoReleaseDaysBeforeStart,
+          syncProviderId: eventsMapping.providerId, autoReleaseDaysBeforeStart: league.autoReleaseDaysBeforeStart,
         }];
       }),
       recordAutoReleaseCheck: async (sportEventId, check) => {
@@ -1186,7 +1197,7 @@ export class InMemorySportEvents {
           const sportLeagueId = leagueOfEvent(game.sportEventId);
           if ('sportEventId' in scope) return sportLeagueId === leagueOfEvent(scope.sportEventId);
           const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
-          return league === undefined || league.selectedProviderMapping?.providerLeagueCode === scope.providerLeagueCode;
+          return league === undefined || syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerLeagueCode === scope.providerLeagueCode;
         };
         return this.gameRows
           .filter((game) => inScope(game) && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))

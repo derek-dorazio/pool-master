@@ -1,6 +1,6 @@
+import { zClientLogBatch } from '@poolmaster/contract/sdk/schemas';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClientLogBatchSchema } from '@poolmaster/shared/dto';
 import { server } from '@/test/msw-api';
 import { createNetworkSink } from './network-sink';
 import type { LogMeta, LogPayload } from './types';
@@ -27,7 +27,7 @@ function buildPayload(overrides: Partial<LogPayload> = {}): LogPayload {
 
 /** The log batch the transport sent on its `call`-th send, parsed rather than cast. */
 function sentBatch(transport: { mock: { calls: unknown[][] } }, call: number) {
-  return z.object({ body: ClientLogBatchSchema }).parse(transport.mock.calls[call]?.[0]);
+  return z.object({ body: zClientLogBatch }).parse(transport.mock.calls[call]?.[0]);
 }
 
 describe('network sink', () => {
@@ -299,7 +299,7 @@ describe('network sink default transport', () => {
     expect(request.headers.get('content-type')).toBe('application/json');
     expect(request.headers.get('x-client-trace-id')).toBe('11111111-1111-4111-8111-111111111111');
     expect(request.headers.get('x-client-request-id')).toMatch(/^[0-9a-f-]{36}$/);
-    const body = ClientLogBatchSchema.parse(await request.json());
+    const body = zClientLogBatch.parse(await request.json());
     expect(body).toMatchObject({ schemaVersion: 1, webappVersion: '1.2.3', userAgent: 'vitest' });
     expect(body.entries).toHaveLength(1);
   });

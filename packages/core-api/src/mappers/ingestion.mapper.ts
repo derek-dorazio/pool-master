@@ -17,6 +17,7 @@ import {
   PROVIDER_LEAGUE_MINUTES_RANGE,
   PROVIDER_POLL_MINUTES_RANGE,
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
+  PROVIDER_LOAD_GAP_MINUTES_RANGE,
   PROVIDER_STAT_CORRECTION_HOURS_RANGE,
   type ProviderLeagueSettings,
   type ProviderSettings,
@@ -37,6 +38,7 @@ export function toProviderListResponse(providers: readonly ProviderSummary[]): P
       pollMinutes: { ...PROVIDER_POLL_MINUTES_RANGE },
       leagueMinutes: { ...PROVIDER_LEAGUE_MINUTES_RANGE },
       statCorrectionHours: { ...PROVIDER_STAT_CORRECTION_HOURS_RANGE },
+      loadGapMinutes: { ...PROVIDER_LOAD_GAP_MINUTES_RANGE },
     },
   };
 }
@@ -53,7 +55,7 @@ export function toProviderSummaryDto(provider: ProviderSummary): ProviderSummary
     webhooksEnabled: provider.webhooksEnabled,
     syncedSportLeagueCount: provider.syncedSportLeagueCount,
     rateLimitedJobsLast24h: provider.rateLimitedJobsLast24h,
-    settings: provider.settings === null ? null : toProviderSettingsDto(provider.settings, provider.settings.webhookSecretSet),
+    settings: toProviderSettingsDto(provider.settings, provider.settings.webhookSecretSet),
   };
 }
 
@@ -62,13 +64,12 @@ export function toProviderSettingsDto(provider: ProviderSettings, webhookSecretS
     id: provider.id,
     code: provider.code,
     name: provider.name,
-    baseUrl: provider.baseUrl,
-    requestsPerMinute: provider.requestsPerMinute,
+    syncStart: provider.syncStart,
+    connection: provider.connection === null ? null : { ...provider.connection },
     webhooksEnabled: provider.webhooksEnabled,
     webhookSecretSet,
-    webhookPollMinutes: provider.webhookPollMinutes,
-    webhookRoundPollMinutes: provider.webhookRoundPollMinutes,
     hasPlayerStats: provider.hasPlayerStats,
+    namesOurKeys: provider.namesOurKeys,
     isEnabled: provider.isEnabled,
     leagues: provider.leagues.map(toProviderLeagueDto),
   };
@@ -84,6 +85,7 @@ export function toProviderLeagueDto(league: ProviderLeagueSettings): ProviderLea
     quietAfterMinutes: league.quietAfterMinutes,
     typicalGameMinutes: league.typicalGameMinutes,
     statCorrectionHours: league.statCorrectionHours,
+    loadExpectations: league.loadExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
     isEnabled: league.isEnabled,
   };
 }

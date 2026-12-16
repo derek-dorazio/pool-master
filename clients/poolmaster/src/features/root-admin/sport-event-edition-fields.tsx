@@ -1,4 +1,4 @@
-import { sportVocabulary } from '@poolmaster/shared/domain';
+import { sportVocabulary } from '@poolmaster/contract';
 import { FormField, Select } from '@/features/shared/ui';
 import type { SportLeagueDto } from '@/lib/api';
 import type { SportEventEdition } from './sport-event-edition';

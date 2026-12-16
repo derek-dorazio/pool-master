@@ -1,14 +1,15 @@
-import { displayString } from '@poolmaster/shared/display-strings';
+import { zRegisterRequest } from '@poolmaster/contract/sdk/schemas';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { RegisterRequestSchema } from "@poolmaster/shared/dto";
 import { AUTH_LIFECYCLE, registerUser, registerWithTeamOwnerInvitation } from "@/lib/api";
 import { ApiError, extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
+import { formText } from '@/features/shared/ui/form-text';
 import { requestMaxLength, requestMinLength } from "@/features/shared/ui/request-bounds";
 import {
   Notice,
@@ -23,23 +24,19 @@ import { setAuthSessionUser, type AuthSessionUser } from "./auth-session-cache";
 import { signUpWithDisplayPreferences } from "./signup-display-preferences";
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
 
-const FIRST_NAME_MAX = requestMaxLength(RegisterRequestSchema.shape.firstName);
-const LAST_NAME_MAX = requestMaxLength(RegisterRequestSchema.shape.lastName);
-const PASSWORD_MIN = requestMinLength(RegisterRequestSchema.shape.password);
+const FIRST_NAME_MAX = requestMaxLength(zRegisterRequest.shape.firstName);
+const LAST_NAME_MAX = requestMaxLength(zRegisterRequest.shape.lastName);
+const PASSWORD_MIN = requestMinLength(zRegisterRequest.shape.password);
 
 const accountFields = {
-  firstName: z
-    .string()
-    .trim()
+  firstName: formText()
     .min(1, { error: () => displayString('page.auth.signUpFirstNameRequired') })
     .max(FIRST_NAME_MAX, { error: () => displayString('page.auth.signUpFirstNameTooLong') }),
-  lastName: z
-    .string()
-    .trim()
+  lastName: formText()
     .min(1, { error: () => displayString('page.auth.signUpLastNameRequired') })
     .max(LAST_NAME_MAX, { error: () => displayString('page.auth.signUpLastNameTooLong') }),
-  username: RegisterRequestSchema.shape.username,
-  password: RegisterRequestSchema.shape.password,
+  username: formText(zRegisterRequest.shape.username),
+  password: zRegisterRequest.shape.password,
   confirmPassword: z.string().min(PASSWORD_MIN, { error: () => displayString('page.auth.signUpConfirmYourPassword') }),
   timezone: z.string().min(1, { error: () => displayString('page.auth.signUpTimeZoneRequired') }),
 };
@@ -52,7 +49,7 @@ const PASSWORDS_MUST_MATCH = { path: ["confirmPassword"], error: () => displaySt
 
 /** Signing up on your own: the email is yours to type. */
 const accountSignUpSchema = z
-  .object({ ...accountFields, email: RegisterRequestSchema.shape.email })
+  .object({ ...accountFields, email: formText(zRegisterRequest.shape.email) })
   .refine(passwordsMatch, PASSWORDS_MUST_MATCH);
 
 /** Signing up on a co-owner invitation: the invitation names the email, so the form's stays empty and unchecked. */
@@ -110,7 +107,7 @@ export function SignUpForm({
     if (!asksForEmail || hasEditedUsername) {
       return;
     }
-    form.setValue("username", watchedEmail.trim().toLowerCase(), {
+    form.setValue("username", watchedEmail, {
       shouldDirty: false,
       shouldValidate: false,
     });
@@ -119,10 +116,10 @@ export function SignUpForm({
   const mutation = useInvalidatingMutation({
     mutationFn: async (values: SignUpFormValues): Promise<AuthSessionUser> => {
       const account = {
-        username: values.username.trim().toLowerCase(),
+        username: values.username,
         password: values.password,
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
+        firstName: values.firstName,
+        lastName: values.lastName,
       };
       const response = await signUpWithDisplayPreferences(values.timezone, (preferences) =>
         mode.kind === "account"

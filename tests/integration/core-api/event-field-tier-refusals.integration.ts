@@ -24,8 +24,9 @@ import {
   type TestUserResult,
   withoutJsonBodyHeaders,
 } from '../helpers';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { eventOnNoSlot } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -34,7 +35,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, ErrorEnvelopeSchema.parse(response.json()).error.code];
+const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, zErrorEnvelope.parse(response.json()).error.code];
 
 /** A golf sport league of its own, synced from BALLDONTLIE's PGA TOUR, as a migration's league is. */
 async function syncedGolfLeague(): Promise<string> {
@@ -61,8 +62,7 @@ async function draftGolfEvent(admin: TestUserResult, { slotted = true, synced = 
   // A synced event plays a slot the sync keeps; any other, a test slot.
   const event = slotted
     ? await createSlottedEvent(prisma, { ...edition, name, status: SportEventStatus.DRAFT, slots: [{ startsAt }], isTestData: !synced })
-    // poolmaster-allow-computed-write: an event on no slot, which no create path makes, for the refusal that guards against one
-    : await prisma.sportEvent.create({ data: { ...edition, name, startDate: startsAt, status: SportEventStatus.DRAFT } });
+    : await eventOnNoSlot(prisma, { ...edition, name, startDate: startsAt, status: SportEventStatus.DRAFT });
   if (synced) await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `refusal-${randomUUID()}` });
   const seasonSlotId = slotted ? (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId : null;
   const golfer = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF), participantType: ParticipantType.INDIVIDUAL, name: 'Refusal Golfer' }, select: { id: true } });
@@ -104,7 +104,7 @@ describe('a root admin\'s field saves refused (#2683)', () => {
     const before = await fieldAndTiers(event.id);
     const patch = (participants: unknown[]) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants } });
 
-    expect(errorOf(await patch([{ sportEventParticipantId: randomUUID(), status: 'WITHDRAWN' }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
+    expect(errorOf(await patch([{ sportEventParticipantId: randomUUID(), ranking: 3 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
     expect(errorOf(await patch([{ sportEventParticipantId: entryId, tierKey: 'Z' }]))).toEqual([422, 'UNKNOWN_TIER_KEY']);
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
   });

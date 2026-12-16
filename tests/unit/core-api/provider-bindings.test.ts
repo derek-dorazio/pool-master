@@ -1,61 +1,67 @@
-import { ProviderCode } from '../../../packages/shared/domain';
+import { ProviderCode, type ProviderSettings } from '../../../packages/shared/domain';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import {
-  buildProvidersFromRows,
-  registerConfiguredProviders,
-  type ProviderRows,
+  buildProviderAdapters,
+  registerProviderAdapters,
+  requireEnabledProvidersBuilt,
+  requireNoTestDataProvider,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
-import type { ProviderSettings } from '../../../packages/shared/domain';
-import { providerByCode } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
-import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 
 /** A local run. `NODE_ENV` is what a bundler or Jest might set; it must not matter. */
 const LOCAL = { POOLMASTER_ENVIRONMENT: 'development' } as const;
+const DEPLOYED = { NODE_ENV: 'production', POOLMASTER_ENVIRONMENT: 'qa' } as const;
+const WITH_KEY = { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' } as const;
+/** No document is loaded: a provider whose reads return them is built but answers nothing. */
+const NO_DOCUMENTS = { findNewest: () => Promise.resolve(null) };
 
-function rowsOf(providers: readonly ProviderSettings[]): ProviderRows {
-  return {
-    all: () => providers,
-    byCode: (code) => providerByCode(providers, code),
-    enabledLeagues: (code) => providerByCode(providers, code)?.leagues.filter((league) => league.isEnabled) ?? [],
-  };
+/** A registry with the adapters this environment builds. */
+function registryBuiltFrom(env: NodeJS.ProcessEnv): ProviderRegistry {
+  const registry = new ProviderRegistry();
+  registerProviderAdapters(registry, NO_DOCUMENTS, env);
+  return registry;
 }
 
-const NO_ROWS = rowsOf([]);
+describe('provider adapters, built as the task starts (#3383)', () => {
+  it('builds one adapter for every Provider code from the code and the task\'s secrets, with no Provider row read', () => {
+    const registry = registryBuiltFrom(WITH_KEY);
 
-describe('provider bindings', () => {
-  it('pool-master-rop.5: rejects missing default providers in deployed runtimes', () => {
-    const registry = new ProviderRegistry();
-    const qaRegistry = new ProviderRegistry();
-
-    expect(() =>
-      registerConfiguredProviders(registry, NO_ROWS, {
-        NODE_ENV: 'production',
-        POOLMASTER_ENVIRONMENT: 'prod',
-      }),
-    ).toThrow('No sport data provider is configured for this runtime.');
-
-    expect(() =>
-      registerConfiguredProviders(qaRegistry, NO_ROWS, {
-        NODE_ENV: 'production',
-        POOLMASTER_ENVIRONMENT: 'qa',
-      }),
-    ).toThrow('No sport data provider is configured for this runtime.');
+    expect(registry.builtCodes()).toEqual(new Set(Object.values(ProviderCode)));
+    expect(registry.byCode(ProviderCode.BALLDONTLIE)?.providerId).toBe('balldontlie');
+    expect(registry.byCode(ProviderCode.POOLMASTER)?.providerId).toBe('poolmaster');
   });
 
-  it('does not silently register hidden providers when the environment is unconfigured', () => {
-    const registry = new ProviderRegistry();
+  it('gives the BALLDONTLIE adapter a reader for each league it knows how to read, whichever leagues its rows switch on', () => {
+    const provider = registryBuiltFrom(WITH_KEY).byCode(ProviderCode.BALLDONTLIE);
 
-    registerConfiguredProviders(registry, NO_ROWS, { ...LOCAL });
-
-    expect(registry.all()).toEqual([]);
+    expect(provider?.hasReaderFor('pga')).toBe(true);
+    expect(provider?.hasReaderFor('mlb')).toBe(true);
+    expect(provider?.hasReaderFor('no-such-league')).toBe(false);
   });
 
-  it('reads no provider from the retired SPORT_DATA_DEFAULT_PROVIDER and SPORT_DATA_PROVIDER_BINDINGS_JSON, so the old QA mock binding registers nothing', () => {
-    const registry = new ProviderRegistry();
+  it('builds no adapter for a called provider whose key is missing or blank and logs why, rather than calling the vendor unauthenticated', () => {
+    const logger = fakeLogger();
+    const missing = new ProviderRegistry();
+    const blank = new ProviderRegistry();
 
-    registerConfiguredProviders(registry, NO_ROWS, {
+    registerProviderAdapters(missing, NO_DOCUMENTS, LOCAL, logger);
+    registerProviderAdapters(blank, NO_DOCUMENTS, { ...LOCAL, BALLDONTLIE_API_KEY: '  ' }, logger);
+
+    expect(missing.byCode(ProviderCode.BALLDONTLIE)).toBeNull();
+    expect(blank.byCode(ProviderCode.BALLDONTLIE)).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providers.apiKeyMissing', providerCode: 'BALLDONTLIE' }), expect.any(String));
+  });
+
+  it('builds a provider whose reads return loaded documents with no key and no connection', () => {
+    const registry = registryBuiltFrom(LOCAL);
+
+    expect(registry.builtCodes()).toEqual(new Set([ProviderCode.POOLMASTER, ProviderCode.TEST_DATA]));
+  });
+
+  it('reads no provider from the retired SPORT_DATA_DEFAULT_PROVIDER and SPORT_DATA_PROVIDER_BINDINGS_JSON, so the old QA mock binding registers nothing more', () => {
+    const registry = registryBuiltFrom({
       ...LOCAL,
       SPORT_DATA_DEFAULT_PROVIDER: 'mock-contest-feed',
       SPORT_DATA_PROVIDER_BINDINGS_JSON: JSON.stringify({
@@ -63,62 +69,41 @@ describe('provider bindings', () => {
       }),
     });
 
-    expect(registry.all()).toEqual([]);
+    expect(registry.builtCodes()).toEqual(new Set([ProviderCode.POOLMASTER, ProviderCode.TEST_DATA]));
   });
 
-  describe('the Provider rows', () => {
-    it('registers an enabled BALLDONTLIE row by its Provider code, reading its enabled leagues, with the key from the environment', () => {
-      const registry = new ProviderRegistry();
+  it('hands each called adapter its Provider\'s rate-limit observer, so a rate-limiting Provider raises its finding', () => {
+    const observer = { refused: jest.fn(), answered: jest.fn() };
+    const rateLimits = jest.fn(() => observer);
 
-      registerConfiguredProviders(registry, rowsOf([balldontlieTestProvider()]), { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' });
+    registerProviderAdapters(new ProviderRegistry(), NO_DOCUMENTS, WITH_KEY, undefined, buildProviderAdapters, rateLimits);
 
-      const provider = registry.byCode(ProviderCode.BALLDONTLIE);
-      expect(provider?.providerId).toBe('balldontlie');
-      expect(provider?.servesLeague('pga')).toBe(true);
-      expect(provider?.servesLeague('mlb')).toBe(true);
+    expect(rateLimits).toHaveBeenCalledWith('BALLDONTLIE');
+  });
+
+  it('stops the start when an adapter cannot be built', () => {
+    expect(() =>
+      registerProviderAdapters(new ProviderRegistry(), NO_DOCUMENTS, LOCAL, undefined, () => {
+        throw new Error('no adapter for this code');
+      }),
+    ).toThrow('no adapter for this code');
+  });
+
+  describe('no test data where it is not allowed (#3282)', () => {
+    const testData = (overrides: Partial<ProviderSettings> = {}) => poolmasterTestProvider({ id: '00000000-0000-4000-8000-00000000dd01', code: ProviderCode.TEST_DATA, name: 'Test data', ...overrides });
+    const startIn = (environment: string, row: ProviderSettings | null) => () => requireNoTestDataProvider(row, { POOLMASTER_ENVIRONMENT: environment });
+
+    it.each(['staging', 'prod'])('refuses to start in %s while a test data provider row exists, switched on or off', (environment) => {
+      expect(startIn(environment, testData())).toThrow('A test data provider row exists in an environment that allows no test data.');
+      expect(startIn(environment, testData({ isEnabled: false }))).toThrow('A test data provider row exists in an environment that allows no test data.');
     });
 
-    it('registers nothing for a row that is switched off', () => {
-      const registry = new ProviderRegistry();
-
-      registerConfiguredProviders(registry, rowsOf([balldontlieTestProvider({ isEnabled: false })]), { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' });
-
-      expect(registry.all()).toEqual([]);
+    it.each(['staging', 'prod'])('starts in %s with no test data provider row', (environment) => {
+      expect(startIn(environment, null)).not.toThrow();
     });
 
-    it('skips an enabled row whose key is missing or blank and logs why, rather than calling the vendor unauthenticated', () => {
-      const logger = fakeLogger();
-      const missing = new ProviderRegistry();
-      const blank = new ProviderRegistry();
-
-      registerConfiguredProviders(missing, rowsOf([balldontlieTestProvider()]), LOCAL, logger);
-      registerConfiguredProviders(blank, rowsOf([balldontlieTestProvider()]), { ...LOCAL, BALLDONTLIE_API_KEY: '  ' }, logger);
-
-      expect(missing.all()).toEqual([]);
-      expect(blank.all()).toEqual([]);
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providers.apiKeyMissing', providerCode: 'BALLDONTLIE' }), expect.any(String));
-    });
-
-    it('fails a deployed startup when its only row is skipped for a missing key, as with nothing configured', () => {
-      expect(() => registerConfiguredProviders(new ProviderRegistry(), rowsOf([balldontlieTestProvider()]), { NODE_ENV: 'production', POOLMASTER_ENVIRONMENT: 'qa' }))
-        .toThrow('No sport data provider is configured for this runtime.');
-    });
-
-    it('builds an adapter for each enabled row', () => {
-      const rows = rowsOf([balldontlieTestProvider()]);
-
-      const providers = buildProvidersFromRows(rows, { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' });
-
-      expect(providers.map((provider) => provider.providerId)).toEqual(['balldontlie']);
-    });
-
-    it('hands each built adapter its Provider\'s rate-limit observer, so a rate-limiting Provider raises its finding', () => {
-      const observer = { refused: jest.fn(), answered: jest.fn() };
-      const rateLimits = jest.fn(() => observer);
-
-      registerConfiguredProviders(new ProviderRegistry(), rowsOf([balldontlieTestProvider()]), { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' }, undefined, buildProvidersFromRows, rateLimits);
-
-      expect(rateLimits).toHaveBeenCalledWith('BALLDONTLIE');
+    it.each(['development', 'test', 'ci', 'qa'])('starts in %s with a test data provider row', (environment) => {
+      expect(startIn(environment, testData())).not.toThrow();
     });
   });
 
@@ -128,28 +113,58 @@ describe('provider bindings', () => {
       const first = fakeSportDataProvider({ providerId: 'feed-a' });
       const second = fakeSportDataProvider({ providerId: 'feed-b', providerCode: 'OTHER_FEED' as ProviderCode });
 
-      registerConfiguredProviders(registry, NO_ROWS, LOCAL, undefined, () => [first, second]);
+      registerProviderAdapters(registry, NO_DOCUMENTS, LOCAL, undefined, () => [first, second]);
 
       expect(registry.byCode(ProviderCode.BALLDONTLIE)).toBe(first);
       expect(registry.byCode('OTHER_FEED' as ProviderCode)).toBe(second);
-      expect(registry.all()).toEqual([first, second]);
     });
 
-    it('is handed the Provider rows and environment, so a factory can add its fake beside the rows\' adapters', () => {
+    it('is handed the loaded documents and the environment, so a factory can add its fake beside the built adapters', () => {
       const registry = new ProviderRegistry();
-      const rows = rowsOf([balldontlieTestProvider()]);
-      const env = { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' };
       const fake = fakeSportDataProvider({ providerId: 'feed-a', providerCode: 'OTHER_FEED' as ProviderCode });
 
-      registerConfiguredProviders(registry, rows, env, undefined, (givenRows, givenEnv, logger) => [fake, ...buildProvidersFromRows(givenRows, givenEnv, logger)]);
+      registerProviderAdapters(registry, NO_DOCUMENTS, WITH_KEY, undefined, (documents, env, logger) => [fake, ...buildProviderAdapters(documents, env, logger)]);
 
       expect(registry.byCode('OTHER_FEED' as ProviderCode)).toBe(fake);
       expect(registry.byCode(ProviderCode.BALLDONTLIE)?.providerId).toBe('balldontlie');
     });
+  });
+});
 
-    it('fails a deployed startup when it builds no provider, as with nothing configured', () => {
-      expect(() => registerConfiguredProviders(new ProviderRegistry(), NO_ROWS, { NODE_ENV: 'production', POOLMASTER_ENVIRONMENT: 'prod' }, undefined, () => []))
-        .toThrow('No sport data provider is configured for this runtime.');
-    });
+describe('the start check on the enabled Provider rows (#3383)', () => {
+  it('lets a deployed task start when every enabled called provider has its adapter built', () => {
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom({ ...DEPLOYED, BALLDONTLIE_API_KEY: 'a-key' }), [balldontlieTestProvider(), poolmasterTestProvider()], DEPLOYED); }).not.toThrow();
+  });
+
+  it('refuses a deployed start when no Provider row is switched on', () => {
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom({ ...DEPLOYED, BALLDONTLIE_API_KEY: 'a-key' }), [], DEPLOYED); })
+      .toThrow('No sport data provider is configured for this runtime.');
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom({ ...DEPLOYED, BALLDONTLIE_API_KEY: 'a-key' }), [], { NODE_ENV: 'production', POOLMASTER_ENVIRONMENT: 'prod' }); })
+      .toThrow('No sport data provider is configured for this runtime.');
+  });
+
+  it('refuses a deployed start when an enabled called provider was not built for a missing key, naming its code in the log', () => {
+    const logger = fakeLogger();
+
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom(DEPLOYED), [balldontlieTestProvider()], DEPLOYED, logger); })
+      .toThrow('No sport data provider is configured for this runtime.');
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providers.unconfigured', providerCodes: [ProviderCode.BALLDONTLIE] }), expect.any(String));
+  });
+
+  it('never lets a provider of loaded documents stand in for a licensed feed: a deployed start still refuses when the enabled called provider was not built', () => {
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom(DEPLOYED), [balldontlieTestProvider(), poolmasterTestProvider()], DEPLOYED); })
+      .toThrow('No sport data provider is configured for this runtime.');
+  });
+
+  it('starts a deployed task whose only enabled provider is one that is never called, the called one being switched off', () => {
+    // findEnabled reads only rows that are switched on, so BALLDONTLIE's row is not among them.
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom(DEPLOYED), [poolmasterTestProvider()], DEPLOYED); }).not.toThrow();
+  });
+
+  it('only logs, outside a deployed environment, that ingestion stays off', () => {
+    const logger = fakeLogger();
+
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom(LOCAL), [balldontlieTestProvider()], LOCAL, logger); }).not.toThrow();
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providers.unconfigured', providerCodes: [ProviderCode.BALLDONTLIE] }), expect.any(String));
   });
 });

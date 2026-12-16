@@ -6,7 +6,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'node:crypto';
 import { Sport } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
   createTestUser,
@@ -102,7 +102,7 @@ function remove(url: string, admin: TestUserResult) {
 }
 
 describe('deleting a sport league or a participant costs fixed statements (#1400)', () => {
-  it(`DELETE a sport league: the same 13 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
+  it(`DELETE a sport league: the same 15 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const small = await tourWithEmptySlots(SMALL);
     const large = await tourWithEmptySlots(LARGE);
@@ -132,7 +132,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(wholeTableGroups.map(({ sql }) => sql)).toEqual([]);
   });
 
-  it(`DELETE a participant: the same 6 statements with ${SMALL} provider identities as with ${LARGE}, and every one is gone`, async () => {
+  it(`DELETE a participant: the same 7 statements with ${SMALL} provider identities as with ${LARGE}, and every one is gone`, async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const small = await golferWithIdentities(SMALL);
     const large = await golferWithIdentities(LARGE);
@@ -170,7 +170,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     const response = await remove(`/api/v1/sport-leagues/${sportLeagueId}`, admin);
 
     expect(response.statusCode).toBe(409);
-    const { error } = ErrorEnvelopeSchema.parse(response.json());
+    const { error } = zErrorEnvelope.parse(response.json());
     expect(error.code).toBe('SPORT_LEAGUE_IN_USE');
     expect(error.message).toContain('1 contest setup');
     expect(await getPrisma().sportLeague.count({ where: { id: sportLeagueId } })).toBe(1);
@@ -188,7 +188,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     const response = await remove(`/api/v1/sport-leagues/${sportLeagueId}`, admin);
 
     expect(response.statusCode).toBe(409);
-    const { error } = ErrorEnvelopeSchema.parse(response.json());
+    const { error } = zErrorEnvelope.parse(response.json());
     expect(error.code).toBe('SPORT_LEAGUE_IN_USE');
     expect(error.message).toContain('1 league cup');
     // The cup's foreign key cascades, so only the refusal keeps it.
@@ -221,12 +221,12 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
 });
 
 /**
- * Find; then one transaction: begin, lock the sport league, its five uses (events, contest setups,
+ * Find (the league and its per-kind sync providers, #3288); then one transaction: begin, its lock limit, lock the sport league, its five uses (events, contest setups,
  * event page offers, cups, participants: one count each), its Seasons' slots, competitions and
  * phases (#2004, #2153: a Season's phases, competitions and slots restrict their definitions'
  * delete), the sport league, commit. Its competitions, slot
  * definitions and every league's favorite of it go with it by cascade (#2010, #2709).
  */
-const SPORT_LEAGUE_DELETE_STATEMENTS = 13;
-/** One transaction: begin, lock the participant, count their field rows, provider identities, the participant, commit. */
-const PARTICIPANT_DELETE_STATEMENTS = 6;
+const SPORT_LEAGUE_DELETE_STATEMENTS = 15;
+/** One transaction: begin, its lock limit, lock the participant, count their field rows, provider identities, the participant, commit. */
+const PARTICIPANT_DELETE_STATEMENTS = 7;

@@ -4,6 +4,7 @@
  * covers as a playoff goes on, the set kept as built once ratings move, the league's player tier
  * profile, and a build whose statements do not grow with the field. No mocks of the database.
  */
+import { adaptersOver } from '../../support/adapters-over';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
@@ -14,7 +15,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationTiers } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationTiers, asRootAdminRequest } from '../helpers';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { BuildPlayerTierSetsJobPayloadSchema, buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
@@ -129,7 +130,7 @@ describe('Player tier sets (#2030)', () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
     await getPrisma().sportEvent.update({ where: { id: playoff.event.id }, data: { status: SportEventStatus.DRAFT } });
 
-    await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: playoff.event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
+    await asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: playoff.event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } }));
 
     const jobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.BUILD_PLAYER_TIER_SETS }, select: { payload: true, dedupeKey: true } });
     expect(jobs).toEqual([{ payload: { of: 'FIRST_SLOTS' as const, sportLeagueId: playoff.league.id }, dedupeKey: `BUILD_PLAYER_TIER_SETS:${playoff.league.id}:release` }]);
@@ -157,7 +158,7 @@ describe('Player tier sets (#2030)', () => {
   it('[late-data] the job after the semifinal waits while its Game\'s final box score is unread, is dropped once the read lands after its ratings, and the re-rating\'s job builds the final\'s set once', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2, synced: true });
     const answer = buildPlayerTierSetsJobHandler(createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring()));
-    const handler = (payload: Parameters<typeof answer>[0]) => endJobAnswer(answer(payload));
+    const handler = (payload: Parameters<typeof answer>[0]) => endJobAnswer(() => answer(payload));
     await handler({ of: 'FIRST_SLOTS' as const, sportLeagueId: playoff.league.id });
     await playoff.playSemifinals();
     const ratedBefore = new Date();
@@ -185,8 +186,9 @@ describe('Player tier sets (#2030)', () => {
     const service = createPlayerTierSetService(integrationAdapters(), integrationSettlementWiring());
     await service.buildDue(playoff.league.id, null);
     const before = await playerSetOf(playoff.semifinalSlotId);
-    // poolmaster-allow-computed-write: a ratings rebuild's new ratings, to show the built set keeps its players
-    await getPrisma().sportLeagueSeasonParticipantTeam.updateMany({ where: { sportLeagueId: playoff.league.id }, data: { rating: 5 } });
+    // A ratings run writes every roster row a new rating, to show the built set keeps its players.
+    const rosterRows = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: playoff.league.id }, select: { id: true } });
+    await adaptersOver(getPrisma()).playerRatings.writeRatings({ writes: rosterRows.map((row) => ({ rosterRowId: row.id, rating: 5 })), ratingAsOfSeasonSlotId: null, ratedAt: new Date(), jobs: [] });
 
     expect(await service.buildDue(playoff.league.id, null)).toMatchObject({ sportEventSlotIds: [] });
     expect(await playerSetOf(playoff.semifinalSlotId)).toEqual(before);

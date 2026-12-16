@@ -8,7 +8,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { writeGolfRounds } from '../golf-rounds';
+import { enterGolfRound } from '../golf-rounds';
 import { ContestLeaderboardResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
 import { PARTICIPANT_SCORING_DEFINITIONS, Sport } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
@@ -20,6 +20,7 @@ import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEve
 import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
+import { writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -219,14 +220,12 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     // contest's rule as configured, best 2: no N is frozen with the standings (#2016).
     const settledAt = new Date('2026-05-31T22:00:00.000Z');
     await prisma.contest.update({ where: { id: contest.id }, data: { status: 'COMPLETED' } });
-    for (const [entryId, totalScore, position] of [[entryOne.id, -11, 1], [entryTwo.id, -4, 2]] as const) {
-      // poolmaster-allow-computed-write: settled standings at set places are the leaderboard read's input, not its subject
-      await prisma.contestEntryStanding.create({ data: { contestId: contest.id, contestEntryId: entryId, position, displayPosition: String(position), scoredPickCount: 3, asOf: settledAt, settledAt, totalScore } });
-      // Settlement freezes the event's own standing alongside the contest total (#713).
-      const contestSeasonSlotId = await standingSlotOfEventRow(prisma, contest.id, event.id);
-      // poolmaster-allow-computed-write: settled standings at set places are the leaderboard read's input, not its subject
-      await prisma.contestEntrySlotStanding.create({ data: { contestId: contest.id, contestEntryId: entryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 3, asOf: settledAt, settledAt, totalScore } });
-    }
+    // Settled standings at set places are the leaderboard read's input, not its subject.
+    const places = ([[entryOne.id, -11, 1], [entryTwo.id, -4, 2]] as const)
+      .map(([contestEntryId, totalScore, position]) => ({ contestEntryId, position, scoredPickCount: 3, asOf: settledAt, settledAt, totalScore }));
+    await writeSettledStandings(prisma, contest.id, places);
+    // Settlement freezes the event's own standing alongside the contest total (#713).
+    await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, event.id), places);
     // The next viewer poll, after standings the test froze without a write that tells (#1435).
     passReadCacheTtl();
     await forgetStoredLeaderboards(prisma);
@@ -284,15 +283,12 @@ async function createGolfLeaderboardParticipant(input: {
     },
   });
   const playing = input.status === 'IN_PROGRESS';
-  await writeGolfRounds(prisma, input.sportEventId, [
-    { roundNumber: 1, scores: [{ sportEventParticipantId: sportEventParticipant.id, strokes: input.strokes - 47, scoreToPar: input.scoreToPar + 2 }] },
-    {
-      roundNumber: 2,
-      scores: [{ sportEventParticipantId: sportEventParticipant.id, strokes: 47, scoreToPar: -2, ...(playing ? { status: null, thru: input.thru ?? null } : {}) }],
-    },
-  ]);
-  // poolmaster-allow-computed-write: a golfer's standing at set scores is the leaderboard read's input, not its subject
-  await prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: sportEventParticipant.id, status: input.status, asOf: new Date('2026-05-31T18:00:00.000Z'), scoreToPar: input.scoreToPar, total: input.strokes } });
+  // Entered as a root admin's upload enters them; the standing (the totals, and still playing or
+  // finished by round two's status) follows from the rounds.
+  await enterGolfRound(input.sportEventId, 1, [{ participantId: participant.id, strokes: input.strokes - 47, scoreToPar: input.scoreToPar + 2 }]);
+  await enterGolfRound(input.sportEventId, 2, [{
+    participantId: participant.id, strokes: 47, scoreToPar: -2, ...(playing ? { status: null, ...(input.thru === undefined ? {} : { thru: input.thru }) } : {}),
+  }]);
   return sportEventParticipant;
 }
 

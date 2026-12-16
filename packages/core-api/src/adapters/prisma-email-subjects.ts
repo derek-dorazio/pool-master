@@ -207,7 +207,7 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
       return ids(await db.emailSubjectContestEventRescheduled.createManyAndReturn({
         data: rows.map((row) => {
           const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, row.about);
-          return { ...keyOf(row, kind), contestId: s.contestId, sportEventId: s.sportEventId, previousStart: s.previousStart, startsAt: s.startsAt };
+          return { ...keyOf(row, kind), contestId: s.contestId, sportEventId: s.sportEventId, backgroundJobId: s.backgroundJobId, startsAt: s.startsAt };
         }),
         skipDuplicates: true,
         select: WRITTEN,
@@ -436,10 +436,10 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
       return (await db.emailSubjectContestEventRescheduled.findMany({
         where: { OR: keys.map((key) => {
           const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, key.about);
-          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, sportEventId: s.sportEventId, previousStart: s.previousStart, startsAt: s.startsAt };
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, sportEventId: s.sportEventId, backgroundJobId: s.backgroundJobId, startsAt: s.startsAt };
         }) },
-        select: { ...FOUND, contestId: true, sportEventId: true, previousStart: true, startsAt: true },
-      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, previousStart: row.previousStart, startsAt: row.startsAt } }));
+        select: { ...FOUND, contestId: true, sportEventId: true, backgroundJobId: true, startsAt: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, backgroundJobId: row.backgroundJobId, startsAt: row.startsAt } }));
     case EmailSubjectKind.CONTEST_EVENT_START:
       return (await db.emailSubjectContestEventStart.findMany({
         where: { OR: keys.map((key) => {
@@ -675,11 +675,11 @@ export async function findSubjectsTold(
       return (await db.emailSubjectContestEventRescheduled.findMany({
         where: { templateKey, OR: abouts.map((about) => {
           const s = matchOf(EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, about);
-          return { contestId: s.contestId, sportEventId: s.sportEventId, previousStart: s.previousStart, startsAt: s.startsAt };
+          return { contestId: s.contestId, sportEventId: s.sportEventId, backgroundJobId: s.backgroundJobId, startsAt: s.startsAt };
         }) },
-        distinct: ['contestId', 'sportEventId', 'previousStart', 'startsAt'],
-        select: { contestId: true, sportEventId: true, previousStart: true, startsAt: true },
-      })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, previousStart: row.previousStart, startsAt: row.startsAt }));
+        distinct: ['contestId', 'sportEventId', 'backgroundJobId', 'startsAt'],
+        select: { contestId: true, sportEventId: true, backgroundJobId: true, startsAt: true },
+      })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, backgroundJobId: row.backgroundJobId, startsAt: row.startsAt }));
     case EmailSubjectKind.CONTEST_EVENT_START:
       return (await db.emailSubjectContestEventStart.findMany({
         where: { templateKey, OR: abouts.map((about) => {

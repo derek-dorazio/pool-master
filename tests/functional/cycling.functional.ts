@@ -15,6 +15,7 @@ import {
   listEventParticipants,
   listSportLeagues,
   openContest,
+  getEvent,
   releaseEvent,
   submitContestEntry,
   selectContestPick,
@@ -117,7 +118,8 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     expect(upload.response?.status).toBe(200);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    expect((await releaseEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    await releaseEvent({ client: a, path: { eventId } });
+    expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const riderOf = (fieldRowId: string) => expectDefined(field.find((row) => row.id === fieldRowId)).participant.name.replace(` ${RUN}`, '');
@@ -159,7 +161,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     const contestId = expectDefined(contest.data).contest.id;
     // The template's Top 10 place points are the contest's scoring.
     const configuration = expectDefined((await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } })).data).contest;
-    expect(configuration.scoring).toEqual({
+    expect(configuration.configuration.scoring).toEqual({
       scoringDefinition: 'FINISH_POSITION_POINTS',
       settings: { places: TOP_10_POINTS.map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
     });

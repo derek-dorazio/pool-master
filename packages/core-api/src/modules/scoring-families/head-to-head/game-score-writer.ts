@@ -98,6 +98,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policie
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { holdsResult, storedResultSides, type MatchResultService } from './match-result-service';
+import { EventWrite } from '../../events/event-derivations';
 
 export interface GameScoreWriterDeps {
   providerId: string;
@@ -243,6 +244,10 @@ export async function writeGameScores(
   const rewritten = new Map<string, SportEventRoundMatch>();
 
   const rows: SyncWriteDetailRow[] = [];
+  let resultsRecorded = false;
+  // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
+  // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
+  let cancelMoved = false;
   for (const final of finals) {
     const { externalId } = final;
     const match = rewritten.get(final.match.id) ?? final.match;
@@ -267,6 +272,8 @@ export async function writeGameScores(
         sides: result.sides.map(({ sideNumber, score, shootoutScore }) => ({ sideNumber, score, shootoutScore })),
       });
       for (const each of bracket) rewritten.set(each.id, each);
+      resultsRecorded = true;
+      if (match.status === MatchStatus.CANCELLED) cancelMoved = true;
       rows.push({ ...row, disposition: 'UPDATED' });
     } catch (error) {
       if (!(error instanceof SportEventError)) throw error;
@@ -301,10 +308,9 @@ export async function writeGameScores(
       before: { status: match.status }, after: { status: status ?? match.status }, disposition: statusChanges || gameScored ? 'UPDATED' : 'UNCHANGED',
     });
   }
-  // A match that starts, or goes back to scheduled, moves its slot's status (#2013); one the feed
-  // postpones voids the picks on it (#2016).
+  // A match the feed postpones voids the picks on it (#2016); a status move derives its slot in the
+  // publisher (#3111), so it raises nothing else.
   const statusChanged = combineJobsForWrite(...await Promise.all([
-    ...(live.length > 0 ? [deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId })] : []),
     ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId })] : []),
   ]));
   await deps.matches.applyStatuses(live, statusChanged.jobs);
@@ -314,6 +320,22 @@ export async function writeGameScores(
   return {
     updatesReturned: games.length,
     updatesPersisted: persisted,
+    // What the batch changed in each event it reached, as the domain events above name it: the
+    // publisher derives each after the batch (#3111). A result recorded moves its match's status and
+    // decides its game (`MatchResultService.recordResult`).
+    changed: [
+      ...[...placement.gamesChangedEventIds].map((changedEventId) => ({ sportEventId: changedEventId, wrote: [EventWrite.GAMES_CHANGED] })),
+      ...[...placement.movedFromEventIds].map((movedFromEventId) => ({ sportEventId: movedFromEventId, wrote: [EventWrite.GAMES_POSTPONED_OR_MOVED] })),
+      {
+        sportEventId,
+        wrote: [...new Set([
+          ...(resultsRecorded || live.length > 0 ? [EventWrite.MATCH_STATUS_MOVED] : []),
+          ...(resultsRecorded || periods.decided.length > 0 ? [EventWrite.GAME_DECIDED] : []),
+          ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
+          ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : []),
+        ])],
+      },
+    ],
     updatesSkipped: games.length - persisted,
     writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows]),
     gameFindings: [...placement.findings, ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue }))],
