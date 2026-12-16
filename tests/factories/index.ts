@@ -38,7 +38,7 @@ import type {
   PickEmLeaderboardResponse,
   SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestScoringBounds } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestScoringBounds, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
@@ -141,7 +141,7 @@ export function buildSportLeague(overrides: Partial<SportLeague> = {}): SportLea
     currentSeasonId: null,
     timeZone: 'UTC',
     isActive: true,
-    selectedProviderMapping: null,
+    syncProviders: [],
     autoReleaseDaysBeforeStart: 7,
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
     platformPricingProfileId: '00000000-0000-4000-8000-0000000000b1',
@@ -176,12 +176,15 @@ export function buildProviderLeaguePace(overrides: Partial<ProviderLeaguePace> =
  * with that provider league's pace (#3384).
  */
 export function buildEventSyncedLeague(
-  overrides: Partial<SportLeague> & { selectedProviderMapping?: SportLeagueProviderMapping } = {},
+  overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueProviderMapping } = {},
   pace: Partial<ProviderLeaguePace> = {},
 ): EventSyncedLeague {
+  const eventsMapping = overrides.eventsMapping ?? buildProviderMapping();
   return {
     ...buildSportLeague(overrides),
-    selectedProviderMapping: overrides.selectedProviderMapping ?? buildProviderMapping(),
+    // One mapping for every kind (#3288), as the league settings Save sets it, unless the test names the rows.
+    syncProviders: overrides.syncProviders ?? Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping: eventsMapping })),
+    eventsMapping,
     providerLeaguePace: buildProviderLeaguePace(pace),
   };
 }

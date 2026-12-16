@@ -157,7 +157,7 @@ export class ProviderDocumentService {
     switch (document.kind) {
       case ProviderSyncKind.EVENTS:
       case ProviderSyncKind.ROSTER: {
-        const seasons = await this.deps.documents.findSeasonTargets(league.id, document.providerSeasonId);
+        const seasons = await this.deps.documents.findSeasonTargets(league.id, document.kind, document.providerSeasonId);
         if (seasons.length === 0) {
           throw new ProviderDocumentError(`No league syncing from ${of} has a Season with the provider id "${document.providerSeasonId}". Give the Season that id first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }
@@ -171,7 +171,7 @@ export class ProviderDocumentService {
       case ProviderSyncKind.FIELD:
       case ProviderSyncKind.SCORES: {
         const { kind } = document;
-        const targets = await this.deps.documents.findEventTargets(league.id, document.eventReadId);
+        const targets = await this.deps.documents.findEventTargets(league.id, kind, document.eventReadId);
         if (targets.length === 0) {
           throw new ProviderDocumentError(`No event synced from ${of} is read by the id "${document.eventReadId}". Load the EVENTS document that states it first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }

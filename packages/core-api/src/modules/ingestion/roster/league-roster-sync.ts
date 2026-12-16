@@ -30,6 +30,7 @@ import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
+  syncProviderOf,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
@@ -99,7 +100,7 @@ export class LeagueRosterSync {
     if (context.attempt > 1) await this.options.runLedger.failInterruptedRunsOfJob(context.jobId);
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
-    const selected = sportLeague.selectedProviderMapping;
+    const selected = syncProviderOf(sportLeague, ProviderSyncKind.ROSTER);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
     const seasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
     const current = seasons.find((season) => season.id === sportLeague.currentSeasonId);

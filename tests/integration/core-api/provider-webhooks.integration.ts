@@ -14,6 +14,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
+import { selectSyncProvider } from '../../support/league-sync';
 
 // BALLDONTLIE's webhook notifications reach POST /api/v1/provider-webhooks/balldontlie (#1498),
 // signed with the endpoint secret. A verified notification about a game queues one live-score sync,
@@ -68,7 +69,7 @@ async function linkedEvent(input: {
   await mapEventToProvider(prisma, event.id, { providerId: PROVIDER, externalId: input.externalId }, input.providerLeagueCode);
   if (input.synced === true) {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: sportLeague.id }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   if (input.gameId !== undefined) {
     await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);

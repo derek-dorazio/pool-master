@@ -9,7 +9,7 @@ import {
 import { eventRows } from '../leaves-others';
 import { writeGolfRounds } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, SeasonSlotStatus, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
+import { LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -29,7 +29,7 @@ import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { syncLeagueTo } from '../../support/league-sync';
+import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -38,6 +38,7 @@ import { createEventRounds } from '../../support/slotted-events';
 import { valueByHand } from '../../support/event-tier-sets';
 import { recordStatements, statementTarget } from '../statement-log';
 import { rowLocksOver } from '../../support/lock-code';
+import { eventsMappingOf } from '../../support/selected-mapping';
 
 // The catalog and event-core ports against real Postgres: each query returns the right
 // rows, scoping actually scopes, ordering is what the port promises, and the bulk writes
@@ -297,11 +298,11 @@ describe('Sport and SportLeague repositories', () => {
     const again = await sportLeagues.update(league.id, { syncProviderLeagueId: pgaTour.id });
     const off = await sportLeagues.update(league.id, { syncProviderLeagueId: null });
 
-    expect(synced.selectedProviderMapping).toMatchObject({
+    expect(eventsMappingOf(synced)).toMatchObject({
       providerLeagueId: pgaTour.id, providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR', providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerId: 'balldontlie',
     });
-    expect(again.selectedProviderMapping?.id).toBe(synced.selectedProviderMapping?.id);
-    expect(off.selectedProviderMapping).toBeNull();
+    expect(eventsMappingOf(again)?.id).toBe(eventsMappingOf(synced)?.id);
+    expect(eventsMappingOf(off)).toBeNull();
     await expect(prisma.sportLeagueProviderMapping.count({ where: { sportLeagueId: league.id } })).resolves.toBe(1);
   });
 
@@ -313,9 +314,9 @@ describe('Sport and SportLeague repositories', () => {
     const tag = randomUUID().slice(0, 8);
     const mapped = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Owner ${tag}`, championshipYear: 2026 });
     const other = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Other ${tag}`, championshipYear: 2026 });
-    const mapping = (await sportLeagues.update(mapped.id, { syncProviderLeagueId: pgaTour.id })).selectedProviderMapping;
+    const mapping = eventsMappingOf(await sportLeagues.update(mapped.id, { syncProviderLeagueId: pgaTour.id }));
 
-    await expect(prisma.sportLeague.update({ where: { id: other.id }, data: { selectedProviderMappingId: mapping?.id ?? null } })).rejects.toThrow();
+    await expect(selectSyncProvider(prisma, other.id, mapping?.id ?? null)).rejects.toThrow();
   });
 });
 
@@ -932,7 +933,7 @@ describe('SportEvent core repositories', () => {
       where: {
         sportLeagueId: { notIn: [synced.id, unsynced.id] },
         status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
-        sportLeague: { isActive: true, selectedProviderMapping: { is: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } } } },
+        sportLeague: { isActive: true, syncProviders: { some: { syncKind: ProviderSyncKind.EVENTS, sportLeagueProviderMapping: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } } } } },
         slots: { none: { seasonSlot: { isTestData: true } } },
       },
     });

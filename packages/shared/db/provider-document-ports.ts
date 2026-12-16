@@ -78,22 +78,22 @@ export interface ProviderDocumentRepository {
    */
   findNewestLoadTimes(providerLeagueIds: readonly string[]): Promise<ProviderDocumentLoadTime[]>;
   /**
-   * The Seasons the provider league names `providerSeasonId`, of leagues whose selected provider
-   * mapping is to it: what a Season-scoped document's load syncs. Empty when no syncing league has
+   * The Seasons the provider league names `providerSeasonId`, of leagues whose sync of `kind`
+   * reads a mapping to it (#3288): what a Season-scoped document's load syncs. Empty when no syncing league has
    * that Season id.
    */
-  findSeasonTargets(providerLeagueId: string, providerSeasonId: string): Promise<ProviderDocumentSeasonTarget[]>;
+  findSeasonTargets(providerLeagueId: string, kind: ProviderSyncKind, providerSeasonId: string): Promise<ProviderDocumentSeasonTarget[]>;
   /**
-   * The events read by `eventReadId` at the provider league, of leagues whose selected provider
-   * mapping is to it: the event the provider league names by that id, and every event of a Season
+   * The events read by `eventReadId` at the provider league, of leagues whose sync of `kind` reads
+   * a mapping to it (#3288): the event the provider league names by that id, and every event of a Season
    * it names by that id that has no id of its own there (an event found by its Season slots is
    * read by its Season's id, `feedEventIdOf`). No test event. Empty when the events sync has made
    * none. Bounded by one Season's events.
    */
-  findEventTargets(providerLeagueId: string, eventReadId: string): Promise<ProviderDocumentEventTarget[]>;
+  findEventTargets(providerLeagueId: string, kind: ProviderSyncKind, eventReadId: string): Promise<ProviderDocumentEventTarget[]>;
   /**
-   * The Games the provider league names by these ids, of leagues whose selected provider mapping
-   * is to it, each with its event: what a box score document's load syncs.
+   * The Games the provider league names by these ids, of leagues whose box score sync reads a
+   * mapping to it (#3288), each with its event: what a box score document's load syncs.
    */
   findGameTargets(providerLeagueId: string, providerGameIds: readonly string[]): Promise<ProviderDocumentGameTarget[]>;
 }

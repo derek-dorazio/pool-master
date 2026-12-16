@@ -5,7 +5,8 @@
  */
 
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
-import { gameKickoffOf, MatchStatus, SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
+import { gameKickoffOf, MatchStatus, ProviderSyncKind, SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -31,7 +32,7 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
               locksAt: true,
               // A week of a league whose feed sends a poll takes one (#2165): its stored rows, if any.
               definition: { select: { slotKind: true } },
-              season: { select: { sportLeague: { select: { selectedProviderMapping: { select: { providerLeague: { select: { pollRankCount: true } } } } } } } },
+              season: { select: { sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { providerLeague: { select: { pollRankCount: true } } }) } } } },
               pollRanks: { select: { participantId: true } },
             },
           },
@@ -111,9 +112,9 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
 }
 
 /** Whether a Season slot takes a weekly poll (#2165): a week of a league whose feed sends one; set once its rows are stored. */
-function pollStatusOf(seasonSlot: { definition: { slotKind: SlotKind }; season: { sportLeague: { selectedProviderMapping: { providerLeague: { pollRankCount: number | null } } | null } }; pollRanks: readonly unknown[] }): SlotPollStatus {
+function pollStatusOf(seasonSlot: { definition: { slotKind: SlotKind }; season: { sportLeague: { syncProviders: readonly { sportLeagueProviderMapping: { providerLeague: { pollRankCount: number | null } } }[] } }; pollRanks: readonly unknown[] }): SlotPollStatus {
   const polled = seasonSlot.definition.slotKind === SlotKind.WEEK
-    && (seasonSlot.season.sportLeague.selectedProviderMapping?.providerLeague.pollRankCount ?? null) !== null;
+    && (kindMappingOf(seasonSlot.season.sportLeague.syncProviders)?.providerLeague.pollRankCount ?? null) !== null;
   if (!polled) return SlotPollStatus.NOT_POLLED;
   return seasonSlot.pollRanks.length > 0 ? SlotPollStatus.SET : SlotPollStatus.AWAITED;
 }

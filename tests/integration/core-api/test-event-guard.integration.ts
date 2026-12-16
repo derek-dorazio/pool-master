@@ -26,6 +26,7 @@ const PINNED_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_phases', 1],
   ['SELECT sport_league_season_competition_slots', 1],
   ['SELECT sport_league_seasons', 1],
+  ['SELECT sport_league_sync_providers', 1], // each league read reads its per-kind sync providers (#3288)
   ['SELECT sport_leagues', 1],
   ['SELECT sports', 1],
 ];

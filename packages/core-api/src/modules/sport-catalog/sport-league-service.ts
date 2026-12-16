@@ -27,6 +27,8 @@ import type {
   PollRankReader,
 } from '@poolmaster/shared/db';
 import {
+  ProviderSyncKind,
+  syncProviderOf,
   BackgroundJobStatus,
   FieldOrderBasis,
   ProviderSyncFindingSeverity,
@@ -310,7 +312,7 @@ export class SportLeagueService {
     if (updates.playerPlatformTierProfileId !== undefined && updates.playerPlatformTierProfileId !== sportLeague.playerPlatformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, playerPlatformTierProfileId: updates.playerPlatformTierProfileId }, 'Set sport league player tier profile');
     }
-    if (updates.syncProviderLeagueId !== undefined && updates.syncProviderLeagueId !== (sportLeague.selectedProviderMapping?.providerLeagueId ?? null)) {
+    if (updates.syncProviderLeagueId !== undefined && updates.syncProviderLeagueId !== (syncProviderOf(sportLeague, ProviderSyncKind.EVENTS)?.providerLeagueId ?? null)) {
       this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId }, 'Set sport league event sync');
     }
     if (updates.autoReleaseDaysBeforeStart !== undefined && updates.autoReleaseDaysBeforeStart !== sportLeague.autoReleaseDaysBeforeStart) {
@@ -331,7 +333,7 @@ export class SportLeagueService {
    * Returns the Provider row switched away from, or null for no switch.
    */
   private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<string | null> {
-    const current = sportLeague.selectedProviderMapping;
+    const current = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
     const next = updates.syncProviderLeagueId;
     if (next === undefined || next === null || current === null || next === current.providerLeagueId) return null;
     const remap = await this.deps.remapRuns.findLatestRemapStatus(sportLeague.id, next);
@@ -383,7 +385,7 @@ export class SportLeagueService {
     updates: Pick<SportLeagueUpdate, 'isActive' | 'syncProviderLeagueId'>,
   ): void {
     const active = updates.isActive ?? sportLeague.isActive;
-    const synced = updates.syncProviderLeagueId === undefined ? sportLeague.selectedProviderMapping !== null : updates.syncProviderLeagueId !== null;
+    const synced = updates.syncProviderLeagueId === undefined ? syncProviderOf(sportLeague, ProviderSyncKind.EVENTS) !== null : updates.syncProviderLeagueId !== null;
     const touched = updates.isActive === true || updates.syncProviderLeagueId === null;
     if (!touched || !active || synced) return;
     this.deps.logger?.warn({ sportLeagueId: sportLeague.id, updates: { isActive: updates.isActive, syncProviderLeagueId: updates.syncProviderLeagueId } }, 'Refused leaving an active sport league with no feed');
@@ -448,7 +450,7 @@ export class SportLeagueService {
       throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
     const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport ?? null;
-    const selectedId = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
+    const selectedId = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS)?.providerLeagueId ?? null;
     // An unsynced league has nothing to switch from, so it re-maps onto none (PROVIDER_REMAP_NOT_A_SWITCH).
     const mapped = new Set(selectedId === null ? [] : await this.deps.remapRuns.findMappedProviderLeagueIds(sportLeague.id));
     return (await this.deps.providers.enabledLeagues())

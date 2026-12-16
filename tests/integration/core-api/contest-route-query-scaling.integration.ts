@@ -169,6 +169,17 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
 }
 
 /**
+ * The time a case seeded by `seedMyLiveEntries` may take. Its seed is most of it: 22 live contests
+ * over 44 events of their own, each with tiers, entries, picks and frozen standings, and 22 boards
+ * built through the leaderboard route for 'stored' and 'stale'. Measured: about 7 s a case locally
+ * (the measured requests well under 1 s of it), the whole file 90 to 125 s on a CI shard, where
+ * one 'stale' run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
+ * own, so a read per event still shows as growth. 90 s is about 12 times the local time, three
+ * times what the shard that timed out needed.
+ */
+const LIVE_ENTRIES_CASE_TIMEOUT_MS = 90_000;
+
+/**
  * A league whose commissioner's team has a submitted entry in each of `contests` ACTIVE golf
  * contests, each over a major of its own that is played, its standings frozen, and one under way,
  * with a rival team's entry beside it, so every contest's leaderboard ranks the viewer's entry.
@@ -601,7 +612,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
     });
-  });
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
   it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards stored (#1565)", async () => {
     await expectConstantQueries({
@@ -610,7 +621,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
     });
-  });
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
   it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their stored boards stale, asking for every rebuild in one write (#1788)", async () => {
     await expectConstantQueries({
@@ -619,7 +630,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
     });
-  });
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
   it("GET my entries in a league's current contests: the same statements for an entry with 2 slot rows as with 20 (#1197, #2016)", async () => {
     await expectConstantQueries({
