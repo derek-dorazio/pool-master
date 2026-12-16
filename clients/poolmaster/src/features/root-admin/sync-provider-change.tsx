@@ -195,6 +195,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
               <TableHeaderCell>Event</TableHeaderCell>
               <TableHeaderCell>Your entry</TableHeaderCell>
               <TableHeaderCell>At the first sync from the new provider</TableHeaderCell>
+              <TableHeaderCell>The new provider sends</TableHeaderCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -203,6 +204,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
                 <TableCell>{eventNameLabel(override.sportEvent)}</TableCell>
                 <TableCell>{override.sideNumber === null ? enumLabel('AdminOverrideFact', override.fact) : `${enumLabel('AdminOverrideFact', override.fact)}, side ${String(override.sideNumber)}`}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchOverrideOutcome', override.outcome)}</TableCell>
+                <TableCell>{enumLabel('SyncSwitchNewProviderValue', override.newProviderValue)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

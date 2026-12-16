@@ -37,6 +37,7 @@ export * from './sport-event-contests';
 export * from './email-delivery';
 export * from './email-subject';
 export * from './background-jobs';
+export * from './provider-remap';
 export * from './providers';
 export * from './provider-settings';
 export * from './provider-sync-findings';

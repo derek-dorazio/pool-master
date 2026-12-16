@@ -16,7 +16,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, ProviderEvent, ProviderEventDetail, ProviderParticipant, ProviderPlayerGameStats, ProviderRegularSeasonGame, ProviderRosterPlayer } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -286,12 +286,14 @@ export type SportEventDetail = ProviderEventDetail;
 
 /**
  * One game of a provider league's Season, for a provider switch's re-map (#2032): its id, the id of
- * the event its events read lists it under, its start, and its two teams' ids at the provider.
+ * the event its events read lists it under, its start with the precision the feed sends it at
+ * (#3068, so a re-map compares it with a kickoff by the fact's one equality), and its two teams'
+ * ids at the provider.
  */
 export interface ProviderSeasonGame {
   providerGameId: string;
   providerEventId: string;
-  startsAt: Date;
+  start: StartWithPrecision;
   teams: readonly [home: string, away: string];
 }
 

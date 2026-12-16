@@ -27,7 +27,7 @@ export function matchRemapGames(ours: readonly RemapGame[], feed: readonly Provi
   const keyOf = (teams: readonly [string, string], day: number) => JSON.stringify([[...teams].sort(), day]);
   const candidatesByKey = new Map<string, ProviderSeasonGame[]>();
   for (const game of feed) {
-    const key = keyOf(game.teams, calendarDayIn(game.startsAt, timeZone));
+    const key = keyOf(game.teams, calendarDayIn(game.start.at, timeZone));
     candidatesByKey.set(key, [...(candidatesByKey.get(key) ?? []), game]);
   }
   const result: RemapGameMatches = { matched: [], unmatched: [] };
