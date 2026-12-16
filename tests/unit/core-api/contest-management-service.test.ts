@@ -371,7 +371,8 @@ function createSportEventTierServiceStub(
             sportEventParticipantId: `sep-${index + 1}`,
             participantId: `golfer-${index + 1}`,
             tierOrderIndex: index + 1,
-            price: null,
+            // Priced, as an event a budget contest also picks from is (#3450): the detail must not echo it.
+            price: 1000,
           },
         ]
       : [],
@@ -1346,7 +1347,7 @@ describe('ContestManagementService', () => {
     expect(result).toMatchObject({ tierCount: 0, rosterSize: null });
   });
 
-  it('pool-master-41t echoes the linked event\'s effective tiers read-only on the management detail, with the contest\'s tier count and roster size', async () => {
+  it('pool-master-41t echoes the linked event\'s effective tiers read-only on the management detail, with the contest\'s tier count and roster size, and no budget salary on a tier assignment', async () => {
     const golfTierService = createSportEventTierServiceStub(2, true);
     const service = calledVia(new ContestManagementService({
       now: () => new Date(),
@@ -1383,7 +1384,6 @@ describe('ContestManagementService', () => {
             sportEventParticipantId: 'sep-1',
             participantId: 'golfer-1',
             tierOrderIndex: 1,
-            price: null,
           },
         ],
       },
@@ -1395,7 +1395,6 @@ describe('ContestManagementService', () => {
             sportEventParticipantId: 'sep-2',
             participantId: 'golfer-2',
             tierOrderIndex: 2,
-            price: null,
           },
         ],
       },

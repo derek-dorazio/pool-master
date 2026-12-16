@@ -44716,20 +44716,12 @@
                   ],
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
-                },
-                "price": {
-                  "description": "Per-participant budget price when the event defines one; null otherwise.",
-                  "type": [
-                    "number",
-                    "null"
-                  ]
                 }
               },
               "required": [
                 "sportEventParticipantId",
                 "participantId",
-                "tierOrderIndex",
-                "price"
+                "tierOrderIndex"
               ],
               "additionalProperties": false,
               "description": "One participant's inherited tier placement for the contest's linked event."
@@ -44788,20 +44780,12 @@
                         ],
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
-                      },
-                      "price": {
-                        "description": "Per-participant budget price when the event defines one; null otherwise.",
-                        "type": [
-                          "number",
-                          "null"
-                        ]
                       }
                     },
                     "required": [
                       "sportEventParticipantId",
                       "participantId",
-                      "tierOrderIndex",
-                      "price"
+                      "tierOrderIndex"
                     ],
                     "additionalProperties": false,
                     "description": "One participant's inherited tier placement for the contest's linked event."
@@ -44919,20 +44903,12 @@
                               ],
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
-                            },
-                            "price": {
-                              "description": "Per-participant budget price when the event defines one; null otherwise.",
-                              "type": [
-                                "number",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "sportEventParticipantId",
                             "participantId",
-                            "tierOrderIndex",
-                            "price"
+                            "tierOrderIndex"
                           ],
                           "additionalProperties": false,
                           "description": "One participant's inherited tier placement for the contest's linked event."
@@ -48193,20 +48169,12 @@
                                   ],
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
-                                },
-                                "price": {
-                                  "description": "Per-participant budget price when the event defines one; null otherwise.",
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
                                 }
                               },
                               "required": [
                                 "sportEventParticipantId",
                                 "participantId",
-                                "tierOrderIndex",
-                                "price"
+                                "tierOrderIndex"
                               ],
                               "additionalProperties": false,
                               "description": "One participant's inherited tier placement for the contest's linked event."

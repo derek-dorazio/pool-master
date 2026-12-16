@@ -19750,10 +19750,6 @@ export type EffectiveTierDto = {
          * Within-tier ordering position; null when the participant has no explicit order.
          */
         tierOrderIndex: number | null;
-        /**
-         * Per-participant budget price when the event defines one; null otherwise.
-         */
-        price: number | null;
     }>;
 };
 
@@ -19793,10 +19789,6 @@ export type ContestManagementSportEventDto = {
              * Within-tier ordering position; null when the participant has no explicit order.
              */
             tierOrderIndex: number | null;
-            /**
-             * Per-participant budget price when the event defines one; null otherwise.
-             */
-            price: number | null;
         }>;
     }>;
     /**
@@ -19866,10 +19858,6 @@ export type ContestManagementDetailDto = {
                  * Within-tier ordering position; null when the participant has no explicit order.
                  */
                 tierOrderIndex: number | null;
-                /**
-                 * Per-participant budget price when the event defines one; null otherwise.
-                 */
-                price: number | null;
             }>;
         }>;
         /**
@@ -21283,10 +21271,6 @@ export type ContestManagementResponse = {
                      * Within-tier ordering position; null when the participant has no explicit order.
                      */
                     tierOrderIndex: number | null;
-                    /**
-                     * Per-participant budget price when the event defines one; null otherwise.
-                     */
-                    price: number | null;
                 }>;
             }>;
             /**
