@@ -28,7 +28,7 @@ import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } fro
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
 const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
-import { writeGolfRounds } from '../golf-rounds';
+import { enterGolfRound, writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';
 import { setEventSlotPeriods } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
@@ -103,9 +103,8 @@ async function onlyRoundOf(sportEventParticipantId: string) {
 describe('Golf round scores — admin correction surface', () => {
   it('reads every field golfer, with round scores and standing where they exist and nulls where they do not', async () => {
     const { event, round1, rory } = await createField('read');
-    await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: round1.roundNumber, scores: [{ sportEventParticipantId: rory.sep.id, strokes: 69, scoreToPar: -3 }] }]);
-    // poolmaster-allow-computed-write: a standing at a set score is the read's input, not its subject
-    await getPrisma().sportEventParticipantStanding.create({ data: { sportEventParticipantId: rory.sep.id, status: 'COMPLETE', scoreToPar: -3, total: 69 } });
+    // Rory's round entered as an upload enters it; his standing (-3, 69, complete) follows from it.
+    await enterGolfRound(event.id, round1.roundNumber, [{ participantId: rory.participant.id, strokes: 69, scoreToPar: -3 }]);
 
     // #236 — the per-round score read is the field read now: every field row with its
     // FIELD Game results (#2008) and its standing.

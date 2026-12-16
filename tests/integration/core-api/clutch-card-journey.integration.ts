@@ -10,7 +10,8 @@
 import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
+import { adaptersOver } from '../../support/adapters-over';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -320,14 +321,17 @@ describe('a Clutch Card through the API (#2030)', () => {
     // A player rostered after the semifinal's set was built, tiered only in the final's player set.
     const prisma = getPrisma();
     const late = await prisma.participant.create({ data: { sportLeagueId: playoff.league.id, name: 'Late Signing', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
-    // The final's player set is built from ratings after the semifinals' final box scores, a run this
-    // pick refusal does not make: the late signing's field row and final tier are written as that build leaves them.
-    // poolmaster-allow-computed-write: the player field sync and the final's player set build are not run here
-    const lateRow = await prisma.sportEventParticipant.create({ data: { sportEventId: playoff.event.id, participantId: late.id, teamSportEventParticipantId: playoff.teamRowOf(0) }, select: { id: true } });
-    // poolmaster-allow-computed-write: the final's player set build is not run here
-    const finalTier = await prisma.sportEventSlotTier.create({ data: { sportEventSlotId: playoff.finalSlotId, setKind: TierSetKind.PLAYER, tierKey: 'final-1', tierNumber: 1 }, select: { id: true } });
-    // poolmaster-allow-computed-write: the final's player set build is not run here
-    await prisma.sportEventSlotParticipantValuation.create({ data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, sportEventParticipantId: lateRow.id, setKind: TierSetKind.PLAYER, sportEventSlotTierId: finalTier.id, tierOrderIndex: 1, tierAssignedSource: 'MANUAL' } });
+    // The late signing joins team 0's field as the player field sync adds a rostered player, and the
+    // final's player set is written as its build writes one (the build itself waits on the
+    // semifinals' final box scores, a run this pick refusal does not make): the late signing alone, in its first tier.
+    const adapters = adaptersOver(prisma);
+    await adapters.sportEventParticipants.writePlayerRows({ sportEventId: playoff.event.id, created: [{ participantId: late.id, teamSportEventParticipantId: playoff.teamRowOf(0) }], moved: [], withdrawn: [] }, []);
+    const lateRow = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { sportEventId_participantId: { sportEventId: playoff.event.id, participantId: late.id } }, select: { id: true } });
+    await expect(adapters.playerTierSets.writeSet({
+      slot: { id: playoff.finalSlotId, sportEventId: playoff.event.id },
+      tiers: [{ tierKey: 'final-1', tierNumber: 1 }],
+      placements: [{ sportEventParticipantId: lateRow.id, tierNumber: 1, tierOrderIndex: 1, source: ValuationSource.MANUAL }],
+    })).resolves.toBe(true);
 
     const team = await card.pick(playoff.teamRowOf(0));
     const otherSet = await card.pick(lateRow.id);
