@@ -28,6 +28,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { pickChangeOnAnotherConnection } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -248,10 +249,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const fixture = await seedFixture();
     // The holder adds the first golfer under the entry's lock, as a concurrent pick change would.
     const holder = holdEntryLock(prisma, fixture.entryId, async (tx) => {
-      await tx.contestEntryPick.create({
-        // poolmaster-allow-computed-write: stands in for a concurrent pick change on another connection; the lock wait, not the pick's place, is the subject
-        data: { entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[0], lineupSlot: 1 },
-      });
+      await pickChangeOnAnotherConnection(tx, { entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[0], lineupSlot: 1 });
     });
     const holderPid = await holder.ready;
     const seen: string[] = [];

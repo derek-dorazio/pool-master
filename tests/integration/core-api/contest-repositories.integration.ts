@@ -63,6 +63,7 @@ import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/sl
 import { createMatchRow } from '../../support/match-rows';
 import { enqueueOne } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -1715,8 +1716,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
     let placed: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => { placed = resolve; });
     const first = getPrisma().$transaction(async (tx) => {
-      // poolmaster-allow-computed-write: a record held open before its commit, which record() itself cannot be paused to show
-      await tx.contestEntryStandingsEmailPosition.create({ data: { contestEntryId: leader.id, position: 1 } });
+      await standingsEmailPositionHeldOpen(tx, { contestEntryId: leader.id, position: 1 });
       placed();
       await released;
     }, { timeout: 30_000 });

@@ -63,6 +63,7 @@ import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringC
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 
 // No mocks.
 
@@ -244,8 +245,7 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
     for (const contestId of contestIds) await get(`/api/v1/contests/${contestId}/leaderboard`, seeded.viewer);
   }
   if (boards === 'stale') {
-    // poolmaster-allow-computed-write: stands in for boards an earlier deploy stored under an older format
-    await prisma.contestLeaderboardSnapshot.updateMany({ where: { contestId: { in: contestIds } }, data: { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 } });
+    await boardsStoredByAnEarlierDeploy(prisma, contestIds, { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });
   }
   return seeded;
 }

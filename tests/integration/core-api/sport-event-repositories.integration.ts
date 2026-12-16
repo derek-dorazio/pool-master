@@ -52,6 +52,7 @@ import { newRulesConfigurationId, testRules } from '../../support/rules-configur
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { roundInAnotherEventsSlot } from '../../support/unreachable-states';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -324,8 +325,7 @@ describe('SportEventRoundRepository — writes', () => {
     const { id: othersEventSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: other.id }, select: { id: true } });
 
     await expect(rounds.createMany([{ sportEventId: event.id, seasonSlotId: othersSlotId, roundNumber: 1, scheduledDate: event.startDate }])).rejects.toThrow();
-    // poolmaster-allow-computed-write: a round in another event's slot, which the database's key refuses
-    await expect(getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: othersEventSlotId, roundNumber: 1, scheduledDate: event.startDate } })).rejects.toThrow();
+    await expect(roundInAnotherEventsSlot(getPrisma(), { sportEventId: event.id, sportEventSlotId: othersEventSlotId, roundNumber: 1, scheduledDate: event.startDate })).rejects.toThrow();
     await expect(rounds.findBySportEvent(event.id)).resolves.toEqual([]);
   });
 

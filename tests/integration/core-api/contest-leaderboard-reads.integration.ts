@@ -35,6 +35,7 @@ import { createEventRounds, createSlottedEvent } from '../../support/slotted-eve
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordingDerivations } from '../../support/event-derivations';
 import { rowLocksOver } from '../../support/lock-code';
+import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -691,8 +692,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const { contest, viewerId } = await liveContest();
     const service = serviceOn(getAppPrisma());
     await service.getLeaderboard(contest.id, viewerId);
-    // poolmaster-allow-computed-write: stands in for a board an earlier deploy stored under an older format
-    await getPrisma().contestLeaderboardSnapshot.updateMany({ where: { contestId: contest.id }, data: { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 } });
+    await boardsStoredByAnEarlierDeploy(getPrisma(), [contest.id], { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });
 
     const { statements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId));
 
@@ -771,8 +771,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       const stored = expectDefined(row).board as { board: { entries: Record<string, unknown>[] } };
       // As a board written before a deploy that added `totalScoreText` to each entry would be stored.
       const withoutField = { ...stored, board: { ...stored.board, entries: stored.board.entries.map(({ totalScoreText: _dropped, ...entry }) => entry) } };
-      // poolmaster-allow-computed-write: stands in for a board an earlier deploy stored
-      const storeOldBoard = (boardFormat: number) => getPrisma().contestLeaderboardSnapshot.updateMany({ where: { contestId: contest.id }, data: { boardFormat, board: withoutField as Prisma.InputJsonValue } });
+      const storeOldBoard = (boardFormat: number) => boardsStoredByAnEarlierDeploy(getPrisma(), [contest.id], { boardFormat, board: withoutField as Prisma.InputJsonValue });
 
       // Served as stored, such a board cannot be sent: the response requires the field.
       await storeOldBoard(LEADERBOARD_BOARD_FORMAT);

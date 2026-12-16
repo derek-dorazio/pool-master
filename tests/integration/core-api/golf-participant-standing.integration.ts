@@ -21,6 +21,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { secondParticipantStanding } from '../../support/unreachable-states';
 
 // #435 — scores land only in rounds an admin scheduled, so each event gets the four-round
 // schedule an admin-created event starts with.
@@ -143,8 +144,7 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
     await expect(prisma.sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: sportEventParticipant.id } }))
       .resolves.toMatchObject({ status: 'IN_PROGRESS', scoreToPar: -7, total: 101 });
     // One standing per event participant, enforced by the core table.
-    // poolmaster-allow-computed-write: a second standing, which the database's unique key refuses
-    await expect(prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: sportEventParticipant.id, status: 'IN_PROGRESS' } })).rejects.toThrow();
+    await expect(secondParticipantStanding(prisma, sportEventParticipant.id)).rejects.toThrow();
   });
 });
 
