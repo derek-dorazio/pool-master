@@ -38,7 +38,7 @@
  * instead, because removing it would break that entry.
  */
 
-import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
+import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
 import { addEventParticipants, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, recordEventMatchPeriodScore, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
@@ -428,7 +428,8 @@ class Loader {
     participantType: ParticipantType,
   ): Promise<Map<string, string | null>> {
     const sportLeagueId = siteLeague.id;
-    const syncProviderCode = siteLeague.selectedProviderMapping?.providerCode ?? null;
+    // Its players are the roster sync's: they take that provider's ids (#3288).
+    const syncProviderCode = syncProviderOf(siteLeague, ProviderSyncKind.ROSTER)?.providerCode ?? null;
     const onSite = await playersOnSite(client, league.name, players, sportLeagueId);
     const { byFeedId, testIds, providerIds } = onSite;
 

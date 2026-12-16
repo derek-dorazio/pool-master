@@ -4,13 +4,17 @@ import {
   AdminOverrideKind,
   AdminOverrideStatus,
   PeriodKind,
+  ProviderSyncKind,
   StartPrecision,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { AutoWriteDecision, AutoWriteFlag, decideAutoWrite } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
   ADMIN_OVERRIDE_FACT_POLICIES,
+  adminOverrideFactsWrittenBy,
   AdminOverridePolicy,
+  syncSwitchOutcomeOf,
   type AdminOverrideFactPolicy,
   type SidePeriodScore,
 } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -55,7 +59,7 @@ describe('decideAutoWrite with no standing override', () => {
   });
 
   it('writes the incoming value of a feed-only fact even if an override row is handed in, since no admin may hold it', () => {
-    const feedOnly: AdminOverrideFactPolicy<number> = { policy: AdminOverridePolicy.FEED_ONLY, isFull: () => true, equal: (a, b) => a === b, toStored: (value) => value, fromStored: Number };
+    const feedOnly: AdminOverrideFactPolicy<number> = { policy: AdminOverridePolicy.FEED_ONLY, syncKind: ProviderSyncKind.SCORES, isFull: () => true, equal: (a, b) => a === b, toStored: (value) => value, fromStored: Number };
     expect(decideAutoWrite(feedOnly, standing(), 24, 27)).toEqual({ decision: AutoWriteDecision.WRITE, effect: null, flag: null });
   });
 });
@@ -165,6 +169,46 @@ describe('decideAutoWrite over a standing correction', () => {
     const filled = standing({ kind: AdminOverrideKind.FILL });
     expect(decideAutoWrite(periods, filled, admins, quarters(7, 3, 7, 10))).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AGREED, effect: { reason: AdminOverrideCloseReason.FEED_STATED } });
     expect(decideAutoWrite(periods, filled, admins, feeds)).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AND_WRITE, effect: { closedValue: periods.toStored(admins) }, flag: AutoWriteFlag.FILL_REPLACED });
+  });
+});
+
+describe('the first sync from a new provider after a switch (#3288)', () => {
+  // An override names no provider: the new provider's first run is decided like any other run,
+  // which is what the switch preview tells the root admin (syncSwitchOutcomeOf).
+  const admins = quarters(7, 3, 7, 10);
+  const oldProviders = quarters(7, 3, 7, 7);
+  const newProviders = quarters(7, 3, 7, 6);
+
+  it('replaces the value a correction held out from the old provider with the new provider\'s differing one, flagged, and records nothing when it sends the same', () => {
+    const holding = standing({ heldFeedValue: periods.toStored(oldProviders) });
+    expect(decideAutoWrite(periods, holding, admins, newProviders)).toEqual({
+      decision: AutoWriteDecision.KEEP_ENTRY,
+      effect: { overrideId: 'override-1', effect: 'HOLD', heldFeedValue: periods.toStored(newProviders), reopens: false },
+      flag: AutoWriteFlag.FEED_DISAGREES,
+    });
+    expect(decideAutoWrite(periods, holding, admins, oldProviders)).toEqual({ decision: AutoWriteDecision.KEEP_ENTRY, effect: null, flag: AutoWriteFlag.FEED_DISAGREES });
+    expect(syncSwitchOutcomeOf(holding.kind)).toBe(SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE);
+  });
+
+  it('puts a correction kept over the old provider\'s value back to open, flagged, when the new provider sends a value the admin never ruled on, and leaves it kept when it sends the same', () => {
+    const kept = standing({ status: AdminOverrideStatus.KEPT_OVER_FEED, keptAgainstFeedValue: periods.toStored(oldProviders), heldFeedValue: periods.toStored(oldProviders) });
+    expect(decideAutoWrite(periods, kept, admins, newProviders)).toEqual({
+      decision: AutoWriteDecision.KEEP_ENTRY,
+      effect: { overrideId: 'override-1', effect: 'HOLD', heldFeedValue: periods.toStored(newProviders), reopens: true },
+      flag: AutoWriteFlag.FEED_DISAGREES,
+    });
+    expect(decideAutoWrite(periods, kept, admins, oldProviders)).toEqual({ decision: AutoWriteDecision.KEEP_ENTRY, effect: null, flag: null });
+  });
+
+  it('tells a fill, of any fact, that it gives way to the new provider\'s first full value, as the run then does', () => {
+    expect(syncSwitchOutcomeOf(AdminOverrideKind.FILL)).toBe(SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE);
+    expect(decideAutoWrite(periods, standing({ kind: AdminOverrideKind.FILL }), admins, newProviders)).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AND_WRITE, flag: AutoWriteFlag.FILL_REPLACED });
+  });
+
+  it('names the facts each sync kind writes: kickoffs by the events sync, period scores by the scores sync, none by the others', () => {
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF]);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.SCORES])).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES]);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.FIELD, ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES])).toEqual([]);
   });
 });
 

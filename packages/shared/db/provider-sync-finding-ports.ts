@@ -80,7 +80,7 @@ export interface ProviderSyncFindingRepository {
    * kind (#2032): the switch away from it, after which nothing syncs that feed for the league.
    * One statement; returns how many.
    */
-  resolveOpenBelowError(filter: { sportLeagueId: string; providerId: string }, resolvedAt: Date): Promise<number>;
+  resolveOpenBelowError(filter: { sportLeagueId: string; providerIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The provider values of a league's OPEN findings of the kind against a Provider, among those given (#2032). One read. */
   findOpenLeagueValues(filter: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
   // Each question below resolves, as the sync, the OPEN findings of one kind about one subject, in

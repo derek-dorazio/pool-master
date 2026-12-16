@@ -5,6 +5,7 @@ import {
   Button,
   LinkButton,
   QueryState,
+  ReadOnlyDetailModal,
   SectionCard,
   SectionRow,
   SectionRows,
@@ -20,6 +21,7 @@ import { LeagueSyncDialog } from './league-sync-dialog';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { buildLoadDocumentPath } from './manage-navigation';
 import { SyncHealthChip } from './sync-health-chip';
+import { SyncProviderChangeSection } from './sync-provider-change';
 import { useSportLeagueSyncsQuery, leagueSyncReads } from './use-sport-league-page';
 
 const logger = getLogger().child({ feature: 'root-admin-league-page' });
@@ -27,13 +29,17 @@ const logger = getLogger().child({ feature: 'root-admin-league-page' });
 /**
  * The Events tab's Syncs card (#1866): one row per sync that feeds the league's events, with its
  * provider, health, last run and what runs it next. Each row shows the one action the API sends
- * for it (#3282): Sync now, a load of a document, or none.
+ * for it (#3282): Sync now, a load of a document, or none. A league no provider syncs chooses one
+ * for every sync it offers from the card's title bar (#3288).
  */
 export function LeagueSyncsCard({ sportLeagueId }: { sportLeagueId: string }) {
   const preferences = useDisplayPreferences();
   const syncsQuery = useSportLeagueSyncsQuery(sportLeagueId);
   // The row whose dialog is open, by kind, so the dialog shows the row as the latest read has it.
   const [openKind, setOpenKind] = useState<ProviderSyncKind | null>(null);
+  // A league no provider syncs chooses one for every sync it offers at once (#3288, N3).
+  const [choosing, setChoosing] = useState(false);
+  const unsynced = syncsQuery.data !== undefined && syncsQuery.data.provider === null;
   const syncNow = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await syncLeagueEvents({ path: { sportLeagueId }, body: {} });
@@ -48,7 +54,33 @@ export function LeagueSyncsCard({ sportLeagueId }: { sportLeagueId: string }) {
   });
 
   return (
-    <SectionCard headingLevel={3} testId="root-admin-league-syncs" title="Syncs">
+    <SectionCard
+      headingLevel={3}
+      testId="root-admin-league-syncs"
+      title="Syncs"
+      trailing={unsynced ? (
+        <Button data-testid="root-admin-league-syncs-choose-provider" onClick={() => setChoosing(true)} size="sm" variant="secondary">
+          Choose provider
+        </Button>
+      ) : undefined}
+    >
+      {choosing ? (
+        <ReadOnlyDetailModal
+          detailContent={(
+            <SyncProviderChangeSection
+              isSynced={false}
+              onChanged={() => setChoosing(false)}
+              sportLeagueId={sportLeagueId}
+              testId="root-admin-league-syncs-provider"
+            />
+          )}
+          onCancel={() => setChoosing(false)}
+          onOpenChange={(open) => { if (!open) setChoosing(false); }}
+          open
+          testId="root-admin-league-syncs-provider-dialog"
+          title="Use a provider for every sync it offers"
+        />
+      ) : null}
       <QueryState
         error={extractErrorMessage(syncsQuery.error, { fallback: 'We could not load the syncs right now.' })}
         loading="Loading syncs..."

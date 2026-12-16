@@ -5,7 +5,8 @@ import {
   type IngestionServiceDependencies,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
-import { BackgroundJobType, JobTrigger, Sport } from '../../../packages/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderSyncKind, Sport } from '../../../packages/shared/domain';
+import { eventSyncedBy } from '../../factories';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -56,6 +57,8 @@ describe('IngestionService manual sync submission', () => {
     const event = (overrides: Record<string, unknown> = {}) => ({
       id: EVENT_ID, sportLeagueId: 'pga-tour', sport: Sport.GOLF, status: 'SCHEDULED', syncProviderId: 'balldontlie',
       providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
+      // Every kind from the event's provider.
+      kindSyncProviders: eventSyncedBy('balldontlie'),
       ...overrides,
     });
 
@@ -90,7 +93,7 @@ describe('IngestionService manual sync submission', () => {
     });
 
     it('refuses a test event, which no provider syncs, with 409 EVENT_NOT_LINKED, and an unknown one with 404 EVENT_NOT_FOUND, queuing nothing', async () => {
-      const testEvent = buildEventSyncService(jest.fn().mockResolvedValue(event({ syncProviderId: undefined, providerMappings: [] })));
+      const testEvent = buildEventSyncService(jest.fn().mockResolvedValue(event({ syncProviderId: undefined, providerMappings: [], kindSyncProviders: [] })));
       const missing = buildEventSyncService(jest.fn().mockResolvedValue(null));
 
       await expect(testEvent.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
@@ -100,6 +103,24 @@ describe('IngestionService manual sync submission', () => {
       await expect(missing.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
         .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
       expect([...testEvent.syncRuns.rows, ...missing.syncRuns.rows]).toEqual([]);
+    });
+
+    it('refuses with 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS a Sync now of kinds whose syncs read different providers, and syncs each alone (#3288)', async () => {
+      const split = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.FIELD, providerId: 'poolmaster' }, { syncKind: ProviderSyncKind.SCORES, providerId: 'balldontlie' }] });
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(split));
+
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
+        .rejects.toMatchObject({ code: 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS', statusCode: 422 });
+      expect(syncRuns.rows).toEqual([]);
+      await expect(service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com')).resolves.toMatchObject({ requestedKinds: ['SCORES'] });
+    });
+
+    it('refuses with 409 EVENT_NOT_LINKED a Sync now of a kind its league syncs from no provider, queuing nothing (#3288)', async () => {
+      const scoresOnly = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES, providerId: 'balldontlie' }] });
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(scoresOnly));
+
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
+      expect(syncRuns.rows).toEqual([]);
     });
 
     it('refuses a sync kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE: live scores of a cancelled event, queuing nothing', async () => {

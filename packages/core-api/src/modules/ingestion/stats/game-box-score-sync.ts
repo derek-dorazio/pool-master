@@ -92,7 +92,7 @@ export class GameBoxScoreSync {
   /** The id the event's reads are asked with at its league's provider; an event nothing reads there fails the sync. */
   private async eventReadIdOf(sportEventId: string): Promise<string> {
     const event = await this.options.sportEvents.findById(sportEventId);
-    const feedRef = event === null ? undefined : eventFeedRef(event);
+    const feedRef = event === null ? undefined : eventFeedRef(event, ProviderSyncKind.BOX_SCORES);
     const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.options.sportEvents.findFeedScope(sportEventId, feedRef.providerId, ProviderSyncKind.BOX_SCORES));
     if (eventReadId === null) throw new GameBoxScoreSyncError(`Sport event ${sportEventId} has no id its provider reads it by, so it has no box scores.`);
     return eventReadId;

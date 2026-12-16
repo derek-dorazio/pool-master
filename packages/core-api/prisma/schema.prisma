@@ -5679,14 +5679,15 @@ model ProviderLeague {
 /// sync reads events the EVENTS sync made; the one service method that writes these rows holds
 /// that (a CHECK cannot see another row, and a trigger would be a second writer of the rule).
 /// Definitive for: which provider a league's sync of a kind reads.
-/// Written only by `PrismaSportLeagueRepository.update` (league settings) and migrations.
+/// Written only by `PrismaSportLeagueRepository.setSyncProviders` (`SportLeagueService.selectSyncProviders`,
+/// the Syncs card) and migrations.
 model SportLeagueSyncProvider {
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String                 @map("sport_league_id") @db.Uuid
-  /// Source: MIGRATION | ADMIN (league settings). Write: ONCE.
+  /// Source: MIGRATION | ADMIN (Syncs card). Write: ONCE.
   syncKind                     PrismaProviderSyncKind @map("sync_kind")
   /// One of the league's own provider mappings: the composite key holds it.
-  /// Source: FK (SportLeagueProviderMapping; MIGRATION | ADMIN, league settings). Write: UPDATED.
+  /// Source: FK (SportLeagueProviderMapping; MIGRATION | ADMIN, Syncs card). Write: UPDATED.
   sportLeagueProviderMappingId String                 @map("sport_league_provider_mapping_id") @db.Uuid
   createdAt                    DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime               @updatedAt @map("updated_at") @db.Timestamptz
