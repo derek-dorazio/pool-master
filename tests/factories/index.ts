@@ -38,7 +38,7 @@ import type {
   PickEmLeaderboardResponse,
   SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestScoringBounds } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestScoringBounds, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
@@ -121,6 +121,7 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerName: 'BALLDONTLIE',
     providerRowId: 'provider-bdl',
     providerIsEnabled: true,
+    providerSyncStart: ProviderSyncStart.SCHEDULED,
     providerId: 'balldontlie',
     ...overrides,
   };

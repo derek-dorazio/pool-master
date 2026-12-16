@@ -6,7 +6,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncStart } from '@poolmaster/shared/domain';
 import type { BackgroundJobOptions, JobRequests } from '../background-jobs/background-job-queue';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -47,10 +47,13 @@ export function syncLeagueEventsJob(
 
 /**
  * A root admin's new Season (#1995) has its slate read at once: one events sync of that Season,
- * named so the run does not depend on which Season is current.
+ * named so the run does not depend on which Season is current. Only for a provider the clock
+ * starts: a provider whose syncs start on load has no document to read yet, and its first
+ * EVENTS load syncs the Season (#3393).
  */
 export const syncCreatedSeasonHandler: DomainEventHandler<typeof DomainEventType.SPORT_LEAGUE_SEASON_CREATED> = {
   key: 'sync-created-season',
   queues: [BackgroundJobType.SYNC_LEAGUE_EVENTS],
+  when: (event) => event.syncStart === ProviderSyncStart.SCHEDULED,
   jobs: (event, { queue }) => [syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, {})],
 };

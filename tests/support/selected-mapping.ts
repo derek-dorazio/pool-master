@@ -33,6 +33,7 @@ export function feedMappingOf(providerLeague: ProviderLeagueWithProvider, id = `
     providerName: provider.name,
     providerRowId: provider.id,
     providerIsEnabled: provider.isEnabled,
+    providerSyncStart: provider.syncStart,
     providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };

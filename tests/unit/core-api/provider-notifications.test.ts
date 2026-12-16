@@ -1,4 +1,4 @@
-import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeague, HomeAway } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeague, HomeAway, ProviderSyncStart } from '@poolmaster/shared/domain';
 import type { GameIdScope, ProviderMappedGame, GameNotifiedEventQuery, ProviderIdNotifiedEventQuery, ProviderNotifiedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
@@ -59,7 +59,7 @@ const MAPPED_GAME: ProviderMappedGame = {
 /** Two synced leagues: the NFL, synced from the provider's `nfl`, and one from another of its leagues. */
 const syncedFrom = (providerLeagueCode: string): SportLeague['selectedProviderMapping'] => ({
   id: `mapping-${providerLeagueCode}`, providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerSyncStart: ProviderSyncStart.SCHEDULED, providerId: 'balldontlie',
 });
 const SYNCED_LEAGUES = [
   buildSportLeague({ id: 'league-nfl', selectedProviderMapping: syncedFrom('nfl') }),

@@ -193,7 +193,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   }
 
   async findNextSeasonFacts(sportLeagueId: string): Promise<NextSeasonFacts | null> {
-    const league = await this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true, name: true, selectedProviderMappingId: true } });
+    const league = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      select: { id: true, name: true, selectedProviderMappingId: true, selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { syncStart: true } } } } } } },
+      relationLoadStrategy: 'join',
+    });
     if (league === null) return null;
     const mappingId = league.selectedProviderMappingId;
     const seasons = await this.prisma.sportLeagueSeason.findMany({
@@ -209,6 +213,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportLeagueId: league.id,
       sportLeagueName: league.name,
       selectedProviderMappingId: mappingId,
+      selectedProviderSyncStart: league.selectedProviderMapping?.providerLeague.provider.syncStart ?? null,
       seasons: seasons.map((season) => ({
         id: season.id,
         name: season.name,
