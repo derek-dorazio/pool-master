@@ -46,10 +46,12 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       // slots, never an event's computed start: a synced slot not cancelled whose posted start is
       // after now (a slot has started once its posted start passes, Derek 12-10, #3010), so a
       // slot left open in a past Season never pins it; a test slot, which the sync never moves,
-      // by its event, still to start. A league whose only such slots have no start yet has none.
+      // by its event, still to start. A league whose only such slots have no start yet has none:
+      // only dated slots are read, so every group's earliest start is a date.
       this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
         by: ['sportLeagueId'],
         where: {
+          startsAt: { not: null },
           OR: [
             { isTestData: false, ...seasonSlotNotStartedWhere(now) },
             { isTestData: true, eventSlot: { sportEvent: { status: notCancelled, startDate: { gt: now } } } },
@@ -92,7 +94,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null
         ? []
         : [[league.id, { start: league.currentSeason.startsAt, end: league.currentSeason.endsAt }] as const]))),
-      nextEventStarts: new Map(nextGroups.flatMap((group) => (group._min.startsAt === null ? [] : [[group.sportLeagueId, group._min.startsAt] as const]))),
+      nextEventStarts: new Map(nextGroups.map((group) => [group.sportLeagueId, group._min.startsAt]).filter((entry): entry is [string, Date] => entry[1] !== null)),
       openFindings: findingGroups.map((group) => ({ sportLeagueId: group.sportLeagueId, severity: group.severity, count: group._count._all })),
     };
   }
