@@ -20,7 +20,6 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   syncMappingsOf,
-  syncProviderOf,
   ProviderSyncKind,
   eventFeedRef,
   feedEventIdOf,
@@ -229,8 +228,7 @@ export class IngestionService {
         syncedLeagueCounts.set(providerId, (syncedLeagueCounts.get(providerId) ?? 0) + 1);
       }
       // Its rate-limit findings are its events provider's.
-      const eventsProviderId = syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerId;
-      if (eventsProviderId !== undefined) leagueProviders.set(league.id, eventsProviderId);
+      leagueProviders.set(league.id, league.eventsMapping.providerId);
     }
     const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
     const summaries = rows.map((row): ProviderSummary => {
