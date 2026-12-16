@@ -197,20 +197,33 @@ function hasJobStart(): boolean {
  */
 export type TestEntryPoint = <T>(work: () => T) => T;
 
+/**
+ * An entry point that can open only around async work, as one that first awaits something of its
+ * own (a user row) must. `calledVia` takes one only for methods that answer a Promise.
+ */
+export type AsyncTestEntryPoint = <T>(work: () => Promise<T>) => Promise<T>;
+
+type AsyncMethod = (...args: never[]) => Promise<unknown>;
+type Method = (...args: never[]) => unknown;
+
 /** The signed-in person a test's ADMIN or COMMISSIONER request stands for, where the test is not about who. */
 export const TEST_REQUEST_USER_ID = 'job-start-test-user';
 
-/** What a sweep's jobs record. */
-export const SWEEP_START: JobStart = { trigger: JobTrigger.SCHEDULE };
-
-/** What the jobs a job's handler queues record, and those a member's request asks for. */
-export const SYSTEM_START: JobStart = { trigger: JobTrigger.SYSTEM };
 
 /** What a root admin's request's jobs record, for the person `viaAdmin` signs in. */
 export const adminStart = (startedByUserId: string = TEST_REQUEST_USER_ID): JobStart => ({ trigger: JobTrigger.ADMIN, startedByUserId });
 
 /** What a commissioner's request's jobs record, for the person `viaCommissioner` signs in. */
 export const commissionerStart = (startedByUserId: string = TEST_REQUEST_USER_ID): JobStart => ({ trigger: JobTrigger.COMMISSIONER, startedByUserId });
+
+/**
+ * What a sweep's jobs record, read from the app's own scope rather than copied (its constant stays
+ * private to `core/job-start.ts`).
+ */
+export const SWEEP_START: JobStart = testJobStarts.runSweep(() => testJobStarts.current());
+
+/** What the jobs a job's handler queues record, and those a member's request asks for, read the same way. */
+export const SYSTEM_START: JobStart = testJobStarts.runJobHandler(() => testJobStarts.current());
 
 export { WEBHOOK_START };
 
@@ -237,7 +250,13 @@ export function viaCommissioner(startedByUserId: string = TEST_REQUEST_USER_ID):
 }
 
 /** Which entry point calls each of a service's methods in the app; a method left out opens none. */
-export type TestEntryPoints<T> = { [K in keyof T]?: TestEntryPoint };
+export type TestEntryPoints<T> = { [K in keyof T]?: T[K] extends AsyncMethod ? TestEntryPoint | AsyncTestEntryPoint : TestEntryPoint };
+
+/** The methods of `T` that answer no Promise; an async-only entry point for the whole service needs none. */
+type SyncMethodsOf<T> = { [K in keyof T]: T[K] extends Method ? (T[K] extends AsyncMethod ? never : K) : never }[keyof T];
+
+/** One entry point for every method of `T`: an async-only one only when every method is async. */
+type WholeServiceEntry<T> = [SyncMethodsOf<T>] extends [never] ? TestEntryPoint | AsyncTestEntryPoint : TestEntryPoint;
 
 /**
  * `service` as its entry points call it (#3414): each method runs under the job start scope of
@@ -246,10 +265,12 @@ export type TestEntryPoints<T> = { [K in keyof T]?: TestEntryPoint };
  * itself, the service runs under that one. A method with no entry point runs with none, so a job
  * it queues throws, as in the app.
  */
-export function calledVia<T extends object>(service: T, entry: TestEntryPoint | TestEntryPoints<T>, overrides: TestEntryPoints<T> = {}): T {
+export function calledVia<T extends object>(service: T, entry: WholeServiceEntry<T> | TestEntryPoints<T>, overrides: TestEntryPoints<T> = {}): T {
+  // The parameter types admit an async-only entry point only for a method that answers a Promise,
+  // so each call below hands it async work.
   const entryOf = (key: PropertyKey): TestEntryPoint | undefined =>
     (overrides as Record<PropertyKey, TestEntryPoint | undefined>)[key]
-      ?? (typeof entry === 'function' ? entry : (entry as Record<PropertyKey, TestEntryPoint | undefined>)[key]);
+      ?? (typeof entry === 'function' ? entry as TestEntryPoint : (entry as Record<PropertyKey, TestEntryPoint | undefined>)[key]);
   // A method a test sets on the service afterwards (as `jest.spyOn` does, around the method it
   // read here) is answered as set: it already calls through the entry point.
   const setAfter = new Set<PropertyKey>();

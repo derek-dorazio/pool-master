@@ -84,7 +84,7 @@ import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
-import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type TestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
@@ -1000,10 +1000,10 @@ export async function asRootAdminRequest<T>(work: () => Promise<T>): Promise<T> 
 
 /**
  * {@link asRootAdminRequest} as an entry point for `calledVia`, for a service whose methods a root
- * admin's routes call: each call is a request of its own, by a root admin made for it. Its methods
- * must be async, as a service's are.
+ * admin's routes call: each call is a request of its own, by a root admin made for it. It opens
+ * only around async work, so `calledVia` takes it only for methods that answer a Promise.
  */
-export const viaRootAdminRequest = (<T>(work: () => T): T => asRootAdminRequest(async () => work()) as T) as TestEntryPoint;
+export const viaRootAdminRequest: AsyncTestEntryPoint = (work) => asRootAdminRequest(work);
 
 export async function createTestUser(overrides: {
   email?: string;
