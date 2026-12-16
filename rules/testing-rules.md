@@ -311,8 +311,8 @@ type-aware rules hold `tests/**` to this.
   leave COMPUTED fields to the code. A status or computed column is written only by its owner
   (`architecture-principles.md` §4 *The target shape*), and a builder in `tests/support` reaches
   a computed state by calling that owner: a result through the result writer, a slot's dates
-  through the sync's write, a settled place through settlement's writers. A state no production
-  code can make is written only in `tests/support/unreachable-states.ts`, one named function per
+  through the sync's write, a settled place through settlement's writers. A status or computed
+  column value no production code can make is written only in `tests/support/unreachable-states.ts`, one named function per
   state, and only for one of four reasons, which its comment names: the database refuses it (the
   test proves the refusal), another connection wrote it mid-race, an earlier deploy stored it,
   or it is a corrupt state production refuses or repairs (the comment names that guard). A test

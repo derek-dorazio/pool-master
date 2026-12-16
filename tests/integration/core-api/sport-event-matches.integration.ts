@@ -29,7 +29,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId, putEventInSlot } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { matchAdvancingIntoItself, matchRowForTableChecks, matchSendingItsLoserIntoItself } from '../../support/unreachable-states';
+import { matchAdvancingIntoItself, matchRowForTableChecks, matchSendingItsLoserIntoItself, matchSideForTableChecks } from '../../support/unreachable-states';
 
 // An event's bracket against real Postgres (#698): the match port's one read and its writes, what
 // removing a field row or the event does to it, and every database check the
@@ -817,7 +817,7 @@ describe('sport_event_round_matches and match side database checks', () => {
 
   /** Inserts one side of a match directly. */
   function insertSide(match: { id: string; sportEventId: string }, values: { sideNumber: number } & Record<string, unknown>) {
-    return getPrisma().sportEventRoundMatchSide.create({ data: { sportEventId: match.sportEventId, sportEventRoundMatchId: match.id, ...values } });
+    return matchSideForTableChecks(getPrisma(), { sportEventId: match.sportEventId, sportEventRoundMatchId: match.id, ...values });
   }
 
   it('refuses one team on both sides of a match', async () => {

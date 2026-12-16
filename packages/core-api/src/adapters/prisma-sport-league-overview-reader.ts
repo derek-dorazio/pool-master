@@ -1,8 +1,7 @@
 /**
  * Prisma adapter for the root admin's sport league overview (#1847, #1865): every sport league's facts
- * in a fixed number of grouped reads, however many leagues, events and runs there are. groupBy
- * cannot group through a relation, so event counts group by Season and the Seasons are folded into
- * their sport league here.
+ * in a fixed number of grouped reads, however many leagues, events and runs there are. An event
+ * carries its sport league (by the composite key with its Season), so events group by league directly.
  */
 import type {
   SportLeagueFailedSync,
@@ -35,11 +34,12 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       this.prisma.sportLeague.findMany({ where: { syncRuns: { some: {} } }, select: { id: true } }),
       this.failedSyncs(),
       this.prisma.sportEvent.findMany({
-        where: { status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD },
-        select: { id: true, name: true, sportLeagueSeasonId: true, autoReleaseCheckedAt: true, autoReleaseFailedChecks: true },
+        // The check constraint sets the time with the outcome, so a HELD event always has it.
+        where: { status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, autoReleaseCheckedAt: { not: null } },
+        select: { id: true, name: true, sportLeagueId: true, autoReleaseCheckedAt: true, autoReleaseFailedChecks: true },
       }),
       this.prisma.sportEvent.groupBy({
-        by: ['sportLeagueSeasonId'],
+        by: ['sportLeagueId'],
         _count: { _all: true },
       }),
       // Each league's next start is its earliest Season slot still to come (#2977), read from the
@@ -67,10 +67,6 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         _count: { _all: true },
       }),
     ]);
-    // Read after the events, so every Season an event read named is already there: a Season is
-    // written before its events.
-    const leagueOfSeason = seasonLeagues(await this.prisma.sportLeagueSeason.findMany({ select: { id: true, sportLeagueId: true } }));
-
     const names = await eventNamesOf(this.prisma, heldEvents);
     return {
       leagues: leagues.map((league) => ({
@@ -85,12 +81,10 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       })),
       leaguesWithSyncRuns: new Set(leaguesWithRuns.map((league) => league.id)),
       failedSyncs,
-      heldEvents: heldEvents.flatMap((event) => {
-        // The check constraint sets the time with the outcome.
-        if (event.autoReleaseCheckedAt === null) return [];
-        return [{ id: event.id, sportLeagueId: leagueOfSeason(event.sportLeagueSeasonId), ...eventNameIn(names, event.id), checkedAt: event.autoReleaseCheckedAt, failedChecks: event.autoReleaseFailedChecks }];
-      }),
-      eventCounts: eventCounts(countGroups, leagueOfSeason),
+      heldEvents: heldEvents
+        .filter((event): event is typeof event & { autoReleaseCheckedAt: Date } => event.autoReleaseCheckedAt !== null)
+        .map((event) => ({ id: event.id, sportLeagueId: event.sportLeagueId, ...eventNameIn(names, event.id), checkedAt: event.autoReleaseCheckedAt, failedChecks: event.autoReleaseFailedChecks })),
+      eventCounts: new Map(countGroups.map((group) => [group.sportLeagueId, group._count._all])),
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null
         ? []
         : [[league.id, { start: league.currentSeason.startsAt, end: league.currentSeason.endsAt }] as const]))),
@@ -118,26 +112,3 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
     });
   }
 }
-
-/** Finds a Season's sport league among every Season read. */
-type LeagueOfSeason = (sportLeagueSeasonId: string) => string;
-
-/** Every Season is read, and every event belongs to one, so a Season missing here is a broken read. */
-function seasonLeagues(seasons: readonly { id: string; sportLeagueId: string }[]): LeagueOfSeason {
-  const leagueOfSeason = new Map(seasons.map((row) => [row.id, row.sportLeagueId]));
-  return (sportLeagueSeasonId) => {
-    const sportLeagueId = leagueOfSeason.get(sportLeagueSeasonId);
-    if (sportLeagueId === undefined) throw new Error(`Season ${sportLeagueSeasonId} was not read with the sport leagues`);
-    return sportLeagueId;
-  };
-}
-
-function eventCounts(groups: readonly { sportLeagueSeasonId: string; _count: { _all: number } }[], leagueOfSeason: LeagueOfSeason): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const group of groups) {
-    const sportLeagueId = leagueOfSeason(group.sportLeagueSeasonId);
-    counts.set(sportLeagueId, (counts.get(sportLeagueId) ?? 0) + group._count._all);
-  }
-  return counts;
-}
-

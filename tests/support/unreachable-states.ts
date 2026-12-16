@@ -38,12 +38,21 @@ export function roundInAnotherEventsSlot(prisma: Db, data: { sportEventId: strin
 }
 
 /**
- * Refused or not: a match row written straight to the table with the bracket links given, for the
- * match table's own checks (`sport_event_round_matches_*`); only a defect in the match writer could
- * write one.
+ * Refused: a match row written straight to the table, for the match table's own checks under test
+ * (`sport_event_round_matches_*`), plus the plain base row those checks start from. Only a defect in
+ * the match writer could write either.
  */
 export function matchRowForTableChecks(prisma: Db, data: Prisma.SportEventRoundMatchUncheckedCreateInput) {
   return prisma.sportEventRoundMatch.create({ data });
+}
+
+/**
+ * Refused: a match side written straight to the table, for the side table's own checks under test
+ * (`sport_event_round_match_sides_*`, its unique keys and its field key), plus the plain sides those
+ * checks start from. Only a defect in the match writer could write either.
+ */
+export function matchSideForTableChecks(prisma: Db, data: Prisma.SportEventRoundMatchSideUncheckedCreateInput) {
+  return prisma.sportEventRoundMatchSide.create({ data });
 }
 
 /** Refused: a match whose winner advances into itself (`sport_event_round_matches_advances_elsewhere`). */
