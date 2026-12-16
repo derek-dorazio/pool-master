@@ -501,18 +501,15 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       expect(findings.raised).toEqual([{ sportLeagueId: 'league-1', providerRowId: PROVIDER_ROW_ID, participants: [{ externalId: 'golfer-9', name: null }] }]);
     });
 
-    it('still returns the written scores, and logs ingestion.syncFinding.raiseFailed, when raising the unmapped findings fails', async () => {
+    it('fails the batch when raising the unmapped findings fails, so the run is tried again with the scores and nothing is swallowed (#3069)', async () => {
       const logger = fakeLogger();
       const findings = { ...recordingFindings(), raiseUnmappedParticipants: async () => { throw new Error('connection reset'); } };
 
-      const written = await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings, logger,
+      await expect(publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings, logger,
         ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
         domainEvents: testDomainEvents(), providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID,
         scoringFamilyForEvent: () => familyWriting(async () => ({ ...persisted, unmappedExternalIds: ['golfer-9'] })),
-      });
-
-      expect(written).toEqual({ ...persisted, unmappedExternalIds: ['golfer-9'] });
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.raiseFailed' }), expect.any(String));
+      })).rejects.toThrow('connection reset');
     });
 
     it('forgets it too when writing the scores fails partway, since some may have been written', async () => {

@@ -3304,10 +3304,14 @@ export const BackgroundJobType = {
   LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
   /** Sends one league's commissioner notices due now (C1, C2, the weekly digest, C4) (#2850): queued by the commissioner notices sweep, one job per league due one. */
   LEAGUE_COMMISSIONER_NOTICES: 'LEAGUE_COMMISSIONER_NOTICES',
+  /** Sends one commissioner notice due to one league (C1 or C2 on a slot set, the weekly digest, or C4 on a draft) (#3069): queued by LEAGUE_COMMISSIONER_NOTICES, one job per notice. */
+  LEAGUE_COMMISSIONER_NOTICE: 'LEAGUE_COMMISSIONER_NOTICE',
   /** Queues one CONTEST_LIVE_STANDINGS job per live contest on an event whose results were written (#2849): queued by the results write. */
   SPORT_EVENT_LIVE_STANDINGS: 'SPORT_EVENT_LIVE_STANDINGS',
-  /** Tells one live contest the standings emails due when it runs (#2849): queued by SPORT_EVENT_LIVE_STANDINGS, a buffer after the write. */
+  /** Queues one CONTEST_STANDINGS_MOMENT job per standings email of one live contest due and untold when it runs (#2849, #3069): queued by SPORT_EVENT_LIVE_STANDINGS, a buffer after the write. */
   CONTEST_LIVE_STANDINGS: 'CONTEST_LIVE_STANDINGS',
+  /** Tells one live contest one standings email, a round, event or week (#3069): queued by CONTEST_LIVE_STANDINGS, one job per moment. */
+  CONTEST_STANDINGS_MOMENT: 'CONTEST_STANDINGS_MOMENT',
   /** Tells every active root admin what one draft event still needs before release (#2917): queued by the draft event notices sweep, one job per draft and day. */
   SPORT_EVENT_STILL_DRAFT_EMAILS: 'SPORT_EVENT_STILL_DRAFT_EMAILS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */

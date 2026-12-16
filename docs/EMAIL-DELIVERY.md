@@ -607,8 +607,10 @@ roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each mo
 write of its event's results (`SPORT_EVENT_RESULTS_CHANGED`: a round's scores, or the settlement
 that froze an event's or week's standings) or a decided game (`GAME_DECIDED`). Each queues the
 event's `SPORT_EVENT_LIVE_STANDINGS` job, which queues one `CONTEST_LIVE_STANDINGS` job per live
-contest on the event, due `standingsBufferMinutes` later, and that job sends the contest's emails
-then due (`docs/BACKGROUND-JOBS.md`). A job that fails is tried again by the runner within the hour:
+contest on the event, due `standingsBufferMinutes` later. That job works out the contest's
+emails then due and queues one `CONTEST_STANDINGS_MOMENT` job per moment (#3069), which sends that
+moment's emails (`docs/BACKGROUND-JOBS.md`), so one moment that fails never holds back another. A
+job that fails is tried again by the runner within the hour:
 
 - **After a round** ("After round 2: Masters Pick 6"): a stroke-play round is finished when every
   golfer still in the event (cut, withdrawn and removed golfers left out) has played it to the
@@ -751,9 +753,10 @@ different set, so the league is told of it again: intended, not a lost subject.
 Their sweep sends none of them itself (#2850): it works out which leagues are due C1, C2, the
 digest or C4, in the same reads however many leagues there are, and queues one
 `LEAGUE_COMMISSIONER_NOTICES` job per league. The job works that league's notices out again,
-reading only its own contests, drafts, told checks and commissioners, and sends them. A notice
-whose send fails does not stop the league's others; the job then fails for good, and the next
-sweep queues a fresh one while the league is still due.
+reading only its own contests, drafts, told checks and commissioners, and queues one
+`LEAGUE_COMMISSIONER_NOTICE` job per notice (#3069), which sends it. A notice whose send fails
+fails its own job alone, for good; the league's others are sent, and the next sweep queues the
+failed one again while the league is still due.
 
 The same settings choose the delivery (`eventEmailDelivery`): `PER_EVENT`, C1 and C2 as above
 (the default), or `WEEKLY_DIGEST`, which gets neither. A digest league's commissioners get

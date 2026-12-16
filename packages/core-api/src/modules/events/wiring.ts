@@ -378,7 +378,8 @@ export function createSportEventServices(
   allowsTestData: boolean,
   /**
    * The app's one scorer of players' Game points and the jobs' unit of work: a test box score is
-   * scored as the feed's is (#3118), and a field sync's refused games undo only their own writes (#3061).
+   * scored as the feed's is (#3118), and a field sync's refused games, or an events sync's refused
+   * event update, undo only their own writes (#3061, #3069).
    */
   boxScoreScoring: Pick<GamePlayerStatWriterOptions, 'scores' | 'unitOfWork'>,
 ): SportEventServices {
@@ -402,6 +403,7 @@ export function createSportEventServices(
   const sportEventService = new SportEventService({
     now: systemClock,
     sportEvents: events,
+    unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
     sportLeagues,
     sports,
