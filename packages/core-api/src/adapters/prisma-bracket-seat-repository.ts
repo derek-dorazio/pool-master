@@ -11,7 +11,8 @@ import { PrismaParticipantType, PrismaPredictionVoidReason } from '@prisma/clien
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { updateMatch, updateMatchesWhere } from './match-status';
 import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, ProviderSyncKind, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
@@ -212,17 +213,17 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         isTestData: true,
         definition: { select: { sportLeagueCompetitionId: true, slotKind: true } },
         eventSlot: { select: { sportEvent: { select: { id: true, status: true } } } },
-        // The league's selected provider (#2182, 10h.2c.4): whether it sends seeds, and its id for the Season.
+        // The provider the league's events sync reads (#2182, 10h.2c.4, #3288): whether it sends seeds, and its id for the Season.
         season: {
           select: {
             providerMappings: { select: { sportLeagueProviderMappingId: true, providerSeasonId: true } },
-            sportLeague: { select: { selectedProviderMapping: { select: { id: true, providerLeague: { select: { providerId: true, playoffSeeds: true } } } } } },
+            sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeague: { select: { providerId: true, playoffSeeds: true } } }) } },
           },
         },
       },
     });
     if (slot === null) return null;
-    const selected = slot.season.sportLeague.selectedProviderMapping;
+    const selected = kindMappingOf(slot.season.sportLeague.syncProviders);
     // A test slot's competition is its test event's own slots (or the slot alone before its event
     // exists); a real slot's is every real slot of the Season competition.
     const testEventId = slot.eventSlot?.sportEvent.id;

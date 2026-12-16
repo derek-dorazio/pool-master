@@ -9,6 +9,9 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
 import {
+  BackgroundJobType,
+  JobErrorType,
+  JobTrigger,
   ProviderCode,
   providerSourceIdOf,
   ProviderSyncFindingKind,
@@ -67,6 +70,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
+import { failedJob } from '../../support/failed-jobs';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -243,13 +247,10 @@ async function seedRateLimitedJobs() {
   // (a Season slate's event holds none, #2338): both events' jobs are BALLDONTLIE's. The tennis
   // provider syncs no league, so it counts none.
   await mapEventToProvider(prisma, events[0].id, { providerId: provider.providerId, externalId: `limited-${suffix}` });
+  // The league's sync ran into the provider's rate limit and failed for good, as the job runner leaves it.
+  await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, start: { trigger: JobTrigger.SYSTEM } }, JobErrorType.RATE_LIMITED);
   await prisma.backgroundJob.createMany({
     data: [
-      {
-        type: 'SYNC_LEAGUE_EVENTS' as const, trigger: 'SYSTEM' as const, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id },
-        // poolmaster-allow-computed-write: a failed, rate-limited job, a state the admin read counts; the runner's markFailed is not under test here (#3042 moves it)
-        sportLeagueId: sportLeague.id, status: 'FAILED' as const, errorType: 'RATE_LIMITED' as const, completedAt: new Date(),
-      },
       ...events.map((event) => ({
         type: 'ACTIVATE_EVENT_CONTESTS' as const, trigger: 'SYSTEM' as const, payload: { sportEventId: event.id },
         sportEventId: event.id, status: 'QUEUED' as const, errorType: 'RATE_LIMITED' as const, startedAt: new Date(), runAt: new Date(Date.now() + DAY),
@@ -726,11 +727,12 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
       fixedBy: 'the enabled Provider rows',
       call: () => get(`/api/v1/sport-leagues/${sportLeague.id}/provider-leagues`, rootAdmin),
       rowsShown: (response) => okBody(response, SyncableProviderLeagueListResponseSchema).providerLeagues.length,
-      statements: 6,
+      // The league read includes its sync rows per kind (#3288), none here: one more read.
+      statements: 7,
     });
   });
 
-  it('GET a sport league\'s syncs: one row per sync kind, from the league with its sport and its sync provider (its selected mapping, its provider league, the provider and the gaps expected between loads one read each, #1997, #3366, #3282), whether its mapping names position codes (one read, #2025), whether it offers a player-pick contest (one read, #2026), its tier profile\'s sources (two reads, #2160) and the latest run of each kind in twelve statements, however many runs (#1865)', async () => {
+  it('GET a sport league\'s syncs: one row per sync kind, from the league with its sport and its sync provider (its sync rows per kind, #3288, their mapping, its provider league, the provider and the gaps expected between loads one read each, #1997, #3366, #3282), whether its mapping names position codes (one read, #2025), whether it offers a player-pick contest (one read, #2026), its tier profile\'s sources (two reads, #2160) and the latest run of each kind in thirteen statements, however many runs (#1865)', async () => {
     const prisma = getPrisma();
     const sport = await golf();
     const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `League Page Syncs ${randomUUID().slice(0, 8)}` } });
@@ -752,7 +754,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         expect(syncs.map((sync) => [sync.kind, sync.health])).toEqual([['EVENTS', 'OK'], ['FIELD', 'OK'], ['SCORES', 'OK']]);
         return syncs.length;
       },
-      statements: 12,
+      statements: 13,
     });
   });
 
@@ -901,7 +903,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
     });
   });
 
-  it('GET the providers: one row per provider that has a row, and none for an adapter built here with no row, with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its selected mapping, its provider league and the provider one read each, #1997, #3366), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
+  it('GET the providers: one row per provider that has a row, and none for an adapter built here with no row, with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its sync rows per kind, #3288, their mapping, its provider league and the provider one read each, #1997, #3366), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await seedRateLimitedJobs();
     await expectFixedQueries({
@@ -914,13 +916,13 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         return providers.length;
       },
       // The events' links read each event's provider ids, its slots and whether each is a test slot,
-      // Season, league and its sync provider's mapping: one read each for all of them (#2004); the
-      // provider league and provider are one read each, in both the leagues' read and the events'
-      // (#3366). Its events are counted through the leagues it syncs, with no read of its row (#2614).
-      // The Provider rows are read with the request (#3383): the rows, their leagues, the leagues'
-      // sports and their load expectations, one read each; the synced leagues' read carries each
-      // provider league's load expectations, one more (#3384).
-      statements: 21,
+      // Season, league, its sync rows per kind (#3288) and their mapping: one read each for all of
+      // them (#2004); the provider league and provider are one read each, in both the leagues' read
+      // and the events' (#3366). Its events are counted through the leagues it syncs, with no read of
+      // its row (#2614). The Provider rows are read with the request (#3383): the rows, their leagues,
+      // the leagues' sports and their load expectations, one read each; the synced leagues' read
+      // carries each provider league's load expectations, one more (#3384).
+      statements: 23,
     });
   });
 });

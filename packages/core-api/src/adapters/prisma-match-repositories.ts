@@ -413,20 +413,20 @@ export function toSportEventRoundMatch(
 }
 
 /**
- * The league mappings a game id is read at (#2678): each league's selected mapping of the
- * provider, the one its syncs and webhooks write. A league can map two provider
- * leagues of one provider (a same-provider switch copies its ids), so its other mapping's stale
- * ids are never read. A league that selects no mapping (one not synced yet) has at most one
+ * The league mappings a game id is read at (#2678): each league's mapping of the provider that one
+ * of its sync kinds reads (#3288), the one its syncs and webhooks write. A league can map two
+ * provider leagues of one provider (a same-provider switch copies its ids), so its other mapping's
+ * stale ids are never read. A league that syncs no kind (one not synced yet) has at most one
  * mapping of a provider, which stands in.
  */
 function leagueMappingsOf(providerCode: ProviderCode) {
   return {
     providerLeague: { provider: { code: providerCode } },
-    OR: [{ selectedBy: { isNot: null } }, { sportLeague: { selectedProviderMappingId: null } }],
+    OR: [{ syncKinds: { some: {} } }, { sportLeague: { syncProviders: { none: {} } } }],
   } satisfies Prisma.SportLeagueProviderMappingWhereInput;
 }
 
-/** What a Game is read with: its id at its own league's selected mapping of the provider. */
+/** What a Game is read with: its id at its own league's mapping of the provider that its syncs read. */
 function gameInclude(providerCode: ProviderCode) {
   return {
     ...GAME_SIDE_RESULTS_INCLUDE,
@@ -435,13 +435,13 @@ function gameInclude(providerCode: ProviderCode) {
 }
 
 function toProviderMappedGame({ providerMappings, ...game }: Prisma.SportEventRoundMatchGameGetPayload<{ include: ReturnType<typeof gameInclude> }>): ProviderMappedGame {
-  // Read at its league's one selected mapping (#2678), where a Game has at most one id.
+  // Read at its league's one mapping its syncs read (#2678), where a Game has at most one id.
   return { game: toGame(game), externalId: providerMappings[0]?.externalId ?? null };
 }
 
 /**
  * The event's league's mapping a sync's game ids are written at (#2678), by the rule they are read
- * by (`leagueMappingsOf`): its selected mapping, or its one mapping of the provider while it
+ * by (`leagueMappingsOf`): the mapping its syncs read, or its one mapping of the provider while it
  * selects none. Throws where that is not a mapping of the provider, or is not one.
  */
 async function eventLeagueMappingOf(tx: RepositoryTransactionClient, sportEventId: string, providerCode: ProviderCode): Promise<{ sportLeagueId: string; sportLeagueProviderMappingId: string }> {

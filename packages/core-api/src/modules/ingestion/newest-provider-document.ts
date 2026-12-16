@@ -4,7 +4,7 @@
  * built from the product's rows: a correction or fill an admin made since that load is not in it.
  */
 import type { EventDocumentKind, ProviderDocumentRepository, ProviderDocumentScope, SeasonDocumentKind, SportEventRepository, SportLeagueRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { eventFeedRef, feedEventIdOf, type ProviderSyncKind, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { syncProviderOf, eventFeedRef, feedEventIdOf, type ProviderSyncKind, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { z } from 'zod';
 import { documentCoversOneEvent, ProviderDocumentSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
 import { ProviderDocumentUnreadableError, readStoredProviderDocument } from './core/stored-provider-document';
@@ -71,9 +71,10 @@ export class NewestProviderDocumentReader {
   async read(query: NewestProviderDocumentQuery): Promise<ProviderDocumentWire> {
     const league = await this.deps.sportLeagues.findById(query.sportLeagueId);
     if (league === null) throw new NewestProviderDocumentError(`Sport league ${query.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND');
-    const mapping = league.selectedProviderMapping;
-    if (mapping === null) throw new NewestProviderDocumentError(`${league.name} syncs from no provider, so no document is loaded for it.`, 'SPORT_LEAGUE_NOT_SYNCED');
     const { kind } = query;
+    // The kind's provider (#3288): a download and a load of a kind resolve it the same way.
+    const mapping = syncProviderOf(league, kind);
+    if (mapping === null) throw new NewestProviderDocumentError(`${league.name} syncs its ${kind} from no provider, so no document is loaded for it.`, 'SPORT_LEAGUE_NOT_SYNCED');
     const scope = documentCoversOneEvent(kind)
       ? await this.eventScope(league, kind, query.sportEventId)
       : await this.seasonScope(league, mapping, kind, query.sportLeagueSeasonId);
@@ -100,7 +101,7 @@ export class NewestProviderDocumentReader {
       throw new NewestProviderDocumentError(`Sport event ${sportEventId} was not found in ${league.name}.`, 'SPORT_EVENT_NOT_FOUND');
     }
     const feedRef = eventFeedRef(event);
-    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId));
+    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId, syncKind));
     return eventReadId === null ? null : { syncKind, eventReadId };
   }
 

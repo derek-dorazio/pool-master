@@ -45,6 +45,7 @@ import {
   ProviderWebhookEventSet,
   SYNC_TICK_MS,
   syncSeasonStateOf,
+  syncProviderOf,
   type BackgroundJobRequest,
   type SyncSeasonState,
 } from '@poolmaster/shared/domain';
@@ -220,9 +221,16 @@ export class SyncTick {
       .map((league) => syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.sportLeagueId }, {}));
   }
 
-  /** Each league with a roster whose roster sync is due: the leagues are read for positions once. */
+  /**
+   * Each league with a roster sync row (#3288) whose mapping names a position code, and whose roster
+   * sync is due: the leagues are read for positions once, under their ROSTER row's mapping.
+   */
   private async rosterJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
-    const rostered = await this.options.dueWork.findRosteredLeagueIds({ leagues });
+    const rosterRefs = leagues.flatMap((league) => {
+      const roster = syncProviderOf(league, ProviderSyncKind.ROSTER);
+      return roster === null ? [] : [{ sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: roster.id }];
+    });
+    const rostered = await this.options.dueWork.findRosteredLeagueIds({ leagues: rosterRefs });
     const withRosters = leagues.filter((league) => rostered.has(league.sportLeagueId));
     if (withRosters.length === 0) return [];
     const lastRunAt = await this.options.jobHistory.findLatestRunAt({
@@ -237,20 +245,24 @@ export class SyncTick {
   }
 
   /**
-   * Each event with a Game whose box score is due, in the leagues offering a contest that picks
-   * players whose provider's plan has stats; the others queue none (their finding is the provider
-   * findings check's, #2921).
+   * Each event with a Game whose box score is due, in the leagues with a box scores sync row
+   * (#3288) whose provider's plan has stats and offering a contest that picks players; the others
+   * queue none (their finding is the provider findings check's, #2921).
    * The leagues are read for such templates once and the due Games once, however many there are.
    */
   private async boxScoreJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
-    const offering = await this.options.dueWork.findPlayerPickLeagueIds({ leagues });
-    if (offering.size === 0) return [];
-    const withStats = leagues.filter((league) => offering.has(league.sportLeagueId) && league.pace.provider.hasPlayerStats);
+    const withStatsRows = leagues.flatMap((league) => {
+      const boxScores = syncProviderOf(league, ProviderSyncKind.BOX_SCORES);
+      return boxScores?.providerHasPlayerStats === true ? [{ league, boxScores }] : [];
+    });
+    if (withStatsRows.length === 0) return [];
+    const offering = await this.options.dueWork.findPlayerPickLeagueIds({ leagues: withStatsRows.map(({ league }) => league) });
+    const withStats = withStatsRows.filter(({ league }) => offering.has(league.sportLeagueId));
     if (withStats.length === 0) return [];
     const games = await this.options.dueWork.findBoxScoreGames({
-      leagues: withStats.map((league) => ({
+      leagues: withStats.map(({ league, boxScores }) => ({
         sportLeagueId: league.sportLeagueId,
-        sportLeagueProviderMappingId: league.sportLeagueProviderMappingId,
+        sportLeagueProviderMappingId: boxScores.id,
         correctionsSince: new Date(now.getTime() - league.pace.statCorrectionHours * HOUR_MS),
       })),
       now,
@@ -262,7 +274,7 @@ export class SyncTick {
       gameIdsByEvent.set(game.sportEventId, event);
     }
     const lastRunAt = await this.options.jobHistory.findLatestRunAt({ type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, by: 'sportEventId', ids: [...gameIdsByEvent.keys()], dueBy: now });
-    const leaguesById = new Map(withStats.map((league) => [league.sportLeagueId, league]));
+    const leaguesById = new Map(withStats.map(({ league }) => [league.sportLeagueId, league]));
     return [...gameIdsByEvent].flatMap(([sportEventId, event]) => {
       const league = leaguesById.get(event.sportLeagueId);
       if (league === undefined || !isSyncDue(lastRunAt.get(sportEventId), intervalMs(league), now)) return [];

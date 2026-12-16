@@ -17,7 +17,7 @@ function definitions(overrides: Partial<LeagueMappingDefinitions> = {}): LeagueM
   return {
     sportLeagueId: LEAGUE_ID,
     sportLeagueName: 'The Tour',
-    selectedProviderMapping: mappingAt(KEYED),
+    eventsMapping: mappingAt(KEYED),
     slots: [{ id: 'slot-a', key: 'major-one' }, { id: 'slot-b', key: 'major-two' }],
     positions: [{ id: 'position-a', code: 'G' }],
     conferences: [{ id: 'conference-a', code: 'EAST' }],
@@ -132,7 +132,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
   });
 
   it('refuses with 422 PROVIDER_NAMES_ITS_OWN_VALUES a league syncing from a provider whose values are its own, naming both, and writes nothing', async () => {
-    const { service, addMissing, resolveValuesOfSource } = setup({ league: () => definitions({ selectedProviderMapping: mappingAt(LICENSED) }) });
+    const { service, addMissing, resolveValuesOfSource } = setup({ league: () => definitions({ eventsMapping: mappingAt(LICENSED) }) });
 
     const refusal = service.apply(LEAGUE_ID);
 
@@ -143,7 +143,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
   });
 
   it('refuses with 422 SPORT_LEAGUE_NOT_SYNCED a league that syncs from no provider, and writes nothing', async () => {
-    const { service, addMissing } = setup({ league: () => definitions({ selectedProviderMapping: null }) });
+    const { service, addMissing } = setup({ league: () => definitions({ eventsMapping: null }) });
 
     const refusal = service.apply(LEAGUE_ID);
 

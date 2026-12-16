@@ -43,6 +43,7 @@ import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ing
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
+import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
@@ -424,8 +425,8 @@ describe('ProviderSyncFindingService raising', () => {
 
     await findings.checkWebhookSecrets({
       syncedLeagues: [
-        buildSportLeague({ id: 'nfl', selectedProviderMapping: buildProviderMapping({ providerCode: PROVIDER.code }) }),
-        buildSportLeague({ id: 'unsynced', selectedProviderMapping: null }),
+        buildSportLeague({ id: 'nfl', syncProviders: syncedBy(buildProviderMapping({ providerCode: PROVIDER.code }))}),
+        buildSportLeague({ id: 'unsynced', syncProviders: []}),
       ],
       isMissingSecret: () => true,
     });
@@ -442,7 +443,7 @@ describe('ProviderSyncFindingService raising', () => {
     const { findings, table } = service({ providers: providerRowsReading([PROVIDER, other]) });
 
     await findings.checkWebhookSecrets({
-      syncedLeagues: [buildSportLeague({ id: 'nfl', selectedProviderMapping: buildProviderMapping({ providerCode: PROVIDER.code }) })],
+      syncedLeagues: [buildSportLeague({ id: 'nfl', syncProviders: syncedBy(buildProviderMapping({ providerCode: PROVIDER.code }))})],
       isMissingSecret: (provider) => provider.id === PROVIDER.id,
     });
 

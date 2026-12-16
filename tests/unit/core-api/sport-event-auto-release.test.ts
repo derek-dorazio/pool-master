@@ -35,6 +35,7 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { buildProviderMapping } from '../../factories';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { syncedBy } from '../../support/selected-mapping';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,7 +45,7 @@ function setup() {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
   const sportLeague = store.addSportLeague(sport.id);
-  sportLeague.selectedProviderMapping = buildProviderMapping({ providerId: PROVIDER });
+  sportLeague.syncProviders = syncedBy(buildProviderMapping({ providerId: PROVIDER }));
   const sportEvents = store.sportEventRepo();
   const lifecycle = new EventLifecycleService(
     { contests: fakeContestRepo(), configurations: fakeContestConfigurationRepo(), matches: store.matchRepo(), findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) }, goLiveJobs: NO_SETTLE_JOBS.jobs },
@@ -351,7 +352,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const inWindow = await readySyncedDraft(store, sportLeague.id, 6);
     await readySyncedDraft(store, sportLeague.id, 8);
     const offLeague = store.addSportLeague(sportLeague.sportId, 'Korn Ferry Tour');
-    offLeague.selectedProviderMapping = buildProviderMapping({ providerId: PROVIDER });
+    offLeague.syncProviders = syncedBy(buildProviderMapping({ providerId: PROVIDER }));
     offLeague.autoReleaseDaysBeforeStart = null;
     await readySyncedDraft(store, offLeague.id, 2);
 

@@ -182,7 +182,8 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
         expect(moves).toEqual(expect.arrayContaining([expect.objectContaining({ toStatus: SeasonSlotStatus.COMPLETED, settles: { contests: 6, leagues: 6 }, finishes: { contests: 5, leagues: 5 } })]));
         return moves.length;
       },
-      statements: 21,
+      // The event's league is read with its sync rows per kind (#3288).
+      statements: 22,
     });
   });
 });

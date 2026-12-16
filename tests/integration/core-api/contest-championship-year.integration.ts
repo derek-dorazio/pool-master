@@ -27,6 +27,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
+import { selectSyncProvider } from '../../support/league-sync';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -277,7 +278,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     const fed = await footballYear(YEAR - 1);
     const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ select: { id: true, statCorrectionHours: true } });
     const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: fed.sportLeague.id, providerLeagueId: providerLeague.id } });
-    await getPrisma().sportLeague.update({ where: { id: fed.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(getPrisma(), fed.sportLeague.id, mapping.id);
     await setSlotStatusByHand(getPrisma(), [fed.divisional.seasonSlotId, fed.superBowl.seasonSlotId], SeasonSlotStatus.CANCELLED, fed.rootAdmin.user.id);
     expect(await yearSeasons(fed.sportLeague.id))
       .toEqual([{ sportLeagueId: fed.sportLeague.id, slotCount: 0, datedSlotCount: 0, latestEndsAt: null, statCorrectionHours: providerLeague.statCorrectionHours }]);
@@ -334,7 +335,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     const year = await datedYear(YEAR + 1);
     const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { statCorrectionHours: { gt: 0 } }, select: { id: true, statCorrectionHours: true }, orderBy: { id: 'asc' } });
     const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: year.sportLeague.id, providerLeagueId: providerLeague.id } });
-    await getPrisma().sportLeague.update({ where: { id: year.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(getPrisma(), year.sportLeague.id, mapping.id);
     await year.contest('Super Bowl pool', 'COMPLETED', year.superBowl.seasonSlotId);
     await getPrisma().sportEvent.update({ where: { id: year.superBowl.event.id }, data: { status: 'COMPLETED' } });
     const windowCloses = SUPER_BOWL_ENDS.getTime() + providerLeague.statCorrectionHours * 60 * 60_000;

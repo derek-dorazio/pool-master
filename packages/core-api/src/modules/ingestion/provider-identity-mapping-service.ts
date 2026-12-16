@@ -52,7 +52,7 @@ export class ProviderIdentityMappingService {
   async apply(sportLeagueId: string): Promise<ProviderDefinitionMappingCounts> {
     const league = await this.deps.mappings.findDefinitions(sportLeagueId);
     if (league === null) throw new ProviderIdentityMappingError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND');
-    const mapping = league.selectedProviderMapping;
+    const mapping = league.eventsMapping;
     if (mapping === null) {
       throw new ProviderIdentityMappingError(`${league.sportLeagueName} syncs from no provider, so there is nothing to map its definitions to.`, 'SPORT_LEAGUE_NOT_SYNCED');
     }

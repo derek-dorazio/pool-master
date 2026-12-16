@@ -25,6 +25,7 @@ import {
   ParticipantAddedBy,
   ProviderSyncKind,
   ProviderSyncKindOrder,
+  syncProviderOf,
   ProviderSyncRunStatus,
   SportEventReleaseAtKind,
   SportEventReleaseMode,
@@ -70,7 +71,8 @@ export class SportLeaguePageService {
     const facts = await this.deps.reader.readSyncFacts(sportLeagueId);
     if (facts === null) return null;
     return {
-      provider: facts.league.syncProvider,
+      // The Syncs dialog saves through the provider league the events sync reads (#3288 b moves it onto each row).
+      provider: syncProviderOf(facts.league, ProviderSyncKind.EVENTS)?.syncProvider ?? null,
       syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { scoresByWebhook: this.scoresByWebhook(facts.league), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, rowsOf: SyncRowsOf.LEAGUE }),
     };
   }
@@ -136,9 +138,10 @@ export class SportLeaguePageService {
     return facts === null ? null : buildSportEventOverview(facts, { scoresByWebhook: this.scoresByWebhook(facts.league), now: this.now() });
   }
 
-  /** Whether the league's provider's webhooks are on, so its live scores follow them. */
+  /** Whether the webhooks of the provider the league's scores sync reads are on (#3288), so its live scores follow them. */
   private scoresByWebhook(league: SportLeaguePageLeague): boolean {
-    return league.syncProviderSwitch !== null && this.deps.webhooks.isOn(league.syncProviderSwitch);
+    const scores = syncProviderOf(league, ProviderSyncKind.SCORES);
+    return scores !== null && this.deps.webhooks.isOn(scores.syncProviderSwitch);
   }
 }
 
@@ -156,13 +159,14 @@ export function buildSportLeagueSyncs(
   latestRuns: readonly SportLeaguePageRun[],
   context: { scoresByWebhook: boolean; syncsRoster: boolean; readsBoxScores: boolean; rowsOf: SyncRowsOf },
 ): SportLeagueSync[] {
-  const providerId = league.syncProviderId;
-  const provider = providerId === null ? null : league.syncProvider;
   return Object.values(ProviderSyncKind)
     .filter((kind) => kind !== ProviderSyncKind.ROSTER || context.syncsRoster)
     .filter((kind) => kind !== ProviderSyncKind.BOX_SCORES || context.readsBoxScores)
     .sort(compareByEnumOrder(ProviderSyncKindOrder))
     .map((kind): SportLeagueSync => {
+      const mapping = syncProviderOf(league, kind);
+      const providerId = mapping?.providerId ?? null;
+      const provider = mapping?.syncProvider ?? null;
       const run = latestRuns.find((candidate) => candidate.kind === kind) ?? null;
       const health = syncHealthOf({
         isActive: league.isActive,
@@ -281,7 +285,7 @@ export function buildSportEventOverview(
   const { league, event, latestRuns } = facts;
   const synced = !event.isTestData;
   // An event no provider syncs reads as a league no provider syncs: every row OFF, nothing scheduled.
-  const syncLeague = synced ? league : { ...league, syncProviderId: null, syncProvider: null };
+  const syncLeague = synced ? league : { ...league, syncProviders: [] };
   const eventRuns = latestRuns.filter((run) => EVENT_SYNC_KINDS.includes(run.kind));
   const syncs = buildSportLeagueSyncs(syncLeague, eventRuns, { ...context, syncsRoster: false, readsBoxScores: false, rowsOf: SyncRowsOf.EVENT }).filter((sync) => EVENT_SYNC_KINDS.includes(sync.kind));
   const failedRuns = eventRuns.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
@@ -294,7 +298,7 @@ export function buildSportEventOverview(
   return {
     syncHealth: syncHealthOf({
       isActive: syncLeague.isActive,
-      providerId: synced ? league.syncProviderId : null,
+      providerId: synced ? syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerId ?? null : null,
       runCount: eventRuns.length,
       failedRunCount: failedRuns.length,
     }),

@@ -13,6 +13,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { okBody } from '../list-route-seeds';
+import { selectSyncProvider } from '../../support/league-sync';
 
 /** The FIFA World Cup league the baseline seeds. */
 const WORLD_CUP = '1015d5a8-22d1-482d-ba6a-d41c672e32b8';
@@ -228,9 +229,9 @@ describe('a root admin\'s load of the World Cup\'s seeds (10h.3a)', () => {
   beforeEach(async () => {
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: WORLD_CUP, providerLeague: { code: 'worldcup' } }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: WORLD_CUP }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, WORLD_CUP, mapping.id);
   });
-  afterEach(() => getPrisma().sportLeague.update({ where: { id: WORLD_CUP }, data: { selectedProviderMappingId: null } }));
+  afterEach(() => selectSyncProvider(getPrisma(), WORLD_CUP, null));
   const load = (seasonSlotId: string, viewer: { headers: Record<string, string> }) => getApp().inject({
     method: 'POST', url: `/api/v1/events/season-slots/${seasonSlotId}/bracket-seats/provider-seeds`, headers: viewer.headers, payload: {},
   });
