@@ -3,6 +3,7 @@
  * one candidate, never a name or a game number.
  */
 import type { RemapGame } from '../../../packages/shared/db';
+import { StartPrecision } from '../../../packages/shared/domain';
 import { matchRemapGames } from '../../../packages/core-api/src/modules/ingestion/remap/remap-game-match';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
@@ -13,7 +14,7 @@ function ours(id: string, scheduledDate: string | null, teams: readonly [string,
 }
 
 function feed(providerGameId: string, startsAt: string, teams: readonly [string, string] = ['t-nyy', 't-bos']): ProviderSeasonGame {
-  return { providerGameId, providerEventId: 'slate-1', startsAt: new Date(startsAt), teams };
+  return { providerGameId, providerEventId: 'slate-1', start: { at: new Date(startsAt), precision: StartPrecision.DATE_TIME }, teams };
 }
 
 describe('matchRemapGames', () => {

@@ -138,6 +138,7 @@ import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { releaseSeasonChampions } from '../support/teardown-writes';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -1371,11 +1372,7 @@ export async function cleanupTestData(): Promise<void> {
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.
   await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeamId: { not: null } }, data: { seasonTeamId: null } });
   // A Season competition's champion restricts its participant's delete (#2158): the competitions let go first.
-  await prisma.sportLeagueSeasonCompetition.updateMany({
-    where: { championParticipantId: { not: null } },
-    // poolmaster-allow-computed-write: teardown, not test data: the migrations' competitions outlive the test's participants, so their champion link is let go before those are deleted
-    data: { championParticipantId: null },
-  });
+  await releaseSeasonChampions(prisma);
   // A week's poll row restricts its team's delete (#2165): the polls go first.
   await prisma.sportLeagueSeasonCompetitionSlotPollRank.deleteMany();
   await prisma.participant.deleteMany();

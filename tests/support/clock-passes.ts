@@ -26,22 +26,17 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   const shift = startsAt.getTime() - before.startDate.getTime();
   const moved = (date: Date | null) => (date === null ? null : new Date(date.getTime() + shift));
   // The clock cannot pass a slot's start in a test, so the slots' dates move to it, as the events
-  // sync records a rescheduled kickoff; a slot whose end is still open keeps it open.
-  // An undated slot has nothing to move.
-  const slotDates = slots.flatMap((slot) => (slot.startsAt === null ? [] : [{ seasonSlotId: slot.id, startsAt: new Date(slot.startsAt.getTime() + shift), endsAt: moved(slot.endsAt) }]));
-  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({
-    eventSlots: [], confirmedWindows: [],
-    slotDates: slotDates.flatMap(({ endsAt, ...dates }) => (endsAt === null ? [] : [{ ...dates, endsAt }])),
+  // sync records a rescheduled kickoff, through the sync's own write of a slot's dates. That write
+  // dates both ends from the slot's kickoffs, so a slot whose end was still open ends at its one
+  // kickoff. An undated slot has nothing to move.
+  const slotDates = slots.flatMap((slot) => {
+    if (slot.startsAt === null) return [];
+    const startsAt = new Date(slot.startsAt.getTime() + shift);
+    return [{ seasonSlotId: slot.id, startsAt, endsAt: moved(slot.endsAt) ?? startsAt }];
   });
-  const openEnded = slotDates.filter((dates) => dates.endsAt === null);
-  for (const dates of openEnded) {
-    await prisma.sportLeagueSeasonCompetitionSlot.update({
-      where: { id: dates.seasonSlotId },
-      // poolmaster-allow-computed-write: a start with its end still open; the sync's write dates both ends from its games' kickoffs, and tests read the open end
-      data: { startsAt: dates.startsAt },
-    });
-  }
-  const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: moved(slot.endsAt) })));
+  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], confirmedWindows: [], slotDates });
+  const ends = new Map(slotDates.map((dates) => [dates.seasonSlotId, dates.endsAt]));
+  const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: ends.get(slot.id) ?? null })));
   if (after === null) throw new Error(`Sport event ${sportEventId} lost its slots' dates.`);
   await adaptersOver(prisma).sportEvents.update(sportEventId, { startDate: after.startDate, endDate: after.endDate });
   // The locks move with the starts (#3078): the clock standing in for a test's, no lock has passed

@@ -10023,6 +10023,10 @@ export type SyncProviderChangeOverrideDto = {
      * What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
      */
     outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE' | 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE';
+    /**
+     * Whether the new provider's value agrees with it, as the league's newest finished re-map onto the new provider league compared them: a kickoff on a Game the re-map matched there is AGREES or DIFFERS; a side's period scores, which no re-map reads, and anything before a re-map finished are NOT_READ.
+     */
+    newProviderValue: 'AGREES' | 'DIFFERS' | 'NOT_READ';
 };
 
 /**
@@ -10146,6 +10150,10 @@ export type SyncProviderChangeDto = {
          * What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
          */
         outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE' | 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE';
+        /**
+         * Whether the new provider's value agrees with it, as the league's newest finished re-map onto the new provider league compared them: a kickoff on a Game the re-map matched there is AGREES or DIFFERS; a side's period scores, which no re-map reads, and anything before a re-map finished are NOT_READ.
+         */
+        newProviderValue: 'AGREES' | 'DIFFERS' | 'NOT_READ';
     }>;
 };
 

@@ -776,7 +776,7 @@ that reads that word (`rules/workflow-rules.md` §3 *Allow markers*).
 
 - **It sits where its rule runs.** The check takes each marker word from its owner: an ESLint rule
   of the local plugin declares it as `meta.allowMarker`, and a check script
-  (`check-computed-test-writes`, `check-balldontlie-league-names`) exports
+  (`check-balldontlie-league-names`) exports
   `ALLOW_MARKER` and `readsMarkersIn(path)`. For a rule it asks ESLint's resolved config for the
   file (`calculateConfigForFile`) whether the rule is on there. A marker in a file its rule or check
   does not read, or a word nobody owns, fails with its file and line. So does the word with its

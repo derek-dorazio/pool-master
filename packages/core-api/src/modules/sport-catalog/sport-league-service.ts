@@ -28,7 +28,7 @@ import type {
   AdminOverrideRepository,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import type { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
+import { SyncSwitchNewProviderValue, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
   ProviderSyncKind,
   syncProviderOf,
@@ -165,7 +165,7 @@ export interface SportLeagueServiceDeps {
   /** The open ERROR findings that hold a provider switch back (#2032). */
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
-  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
+  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemap' | 'findMappedProviderLeagueIds'>;
   /** The poll a switch's provider league sends, and the open ranked pick'em contests that wait on one (#2567). */
   polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
@@ -191,6 +191,8 @@ export interface SyncProviderChangeOverride {
   gameId: string;
   sideNumber: number | null;
   outcome: SyncSwitchOverrideOutcome;
+  /** Whether the new provider's value agrees with it, as the newest finished re-map onto it compared them. */
+  newProviderValue: SyncSwitchNewProviderValue;
 }
 
 /** What a change of sync providers will do (`SportLeagueService.previewSyncProviderChange`). */
@@ -452,6 +454,14 @@ export class SportLeagueService {
     });
     const openErrorFindings = switching.length === 0 ? 0 : await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
     const standing = switching.length === 0 ? [] : await this.deps.overrides.standingOverridesOfLeague(sportLeague.id, adminOverrideFactsWrittenBy(switching));
+    const remap = providerLeagueId === null || switching.length === 0 ? null : await this.deps.remapRuns.findLatestRemap(sportLeague.id, providerLeagueId);
+    // The re-map reads the new feed's kickoffs only (#3288): what it found of each override it compared.
+    const agreement = new Map((remap?.kickoffOverrides ?? []).map((kickoff) => [kickoff.adminOverrideId, kickoff.agrees]));
+    const newProviderValueOf = (adminOverrideId: string): SyncSwitchNewProviderValue => {
+      const agrees = agreement.get(adminOverrideId);
+      if (agrees === undefined) return SyncSwitchNewProviderValue.NOT_READ;
+      return agrees ? SyncSwitchNewProviderValue.AGREES : SyncSwitchNewProviderValue.DIFFERS;
+    };
     const overrides = standing.map((override) => ({
       adminOverrideId: override.id,
       fact: override.fact,
@@ -460,6 +470,7 @@ export class SportLeagueService {
       gameId: override.gameId,
       sideNumber: override.sideNumber,
       outcome: syncSwitchOutcomeOf(override.kind),
+      newProviderValue: newProviderValueOf(override.id),
     }));
     // A provider's warnings are the league's, not one provider league's: they close once a provider league
     // of it that a sync reads now is read by none after the change (another league of the same provider
@@ -472,10 +483,9 @@ export class SportLeagueService {
     const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides, providersLeft };
     if (providerLeagueId === null || switching.length === 0) return { ...base, state: SyncProviderChangeState.READY, blockers: [], strandedRankedContests: [], remapOffered: false };
     const strandedRankedContests = switching.includes(ProviderSyncKind.EVENTS) ? await this.strandedRankedContests(sportLeague, providerLeagueId) : [];
-    const remap = await this.deps.remapRuns.findLatestRemapStatus(sportLeague.id, providerLeagueId);
-    if (remap === BackgroundJobStatus.QUEUED || remap === BackgroundJobStatus.RUNNING) return { ...base, state: SyncProviderChangeState.CHECKING, blockers: [], strandedRankedContests, remapOffered: false };
+    if (remap?.status === BackgroundJobStatus.QUEUED || remap?.status === BackgroundJobStatus.RUNNING) return { ...base, state: SyncProviderChangeState.CHECKING, blockers: [], strandedRankedContests, remapOffered: false };
     const blockers: SyncProviderChangeBlocker[] = [];
-    if (remap !== BackgroundJobStatus.SUCCEEDED) blockers.push(SyncProviderChangeBlocker.REMAP_NOT_FINISHED);
+    if (remap?.status !== BackgroundJobStatus.SUCCEEDED) blockers.push(SyncProviderChangeBlocker.REMAP_NOT_FINISHED);
     if (openErrorFindings > 0) blockers.push(SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS);
     if (strandedRankedContests.length > 0) blockers.push(SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT);
     const readFromOne = new Set(switching.map((kind) => syncProviderOf(sportLeague, kind)?.id)).size === 1;

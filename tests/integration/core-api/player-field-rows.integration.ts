@@ -26,6 +26,7 @@ import { seasonTeamIdOf } from '../../support/season-team';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { playerRowOfAnotherEventsTeam } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -108,8 +109,7 @@ describe('the player field rows migration', () => {
     const home = await eventWithRosters(sportLeagueId, positions, { teams: 1, players: 1 });
     const away = await eventWithRosters(sportLeagueId, positions, { teams: 1, players: 0 });
 
-    // poolmaster-allow-computed-write: a player row naming another event's team row, which the database's key refuses
-    await expect(prisma.sportEventParticipant.create({ data: { sportEventId: home.event.id, participantId: home.teams[0].playerIds[0], teamSportEventParticipantId: away.teams[0].rowId } })).rejects.toThrow(/sport_event_participants_team_row_fkey/);
+    await expect(playerRowOfAnotherEventsTeam(prisma, { sportEventId: home.event.id, participantId: home.teams[0].playerIds[0], teamSportEventParticipantId: away.teams[0].rowId })).rejects.toThrow(/sport_event_participants_team_row_fkey/);
   });
 
   it('removes a team row\'s player rows with it', async () => {

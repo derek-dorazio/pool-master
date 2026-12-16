@@ -34,7 +34,8 @@ import { createEventOnSlots, createEventRounds } from '../../support/slotted-eve
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotIdIn } from '../../support/test-slots';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { seedContest, seedLeague } from './postgres-rows';
 import { selectSyncProvider } from '../../support/league-sync';
 import { syncedBy } from '../../support/selected-mapping';
@@ -169,8 +170,8 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     season: (sportLeagueId, championshipYear) => fixtureSeasonId(prisma, sportLeagueId, championshipYear),
     event: async (league, { name, startsAt, status, testEvent = false, seasonId = league.seasonId, slotStatus, laterSlotsAt = [] }) => {
       const slotId = await testSlotIdIn(prisma, league.id, seasonId, startsAt, null, testEvent);
-      // poolmaster-allow-computed-write: the slot's status is the contract case's given; the slot status service that moves it is not what the contract tests
-      if (slotStatus !== undefined) await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
+      // The case's slot status, as a root admin sets it.
+      if (slotStatus !== undefined) await setSlotStatusByHand(prisma, [slotId], slotStatus, (await createTestUser({ isRootAdmin: true })).user.id);
       const laterIds = [];
       for (const later of laterSlotsAt) laterIds.push(await testSlotIdIn(prisma, league.id, seasonId, later, null, false));
       const event = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: name ?? `Open ${randomUUID().slice(0, 6)}`, seasonSlotIds: [slotId, ...laterIds], status });

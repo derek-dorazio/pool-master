@@ -24,6 +24,8 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
   withBackgroundJobsFailing,
+  asWriteRoute,
+  integrationAdapters,
 } from '../helpers';
 import {
   recordStatements,
@@ -540,8 +542,9 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
     await prisma.contestEntrySquare.createMany({
       data: TIER_KEYS.map((_, columnIndex) => ({ contestId: contest.id, contestEntryId: entry.id, rowIndex: 0, columnIndex })),
     });
-    // poolmaster-allow-computed-write: fixed digits, so the test knows which box wins; the draw itself shuffles them
-    await prisma.contestSquaresDraw.create({ data: { contestId: contest.id, seed: 'read-once', rowDigits: [1, 0, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } });
+    // Fixed digits, so the test knows which box wins, recorded through the draw's own writer; the
+    // draw itself shuffles them.
+    await asWriteRoute(() => integrationAdapters().squares.recordDraw({ contestId: contest.id, seed: 'read-once', rowDigits: [1, 0, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawnByUserId: null, drawnAt: new Date() }));
   }
   return { admin, eventId: event.id, contestId: contestIds[0] ?? '', contestIds, gameId: game.id, gameOneId: (await squaresGameCreate(prisma, game.id)).create.sportEventRoundMatchGameId, commissionerId: commissioner.user.id };
 }

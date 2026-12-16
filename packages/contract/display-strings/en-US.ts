@@ -573,6 +573,11 @@ export const enUS = {
       FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'Replaced when the new provider sends a full value',
       CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'Kept; a differing value from the new provider is held out for you',
     },
+    SyncSwitchNewProviderValue: {
+      AGREES: 'Same as yours',
+      DIFFERS: 'Different from yours',
+      NOT_READ: 'Not read yet',
+    },
     SportLeagueSyncOffReason: {
       LEAGUE_OFF: 'Off: the sport league is off',
       NO_PROVIDER: 'Off: no provider',

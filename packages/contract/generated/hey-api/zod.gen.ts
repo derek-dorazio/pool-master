@@ -7574,7 +7574,12 @@ export const zSyncProviderChangeOverrideDto = z.object({
     }),
     gameId: z.uuid(),
     sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-    outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE'])
+    outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE']),
+    newProviderValue: z.enum([
+        'AGREES',
+        'DIFFERS',
+        'NOT_READ'
+    ])
 });
 
 /**
@@ -7648,7 +7653,12 @@ export const zSyncProviderChangeDto = z.object({
         }),
         gameId: z.uuid(),
         sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-        outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE'])
+        outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE']),
+        newProviderValue: z.enum([
+            'AGREES',
+            'DIFFERS',
+            'NOT_READ'
+        ])
     }))
 });
 

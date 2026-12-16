@@ -9,6 +9,7 @@ import { ContestStatus, ContestType, CupTrophy, SeasonSlotStatus, Sport, type Cu
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
+import { createSlottedEvent } from '../../support/slotted-events';
 import { InMemoryCups, seasonCupDefinition } from '../../support/in-memory-cups';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -18,6 +19,7 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
+import { writeSquadFinishes } from '../../support/settled-standings';
 
 const YEAR = 2026;
 
@@ -67,14 +69,11 @@ async function postgresWorld(): Promise<CupsWorld> {
     definitionId: await ensureSeasonCupDefinition(sportLeague.id, prisma),
     contest: async (seed) => {
       const status = seed.status ?? ContestStatus.COMPLETED;
-      const event = await prisma.sportEvent.create({
-        data: {
-          ...(await freshEventEdition(prisma, { championshipYear: seed.championshipYear ?? YEAR, sportLeagueId: sportLeague.id })),
-          name: `Cup Contract Event ${randomUUID().slice(0, 6)}`,
-          // poolmaster-allow-computed-write: the event's start is the contract case's given; the slot periods that compute it are not what the contract tests
-          startDate: new Date(seed.startDate),
-        },
-        select: { id: true },
+      // On a synced slot of its Season, dated at the case's start, which dates the event.
+      const event = await createSlottedEvent(prisma, {
+        ...(await freshEventEdition(prisma, { championshipYear: seed.championshipYear ?? YEAR, sportLeagueId: sportLeague.id })),
+        name: `Cup Contract Event ${randomUUID().slice(0, 6)}`,
+        slots: [{ startsAt: new Date(seed.startDate) }],
       });
       const contest = await prisma.contest.create({
         data: {
@@ -92,8 +91,9 @@ async function postgresWorld(): Promise<CupsWorld> {
     squad: async () => (await prisma.squad.create({ data: { leagueId, name: `Cup Squad ${randomUUID().slice(0, 8)}`, createdBy: commissionerId }, select: { id: true } })).id,
     finish: async (contestId, squadId, place) => {
       const contest = await prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-      // poolmaster-allow-computed-write: a team's finish is the contract case's given; the settlement that ranks it is not what the contract tests
-      await prisma.contestSquadFinish.create({ data: { ...contest, contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4 } });
+      // Settlement writes a contest's finishes together, so the contest's earlier ones go with this one.
+      const earlier = await prisma.contestSquadFinish.findMany({ where: { contestId }, select: { leagueId: true, championshipYear: true, squadId: true, contestId: true, place: true, tiedCount: true, rankedEntryCount: true } });
+      await writeSquadFinishes(prisma, contestId, [...earlier, { ...contest, contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4 }]);
     },
   };
 }
