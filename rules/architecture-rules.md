@@ -455,10 +455,12 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   asked. It holds no feed data and no fact a row already holds: the job reads those as it runs.
   No field is optional: a job that answers more than one question names its case with a typed
   `of` (`z.discriminatedUnion('of', ...)`, as `CROWN_DUE_CUPS` does), each case with its own
-  required fields. `poolmaster/job-payload-shape` (ESLint) refuses an optional, nullable,
-  defaulted or partial field (or `z.null()` in a union), a `z.boolean()`, a list of anything but
-  ids and an open value in any `<Name>JobPayloadSchema` and the same-file sub-schemas it names. A payload changed in shape has a migration that rewrites the rows
-  already written.
+  required fields. The type holds it (#3416): `PayloadShapesHeld` in `background-job-payloads.ts`
+  walks every schema in `BACKGROUND_JOB_PAYLOADS` (`payload-shape.ts`) and fails typecheck on an
+  optional, nullable, defaulted or partial field (or `z.null()` in a union), a `z.boolean()`, a
+  list of anything but ids, an open value or any other schema kind, its message the job type, the
+  field and why. A payload changed in shape has a migration that rewrites the rows already
+  written, or says why the jobs already queued still parse.
 - **Every job records what started it** (`JobTrigger`, #1861), stamped by the entry point's
   scope and never by the caller (#3152): a root admin route (`ROOT_ADMIN` access) is ADMIN and a
   `COMMISSIONER` route COMMISSIONER, each with the person; a `WEBHOOK_SIGNED` route WEBHOOK; a
