@@ -14,7 +14,9 @@ export class PrismaUnitOfWork implements UnitOfWork {
     return outsideUnitOfWork(() => unitOfWork(this.prisma, work, this.limits));
   }
 
-  runOrUndo<T>(work: () => Promise<T>): Promise<T> {
-    return inUnitOfWork() ? mayFailOnConstraint(work) : unitOfWork(this.prisma, work, this.limits);
+  async runOrUndo<T>(work: () => Promise<T>): Promise<T> {
+    // A savepoint with no unit around it is another promise: a refusal would undo everything, and the caller's next write would run in no unit at all.
+    if (!inUnitOfWork()) throw new Error('runOrUndo needs an open unit of work: it undoes one step of it');
+    return mayFailOnConstraint(work);
   }
 }

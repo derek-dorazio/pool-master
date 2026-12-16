@@ -586,7 +586,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return fedAsTheSyncJobs(createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents)));
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents)));
 }
 
 /**
@@ -604,16 +604,18 @@ export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(
  * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
  * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
  * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it
- * queues names that person.
+ * queues names that person. The games sync runs in the field sync's unit of work as `EventDetailWrite`
+ * opens it (#3061), since it undoes a refused slate as one step of that unit.
  */
-function fedAsTheSyncJobs(services: SportEventServices): SportEventServices {
+function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): SportEventServices {
+  const inFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(prisma, work, JOB_UNIT_OF_WORK));
   return {
     ...services,
     sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
     matchResults: calledVia(services.matchResults, { recordResult: viaJobHandler }),
     strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
-    providerGames: calledVia(services.providerGames, viaJobHandler),
+    providerGames: calledVia(services.providerGames, inFieldSyncUnit),
     seats: calledVia(services.seats, { followLoadedBracket: viaJobHandler }),
     field: calledVia(services.field, { followSeats: viaJobHandler }),
   };

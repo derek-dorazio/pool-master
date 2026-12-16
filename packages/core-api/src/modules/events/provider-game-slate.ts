@@ -246,8 +246,8 @@ export class ProviderGameSlateService {
   constructor(private readonly deps: ProviderGameSlateDeps) {}
 
   /**
-   * Syncs the games a field sync's detail lists, in the field sync's unit of work (#3061). A slate a
-   * domain rule refuses (a bracket the seats cannot load, a pairing the event cannot take) undoes
+   * Syncs the games a field sync's detail lists, inside the caller's unit of work (#3061), the field sync's;
+   * it throws with none open. A slate a domain rule refuses (a bracket the seats cannot load, a pairing the event cannot take) undoes
    * only its own writes and answers REFUSED; the field and the seats stand, and the refusal is the
    * event's GAMES_NOT_SYNCED finding, raised with them and resolved by the next sync whose slate
    * is not refused. Any other failure throws, so the whole sync rolls back and runs again.
