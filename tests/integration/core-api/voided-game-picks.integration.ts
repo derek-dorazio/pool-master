@@ -16,7 +16,8 @@ import {
   ProviderGameState,
   SportEventStatus,
   contestEntrySlotStatus,
-  } from '@poolmaster/shared/domain';
+  ProviderCode,
+} from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
@@ -39,8 +40,7 @@ import {
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests, integrationAdapters, integrationPredictionService,
-  integrationEventDerivations,
-} from '../helpers';
+  integrationEventDerivations, providerRowIdOf } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectSameStatementCount } from '../query-scaling';
 import { expectSecondRunWritesNothing } from '../run-twice';
@@ -48,11 +48,14 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { rowLocksOver } from '../../support/lock-code';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
+
 /** Two weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
 const WEEK_2 = new Date('2099-10-11T17:00:00.000Z');
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -154,7 +157,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
     {
       now: () => new Date(),
       ports: integrationAdapters(),
-      providerId: PROVIDER,
+      providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       domainEvents,
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),

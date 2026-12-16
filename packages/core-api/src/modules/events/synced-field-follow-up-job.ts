@@ -63,6 +63,8 @@ export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
   /** The provider and its event id the field came from, which the games are matched by. */
   providerId: z.string().min(1),
+  /** The Provider row the field's sync read it from (#3406): what the follow-up's findings are raised against. */
+  providerRowId: z.uuid(),
   externalId: z.string().min(1),
   /** The provider's games of the event, when it listed any. */
   games: z.array(ProviderScheduledGameSchema).optional(),
@@ -82,6 +84,7 @@ export function syncEventGamesAndTiersJob(jobs: JobRequests, synced: Omit<SportE
   return jobs.request(BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, {
     sportEventId: synced.sportEvent.id,
     providerId: synced.providerId,
+    providerRowId: synced.providerRowId,
     externalId: synced.externalId,
     ...(synced.games !== undefined && { games: synced.games.map((game) => ({ ...game, scheduledAt: game.scheduledAt === null ? null : jobStartOf(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: jobStartOf(startsAt) }) })) })) }),
   }, {
