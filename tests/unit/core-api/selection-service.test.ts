@@ -510,10 +510,36 @@ describe('#324 SelectionService.getSelectionState', () => {
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(view.picks).toEqual([
-      expect.objectContaining({ pickNumber: 1, round: 1, pickInRound: 1, tierId: 'tier-1', tierName: 'Tier 1', price: 100 }),
-      expect.objectContaining({ pickNumber: 2, round: 2, pickInRound: 3, tierId: 'tier-2', tierName: 'Tier 2', price: 40 }),
+      expect.objectContaining({ pickNumber: 1, round: 1, pickInRound: 1, tierId: 'tier-1', tierName: 'Tier 1' }),
+      expect.objectContaining({ pickNumber: 2, round: 2, pickInRound: 3, tierId: 'tier-2', tierName: 'Tier 2' }),
     ]);
     expect(view.picks[0].entryName).toBe(`Entry ${ENTRY_ID}`);
+  });
+
+  // Salary is a budget-only value (#3450): the event's slot prices its field for budget contests,
+  // and a tiered or drawn room on the same event must not pass those prices on.
+  it('sends no salary in a tiered room, on its field rows or its pick history, though the event is priced', async () => {
+    const { service } = setup({ salaryCap: 500, picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1, pickSequence: 1 })] });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(view.selectionGroups.flatMap((group) => group.participants).map((row) => row.price)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(view.picks.map((row) => row.price)).toEqual([undefined]);
+  });
+
+  it('sends each golfer\'s salary in a budget room, on its field rows and its pick history', async () => {
+    const { service } = setup({
+      contest: { contestType: ContestType.BUDGET_PICK },
+      configuration: { rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
+      salaryCap: 500,
+      picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1, pickSequence: 1 })],
+    });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(view.selectionGroups.flatMap((group) => group.participants).map((row) => [row.sportEventParticipantId, row.price]))
+      .toEqual(expect.arrayContaining([['sep-a', 100], ['sep-b', 90], ['sep-c', 80], ['sep-d', 40]]));
+    expect(view.picks.map((row) => row.price)).toEqual([100]);
   });
 
   it('builds a budget-pick room from the configuration\'s roster size', async () => {
@@ -1732,6 +1758,22 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
     expect(preview.pickCount).toBe(2);
     expect(preview.isComplete).toBe(true);
     expect(preview.lineupSummary).toBeNull();
+  });
+
+  it('sends no salary on a tiered setup\'s preview rows, though the event is priced (#3450)', async () => {
+    const { service } = previewSetup(250);
+
+    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: [] });
+
+    expect(preview.selectionGroups.flatMap((group) => group.participants).every((row) => row.price === undefined)).toBe(true);
+  });
+
+  it('sends each golfer\'s salary on a budget setup\'s preview rows', async () => {
+    const { service } = previewSetup(250);
+
+    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: [] });
+
+    expect(preview.selectionGroups.flatMap((group) => group.participants).map((row) => row.price)).toEqual(expect.arrayContaining([100, 90, 80, 40]));
   });
 
   it('calls a tiered lineup incomplete while a tier is short, even with the roster\'s number of picks', async () => {

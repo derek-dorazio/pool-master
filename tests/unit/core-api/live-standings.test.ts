@@ -624,6 +624,43 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     expect(outbox.rows).toHaveLength(0);
   });
 
+  /** The "Picks close" line of a season contest's result email after the Masters, the PGA Championship next with the lock `locksAt` on it. */
+  async function picksCloseLine(locksAt: Date | null): Promise<string | undefined> {
+    const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+    const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
+    const pga = world.addSportEvent({ name: 'PGA Championship', startDate: new Date('2026-05-14T11:00:00.000Z'), status: SportEventStatus.SCHEDULED, roundCount: 4 });
+    const added = world.addContest(league.id, {
+      name: 'Majors Pool',
+      status: ContestStatus.ACTIVE,
+      contestType: ContestType.TIERED,
+      sportEventIds: [masters.id, pga.id],
+    });
+    world.contests.set(added.id, {
+      ...added,
+      coveredSlots: added.coveredSlots.map((slot) => (slot.sportEventId === pga.id ? { ...slot, locksAt } : slot)),
+    });
+    const ana = member(league.id, 'Ana');
+    const settledAt = new Date('2026-04-13T00:00:00.000Z');
+    await settle(added.id, masters.id, 'e1', settledAt);
+    boards.set(added.id, [row('e1', ana.squad, 1, -9, { events: [{ sportEventId: masters.id, score: -9, position: 2, displayPosition: 'T2' }] })]);
+
+    await standings().queueDue(after(settledAt, 31));
+
+    const [toAna] = emailsTo(ana.user.id);
+    return expectDefined(toAna.textBody, 'the plain text').split('\n').find((line) => line.startsWith('Picks close: '));
+  }
+
+  it('names the next event\'s picks closing at the contest\'s lock on it, a day before its start, not at the start', async () => {
+    const closes = await picksCloseLine(new Date('2026-05-13T04:00:00.000Z'));
+
+    expect(closes).toContain('May 13');
+    expect(closes).not.toContain('May 14');
+  });
+
+  it('names no picks close for a next event the contest has no lock on yet', async () => {
+    expect(await picksCloseLine(null)).toBeUndefined();
+  });
+
   /** A live prediction contest of three weeks whose first week settled at `settledAt`. */
   async function liveWeeks(contestType: typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR, settledAt: Date) {
     const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });

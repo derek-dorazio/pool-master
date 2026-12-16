@@ -13034,8 +13034,7 @@ export const zEffectiveTierDto = z.object({
     assignments: z.array(z.object({
         sportEventParticipantId: z.string(),
         participantId: z.string(),
-        tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-        price: z.number().nullable()
+        tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
     }))
 });
 
@@ -13050,8 +13049,7 @@ export const zContestManagementSportEventDto = z.object({
         assignments: z.array(z.object({
             sportEventParticipantId: z.string(),
             participantId: z.string(),
-            tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-            price: z.number().nullable()
+            tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
         }))
     })),
     tieredRosterChoices: z.array(z.object({
@@ -13075,8 +13073,7 @@ export const zContestManagementDetailDto = z.object({
             assignments: z.array(z.object({
                 sportEventParticipantId: z.string(),
                 participantId: z.string(),
-                tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-                price: z.number().nullable()
+                tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
             }))
         })),
         tieredRosterChoices: z.array(z.object({
@@ -13685,8 +13682,7 @@ export const zContestManagementResponse = z.object({
                 assignments: z.array(z.object({
                     sportEventParticipantId: z.string(),
                     participantId: z.string(),
-                    tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-                    price: z.number().nullable()
+                    tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
                 }))
             })),
             tieredRosterChoices: z.array(z.object({

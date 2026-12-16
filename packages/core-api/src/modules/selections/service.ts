@@ -53,6 +53,7 @@ import {
   TierSetKind,
   isPicksByTierRules,
   hasSportEventStarted,
+  LineupValue,
 } from '@poolmaster/shared/domain';
 import type {
   ContestConfigurationRepository,
@@ -78,6 +79,7 @@ import {
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
+import { lineupValueShown } from '../contests/entry-lineup';
 import type { SportEventTierGroup, SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
@@ -261,7 +263,7 @@ export class SelectionService {
       sportEventId: sportEvent.id,
       contestType: rules.contestType,
       rosterSize,
-      selectionGroups: buildSelectionGroups({ tiers, selectionParticipants }, engine, rosterSize, pickedIds),
+      selectionGroups: buildSelectionGroups({ contestType: rules.contestType, tiers, selectionParticipants }, engine, rosterSize, pickedIds),
       pickCount: picked.length,
       isComplete: rosterSize > 0 && engine.findLineupIssues(lineup).length === 0,
       lineupSummary: engine.summarizeLineup({
@@ -1011,7 +1013,8 @@ export class SelectionService {
         picks: visiblePicks,
         contestEntryById,
         tierByParticipantId,
-        priceBySportEventParticipantId,
+        // A pick shows its salary only where picks are bought (#3450).
+        priceBySportEventParticipantId: showsPrice(context.contestType) ? priceBySportEventParticipantId : new Map(),
         engine,
       }),
       selectionGroups: buildSelectionGroups(context, engine, rosterSize, selectedSportEventParticipantIds),
@@ -1097,20 +1100,32 @@ export class SelectionService {
  * room and a pick preview (#1612) both draw it from here.
  */
 function buildSelectionGroups(
-  field: Pick<SelectionContext, 'tiers' | 'selectionParticipants'>,
+  field: Pick<SelectionContext, 'contestType' | 'tiers' | 'selectionParticipants'>,
   engine: SelectionEngine,
   rosterSize: number,
   selectedSportEventParticipantIds: ReadonlySet<string>,
 ): SelectionGroup[] {
+  const withPrice = showsPrice(field.contestType);
   return engine
     .groupField({ tiers: field.tiers, participants: field.selectionParticipants, rosterSize })
     .map((group) => ({
       ...group,
       participants: group.participants.map((participant) => ({
         ...participant,
+        price: withPrice ? participant.price : undefined,
         isSelected: selectedSportEventParticipantIds.has(participant.sportEventParticipantId),
       })),
     }));
+}
+
+/**
+ * Whether the room shows each golfer's salary (#3450): only where picks are bought, the one owner
+ * of what a pick shows (`lineupValueShown`, #3140). The event's slot prices its field for budget
+ * contests, so a tiered or drawn room on the same event holds prices it must not pass on; the
+ * engine's own budget checks still read them from the context.
+ */
+function showsPrice(contestType: SelectionContext['contestType']): boolean {
+  return lineupValueShown(contestType) === LineupValue.PRICE;
 }
 
 /**

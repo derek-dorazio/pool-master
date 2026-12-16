@@ -377,7 +377,6 @@ const EffectiveTierAssignmentDtoSchema = z.object({
   sportEventParticipantId: z.string().describe('Field entry the assignment belongs to.'),
   participantId: z.string().describe('Global participant identity.'),
   tierOrderIndex: z.number().int().nullable().describe('Within-tier ordering position; null when the participant has no explicit order.'),
-  price: z.number().nullable().describe('Per-participant budget price when the event defines one; null otherwise.'),
 }).describe("One participant's inherited tier placement for the contest's linked event.");
 export type EffectiveTierAssignmentDto = z.infer<typeof EffectiveTierAssignmentDtoSchema>;
 
