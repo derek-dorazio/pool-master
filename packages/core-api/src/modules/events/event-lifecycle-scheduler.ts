@@ -36,7 +36,7 @@ import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { CONTEST_GOES_LIVE_FROM } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF } from './event-contests-job-requests';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
@@ -44,7 +44,7 @@ const SWEEP_LOCK_KEY = 'event-lifecycle-sweep';
 
 export interface EventLifecycleSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findIdsWithContestsAtCutoff'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
@@ -88,7 +88,7 @@ export class EventLifecycleScheduler {
     // A completed event is swept too while an OPEN contest covers it: its go-live job was lost (#2927).
     const sportEventIds = await this.options.sportEvents.findIdsWithContestsAtCutoff(this.now(), CONTEST_STATUSES_AT_CUTOFF, CONTEST_GOES_LIVE_FROM);
     if (sportEventIds.length === 0) return;
-    // poolmaster-allow-direct-job: the event lifecycle sweep's timer starts each event's go-live
+    // The event lifecycle sweep's timer starts each event's go-live (a sweep holds the job starter, #3152).
     const queuedCount = await this.options.jobs.enqueueAll(sportEventIds.map((sportEventId) => activateEventContestsJob(this.options.jobs, sportEventId)));
     // An event whose job is still waiting is due again but queues nothing.
     this.options.logger?.info(

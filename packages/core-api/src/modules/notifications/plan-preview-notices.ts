@@ -31,7 +31,7 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
 import { easternDateOf, easternDayOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { planPreviewEndingJob } from './plan-preview-ending-job';
 
@@ -42,7 +42,7 @@ const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_MS;
 export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
   leagues: Pick<LeagueRepository, 'findPlansEndingBetween'>;
   /** Where the sweep queues each league's reminder (#2852). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   plans: Pick<LeaguePlanService, 'moveEndedToFree'>;
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
@@ -102,7 +102,7 @@ export class PlanPreviewNotices implements DueNotifications {
     const told = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', due.map(({ league, days }) => ({ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: days })));
     const untold = due.filter(({ league }, index) => !told[index].has(league.id));
     if (untold.length === 0) return;
-    // poolmaster-allow-direct-job: the preview notices sweep's timer starts each league's reminder
+    // The preview notices sweep's timer starts each league's reminder (a sweep holds the job starter, #3152).
     await this.deps.jobs.enqueueAll(untold.map(({ league }) => planPreviewEndingJob(this.deps.jobs, league.id)));
   }
 

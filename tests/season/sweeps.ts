@@ -7,7 +7,6 @@
  * for the app's runner. Only the championship year check is given a time: the one clock it moves.
  */
 import { PrismaClient } from '@prisma/client';
-import { currentJobStart, runWithJobStart, SYSTEM_START } from '../../packages/core-api/src/core/job-start';
 import { endOfAnswer } from '../support/job-answers';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import type { BackgroundJobQueue } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
@@ -22,6 +21,7 @@ import { testDomainEvents } from '../support/domain-events';
 import { fakeLogger } from '../support/fake-logger';
 import { SEASON_DATABASE_URL } from './harness';
 import { runnableSweep } from '../support/runnable-sweep';
+import { testJobStarts } from '../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../support/unit-of-work';
 import { providerRowsReading } from '../support/provider-rows-reading';
 
@@ -38,7 +38,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
   const jobLock = new PostgresJobLock(SEASON_DATABASE_URL);
   try {
     const adapters = adaptersOver(prisma);
-    const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: currentJobStart });
+    const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: () => testJobStarts.current() });
     return await work({ prisma, jobLock, jobs });
   } finally {
     await jobLock.close();
@@ -82,7 +82,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     for (const { payload } of queued) {
       // As the app's runner runs every job's handler: under the system's start, and the year ends its
       // answer carries are queued as the runner queues them (#3152), so they are system-started.
-      await runWithJobStart(SYSTEM_START, async () => endOfAnswer(await check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)), (requests) => jobs.enqueueAll(requests)));
+      await testJobStarts.runJobHandler(async () => endOfAnswer(await check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)), (requests) => jobs.enqueueAll(requests)));
     }
   });
 }

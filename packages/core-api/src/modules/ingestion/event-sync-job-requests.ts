@@ -10,7 +10,6 @@ import {
   ProviderSyncKind,
   type BackgroundJob,
   type BackgroundJobRequest,
-  type JobStart,
 } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { EventSyncKind } from './core/sync-orchestrator';
@@ -67,11 +66,10 @@ export function eventSyncJob(
   jobs: JobRequests,
   kind: EventSyncKind,
   payload: EventSyncJobPayload,
-  options: { start: JobStart; runAt?: Date; wait?: EventSyncWait },
+  options: { runAt?: Date; wait?: EventSyncWait },
 ): BackgroundJobRequest {
   const type = EVENT_SYNC_JOB_TYPES[kind];
   return jobs.request(type, payload, {
-    start: options.start,
     ...(options.runAt !== undefined && { runAt: options.runAt }),
     dedupeKey: payload.of === EventSyncOf.SUBMITTED_RUN
       ? `${type}:${payload.of}:${payload.syncRunId}`

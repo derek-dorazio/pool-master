@@ -18,8 +18,10 @@
  * A marker without a reason is an error, and so is one that excuses nothing.
  *
  * Rule: rules/architecture-rules.md §4 *Background jobs run on one server task*
- * Why lint until #3152: a mapped payload type built only from ids, instants and the actor will
- * refuse other fields; today the payload schema is a free zod object.
+ * Why lint, after #3152: the payload type a schema infers cannot see how it was built (a
+ * `.default()` field is not optional in the output, a `.partial()` sub-schema reads as plain),
+ * so the type of the payload does not refuse what this rule refuses. #3416 tries a typed
+ * constraint on the schema's own type (`ZodDefault`, `ZodOptional`, `ZodRecord`) instead.
  */
 import { allowMarkers } from './allow-markers.mjs';
 
