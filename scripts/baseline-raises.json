@@ -3341,6 +3341,18 @@
       "key": "entryTheEventStart",
       "now": 0,
       "reason": "retired by #3079"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksStayOpen",
+      "now": 0,
+      "reason": "retired by #3440"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksOpen",
+      "now": 0,
+      "reason": "retired by #3440"
     }
   ]
 }

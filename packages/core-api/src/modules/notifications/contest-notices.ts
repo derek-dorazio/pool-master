@@ -16,7 +16,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
 import {
   EmailSubjectKind,
   emailDay,
@@ -37,12 +37,13 @@ import {
   type User,
   ContestEventChangeKind,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
+  PickWindowScope,
 } from '@poolmaster/shared/domain';
 import { easternDateOf } from './overnight-day';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { areEventPicksOpen, contestEventWindow } from '../contests/entry-window';
-import type { SlotTiebreakerGameChange } from '../domain-events/domain-event';
+import { contestPickWindows } from '../contests/entry-window';
+import type { ContestLocksMoved, SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { ContestFinalStandings } from '../contests/final-standings';
 import {
   emailRecipientOf,
@@ -63,6 +64,7 @@ import { describeEventFormat, shareSummaryReads, summarizeContest, type ContestS
 import { activeLeagueMembers, activeLeagueMembersWithRoles, commissionersAndEntrants, isCommissionerOrEntrant, type LeagueMemberDeps } from './league-members';
 import {
   contestEventChangedEmailsJob,
+  lockMovedEmailsJob,
   tiebreakerGameChangedEmailsJob,
   type ContestReopenedEmailsJobPayload,
 } from './contest-email-job-requests';
@@ -71,6 +73,8 @@ import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps {
+  /** A contest's rules, and several contests' in one read: a moved lock reads the squares grids' on the event (#3440). */
+  configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
   contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   entries: Pick<ContestEntryRepository, 'findByContest'>;
@@ -106,7 +110,21 @@ export type SportEventChange =
 export type ToldSportEventChange =
   | { kind: typeof ContestEventChangeKind.RESCHEDULED; jobId: string }
   | { kind: typeof ContestEventChangeKind.CANCELLED }
-  | { kind: typeof ContestEventChangeKind.TIEBREAKER_GAME_CHANGED; seasonSlotId: string; tiebreakerGameId: string; gameStartsAt: Date | null };
+  | { kind: typeof ContestEventChangeKind.TIEBREAKER_GAME_CHANGED; seasonSlotId: string; tiebreakerGameId: string; gameStartsAt: Date | null }
+  | ToldLockMove;
+
+/**
+ * A moved lock as its job tells it (#3440): the lock the window closes at when the job ran, the
+ * window (a slot's named as the contest names it), and whether the contest still takes entries,
+ * which decides who hears it.
+ */
+export interface ToldLockMove {
+  kind: typeof ContestEventChangeKind.LOCK_MOVED;
+  jobId: string;
+  entriesCloseAt: Date;
+  window: { scope: typeof PickWindowScope.CONTEST } | { scope: typeof PickWindowScope.SLOT; contestSeasonSlotId: string; slotName: string };
+  entriesOpen: boolean;
+}
 
 /** The event-changed seam EventLifecycleService calls. */
 export interface SportEventChangedNotice {
@@ -122,6 +140,11 @@ export interface SportEventChangedNotice {
    * the replacement.
    */
   tiebreakerGamesChangedJobs(sportEventId: string, slots: readonly SlotTiebreakerGameChange[]): Promise<BackgroundJobRequest[]>;
+  /**
+   * The lock-moved email's job for each pick window of an open or live contest on the event whose
+   * closing time the moved locks changed (#3440), for the lock writer to write with the locks.
+   */
+  lockMovedJobs(moved: ContestLocksMoved): Promise<BackgroundJobRequest[]>;
 }
 
 /** Only an open or live contest hears about its events: a finished one is done, and a draft one's commissioners aren't told. */
@@ -144,6 +167,8 @@ function eventChangeSubject(
       return { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId, sportEventId: sportEvent.id, startsAt: sportEvent.startDate };
     case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
       return { kind: EmailSubjectKind.CONTEST_TIEBREAKER_GAME, contestId, seasonSlotId: change.seasonSlotId, sportEventRoundMatchGameId: change.tiebreakerGameId };
+    case ContestEventChangeKind.LOCK_MOVED:
+      return { kind: EmailSubjectKind.CONTEST_LOCK_MOVED, contestId, sportEventId: sportEvent.id, backgroundJobId: change.jobId, locksAt: change.entriesCloseAt };
   }
 }
 
@@ -323,6 +348,55 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       .map((slot) => tiebreakerGameChangedEmailsJob(jobs, contest.id, sportEventId, slot)));
   }
 
+  /**
+   * The lock-moved email's jobs (#3440): one read of the event's open and live contests, and of
+   * the squares grids' rules, however many. Each contest's pick windows on the event are worked out
+   * twice from the same rows, once at the locks the write replaced and once at the locks it wrote, so
+   * the answer is the same whether the contest read sees the write or not. A window is told when it
+   * had a closing time, it moved, and the new one is still ahead. A lock set for the first time, a
+   * later slot's move that leaves a contest's earliest lock alone, and a Game's move that is no
+   * squares grid's Game tell no one.
+   */
+  async lockMovedJobs(moved: ContestLocksMoved): Promise<BackgroundJobRequest[]> {
+    const jobs = this.requireJobs();
+    const [contests, sportEvents] = await Promise.all([
+      this.deps.contests.findBySportEvent(moved.sportEventId, TOLD_OF_EVENT_CHANGES),
+      this.deps.sportEvents.findByIds([moved.sportEventId]),
+    ]);
+    const sportEvent = sportEvents.at(0);
+    if (contests.length === 0 || sportEvent === undefined) return [];
+    const squares = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
+    const rulesOf = new Map(squares.length === 0
+      ? []
+      : (await this.deps.configurations.findByContests(squares.map((contest) => contest.id))).map((configuration) => [configuration.contestId, configuration.rules] as const));
+    const now = this.deps.now();
+    const slotLocks = new Map(moved.slotLocks.map((lock) => [lock.seasonSlotId, lock]));
+    const atLocks = (contest: Contest, which: 'previousLocksAt' | 'locksAt') => contestPickWindows(
+      {
+        ...contest,
+        coveredSlots: contest.coveredSlots.map((slot) => {
+          const lock = slotLocks.get(slot.seasonSlotId);
+          return lock === undefined ? slot : { ...slot, locksAt: lock[which] };
+        }),
+      },
+      rulesOf.get(contest.id),
+      [sportEvent],
+      [{ sportEventId: moved.sportEventId, games: moved.gameLocks.map((lock) => ({ id: lock.gameId, gameNumber: 1, locksAt: lock[which] })) }],
+    );
+    return contests.flatMap((contest) => {
+      const before = atLocks(contest, 'previousLocksAt');
+      return atLocks(contest, 'locksAt').flatMap((after, index) => {
+        const was = before[index]?.window.startDate ?? null;
+        const is = after.window.startDate;
+        if (was === null || is === null || was.getTime() === is.getTime() || is <= now) return [];
+        const window = after.contestSeasonSlotId === null
+          ? { scope: PickWindowScope.CONTEST }
+          : { scope: PickWindowScope.SLOT, contestSeasonSlotId: after.contestSeasonSlotId };
+        return [lockMovedEmailsJob(jobs, contest.id, moved.sportEventId, window)];
+      });
+    });
+  }
+
   private requireJobs(): JobRequests {
     const { jobs } = this.deps;
     if (!jobs) throw new Error('A background job queue is required to tell contests their event changed');
@@ -363,7 +437,9 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
   /**
    * What a contest's change email says and who gets it: the commissioners and entrants for a moved
-   * or cancelled event, the owners of the entries that guessed it for a replaced tiebreaker game.
+   * or cancelled event, the owners of the entries that guessed it for a replaced tiebreaker game,
+   * and for a moved lock every active member while the contest takes entries, else its
+   * commissioners and entrants.
    * Null when the contest no longer covers the slot the change names.
    */
   private async toldOfChange(
@@ -375,16 +451,21 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       case ContestEventChangeKind.CANCELLED:
       case ContestEventChangeKind.RESCHEDULED: {
         const entrants = await this.entrantsOf(contest);
-        const now = this.deps.now();
         return {
-          change: change.kind === ContestEventChangeKind.CANCELLED
-            ? { kind: change.kind }
-            // Picks stay open by the contest's own window on the event (#2615): its covered slots'.
-            // No games are read here, so a test slot under way stands on its event's timing. A
-            // squares board closes at its own Game's kickoff, which a new event start does not
-            // decide, so the email says nothing of its picks.
-            : { kind: change.kind, newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, []), now) },
+          // A move tells only the start it moved to (#3039). A contest still taking picks on the
+          // event hears its new closing time from the lock-moved email instead (#3440), so this one
+          // never says when picks close.
+          change: change.kind === ContestEventChangeKind.CANCELLED ? { kind: change.kind } : { kind: change.kind, newStart: sportEvent.startDate },
           recipient: (userId, role) => isCommissionerOrEntrant(userId, role, entrants),
+        };
+      }
+      case ContestEventChangeKind.LOCK_MOVED: {
+        // While the contest takes entries every active member may still enter, as the entry
+        // reminders count them; later only its commissioners and the owners of its entries can act.
+        const entrants = change.entriesOpen ? null : await this.entrantsOf(contest);
+        return {
+          change: { kind: change.kind, entriesCloseAt: change.entriesCloseAt, window: change.window },
+          recipient: (userId, role) => entrants === null || isCommissionerOrEntrant(userId, role, entrants),
         };
       }
       case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {

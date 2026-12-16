@@ -324,6 +324,7 @@ enum PrismaEmailSubjectKind {
   LEAGUE_PLAN_RENEWAL
   EVENT_COUNTDOWN
   SLOT_RESETTLE
+  CONTEST_LOCK_MOVED
 }
 
 enum PrismaEmailSkipReason {
@@ -1626,6 +1627,7 @@ model EmailMessage {
   subjectEntrySubmissions        EmailSubjectEntrySubmission[]
   subjectContestRounds           EmailSubjectContestRound[]
   subjectContestEventReschedules EmailSubjectContestEventRescheduled[]
+  subjectContestLockMoves        EmailSubjectContestLockMoved[]
   subjectContestEventStarts      EmailSubjectContestEventStart[]
   subjectContestTiebreakerGames  EmailSubjectContestTiebreakerGame[]
   subjectContestSlotCountdowns   EmailSubjectContestSlotCountdown[]
@@ -2113,6 +2115,48 @@ model EmailSubjectContestEventRescheduled {
   @@index([contestId])
   @@index([sportEventId, createdAt])
   @@map("email_subject_contest_event_reschedules")
+}
+
+/// An email telling a contest that when its entries close on one of its events moved (#3440): the lock it told and the job that told it, so a
+/// retry tells no one twice and a lock moved again is told again. Not the reschedules table: those rows are read as starts told (#1735), and this is a lock (#3078).
+/// Definitive for: which move of a contest's lock on an event a lock-moved email to its recipient told, and the lock it told; the unique key says once per telling job.
+model EmailSubjectContestLockMoved {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId  String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_LOCK_MOVED (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind     PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey     PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey    String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId       String                 @map("contest_id") @db.Uuid
+  /// The event the moved lock is on.
+  /// Source: FK (SportEvent). Write: ONCE.
+  sportEventId    String                 @map("sport_event_id") @db.Uuid
+  /// The CONTEST_EVENT_CHANGED_EMAILS job that told the move: a retry of it tells no one twice, and a later move is a new
+  /// job, so it is told again. Not a relation: finished job rows are pruned, and this row outlives them.
+  /// Source: SYSTEM (the telling job's id). Write: ONCE.
+  backgroundJobId String                 @map("background_job_id") @db.Uuid
+  /// When the contest's entries close, as the email told it: the pick window's lock when the job ran.
+  /// Source: COPY (the window's lock, SportLeagueSeasonCompetitionSlot.locksAt or SportEventRoundMatchGame.locksAt). Write: ONCE.
+  locksAt         DateTime               @map("locks_at") @db.Timestamptz
+  /// When the move was told: its email's recording, which the next lock-moved job reads to hold a move inside the
+  /// reschedule notice gap (#1735's rule). Not part of what it is about.
+  /// Source: SYSTEM (recorded with its email). Write: ONCE.
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_lock_moves_email_message_fkey")
+  contest      Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  sportEvent   SportEvent   @relation(fields: [sportEventId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, sportEventId, backgroundJobId])
+  @@index([contestId])
+  @@index([sportEventId])
+  @@map("email_subject_contest_lock_moves")
 }
 
 /// An email about a contest's event as of one start (#2418): its cancellation, or its contest taking picks again until that start.
@@ -3344,6 +3388,7 @@ model Contest {
 
   emailSubjectRounds           EmailSubjectContestRound[]
   emailSubjectEventReschedules EmailSubjectContestEventRescheduled[]
+  emailSubjectLockMoves        EmailSubjectContestLockMoved[]
   emailSubjectEventStarts      EmailSubjectContestEventStart[]
   emailSubjectTiebreakerGames  EmailSubjectContestTiebreakerGame[]
   emailSubjectSlotCountdowns   EmailSubjectContestSlotCountdown[]
@@ -4754,6 +4799,7 @@ model SportEvent {
   emailSubjectSubmissions   EmailSubjectEntrySubmission[]
 
   emailSubjectContestReschedules EmailSubjectContestEventRescheduled[]
+  emailSubjectContestLockMoves   EmailSubjectContestLockMoved[]
   emailSubjectContestStarts      EmailSubjectContestEventStart[]
   emailSubjectContestCountdowns  EmailSubjectContestEventCountdown[]
   emailSubjectCountdowns         EmailSubjectEventCountdown[]

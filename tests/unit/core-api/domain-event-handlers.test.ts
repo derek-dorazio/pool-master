@@ -195,6 +195,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       CONTEST_LOCKS_MOVED: [
         'time-moved-locks-go-live',
         'recheck-event-reminders-for-moved-locks',
+        'tell-contests-lock-moved',
       ],
       GAME_PLAYER_SCORES_WRITTEN: [
         'rate-league-on-scores-written',
@@ -500,7 +501,7 @@ describe('The player tier set handlers (#2030)', () => {
 describe('Rescheduled slot handlers (#2689)', () => {
   it('locks set or moved queue the go-live job to work out its time again and recheck the event\'s reminders from the new lock, one of each waiting per event (#3078)', async () => {
     const { events } = domainEvents();
-    const moved = { type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-1' } as const;
+    const moved = { type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-1', slotLocks: [], gameLocks: [] } as const;
 
     expect((await events.collectAll([moved, moved])).jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'event-1' }, 'ACTIVATE_EVENT_CONTESTS:event-1'],
@@ -508,6 +509,19 @@ describe('Rescheduled slot handlers (#2689)', () => {
     ]);
   });
 
+  it('asks the contests on the event to tell a moved lock only when a lock it names had one before, never for locks set for the first time (#3440)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const { events } = domainEvents({ sportEventChanged: notice });
+    const firstLock = { seasonSlotId: 'week-5', locksAt: new Date('2027-10-08T00:10:00Z'), previousLocksAt: null };
+    const set = { type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-1', slotLocks: [firstLock], gameLocks: [] } as const;
+    const moved = { ...set, slotLocks: [{ ...firstLock, previousLocksAt: new Date('2027-10-07T00:10:00Z') }] } as const;
+
+    await events.collectAll([set]);
+    expect(notice.lockMovedJobs).not.toHaveBeenCalled();
+
+    expect(typesOf((await events.collectAll([moved])).jobs)).toContain(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS);
+    expect(notice.lockMovedJobs).toHaveBeenCalledWith(moved);
+  });
 });
 
 describe('Status derivations are not follow-ups (#3111)', () => {
@@ -795,7 +809,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
   it('reads nothing: collecting the moves of many contests at once costs no read per contest', async () => {
     const refuse = () => { throw new Error('A contest status handler read through its context'); };
     const noReads: Omit<DomainEventHandlerContext, 'queue'> = {
-      sportEventChanged: { sportEventChangedJobs: refuse, tiebreakerGamesChangedJobs: refuse },
+      sportEventChanged: { sportEventChangedJobs: refuse, tiebreakerGamesChangedJobs: refuse, lockMovedJobs: refuse },
     };
     const { events } = domainEvents(noReads);
     const contestIds = Array.from({ length: 20 }, (_, index) => `contest-${index}`);
@@ -921,6 +935,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |',
       '| `CONTEST_LOCKS_MOVED` | `time-moved-locks-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `CONTEST_LOCKS_MOVED` | `recheck-event-reminders-for-moved-locks` | `RECHECK_EVENT_REMINDERS` |',
+      '| `CONTEST_LOCKS_MOVED` | `tell-contests-lock-moved` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rate-league-on-scores-written` | `RATE_LEAGUE_PLAYERS` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rebuild-leaderboards-for-scored-games` | `REBUILD_LEADERBOARDS` |',
       '| `PLAYER_FIELD_ROWS_WRITTEN` | `rate-league-on-player-field-rows` | `RATE_LEAGUE_PLAYERS` |',

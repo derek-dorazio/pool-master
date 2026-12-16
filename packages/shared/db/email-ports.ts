@@ -117,6 +117,13 @@ export interface EmailMessageRepository {
    * job reads it to tell a move once, and still finish its own earlier try.
    */
   findLastToldStartOfContest(query: { contestId: string; sportEventId: string; exceptBackgroundJobId: string }): Promise<Date | undefined>;
+  /**
+   * The lock one contest's members were last told its entries on the event close at, and when, by the
+   * latest lock-moved email any job but `exceptBackgroundJobId` recorded (#3440); undefined when none
+   * did. The lock-moved job reads it to tell a lock once, hold a move inside the reschedule notice
+   * gap, and still finish its own earlier try.
+   */
+  findLastToldLockOfContest(query: { contestId: string; sportEventId: string; exceptBackgroundJobId: string }): Promise<{ locksAt: Date; toldAt: Date } | undefined>;
   /** One email by id, or undefined. */
   findById(id: string): Promise<EmailMessage | undefined>;
   /** Records one email, unless the same email (its template, recipient and subject) is recorded; then returns that one. */

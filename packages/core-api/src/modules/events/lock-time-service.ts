@@ -14,7 +14,7 @@ import { earliestLock, lockStartOf, lockTimeOf, LockSource, MatchStatus, nextLoc
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
-import { DomainEventType } from '../domain-events/domain-event';
+import { DomainEventType, type ContestLocksMoved } from '../domain-events/domain-event';
 
 export interface LockTimeServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
@@ -36,19 +36,31 @@ export class LockTimeService {
   async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
     const events = await this.deps.seasons.findEventLocks(sportEventIds);
     const now = this.deps.now();
-    const moved = events.map((event) => ({ sportEventId: event.sportEventId, writes: locksToWrite(event, now) }))
+    const moved = events.map((event) => ({ event, writes: locksToWrite(event, now) }))
       .filter(({ writes }) => writes.slots.length + writes.games.length > 0);
     if (moved.length === 0) return { changedCount: 0 };
-    const followUps = await this.deps.domainEvents.collectAll(moved.map(({ sportEventId }) => ({ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId })));
+    const followUps = await this.deps.domainEvents.collectAll(moved.map(({ event, writes }) => locksMovedEvent(event, writes)));
     const slots = moved.flatMap(({ writes }) => writes.slots);
     const games = moved.flatMap(({ writes }) => writes.games);
     await this.deps.seasons.writeLocks({ slots, games, now, jobs: followUps.jobs });
     followUps.queued();
-    for (const { sportEventId, writes } of moved) {
+    for (const { event: { sportEventId }, writes } of moved) {
       this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
     }
     return { changedCount: slots.length + games.length };
   }
+}
+
+/** What an event's lock writes say (#3440): each lock written beside the one it replaced, read from the locks the writes were worked out from. */
+function locksMovedEvent(event: EventLocks, writes: Omit<LockWrites, 'jobs'>): ContestLocksMoved {
+  const slotLock = new Map(event.slots.map((slot) => [slot.seasonSlotId, slot.lock?.locksAt ?? null]));
+  const gameLock = new Map(event.slots.flatMap((slot) => slot.games.map((game) => [game.gameId, game.lock?.locksAt ?? null] as const)));
+  return {
+    type: DomainEventType.CONTEST_LOCKS_MOVED,
+    sportEventId: event.sportEventId,
+    slotLocks: writes.slots.map(({ seasonSlotId, locksAt }) => ({ seasonSlotId, locksAt, previousLocksAt: slotLock.get(seasonSlotId) ?? null })),
+    gameLocks: writes.games.map(({ gameId, locksAt }) => ({ gameId, locksAt, previousLocksAt: gameLock.get(gameId) ?? null })),
+  };
 }
 
 /** Every slot and Game lock of the event that moves at `now`, by the one rule (`nextLock`). */

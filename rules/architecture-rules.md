@@ -384,8 +384,9 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
 - **Season slot → contests**: a contest's window closes at its first covered slot's lock
   (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest lock of the slots it covers on the event,
   #3078), never at a status. No status change queues `ACTIVATE_EVENT_CONTESTS`: the lock-time job
-  says `CONTEST_LOCKS_MOVED` when it sets or moves a lock, and the go-live job then times itself for
-  the next lock. A contest on a later slot of an event already under way still takes entries until
+  says `CONTEST_LOCKS_MOVED` when it sets or moves a lock, naming each lock written beside the one it
+  replaced, and the go-live job then times itself for the next lock; a moved lock that had a value
+  also tells the contests whose closing time it moved (#3440). A contest on a later slot of an event already under way still takes entries until
   that slot's lock.
 
 An event covering a slot starts and completes when its slots do, never on the clock. A live

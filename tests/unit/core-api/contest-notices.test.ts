@@ -28,6 +28,8 @@ import type { ContestFinalStandings } from '../../../packages/core-api/src/modul
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { ContestEmailJobs, ContestNotices, type ContestNoticeDeps, type SportEventChange } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
@@ -139,9 +141,9 @@ describe('ContestNotices', () => {
     }), viaJobHandler);
   }
 
-  /** The event changed jobs' handler, reading the world as it stands. */
-  function eventChangedJobs(): ContestEmailJobs {
-    return new ContestEmailJobs({ now: () => new Date(),
+  /** The event changed jobs' handler, reading the world as it stands, at `now` (the real clock by default). */
+  function eventChangedJobs(now: () => Date = () => new Date()): ContestEmailJobs {
+    return new ContestEmailJobs({ now,
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
@@ -151,18 +153,21 @@ describe('ContestNotices', () => {
         games: [{ id: tiebreakerGameId, scheduledDate: gameStarts.get(tiebreakerGameId) ?? null, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: 'match-1', gameNumber: 1, ranked: false }],
       })) },
       messages: outbox,
+      readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
       notices: notices(),
       logger,
     });
   }
 
-  /** The event changed jobs queued and not yet run, each run once, as the job runner would (#1458). */
-  async function runEventChangedJobs(): Promise<void> {
-    const jobs = eventChangedJobs();
+  /** The event changed jobs queued and not yet run, each run once, as the job runner would (#1458); what each try answered. */
+  async function runEventChangedJobs(now?: () => Date): Promise<unknown[]> {
+    const jobs = eventChangedJobs(now);
+    const answers: unknown[] = [];
     for (const row of jobRows.rows.filter((candidate) => candidate.status === 'QUEUED')) {
       Object.assign(row, { status: 'SUCCEEDED', dedupeKey: undefined });
-      await jobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(row.payload), { jobId: row.id });
+      answers.push(await jobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(row.payload), { jobId: row.id }));
     }
+    return answers;
   }
 
   /** The jobs C6 or C7 answers for a change, written in one write as the change's own write carries them. */
@@ -670,6 +675,93 @@ describe('ContestNotices', () => {
     });
   });
 
+  describe('lockMovedJobs and its job: "Entries close at a new time" (#3440)', () => {
+    const FIRST_LOCK = new Date('2099-10-08T00:10:00.000Z');
+    const LATER_LOCK = new Date('2099-10-09T00:10:00.000Z');
+
+    /** An open contest on a week whose covered slot locks at `FIRST_LOCK`, with a commissioner and a member who has not entered. */
+    function openContest() {
+      const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+      const week = world.addSportEvent({ name: 'Week 5', startDate: new Date('2099-10-08T00:15:00.000Z') });
+      const added = world.addContest(league.id, { name: 'Masters Pick 6', status: ContestStatus.OPEN, sportEventIds: [week.id] });
+      const seasonSlotId = expectDefined(added.coveredSlots[0]).seasonSlotId;
+      const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
+      const nora = member(league.id, 'Nora');
+      lockSlot(added.id, FIRST_LOCK);
+      return { contestId: added.id, week, seasonSlotId, commissioner, nora };
+    }
+
+    /** The contest's covered slots locked at `locksAt`, as the lock write leaves them. */
+    function lockSlot(contestId: string, locksAt: Date): void {
+      const contest = expectDefined(world.contests.get(contestId), 'the contest');
+      world.contests.set(contestId, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, locksAt })) });
+    }
+
+    /** The lock write moving the slot's lock from `from` to `to`: its event, and the jobs it carries. */
+    async function moveLock(sportEventId: string, seasonSlotId: string, contestId: string, from: Date | null, to: Date): Promise<void> {
+      lockSlot(contestId, to);
+      await jobRows.enqueueAll(await notices().lockMovedJobs({
+        type: DomainEventType.CONTEST_LOCKS_MOVED,
+        sportEventId,
+        slotLocks: [{ seasonSlotId, locksAt: to, previousLocksAt: from }],
+        gameLocks: [],
+      }));
+    }
+
+    it('tells every active member of a contest still taking entries when its entries now close, once, and records the lock it told and the telling job', async () => {
+      const { contestId, week, seasonSlotId, commissioner, nora } = openContest();
+
+      await moveLock(week.id, seasonSlotId, contestId, FIRST_LOCK, LATER_LOCK);
+      await runEventChangedJobs();
+
+      expect(recipientIds()).toEqual([commissioner.user.id, nora.user.id].sort());
+      expect(outbox.rows[0]?.subject).toBe('New entry deadline: Masters Pick 6');
+      expect(textTo(nora.user.id)).toContain('Entries for Masters Pick 6 now close');
+      expect(outbox.abouts.get(expectDefined(outbox.rows[0]).id)).toMatchObject({
+        kind: EmailSubjectKind.CONTEST_LOCK_MOVED, contestId, sportEventId: week.id, backgroundJobId: expectDefined(jobRows.rows[0]).id, locksAt: LATER_LOCK,
+      });
+
+      // The same move told again by another job tells no one: its members were last told this lock.
+      await moveLock(week.id, seasonSlotId, contestId, FIRST_LOCK, LATER_LOCK);
+      await runEventChangedJobs();
+      expect(outbox.rows).toHaveLength(2);
+    });
+
+    it('queues nothing for a lock set for the first time, a moved slot the contest does not cover, or a new lock already passed', async () => {
+      const { contestId, week, seasonSlotId } = openContest();
+
+      await moveLock(week.id, seasonSlotId, contestId, null, LATER_LOCK);
+      await jobRows.enqueueAll(await notices().lockMovedJobs({
+        type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: week.id, slotLocks: [{ seasonSlotId: 'another-slot', locksAt: LATER_LOCK, previousLocksAt: FIRST_LOCK }], gameLocks: [],
+      }));
+      await moveLock(week.id, seasonSlotId, contestId, FIRST_LOCK, new Date('2020-01-01T00:00:00.000Z'));
+
+      expect(jobRows.rows).toEqual([]);
+    });
+
+    it('holds a second move inside the reschedule notice gap and tells only the lock it settled on, once, when the gap ends', async () => {
+      const { contestId, week, seasonSlotId, nora } = openContest();
+      await moveLock(week.id, seasonSlotId, contestId, FIRST_LOCK, LATER_LOCK);
+      await runEventChangedJobs();
+      const told = outbox.rows.length;
+
+      const SETTLED_LOCK = new Date('2099-10-10T00:10:00.000Z');
+      await moveLock(week.id, seasonSlotId, contestId, LATER_LOCK, SETTLED_LOCK);
+      const held = await runEventChangedJobs();
+      expect(outbox.rows).toHaveLength(told);
+      expect(held).toEqual([expect.any(RunAgainLater)]);
+
+      // The runner runs the held job again once the gap has ended (`RunAgainLater` puts it back as it was).
+      expectDefined(jobRows.rows.at(-1)).status = 'QUEUED';
+      await runEventChangedJobs(() => new Date(Date.now() + 25 * 60 * 60 * 1000));
+      expect(outbox.rows.length - told).toBe(2);
+      expect(textTo(nora.user.id)).toContain('now close');
+      for (const row of outbox.rows.slice(told)) {
+        expect(outbox.abouts.get(row.id)).toMatchObject({ kind: EmailSubjectKind.CONTEST_LOCK_MOVED, locksAt: SETTLED_LOCK });
+      }
+    });
+  });
+
   describe('sportEventChangedJobs (C6, C7)', () => {
     /** An entry of the member's squad in the contest, submitted for the event or left a draft. */
     async function enter(contestId: string, owner: { squad: { id: string } }, sportEventId: string, submitted: boolean) {
@@ -934,7 +1026,7 @@ describe('ContestNotices', () => {
       expect(outbox.rows.map((row) => row.subject)).toEqual(['New date: The Masters', 'New date: The Masters', 'New date: The Masters']);
     });
 
-    it('gives only the new start of a moved event, keeps the picks open, records the event, the start and the telling job on the email, tells a second job for the same move nothing, and tells a later move again', async () => {
+    it('gives only the new start of a moved event whose picks have closed, records the event, the start and the telling job on the email, tells a second job for the same move nothing, and tells a later move again', async () => {
       const league = world.addLeague();
       const newStart = new Date('2026-04-16T11:40:00.000Z');
       const masters = world.addSportEvent({ name: 'The Masters', startDate: newStart });
@@ -951,12 +1043,27 @@ describe('ContestNotices', () => {
         .toMatchObject({ kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, sportEventId: masters.id, backgroundJobId: expectDefined(jobRows.rows[0]).id, startsAt: newStart });
       expect(textTo(commissioner.user.id)).toContain('The Masters has been rescheduled to Apr 16, 2026');
       expect(textTo(commissioner.user.id)).not.toContain('moved from');
-      expect(textTo(commissioner.user.id)).toContain('Picks for Masters Pick 6 stay open until the new start.');
+      expect(textTo(commissioner.user.id)).not.toContain('stay open');
 
       await tellChanged({ ...masters, startDate: new Date('2026-04-23T11:40:00.000Z') }, { kind: ContestEventChangeKind.RESCHEDULED });
 
       expect(outbox.rows).toHaveLength(2);
       expect(outbox.rows[1]?.textBody).toContain('rescheduled to Apr 23, 2026');
+    });
+
+    it('sends no event moved email to a contest still taking picks on the event, whose lock-moved email tells the new closing time instead, and logs why', async () => {
+      const league = world.addLeague();
+      const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2099-04-16T11:40:00.000Z') });
+      world.addContest(league.id, { name: 'Masters Pick 6', status: ContestStatus.OPEN, sportEventIds: [masters.id] });
+      member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
+
+      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED });
+
+      expect(outbox.rows).toHaveLength(0);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'email.sportEventChanged.skipped' }),
+        expect.stringContaining('still takes picks on the event'),
+      );
     });
 
     it('says nothing of a squares board\'s picks when its event moves, since the board closes at its own game\'s kickoff', async () => {

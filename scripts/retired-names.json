@@ -513,7 +513,9 @@
     "picksCloseInRound": "epic #3074: #3079: the contest's locksAt from the API; each game's locksAt",
     "laterBracketFirstRound": "epic #3074: #3079: the contest's locksAt from the API",
     "entriesCloseAtFirstGame": "epic #3074: #3079: the contest's locksAt, or word.opensOnceGameTimeSet while it has none",
-    "entryTheEventStart": "epic #3074: #3079: the contest's or week's lock from the API"
+    "entryTheEventStart": "epic #3074: #3079: the contest's or week's lock from the API",
+    "picksStayOpen": "epic #3074: #3440: a contest still taking picks hears its new closing time from the lock-moved email (ContestEventChangeKind.LOCK_MOVED)",
+    "picksOpen": "epic #3074: #3440: the moved event's email no longer says when picks close; the lock-moved email does"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1027,5 +1029,7 @@
   "picksCloseInRound": 0,
   "laterBracketFirstRound": 0,
   "entriesCloseAtFirstGame": 0,
-  "entryTheEventStart": 0
+  "entryTheEventStart": 0,
+  "picksStayOpen": 0,
+  "picksOpen": 0
 }
