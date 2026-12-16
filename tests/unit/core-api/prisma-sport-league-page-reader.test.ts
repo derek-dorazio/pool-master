@@ -29,7 +29,7 @@ import { selectedMappingRow } from '../../support/selected-mapping';
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const at = (iso: string) => new Date(iso);
 
-const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
+const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true, syncStart: 'SCHEDULED' }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
 /** The mapping as the page reads it: with how its provider's syncs start and its expected gaps between loads. */
 const PAGE_MAPPING = {
   ...SYNCED_TO_BALLDONTLIE,

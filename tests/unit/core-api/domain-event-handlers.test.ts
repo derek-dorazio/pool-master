@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -348,16 +348,24 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
 describe('SPORT_LEAGUE_SEASON_CREATED handlers', () => {
   const [sync] = DOMAIN_EVENT_HANDLERS.SPORT_LEAGUE_SEASON_CREATED;
 
-  it('queues one events sync of the league that a root admin\'s new Season names, so its events are read at once', async () => {
-    const sportLeagueId = '00000000-0000-4000-8000-000000000001';
-    const sportLeagueSeasonId = '00000000-0000-4000-8000-000000000002';
-    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId } as const;
+  const sportLeagueId = '00000000-0000-4000-8000-000000000001';
+  const sportLeagueSeasonId = '00000000-0000-4000-8000-000000000002';
 
+  it('queues one events sync of the league that a root admin\'s new Season names, so its events are read at once, when the clock starts its provider\'s syncs', async () => {
+    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId, syncStart: ProviderSyncStart.SCHEDULED } as const;
+
+    expect(sync.when?.(created) ?? true).toBe(true);
     expect(await sync.jobs(created, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.SYNC_LEAGUE_EVENTS,
       payload: { of: SyncLeagueEventsOf.SEASON, sportLeagueId, sportLeagueSeasonId },
       sportLeagueId,
     })]);
+  });
+
+  it('queues no events sync for a Season whose provider\'s syncs start on load, which has no document to read until one is loaded', () => {
+    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId, syncStart: ProviderSyncStart.ON_LOAD } as const;
+
+    expect(sync.when?.(created)).toBe(false);
   });
 });
 

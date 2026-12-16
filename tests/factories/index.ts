@@ -123,6 +123,7 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerName: 'BALLDONTLIE',
     providerRowId: 'provider-bdl',
     providerIsEnabled: true,
+    providerSyncStart: ProviderSyncStart.SCHEDULED,
     providerHasPlayerStats: true,
     providerId: 'balldontlie',
     ...overrides,
