@@ -33,7 +33,7 @@ import type { ContestOffering } from '../../../packages/core-api/src/modules/con
 import type { ContestOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { CommissionerNotices, CommissionerNoticesSweep, type CommissionerNoticeDeps } from '../../../packages/core-api/src/modules/notifications';
 import { expectDefined } from '../../support/expect-defined';
@@ -139,7 +139,7 @@ describe('CommissionerNotices', () => {
     };
     const service = new CommissionerNotices(deps);
     // The sweep is built apart, from its due reads and the job starter only (#3415).
-    const sweep = new CommissionerNoticesSweep({ ...deps, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }) });
+    const sweep = calledVia(new CommissionerNoticesSweep({ ...deps, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }) }), viaSweep);
     return {
       service,
       sweep,

@@ -28,7 +28,7 @@ import {
   rosterDocumentWire,
   scoresDocumentWire,
 } from '../../support/provider-documents';
-import { testCurrentJobStart, withTestJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, withTestJobStart, calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 
 // Loading a provider document (#3282): stored as the newest of its scope with the syncs of its
 // kind, in one write, or refused naming what the document names that is not there.
@@ -97,7 +97,7 @@ function setup({
     findNewest: jest.fn().mockResolvedValue(fieldLoaded ? { id: 'field-1', shapeVersion: 1, document: fieldDocumentWire(), loadedAt: NOW } : null),
   };
   const resolveLoadOverdueOfLoad = jest.fn((_providerId: string, _load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }) => Promise.resolve(0));
-  const service = new ProviderDocumentService({
+  const service = calledVia(new ProviderDocumentService({
     providers: { findByCode, findLeagueByCode },
     documents,
     sportEvents: { findByIds: jest.fn().mockResolvedValue(events) },
@@ -105,7 +105,7 @@ function setup({
     findings: { resolveLoadOverdueOfLoad },
     allowsTestData,
     now: () => NOW,
-  });
+  }), viaAdmin(ADMIN));
   const load = (wire: ProviderDocumentWire) => service.load(ProviderDocumentSchema.decode(wire), ADMIN);
   return { load, stored, documents, wake, findByCode, findLeagueByCode, resolveLoadOverdueOfLoad };
 }

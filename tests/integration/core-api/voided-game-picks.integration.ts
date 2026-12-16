@@ -5,6 +5,7 @@
  * the pick is voided with its reason. A pick'em week voided short before kickoff is a draft again;
  * a survivor entry's voided team is free to pick again. No mocks.
  */
+import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import {
   BackgroundJobType,
@@ -151,7 +152,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
 function publish(sportEventId: string, games: GameScoreUpdate[]) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
-  return publishLiveScoreUpdate(
+  return viaJobHandler(() => publishLiveScoreUpdate(
     { category: 'GAME', games },
     { sportEventId },
     {
@@ -163,7 +164,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
       findings: integrationSyncFindings(),
       derivations: integrationEventDerivations(),
     },
-  );
+  ));
 }
 
 /** Runs the queued void jobs as the app's runner does, answering any other job the write queued with no change. */

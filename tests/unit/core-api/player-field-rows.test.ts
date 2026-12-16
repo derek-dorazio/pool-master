@@ -1,6 +1,7 @@
+import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { FieldRowLink, PlayerRowsWrite } from '@poolmaster/shared/db';
-import { writePlayerFieldRows, type PlayerFieldRowPorts } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
+import { writePlayerFieldRows as writeRows, type PlayerFieldRowPorts } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
 import { testDomainEvents } from '../../support/domain-events';
 
 const EVENT = { sportEventId: 'event-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
@@ -26,6 +27,9 @@ function fieldPorts(options: { offersClutchCard?: boolean; rows: FieldRowLink[];
 
 const team = (participantId: string, status: SportEventParticipantStatus = ACTIVE): FieldRowLink => ({ id: `row-${participantId}`, participantId, status, teamSportEventParticipantId: null });
 const player = (participantId: string, teamRowId: string, status: SportEventParticipantStatus = ACTIVE): FieldRowLink => ({ id: `row-${participantId}`, participantId, status, teamSportEventParticipantId: teamRowId });
+
+/** The feed's field sync job writes the player rows (#3414). */
+const writePlayerFieldRows = (...args: Parameters<typeof writeRows>) => viaJobHandler(() => writeRows(...args));
 
 describe('writing a draft event\'s player field rows', () => {
   it('reads no rows and writes nothing in a league that offers no contest picking players', async () => {

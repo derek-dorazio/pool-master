@@ -51,7 +51,7 @@ import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 const MASTERS = 'event-masters';
 /** The Masters' one covered slot, which is also the contest's one entry slot (#2016). */
@@ -189,7 +189,8 @@ function world({
   const wakes = jest.spyOn(queue, 'queued');
   /** Each contest move and the jobs written with it. */
   const moves: Array<{ contestId: string; to: ContestStatus; endsAt?: Date | null; settledAt?: Date | null; jobs: readonly BackgroundJobRequest[] }> = [];
-  const service = new ContestSettlementService({
+  // Contests settle in the settlement jobs (#3414).
+  const service = calledVia(new ContestSettlementService({
     now: () => new Date(),
     ...(now !== undefined && { now }),
     finalBoxScores,
@@ -254,7 +255,7 @@ function world({
       findByContest: async (contestId) => standings.filter((row) => row.contestId === contestId),
       upsertMany: standingWrites,
     }),
-  });
+  }), viaJobHandler);
 
   return {
     service,
@@ -403,7 +404,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     await settle(w);
 
     expect(w.eventStandingWrites.mock.calls.map(([, , jobs]) => jobs)).toEqual([[
-      rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.EVENT, MASTERS),
+      viaJobHandler(() => rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.EVENT, MASTERS)),
       expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: MASTERS } }),
     ]]);
     expect(w.wakes).toHaveBeenCalledTimes(2);
@@ -549,7 +550,7 @@ describe('ContestSettlementService.settleContest — a cancelled slot counts for
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.eventStandingWrites).not.toHaveBeenCalled();
     expect(w.moves.map(({ contestId, to }) => [contestId, to])).toEqual([['majors', ContestStatus.COMPLETED]]);
-    expect(w.moves[0]?.jobs).toContainEqual(rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.CONTEST, 'majors'));
+    expect(w.moves[0]?.jobs).toContainEqual(viaJobHandler(() => rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.CONTEST, 'majors')));
   });
 
   it('counts a bracket contest whose every slot is cancelled not completed when another settle completed it first', async () => {

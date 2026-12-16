@@ -25,6 +25,7 @@ import {
   teardownIntegrationTests,
   integrationEventLifecycle, integrationAdapters, integrationPlayerFieldRows,
   integrationEventFieldCache,
+  asRootAdminRequest,
 } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -238,7 +239,7 @@ describe('An event\'s field, for every scoring family', () => {
     const prisma = getPrisma();
     const { event, field: [duke, unc, kansas, baylor] } = await eventWithField(Sport.BASKETBALL, ['Duke', 'UNC', 'Kansas', 'Baylor']);
     // Released, as an event whose games take results is.
-    await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
+    await asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } }));
     const sportEventSlotId = await oneEventSlotId(prisma, event.id);
     const [round1, round2] = await createEventRounds(prisma, event.id, 2);
     // Duke is on side 1 of match 1 and side 2 of match 2; written match 2 first.

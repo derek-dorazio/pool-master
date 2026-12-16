@@ -3,6 +3,7 @@
  * written with the change email's job for each contest covering the slot, the job tells only the
  * owners of the entries that guessed, and the guess stays on the entry for the new game.
  */
+import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { BackgroundJobType, ContestStatus, ContestType, PickEmMode, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
@@ -42,7 +43,7 @@ function app() {
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
-    tiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents, logger }),
+    tiebreakers: calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobHandler }),
     emailJobs: createContestEmailJobs(integrationAdapters(prisma), { notices, logger }),
     predictions: integrationPredictionService(prisma, { logger: logger, domainEvents }),
     /** Resolves once every email queued has reached the transport. */
@@ -80,7 +81,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced b
     expect(await changeJobs()).toEqual([]);
 
     const other = expectDefined(first.games.find((game) => game.id !== first.tiebreakerGameId));
-    await tiebreakers.chooseTiebreakerGame(week.event.id, seasonSlotId, other.id, seeded.commissioner.user.id);
+    await viaAdmin(seeded.commissioner.user.id)(() => tiebreakers.chooseTiebreakerGame(week.event.id, seasonSlotId, other.id, seeded.commissioner.user.id));
 
     const queued = await changeJobs();
     expect(queued.map(({ payload }) => payload)).toEqual([{

@@ -2,7 +2,7 @@ import type { FinalBoxScoreAwaitedGame } from '@poolmaster/shared/db';
 import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSyncFindingRaise, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 /**
  * A contest picking players waits on its Games' final box scores (#2670): it asks for a read of
@@ -36,7 +36,8 @@ function harness(games: FinalBoxScoreAwaitedGame[]) {
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }> = [];
   const asked: Array<readonly string[]> = [];
-  const wait = new FinalBoxScoreWait({
+  // Settling waits on box scores in the settlement jobs (#3414).
+  const wait = calledVia(new FinalBoxScoreWait({
     stats: { findFinalBoxScoreAwaitedGames: async (seasonSlotIds) => { asked.push(seasonSlotIds); return games; } },
     jobs: queue,
     findings: {
@@ -44,7 +45,7 @@ function harness(games: FinalBoxScoreAwaitedGame[]) {
       resolveOfSeasonSlots: async (input) => { resolved.push(input); return 0; },
     },
     now: () => NOW,
-  });
+  }), viaJobHandler);
   return { wait, raised, resolved, asked };
 }
 

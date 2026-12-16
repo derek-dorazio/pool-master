@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { FieldOrderBasis, SportEventStatus, type SportEvent, StartPrecision } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { syncEventGamesAndTiersJob, SyncEventGamesAndTiersJobPayloadSchema, type SyncEventGamesAndTiersJobPayload } from '../../../packages/core-api/src/modules/events/synced-field-follow-up-job';
@@ -39,7 +40,7 @@ function followUps(options: {
   const valuation = { afterFieldLoad: mockFn<SyncedFieldValuationService['afterFieldLoad']>(async () => { steps.push('tiers'); return options.valuation ?? UNCHANGED_VALUATION; }) };
   const sportEvents = { findById: jest.fn(async (id: string) => (id === 'sport-event-1' ? { id, sportLeagueId: 'nfl' } as SportEvent : null)) };
   const findings = { checkEventOfProvider: jest.fn(async (_check: unknown) => undefined) };
-  return { steps, providerGames, valuation, findings, service: new SyncedFieldFollowUps({ providerGames, valuation, sportEvents, findings }) };
+  return { steps, providerGames, valuation, findings, service: calledVia(new SyncedFieldFollowUps({ providerGames, valuation, sportEvents, findings }), viaJobHandler) };
 }
 
 describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
@@ -64,7 +65,8 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
       teams: { homeExternalId: 'aces', awayExternalId: 'liberty' }, scheduledAt: timed(new Date(KICKOFF)),
     };
     const undated: ProviderScheduledGame = { games: [{ providerGameId: 't1', gameNumber: 1 }], teams: { homeExternalId: 'lynx', awayExternalId: 'storm' }, scheduledAt: null };
-    const job = syncEventGamesAndTiersJob(testJobQueue(), { sportEvent: { id: 'sport-event-1', status: SportEventStatus.DRAFT }, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: [series, undated] });
+    // The field sync job queues its follow-up.
+    const job = viaJobHandler(() => syncEventGamesAndTiersJob(testJobQueue(), { sportEvent: { id: 'sport-event-1', status: SportEventStatus.DRAFT }, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: [series, undated] }));
     const { providerGames, service } = followUps();
 
     await service.run(SyncEventGamesAndTiersJobPayloadSchema.parse(job.payload));

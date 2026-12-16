@@ -1,3 +1,4 @@
+import { viaAdmin } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'crypto';
 import { Sport } from '@poolmaster/shared/domain';
 import { SportEventParticipantListResponseSchema, type SportEventListResponse, type SportEventResponse } from '@poolmaster/shared/dto';
@@ -37,10 +38,11 @@ afterAll(async () => {
  * it through the lifecycle (the release route's readiness checks are not this file's subject):
  * a released event's tier-set slot already holds its set, as one released in production does.
  */
-async function releaseWithFirstSetMade(headers: Record<string, string>, sportEventId: string, firstSeasonSlotId: string): Promise<void> {
-  const made = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/slots/${firstSeasonSlotId}/tiers`, headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });
+async function releaseWithFirstSetMade(admin: { headers: Record<string, string>; user: { id: string } }, sportEventId: string, firstSeasonSlotId: string): Promise<void> {
+  const made = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/slots/${firstSeasonSlotId}/tiers`, headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });
   expect(made.statusCode).toBe(200);
-  await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId, toStatus: 'SCHEDULED', actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
+  // The root admin's release request moves the event.
+  await viaAdmin(admin.user.id)(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId, toStatus: 'SCHEDULED', actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } }));
 }
 
 describe('events routes', () => {
@@ -590,7 +592,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     const first = slots.find((slot) => slot.id === roundOf64SlotId);
     if (!first) throw new Error('The round of 64 slot was not made');
     // Released once its first slot's set is made: only a released event's games take results, and a later slot's set stays open until that slot starts.
-    await releaseWithFirstSetMade(admin.headers, event.id, first.sportLeagueSeasonCompetitionSlotId);
+    await releaseWithFirstSetMade(admin, event.id, first.sportLeagueSeasonCompetitionSlotId);
     const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
     const game = (matchNumber: number, teams: readonly [string, string], result?: { winnerSideNumber: number; scores: readonly [number, number] }) => createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber, teams, isNeutralSite: true, ...(result ? { result } : {}),
@@ -648,7 +650,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
               return (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking } })).id;
             })) as [string, string]);
           }
-          await releaseWithFirstSetMade(admin.headers, event.id, first.sportLeagueSeasonCompetitionSlotId);
+          await releaseWithFirstSetMade(admin, event.id, first.sportLeagueSeasonCompetitionSlotId);
           for (const [game, [loser, winner]] of pairs.entries()) {
             await createMatchRow(prisma, {
               sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: game + 1, teams: [loser, winner], isNeutralSite: true,

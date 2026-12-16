@@ -86,7 +86,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  endJobAnswer(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+  endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
 
 /** The event on a Season slot, with its slot's dates. */
 async function eventOnSlot(seasonSlotId: string) {

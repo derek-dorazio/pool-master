@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { PeriodUnit, Sport } from '@poolmaster/shared/domain';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
@@ -36,7 +37,7 @@ async function setup() {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, participantId, sportLeagueId: store.leagueOf(participantId), participantType: 'INDIVIDUAL', mappedAt });
   }
   const logger = fakeLogger();
-  const service = new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+  const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -45,7 +46,7 @@ async function setup() {
     fieldGames: store.fieldGameRepo(),
     storesGolfRoundScores: eventStoresGolfRoundScores,
     logger,
-  });
+  }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
   return { store, service, event, sport, anaEntry, benEntry, caraEntry, logger };
 }
 

@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { User } from '@poolmaster/shared/domain';
 import { EmailConfigSchema } from '@poolmaster/shared/dto/config.dto';
@@ -40,7 +41,7 @@ async function buildService() {
   await settings.load();
   const findByIds = jest.fn(async (ids: readonly string[]) => (ids.includes(ADMIN.id) ? [ADMIN] : []));
   const users = fakeUserRepo({ findByIds });
-  return { logger, runtimeConfigs, findByIds, service: new PlatformSettingsService({ settings, runtimeConfigs, users, logger, domainEvents: testDomainEvents() }) };
+  return { logger, runtimeConfigs, findByIds, service: calledVia(new PlatformSettingsService({ settings, runtimeConfigs, users, logger, domainEvents: testDomainEvents() }), viaAdmin()) };
 }
 
 describe('PlatformSettingsService', () => {

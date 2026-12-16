@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobType, MatchStatus, SlotPollStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
@@ -65,7 +66,7 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   };
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
-  const service = new SlotTiebreakerService({ slots: repository, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() });
+  const service = calledVia(new SlotTiebreakerService({ slots: repository, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
   return { service, saved, reads, raise, notice };
 }
 

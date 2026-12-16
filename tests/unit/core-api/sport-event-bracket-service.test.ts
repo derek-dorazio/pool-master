@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin, adminStart } from '../../support/in-memory-background-jobs';
 import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
@@ -48,7 +49,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   let sequence = 0;
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
-  const service = new SportEventBracketService({ ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE,
+  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE,
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -61,7 +62,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
       sequence += 1;
       return `match-${sequence}`;
     },
-  });
+  }), viaAdmin());
   return { store, service, event, sportRow, sportLeague, duke, vermont, houston, texas, reminderRechecks, domainEvents };
 }
 
@@ -482,14 +483,14 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
       matches: store.matchRepo(),
       contests: { recheckReminders: async () => undefined },
       ...NO_PICKS_ON_EVENT,
-    });
+    }), viaAdmin());
     const game = (matchNumber: number, roundNumber: number, home: string | null, away: string | null): HomeAwayBracketInput => (({
       matchNumber, roundNumber, homeSportEventParticipantId: home, awaySportEventParticipantId: away,
       isNeutralSite: false, scheduledDate: null, advancesTo: null, seedGroupId: 'AFC',
@@ -648,7 +649,7 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
   }
   const mark = (context: ReturnType<typeof setup>) => ({ jobs: context.store.backgroundJobs.length, woken: context.domainEvents.changedSportEventIds.length });
   /** A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its slots from their Games (#2689). */
-  const gamesWritten = (sportEventId: string) => ({ jobs: [eventRebuildJob(sportEventId), eventLiveStandingsJob(sportEventId), remindersRecheckJob(sportEventId), slotDatesRefreshJob(sportEventId), eventLocksRefreshJob(sportEventId), slotTiebreakersRefreshJob(sportEventId)], woken: [sportEventId] });
+  const gamesWritten = (sportEventId: string) => ({ jobs: [eventRebuildJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart()), remindersRecheckJob(sportEventId, adminStart()), slotDatesRefreshJob(sportEventId, adminStart()), eventLocksRefreshJob(sportEventId, adminStart()), slotTiebreakersRefreshJob(sportEventId, adminStart())], woken: [sportEventId] });
 
   it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
     const context = setup();

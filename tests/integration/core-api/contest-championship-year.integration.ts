@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 /**
  * A contest's championship year (#2021) in real Postgres: the year close and the championship
  * calendar's reads, and the key that holds a contest's year to its Season's. No mocks.
@@ -108,12 +109,13 @@ async function footballYear(championshipYear = 2025, ends: { divisional?: Date; 
   return { rootAdmin, league, sportLeague, sportLeagueSeasonId, divisional, superBowl, contest, finish, bubble, key: { leagueId: league.id, championshipYear } };
 }
 
-const closer = (now: Date) => new ChampionshipYearCloseService({
+/** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
+const closer = (now: Date) => calledVia(new ChampionshipYearCloseService({
   years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
   standings: integrationChampionship(),
   domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
   now: () => now,
-});
+}), viaJobHandler);
 
 /** The year in review jobs queued for the league's years (#2666). */
 async function yearReviewJobs(leagueId: string): Promise<Array<{ payload: unknown }>> {
@@ -239,14 +241,14 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
       findings: integrationSyncFindings(getAppPrisma()),
       now: () => now,
     });
-    return {
+    return calledVia({
       checkJobYear: async (payload: { championshipYear: number }) => endOfAnswer(await service.checkJobYear(payload), (requests) => queue.enqueueAll(requests)),
       checkYear: async (year: number) => {
         const checked = await service.checkYear(year);
         if ('jobs' in checked) await queue.enqueueAll(checked.jobs);
         return checked;
       },
-    };
+    }, viaJobHandler);
   };
   // The hourly check, as if run at `now`: it only queues each due year's check job.
   const sweep = (now: Date) => runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps,

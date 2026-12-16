@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin, adminStart, SYSTEM_START, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
 import { GameSideStatus, MatchStatus, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
@@ -40,7 +41,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
   const scratched = store.addToField(event.id, scratchedHorse.id, { status: SportEventParticipantStatus.WITHDRAWN });
   const domainEvents = new RecordingDomainEvents();
   const derivations = recordingDerivations(() => onDerive?.(store));
-  const service = new RaceResultService({ derivations, settledSlots,
+  const service = calledVia(new RaceResultService({ derivations, settledSlots,
     events: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -50,7 +51,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
     storesRaceResults: eventStoresRaceResults,
     domainEvents,
     now: () => NOW,
-  });
+  }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
   return { store, service, event, arrow, bolt, comet, scratched, domainEvents, derivations };
 }
 
@@ -294,7 +295,7 @@ describe('RaceResultService — apply', () => {
 describe('RaceResultService — clock', () => {
   it('stamps the standings an apply writes with the current time when it has no clock of its own', async () => {
     const { store, event } = await setup();
-    const service = new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = calledVia(new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       field: store.fieldRepo(),
       participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -302,7 +303,7 @@ describe('RaceResultService — clock', () => {
       rounds: store.roundRepo(),
       sessionTypes: { findEventSessionTypes: async () => playedSessionTypes },
       storesRaceResults: eventStoresRaceResults,
-    });
+    }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
     const before = Date.now();
 
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
@@ -320,7 +321,7 @@ describe('RaceResultService — leaderboard rebuild (#1466)', () => {
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
 
     // The race's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -371,7 +372,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
     const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, SYSTEM_START), eventLiveStandingsJob(event.id, SYSTEM_START)]);
     expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
   });
 
@@ -446,11 +447,11 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
   it('stamps the feed\'s race with the current time when the service has no clock of its own', async () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
-    const service = new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = calledVia(new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventSessionTypes: async () => ['Race'] },
       storesRaceResults: eventStoresRaceResults,
-    });
+    }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
     const before = Date.now();
 
     await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);

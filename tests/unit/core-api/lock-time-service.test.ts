@@ -8,10 +8,10 @@ import type { EventLockGame, EventLockSlot, EventLocks, LockWrites } from '@pool
 import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { gameLockOf, LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
 import { DomainEventType, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 
 /** The follow-up job the fake domain events give for CONTEST_LOCKS_MOVED, written with the locks. */
-const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: testCurrentJobStart() };
+const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: TEST_JOB_START };
 
 const at = (iso: string) => new Date(iso);
 const timed = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.START_TIME });

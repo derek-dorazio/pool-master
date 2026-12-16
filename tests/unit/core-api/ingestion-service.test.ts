@@ -11,7 +11,7 @@ import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
-import { testCurrentJobStart, withTestJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, withTestJobStart, calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { reg } from '../../support/provider-places';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
@@ -45,13 +45,13 @@ describe('IngestionService manual sync submission', () => {
         providerId: 'balldontlie',
       }));
       const syncRuns = inMemorySyncRuns();
-      const service = new IngestionService({
+      const service = calledVia(new IngestionService({
         now: () => new Date(),
         ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findById, findFeedScope, findByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
         registry,
         logger: fakeLogger(),
         syncOrchestrator: new SyncOrchestrator({ now: () => new Date('2026-05-30T12:00:00.000Z') }),
-      });
+      }), { syncSportEvent: viaAdmin('admin-1') });
       return { service, syncRuns };
     }
     const event = (overrides: Record<string, unknown> = {}) => ({

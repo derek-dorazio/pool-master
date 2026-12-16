@@ -6,7 +6,7 @@
  */
 import { BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { PlanPreviewNotices, PlanPreviewNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
 import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
@@ -64,12 +64,12 @@ describe('PlanPreviewNotices', () => {
       logger,
     });
     // The sweep is built apart, from its due reads and the job starter only (#3415).
-    const sweepPart = new PlanPreviewNoticesSweep({
+    const sweepPart = calledVia(new PlanPreviewNoticesSweep({
       leagues,
       email,
       readConfig,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
-    });
+    }), viaSweep);
     const plans = new LeaguePlanService({ now: () => new Date(), leagues: world.leagues, planEntitlements });
     /** Runs every job queued, at `now`. */
     const runJobs = async (now: Date): Promise<void> => {

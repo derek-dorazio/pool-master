@@ -37,7 +37,7 @@ import { ContestSettlementService } from '../../../packages/core-api/src/modules
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import type { DrawnSquares } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaMemberRequest, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import type { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { SquaresService, type SquaresActor } from '../../../packages/core-api/src/modules/selections/squares-service';
@@ -138,9 +138,9 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     now: () => now,
     drawSeed: () => 'seed',
   };
-  const service = new SquaresService(serviceDeps);
+  const service = calledVia(new SquaresService(serviceDeps), viaMemberRequest);
   const deps = world.contestServiceDeps({ matches: games.matchRepo(), participants: games.participantRepo(), eventParticipants: games.fieldService() });
-  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
   /**
@@ -595,10 +595,10 @@ describe('SquaresService drawing the numbers automatically', () => {
   it('answers the filling claim with the drawn board when the draw is recorded but its receipts fail', async () => {
     const context = setup({ maxSquaresPerEntry: 100 });
     fillAllButLast(context);
-    const service = new SquaresService({
+    const service = calledVia(new SquaresService({
       ...context.serviceDeps,
       receipts: { squaresDrawn: async () => { throw new Error('mail queue down'); } },
-    });
+    }), viaMemberRequest);
 
     const board = await service.claim(context.contest.id, 9, 9, context.alice.id, context.actor('Alice'));
 
@@ -1042,7 +1042,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
     const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
     const queued = jest.spyOn(jobs, 'queued');
-    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       ...context.deps,
       matches,
       standings,
@@ -1051,7 +1051,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       squares: context.squares.repo(),
       championship: { recordContestFinishes },
       domainEvents: testDomainEvents({ queue: jobs }),
-    });
+    }), viaJobHandler);
     const completedAt = later(KICKOFF, 4);
 
     await settleGame(settlement, context.superBowl.id, context.gameId, { completedAt });
@@ -1068,19 +1068,19 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       type: BackgroundJobType.CONTEST_SETTLED_EMAILS,
       payload: { contestId: context.contest.id },
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: SYSTEM_START,
       dedupeKey: `CONTEST_SETTLED_EMAILS:${context.contest.id}`,
     }, {
       type: BackgroundJobType.REBUILD_LEADERBOARDS,
       payload: { subject: 'CONTEST', id: context.contest.id },
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: SYSTEM_START,
       dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${context.contest.id}`,
     }, {
       type: BackgroundJobType.CROWN_DUE_CUPS,
       payload: { of: 'CONTEST', contestId: context.contest.id },
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: SYSTEM_START,
       dedupeKey: `CROWN_DUE_CUPS:CONTEST:${context.contest.id}`,
     }]);
     expect(queued).toHaveBeenCalledTimes(1);
@@ -1094,7 +1094,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const quarters = [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13)];
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [...quarters, period(4, 24, 20)] });
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
-    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       ...context.deps,
       matches: context.games.matchRepo(),
       standings: context.world.standingRepo(),
@@ -1103,7 +1103,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       squares: context.squares.repo(),
       championship: { recordContestFinishes },
       domainEvents: testDomainEvents(),
-    });
+    }), viaJobHandler);
     await settleGame(settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
 
@@ -1141,7 +1141,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 27, 20)] });
     const sportEvents = context.world.sportEventRepo();
     jest.spyOn(sportEvents, 'findById').mockResolvedValue(null);
-    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } });
+    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
     await expect(settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
@@ -1204,7 +1204,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     });
     const reads: string[] = [];
     const matches = context.games.matchRepo();
-    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
       ...context.deps,
       matches: {
@@ -1225,7 +1225,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       sportEvents: context.world.sportEventRepo(),
       squares: context.squares.repo(),
       championship: { recordContestFinishes: async () => 0 },
-    });
+    }), viaJobHandler);
 
     await expect(settleGame(settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(2);
 

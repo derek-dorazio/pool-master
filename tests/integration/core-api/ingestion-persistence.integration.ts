@@ -1,3 +1,4 @@
+import { TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { ownEventName } from '../../support/provider-own-event';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -105,7 +106,7 @@ describe('IngestionPersistence', () => {
     await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId, name: ownEventName(detail), startDate: detail.startDate });
     return detail;
   }
-  const withRebuilds = () => new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+  const withRebuilds = () => calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
   const eventIdOf = async (externalId: string) => (await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere('balldontlie', externalId) })).id;
 
   it('writes a field job\'s field into the event the job is about and leaves another event sharing the provider\'s id alone (#2154)', async () => {
@@ -113,7 +114,7 @@ describe('IngestionPersistence', () => {
     const other = await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere('balldontlie', detail.externalId) });
     const own = await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId: detail.externalId, name: 'Shared id, second competition', startDate: detail.startDate });
 
-    await new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()).persistEventDetailWithDiagnostics(detail, { sportEventId: own.id, providerRowId: PROVIDER_ROW_ID });
+    await calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler).persistEventDetailWithDiagnostics(detail, { sportEventId: own.id, providerRowId: PROVIDER_ROW_ID });
 
     await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId: own.id } })).resolves.toBe(1);
     await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId: other.id } })).resolves.toBe(0);
@@ -125,10 +126,10 @@ describe('IngestionPersistence', () => {
 
     await persistLinked(persistence, detail);
     const sportEventId = await eventIdOf(detail.externalId);
-    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     await expect(rebuildJobs()).resolves.toBe(1);
 
-    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     await persistLinked(persistence, detail);
     await expect(rebuildJobs()).resolves.toBe(0);
   });
@@ -138,10 +139,10 @@ describe('IngestionPersistence', () => {
     const persistence = withRebuilds();
     await persistLinked(persistence, detail);
     const sportEventId = await eventIdOf(detail.externalId);
-    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     // The seat write gives the team its seat's seed (#2182); the feed sends it none.
     await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId }, data: { seedNumber: 3 } });
-    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
 
     await persistLinked(persistence, detail);
 
@@ -159,7 +160,7 @@ describe('IngestionPersistence', () => {
   });
 
   describe('a field sync\'s follow-ups, the provider\'s games then the tiers and prices (#1952)', () => {
-    const withFollowUps = () => new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const withFollowUps = () => calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const followUpJobs = (sportEventId: string) => getPrisma().backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId } });
     const KICKOFF = new Date('2026-04-15T17:00:00.000Z');
     const games = [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'home', awayExternalId: 'away' }, scheduledAt: timed(KICKOFF) }];
@@ -208,7 +209,7 @@ describe('IngestionPersistence', () => {
 
   it('persists event detail into events, participants, event participants, and source data', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
 
     const detail: SportEventDetail = {
       externalId: 'integration-ingestion-event',
@@ -273,7 +274,7 @@ describe('IngestionPersistence', () => {
 
   it('writes each golfer\'s ranking from the provider\'s field onto the event participant, and leaves it empty when the field gives none', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const golfer = (externalId: string, name: string, ranking?: number) => ({
       externalId,
       idKind: ProviderEventIdKind.EVENT,
@@ -341,7 +342,7 @@ describe('IngestionPersistence', () => {
   // feed team; a window holding other schools' games too is only ever a seats-fielded one's.
   it('adds every feed team to the field of a feed-fielded event playing a date-window slot, and refreshes the teams already on it', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const externalId = 'integration-window-placed-field';
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
     await persistLinked(persistence, rankedFieldDetail(externalId, [rankedGolfer('ingestion-window-seed', 4)]));
@@ -366,7 +367,7 @@ describe('IngestionPersistence', () => {
   // events sync records on it; its event's field is those games' teams, and its Matches those games.
   it('writes the field of an event playing a rest-of-phase slot from the teams of the games placed in it, and hands its follow-up those games alone', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-rest-of-phase-field';
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
@@ -395,7 +396,7 @@ describe('IngestionPersistence', () => {
 
   it('keeps a confirmed game the feed lists before its teams are known in the follow-up for its kickoff, adding no team to the field or the Season, and the sync completes (#3252)', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-rest-of-phase-teamless';
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Title Game', startDate: new Date('2026-12-20T12:00:00.000Z') });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
@@ -430,7 +431,7 @@ describe('IngestionPersistence', () => {
   // its seated teams play; it was handed none, and a seats-fed playoff's Games never had a kickoff.
   it('hands a seats-fed event\'s follow-up the feed\'s games, so the slate can date the matches its seated teams play', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-seats-fed-games';
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Seated Playoff', startDate: new Date('2026-12-20T12:00:00.000Z') });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'SEATED_FIRST_ROUND', { phase: 'POSTSEASON', slotKind: 'QUARTERFINAL' });
@@ -469,7 +470,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
       const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
       await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
       const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
@@ -606,7 +607,7 @@ describe('IngestionPersistence', () => {
 
   it('hands every provider game to the follow-up of a feed-fielded event playing only a date-window slot, for its slate to place by window (#2241)', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-window-no-games';
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
@@ -629,7 +630,7 @@ describe('IngestionPersistence', () => {
 
   it('keeps a golfer\'s existing ranking when a later field refresh gives no ranking', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const first = rankedFieldDetail('integration-ranked-refresh', [rankedGolfer('ingestion-ranked-3', 12)]);
     const event = await linkedProviderEvent(prisma, {
       providerId: first.providerId,
@@ -651,7 +652,7 @@ describe('IngestionPersistence', () => {
 
   it('keeps a released event\'s row a root admin set Withdrawn when a field sync\'s participant states no status, and starts a new row Active', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     // The feed states no status for this golfer.
     const withdrawn = { ...rankedGolfer('ingestion-status-kept-1', 7), status: undefined };
     const first = rankedFieldDetail('integration-status-kept', [withdrawn]);
@@ -668,7 +669,7 @@ describe('IngestionPersistence', () => {
 
   it('writes the status a field sync\'s participant states over the stored one', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const first = rankedFieldDetail('integration-status-sent', [rankedGolfer('ingestion-status-sent-1', 9)]);
     const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate });
     await persistLinked(persistence, first);
@@ -680,7 +681,7 @@ describe('IngestionPersistence', () => {
 
   it('writes the field\'s ranking over the ranking a golfer already has on the event when a refresh carries a new one', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const first = rankedFieldDetail('integration-ranked-overwrite', [rankedGolfer('ingestion-ranked-4', 40)]);
     const event = await linkedProviderEvent(prisma, {
       providerId: first.providerId,
@@ -701,7 +702,7 @@ describe('IngestionPersistence', () => {
   });
   it('writes each golfer\'s seed, and the odds only when they were quoted for this event, onto the event participant', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const golfer = (externalId: string, oddsSourceEventId: string) => ({
       externalId,
       idKind: ProviderEventIdKind.EVENT,
@@ -757,7 +758,7 @@ describe('IngestionPersistence', () => {
   // #1183 — a field sync reads its mappings and field rows at once and writes only what moved.
   it('creates a new field with its participants and mappings, then on a repeat sync writes nothing, and on a change writes only the changed golfer', async () => {
     const prisma = getPrisma();
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     type Golfer = ReturnType<typeof rankedGolfer> & Partial<SportEventDetail['participants'][number]>;
     const field = (secondRanking: number, changes: Record<string, Partial<Golfer>> = {}) => rankedFieldDetail('integration-batched-sync', [
       { ...rankedGolfer('ingestion-batch-1', 1), ...changes['ingestion-batch-1'] },
@@ -834,7 +835,7 @@ describe('IngestionPersistence', () => {
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: ownEventName(detail), startDate: detail.startDate });
     const { sportLeagueId } = event;
 
-    const { statements } = await recordStatements(() => persistLinked(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), detail));
+    const { statements } = await recordStatements(() => persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler), detail));
 
     const created = await prisma.participant.findMany({ where: { providerMappings: { some: { externalId: { in: ['ingestion-league-a', 'ingestion-league-b'] } } } }, select: { sportLeagueId: true } });
     expect(created).toEqual([{ sportLeagueId }, { sportLeagueId }]);
@@ -845,7 +846,7 @@ describe('IngestionPersistence', () => {
   describe('the field sync\'s writes leave another event\'s rows alone', () => {
     /** Two synced one-golfer fields: the write runs on A's, B's is the neighbour. */
     async function twoFields(write: string) {
-      const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date());
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
       const a = await linkedField(`integration-leaves-${write}-a`, `ingestion-leaves-${write}-a`);
       const b = await linkedField(`integration-leaves-${write}-b`, `ingestion-leaves-${write}-b`);
       await persistLinked(persistence, a);

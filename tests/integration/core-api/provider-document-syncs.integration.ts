@@ -1,3 +1,4 @@
+import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
@@ -301,7 +302,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     /** The findings check of the provider, as the sync tick queues it. */
     const check = () => runningEveryBackgroundJob(() => asWriteRoute(() => {
       const { queue } = integrationBackgroundJobs();
-      return queue.enqueueAll([checkProviderFindingsJob(queue, { providerCode: ProviderCode.POOLMASTER }, {})]);
+      return queue.enqueueAll([viaSweep(() => checkProviderFindingsJob(queue, { providerCode: ProviderCode.POOLMASTER }, {}))]);
     }));
     const { scores } = documents.scores;
     /** The scores with every golfer still out on the course, so the tournament's Game stays in play. */

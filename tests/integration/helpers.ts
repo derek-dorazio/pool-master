@@ -84,7 +84,7 @@ import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
-import { jobHandlers, testCurrentJobStart, testJobStarts } from '../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
@@ -331,7 +331,8 @@ export function integrationDueSweeps(prisma: PrismaClient, wiring: {
   const of = (kind: DueNotificationKind): DueNotifications => {
     const found = all.find((due) => due.kind === kind);
     if (found === undefined) throw new Error(`No ${kind} sweep was built`);
-    return found.notifications;
+    // As the app's sweep loop runs it, in a sweep's job start scope (#3414).
+    return calledVia(found.notifications, viaSweep);
   };
   return {
     [DueNotificationKind.ENTRY_REMINDERS]: of(DueNotificationKind.ENTRY_REMINDERS),
@@ -347,12 +348,13 @@ export function integrationDueSweeps(prisma: PrismaClient, wiring: {
 export function integrationPredictionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): PredictionService {
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, wiring);
-  return buildPredictionService(adapters, {
+  // As its entry points call it (#3414): a member's pick requests, and the void jobs.
+  return calledVia(buildPredictionService(adapters, {
     now: () => new Date(),
     ...(receipts && { receipts }),
     domainEvents: wiring.domainEvents,
     logger: wiring.logger ?? fakeLogger(),
-  });
+  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
 }
 
 /** The squares service (#1760), as index.ts builds it. */
@@ -451,18 +453,19 @@ export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma(),
   const lifecycle = createEventLifecycleService(integrationAdapters(prisma), { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
   // The go-live job, called directly, ends as the runner ends it: its next run is written to the job table.
   const answerGoLive = lifecycle.activateEventContests.bind(lifecycle);
-  lifecycle.activateEventContests = (payload) => endJobAnswer(answerGoLive(payload));
-  return lifecycle;
+  lifecycle.activateEventContests = (payload) => endJobAnswer(() => answerGoLive(payload));
+  // Its settle jobs run as the runner runs them (#3414); a status move opens the entry point the test stands for.
+  return calledVia(lifecycle, { settleFinishedGameContests: viaJobHandler, settleGameContest: viaJobHandler, settleSlotContests: viaJobHandler, sportEventRescheduledJobs: viaJobHandler });
 }
 
 /**
- * A job handler's answer, ended as the app's runner ends it (#3152): the jobs it queues are
- * written to the job table, and its end is told how many were. For a test that calls a handler
- * directly rather than through the runner.
+ * A job handler's run, answered and ended as the app's runner runs and ends it (#3152, #3414):
+ * under the job handler's start, the jobs it answers are written to the job table, and its end is
+ * told how many were. For a test that calls a handler directly rather than through the runner.
  */
-export async function endJobAnswer(answer: Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
+export async function endJobAnswer(run: () => Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
   const jobs = integrationAdapters().backgroundJobs;
-  return endOfAnswer(await answer, (requests) => jobs.enqueueAll(requests));
+  return viaJobHandler(async () => endOfAnswer(await run(), (requests) => jobs.enqueueAll(requests)));
 }
 
 /**
@@ -477,7 +480,7 @@ export function integrationSlotResettles(
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: jobs });
   return buildSlotResettleService(integrationAdapters(prisma), {
     now: () => new Date(),
-    settlement: wiring.settlement ?? createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }),
+    settlement: wiring.settlement ?? calledVia(createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }), viaJobHandler),
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
@@ -509,16 +512,19 @@ export function integrationAdminSlotStatuses(
   wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
 ): AdminSlotStatusService {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return buildAdminSlotStatusService(integrationAdapters(prisma), {
+  // Its methods are a root admin's routes (#3414): a test that names its signed-in admin opens
+  // `viaAdmin` with that person around the call.
+  return calledVia(buildAdminSlotStatusService(integrationAdapters(prisma), {
     now: () => new Date(),
     domainEvents,
     derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
-  });
+  }), viaRootAdminRequest);
 }
 
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
-  return new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, findings: integrationSyncFindings(prisma), domainEvents });
+  // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
+  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobHandler, chooseTiebreakerGame: viaRootAdminRequest });
 }
 
 /**
@@ -531,19 +537,21 @@ export function integrationEventDerivations(
   wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
 ): EventDerivations {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return new EventDerivations({
+  // A write's derivation runs in the writer's entry point; one a test runs directly stands for the feed's sync job (#3414).
+  return calledVia(new EventDerivations({
     dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons }),
     locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
-  });
+  }), { afterWrite: viaJobHandler });
 }
 
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
 export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): LockTimeService {
-  return buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), now: () => new Date() });
+  // Its one method is the lock-time job's (#3414).
+  return calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), now: () => new Date() }), viaJobHandler);
 }
 
 /**
@@ -576,7 +584,26 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents));
+  return fedAsTheSyncJobs(createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents)));
+}
+
+/**
+ * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
+ * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
+ * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it
+ * queues names that person.
+ */
+function fedAsTheSyncJobs(services: SportEventServices): SportEventServices {
+  return {
+    ...services,
+    sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
+    matchResults: calledVia(services.matchResults, { recordResult: viaJobHandler }),
+    strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
+    raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
+    providerGames: calledVia(services.providerGames, viaJobHandler),
+    seats: calledVia(services.seats, { followLoadedBracket: viaJobHandler }),
+    field: calledVia(services.field, { followSeats: viaJobHandler }),
+  };
 }
 
 /**
@@ -599,7 +626,7 @@ export function integrationProviderSettings(prisma: PrismaClient, registry: Prov
 
 /** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
 export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
-  return new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+  return calledVia(new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
 }
 
 /** The seeded Provider row's id (`providers.id`) for a provider code: what a sync's findings are raised under (#3406). */
@@ -962,6 +989,22 @@ export interface TestUserResult {
 /**
  * Create a real user in Postgres and return a valid JWT for authenticated requests.
  */
+/**
+ * Runs `work` as a root admin's request runs it (#3414), signed in as a root admin made for it, so
+ * the jobs it queues name that person: for a test that calls a root admin's service directly.
+ */
+export async function asRootAdminRequest<T>(work: () => Promise<T>): Promise<T> {
+  const admin = await createTestUser({ isRootAdmin: true });
+  return viaAdmin(admin.user.id)(work);
+}
+
+/**
+ * {@link asRootAdminRequest} as an entry point for `calledVia`, for a service whose methods a root
+ * admin's routes call: each call is a request of its own, by a root admin made for it. It opens
+ * only around async work, so `calledVia` takes it only for methods that answer a Promise.
+ */
+export const viaRootAdminRequest: AsyncTestEntryPoint = (work) => asRootAdminRequest(work);
+
 export async function createTestUser(overrides: {
   email?: string;
   username?: string;

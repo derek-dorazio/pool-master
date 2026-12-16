@@ -9,7 +9,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { expect } from '@jest/globals';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import type { ProviderSyncFindingRepository, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -197,7 +197,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     logger,
     ...overrides,
   };
-  return { findings: new ProviderSyncFindingService(deps), table, bound, logger, patterns };
+  return { findings: calledVia(new ProviderSyncFindingService(deps), viaJobHandler), table, bound, logger, patterns };
 }
 
 describe('ProviderSyncFindingService.countNeedingAction', () => {
@@ -1136,9 +1136,9 @@ describe('sync finding retention', () => {
   it('deletes findings resolved more than the retention days ago, in batches, until a batch comes back short', async () => {
     const befores: Date[] = [];
     const batches = [500, 3];
-    const retention = new SyncFindingRetention({
+    const retention = calledVia(new SyncFindingRetention({
       deleteResolvedBatchBefore: async (before) => { befores.push(before); return batches.shift() ?? 0; },
-    });
+    }), viaSweep);
 
     const deleted = await retention.purge(NOW);
 

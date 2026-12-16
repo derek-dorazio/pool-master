@@ -24,7 +24,9 @@ import {
   getPrisma,
   integrationEventLifecycle,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationAdapters } from '../helpers';
+  teardownIntegrationTests, integrationAdapters,
+  asRootAdminRequest,
+} from '../helpers';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
@@ -123,7 +125,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await setSlotStatusByHand(prisma, [ready.finalSlot], SeasonSlotStatus.IN_PROGRESS, rootAdmin.user.id);
     await passSlotKickoffs(prisma, ready.event.id, ready.finalSlot);
-    await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: ready.event.id, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
+    await asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: ready.event.id, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } }));
     return ready;
   }
 

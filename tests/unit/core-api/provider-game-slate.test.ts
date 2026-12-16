@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { standingOverrideOn } from '../../support/standing-overrides';
@@ -88,7 +89,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   const games = store.gameRepo();
   const holds = kickoffHolds(entered, () => games.findBySportEvent(event.id, 'BALLDONTLIE'));
   const derivations = recordingDerivations();
-  const service = new ProviderGameSlateService({
+  const service = calledVia(new ProviderGameSlateService({
     derivations,
     sportEvents: store.sportEventRepo(),
     matches: store.matchRepo(),
@@ -103,7 +104,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     now: () => KICKOFF,
     domainEvents: testDomainEvents(),
     logger,
-  });
+  }), viaJobHandler);
   const matchesNow = async () => (await store.matchRepo().findBySportEvent(event.id))
     .map((match) => [match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId, match.scheduledDate?.toISOString() ?? null]);
   return { store, event, field, bracket, service, logger, matchesNow, games, derivations, released: holds.released, flagged: holds.flagged };
@@ -599,7 +600,7 @@ describe('ProviderGameSlateService', () => {
         },
       });
       const logger = fakeLogger();
-      const service = new ProviderGameSlateService({
+      const service = calledVia(new ProviderGameSlateService({
     derivations: recordingDerivations(),
         sportEvents: store.sportEventRepo(),
         matches: store.matchRepo(),
@@ -614,7 +615,7 @@ describe('ProviderGameSlateService', () => {
         now: () => KICKOFF,
         domainEvents: testDomainEvents(),
         logger,
-      });
+      }), viaJobHandler);
       const sync = (games: readonly ProviderScheduledGame[]) =>
         service.syncGames({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: POSTSEASON_EVENT, games });
       const sides = () => store.matchRows
@@ -947,7 +948,7 @@ describe('ProviderGameSlateService', () => {
           return `match-${sequence}`;
         },
       });
-      const service = new ProviderGameSlateService({
+      const service = calledVia(new ProviderGameSlateService({
     derivations: recordingDerivations(),
         sportEvents: store.sportEventRepo(),
         matches: store.matchRepo(),
@@ -962,7 +963,7 @@ describe('ProviderGameSlateService', () => {
         now: () => KICKOFF,
         domainEvents: testDomainEvents(),
         logger: fakeLogger(),
-      });
+      }), viaJobHandler);
       const sync = (games: readonly ProviderScheduledGame[]) => service.syncGames({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: TOURNAMENT_EVENT, games });
       const rows = () => store.matchRows.slice().sort(compareMatchPlaces)
         .map((match) => [match.roundNumber, match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId]);
@@ -1168,12 +1169,12 @@ describe('ProviderGameSlateService', () => {
     it('leaves out and logs a game whose two teams hold two unmapped matches of its round, never choosing one by order', async () => {
       const context = weekSetup();
       const { field } = context;
-      // An admin's week: the Bears and the Lions twice, neither Game holding a provider id.
+      // An admin's week, loaded through the admin routes: the Bears and the Lions twice, neither Game holding a provider id.
       const meeting = (matchNumber: number): BracketMatchInput => ({
         roundNumber: 1, matchNumber, isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null,
         sides: [{ sideNumber: 1, sportEventParticipantId: field.Lions, homeAway: HomeAway.AWAY }, { sideNumber: 2, sportEventParticipantId: field.Bears, homeAway: HomeAway.HOME }],
       });
-      await context.bracket.loadBracket(context.event.id, [meeting(1), meeting(2)]);
+      await viaAdmin()(() => context.bracket.loadBracket(context.event.id, [meeting(1), meeting(2)]));
       await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
 
       await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: context.event.id });
