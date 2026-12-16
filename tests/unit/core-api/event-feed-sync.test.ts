@@ -228,7 +228,7 @@ describe('EventFeedSync', () => {
         kinds: ['FIELD'],
       });
 
-      expect(mockCallbacks.onEventDetail).toHaveBeenCalledWith(detail, { sportEventId: 'sport-event-evt-1' });
+      expect(mockCallbacks.onEventDetail).toHaveBeenCalledWith(detail, { sportEventId: 'sport-event-evt-1', providerRowId: OWN_ID_SCOPE.providerLeague.provider.id });
       expect(job).toEqual(
         expect.objectContaining({
           status: 'COMPLETED',
@@ -436,7 +436,7 @@ describe('EventFeedSync', () => {
       const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
       expect(provider.getLiveScores).toHaveBeenCalledWith('evt-1', OWN_ID_SCOPE);
-      expect(mockCallbacks.onLiveScores).toHaveBeenCalledWith(mockResult, { sportEventId: 'sport-event-evt-1', providerId: 'mock-provider' });
+      expect(mockCallbacks.onLiveScores).toHaveBeenCalledWith(mockResult, { sportEventId: 'sport-event-evt-1', providerRowId: OWN_ID_SCOPE.providerLeague.provider.id, providerId: 'mock-provider' });
       expect(job.status).toBe('COMPLETED');
       expect(job.recordsProcessed).toBe(1);
       expect(job.stats).toMatchObject({
@@ -465,7 +465,7 @@ describe('EventFeedSync', () => {
 
       expect(job.status).toBe('COMPLETED');
       expect(job.recordsProcessed).toBe(0);
-      expect(mockCallbacks.onLiveScores).toHaveBeenCalledWith(empty, { sportEventId: 'sport-event-evt-1', providerId: 'mock-provider' });
+      expect(mockCallbacks.onLiveScores).toHaveBeenCalledWith(empty, { sportEventId: 'sport-event-evt-1', providerRowId: OWN_ID_SCOPE.providerLeague.provider.id, providerId: 'mock-provider' });
     });
 
     it('returns FAILED job when no provider is registered', async () => {
@@ -526,7 +526,7 @@ describe('EventFeedSync', () => {
       });
 
       expect(provider.getEventDetails).toHaveBeenCalledWith('evt-1', WEEK_SCOPE);
-      expect(mockCallbacks.onEventDetail).toHaveBeenCalledWith(detail, { sportEventId: 'sport-event-evt-1' });
+      expect(mockCallbacks.onEventDetail).toHaveBeenCalledWith(detail, { sportEventId: 'sport-event-evt-1', providerRowId: OWN_ID_SCOPE.providerLeague.provider.id });
       expect(provider.getLiveScores).toHaveBeenCalledWith('evt-1', WEEK_SCOPE);
       expect(jobs.map((job) => job.jobType)).toEqual(['EVENT_PARTICIPANTS_SYNC', 'EVENT_LIVE_SCORES_SYNC']);
     });
@@ -646,7 +646,7 @@ describe('EventFeedSync with two providers running', () => {
     expect(job).toMatchObject({ status: 'COMPLETED', providerId: 'balldontlie' });
     expect(secondary.getLiveScores).toHaveBeenCalledWith('41', OWN_ID_SCOPE);
     expect(primary.getLiveScores).not.toHaveBeenCalled();
-    expect(callbacks.onLiveScores).toHaveBeenCalledWith(liveScores('41'), { sportEventId: 'sport-event-41', providerId: 'balldontlie' });
+    expect(callbacks.onLiveScores).toHaveBeenCalledWith(liveScores('41'), { sportEventId: 'sport-event-41', providerRowId: OWN_ID_SCOPE.providerLeague.provider.id, providerId: 'balldontlie' });
   });
 
   it('fails the sync, calling no provider, when the event has no feed scope: its league no longer syncs from the provider its feed id names', async () => {

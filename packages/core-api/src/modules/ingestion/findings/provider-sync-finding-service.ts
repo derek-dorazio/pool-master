@@ -19,7 +19,6 @@ import {
   ProviderSyncFindingSeverityOrder,
   ProviderSyncFindingStatus,
   ProviderSyncRunStatus,
-  providerCodeOfSourceId,
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
   RESETTLE_FINDING_KINDS,
@@ -72,8 +71,8 @@ export interface FindingsNeedingAction {
 
 export interface ProviderSyncFindingServiceDeps {
   repository: ProviderSyncFindingRepository;
-  /** The Provider rows, read for each question (#3383). */
-  providers: Pick<ProviderSettingsRepository, 'findAll' | 'findIdsByCodes'>;
+  /** The Provider rows, read only by the webhook secret check (`checkWebhookSecrets`); every other question takes the row id its caller holds (#3406). */
+  providers: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Mapping a participant from a finding goes through the participants' own bind. */
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
   /** "Link to existing" reads and adds a league's NAME_PATTERN mappings (#2011). */
@@ -172,53 +171,35 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * Findings a sync raises knowing its provider by its source id (the feed's `providerId`, as a
-   * league's selected provider mapping carries it): each is raised against that Provider's row. A
-   * feed with no Provider row (the QA mock feed, until #2039) raises none, and says so.
+   * Findings a sync raises against its Provider row, by the id the caller already read with the
+   * league's mapping (`providerRowId`, #3406): each is raised against that row.
    */
-  async raiseOfSource(providerSourceId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<void> {
-    await this.raiseOfSourceCounted(providerSourceId, raises);
+  async raiseOfProvider(providerRowId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<void> {
+    await this.raiseOfProviderCounted(providerRowId, raises);
   }
 
-  /** `raiseOfSource`, answering how many findings opened (#2921). */
-  async raiseOfSourceCounted(providerSourceId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<number> {
+  /** `raiseOfProvider`, answering how many findings opened (#2921). */
+  async raiseOfProviderCounted(providerRowId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<number> {
     if (raises.length === 0) return 0;
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) {
-      this.deps.logger?.warn(
-        { action: 'ingestion.syncFinding.withoutProvider', providerId: providerSourceId, kinds: [...new Set(raises.map((raise) => raise.kind))], count: raises.length },
-        'A sync found something to raise, but its feed has no Provider row to raise it for',
-      );
-      return 0;
-    }
-    return this.raiseCounted(raises.map((raise) => ({ ...raise, providerId: provider.id })));
+    return this.raiseCounted(raises.map((raise) => ({ ...raise, providerId: providerRowId })));
   }
 
   /**
    * The feed's participant ids that no participant of the league is mapped to: one WARNING per
-   * league, Provider and id, whatever event it came up in. A feed with no Provider row (the QA
-   * mock feed, until #2039) raises none, since there is nothing to map it from.
+   * league, Provider and id, whatever event it came up in.
    */
   async raiseUnmappedParticipants(input: {
     sportLeagueId: string;
-    providerSourceId: string;
+    providerRowId: string;
     participants: readonly UnmappedFeedParticipant[];
   }): Promise<void> {
     if (input.participants.length === 0) return;
-    const provider = await this.providerOfSourceId(input.providerSourceId);
-    if (provider === undefined) {
-      this.deps.logger?.warn(
-        { action: 'ingestion.syncFinding.unmappedWithoutProvider', providerId: input.providerSourceId, sportLeagueId: input.sportLeagueId, count: input.participants.length },
-        'Feed participants are unmapped, but their feed has no Provider row to raise a finding for',
-      );
-      return;
-    }
     await this.raise(input.participants.map((participant) => ({
       kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: input.sportLeagueId,
       sportEventId: null,
-      providerId: provider.id,
+      providerId: input.providerRowId,
       providerValue: participant.externalId,
       providerValueName: participant.name,
     })));
@@ -290,32 +271,26 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * `checkEvent` for a check that knows its provider by its source id (the feed's `providerId`).
-   * A feed with no Provider row (the QA mock feed, until #2039) checks nothing.
+   * `checkEvent` for a check that holds its Provider row's id with the league's mapping (#3406).
    */
-  async checkEventOfSource(input: Omit<Parameters<ProviderSyncFindingService['checkEvent']>[0], 'providerId'> & { providerSourceId: string }): Promise<void> {
-    const { providerSourceId, ...check } = input;
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return;
-    await this.checkEvent({ ...check, providerId: provider.id });
+  async checkEventOfProvider(input: Omit<Parameters<ProviderSyncFindingService['checkEvent']>[0], 'providerId'> & { providerRowId: string }): Promise<void> {
+    const { providerRowId, ...check } = input;
+    await this.checkEvent({ ...check, providerId: providerRowId });
   }
 
   /**
    * One event's check, from a sync, of the feed's participants it finds something of (#2223): a
    * WARNING per participant found, named by its feed id and name, and every other open finding of
-   * the kind on the event resolves, since the sync no longer finds it. A feed with no Provider row
-   * (the QA mock feed, until #2039) checks nothing.
+   * the kind on the event resolves, since the sync no longer finds it.
    */
-  async checkEventParticipantsOfSource(input: {
+  async checkEventParticipantsOfProvider(input: {
     kind: ProviderSyncFindingKind;
     sportLeagueId: string;
     sportEventId: string;
-    providerSourceId: string;
+    providerRowId: string;
     found: ReadonlyArray<{ externalId: string; name: string | null }>;
   }): Promise<void> {
-    const provider = await this.providerOfSourceId(input.providerSourceId);
-    if (provider === undefined) return;
-    const subject = { kind: input.kind, sportLeagueId: input.sportLeagueId, sportEventId: input.sportEventId, providerId: provider.id };
+    const subject = { kind: input.kind, sportLeagueId: input.sportLeagueId, sportEventId: input.sportEventId, providerId: input.providerRowId };
     await this.deps.repository.resolveOpenOfEventAtProviderExceptValues({ ...subject, exceptProviderValues: input.found.map((participant) => participant.externalId) }, this.now());
     await this.raise(input.found.map((participant) => ({
       ...subject,
@@ -420,15 +395,6 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * A whole-league check that raises everything it still finds each run (#2032, a provider re-map):
-   * the league's OPEN findings of the kind naming the Provider, on any event or none, that the run
-   * did not raise again, in one statement. Returns how many resolved.
-   */
-  async resolveLeagueKindOfProviderNotSeenSince(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; runStartedAt: Date }): Promise<number> {
-    return this.deps.repository.resolveOpenOfLeagueAtProvider({ kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: input.providerId, lastSeenBefore: input.runStartedAt }, this.now());
-  }
-
-  /**
    * An app check on one event no longer finds what it raised (#2015): the event's OPEN findings of
    * the kind resolve, in one statement, whatever Provider they name. Returns how many did.
    */
@@ -494,98 +460,79 @@ export class ProviderSyncFindingService {
     return this.deps.repository.resolveOpenOfLeagueExceptParticipants({ kind: input.kind, sportLeagueId: input.sportLeagueId, exceptParticipantIds: input.exceptParticipantIds }, this.now());
   }
 
-  // A league's sync against a Provider (named by its source id) no longer finds what it raised:
-  // each question below resolves that league's OPEN findings of the kind about its subject, in one
-  // statement, and returns how many did (#2979: one method per question). A feed with no Provider
-  // row (the QA mock feed) resolves none.
+  // A league's sync against a Provider (by the row id it read with the league's mapping, #3406) no
+  // longer finds what it raised: each question below resolves that league's OPEN findings of the
+  // kind about its subject, in one statement, and returns how many did (#2979: one method per
+  // question).
 
   /** Every one the league's sync raised against the Provider, on any event or none. */
-  async resolveOfLeagueOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfLeagueAtProvider({ ...input, providerId: provider.id }, this.now());
+  async resolveOfLeagueOfProvider(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueAtProvider({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Those last raised before `lastSeenBefore`: a whole-league check that raised again everything it still found (#2537). */
-  async resolveOfLeagueOfSourceNotSeenSince(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; lastSeenBefore: Date }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfLeagueAtProvider({ ...input, providerId: provider.id }, this.now());
+  async resolveOfLeagueOfProviderNotSeenSince(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; lastSeenBefore: Date }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueAtProvider({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Those about one of `providerValues`, on any event or none. */
-  async resolveValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfLeagueValues({ ...input, providerId: provider.id }, this.now());
+  async resolveValuesOfProvider(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueValues({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Those about a value within its competition (a seed group's, #3398): each pair a competition and a value it now maps. */
-  async resolveCompetitionValuesOfSource(
-    providerSourceId: string,
+  async resolveCompetitionValuesOfProvider(
+    providerRowId: string,
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] },
   ): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfLeagueCompetitionValues({ ...input, providerId: provider.id }, this.now());
+    return this.deps.repository.resolveOpenOfLeagueCompetitionValues({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Those about no event and one of `providerValues` (a Season's own findings, a placed conference code). */
-  async resolveValuesWithoutEventOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfLeagueWithoutEventValues({ ...input, providerId: provider.id }, this.now());
+  async resolveValuesWithoutEventOfProvider(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueWithoutEventValues({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Every one but those about one of `exceptProviderValues`, on any event or none: the subjects the sync still finds. */
-  async resolveOfSourceExceptValues(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptProviderValues: readonly string[] }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfLeagueExceptValues({ ...input, providerId: provider.id }, this.now());
+  async resolveOfProviderExceptValues(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptProviderValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueExceptValues({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Those naming one of `seasonSlotIds` (#2909): the slots the check now passes. */
-  async resolveSlotsOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; seasonSlotIds: readonly string[] }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfLeagueSlots({ ...input, providerId: provider.id }, this.now());
+  async resolveSlotsOfProvider(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; seasonSlotIds: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfLeagueSlots({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Those about one provider Season's value but those naming one of `exceptSeasonSlotIds` (#2442): the slate's slots still unnamed. */
-  async resolveSeasonValueOfSourceExceptSlots(
-    providerSourceId: string,
+  async resolveSeasonValueOfProviderExceptSlots(
+    providerRowId: string,
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValue: string; exceptSeasonSlotIds: readonly string[] },
   ): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfSeasonValueExceptSlots({ ...input, providerId: provider.id }, this.now());
+    return this.deps.repository.resolveOpenOfSeasonValueExceptSlots({ ...input, providerId: providerRowId }, this.now());
   }
 
   /** Those about an event of the Season but those about one of `exceptProviderValues` (#2431): the events still unlisted. */
-  async resolveSeasonEventsOfSourceExceptValues(
-    providerSourceId: string,
+  async resolveSeasonEventsOfProviderExceptValues(
+    providerRowId: string,
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportLeagueSeasonId: string; exceptProviderValues: readonly string[] },
   ): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfSeasonEventsExceptValues({ ...input, providerId: provider.id }, this.now());
+    return this.deps.repository.resolveOpenOfSeasonEventsExceptValues({ ...input, providerId: providerRowId }, this.now());
   }
 
   /**
    * The findings about root admin overrides one automatic write met (#3281): a correction the feed
    * differs from raises FEED_DISAGREES_WITH_OVERRIDE, a fill the feed replaced raises
    * ADMIN_FILL_REPLACED, each a WARNING naming its override, raised once and bumped by each later
-   * run that still holds. One raise for the batch; none for no flag or a source with no Provider row.
+   * run that still holds. One raise for the batch; none for no flag.
    */
-  async raiseOverrideFlags(providerSourceId: string, input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined || input.flags.length === 0) return;
+  async raiseOverrideFlags(providerRowId: string, input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
+    if (input.flags.length === 0) return;
     await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
       kind: OVERRIDE_FLAG_KINDS[flag],
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: input.sportLeagueId,
       sportEventId: input.sportEventId,
-      providerId: provider.id,
+      providerId: providerRowId,
       providerValue: null,
       providerValueName: null,
       adminOverrideId: overrideId,
@@ -617,96 +564,85 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * An event's OPEN findings of the kind against a Provider (named by its source id) about these
+   * An event's OPEN findings of the kind against a Provider (by its row id) about these
    * provider values resolve (#2476): the subjects a sync found fixed. Returns how many did.
    */
-  async resolveOfEventValuesOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerValues: readonly string[] }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined || input.providerValues.length === 0) return 0;
-    return this.deps.repository.resolveOpenOfEventValues({ ...input, providerId: provider.id }, this.now());
+  async resolveOfEventValuesOfProvider(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerValues: readonly string[] }): Promise<number> {
+    if (input.providerValues.length === 0) return 0;
+    return this.deps.repository.resolveOpenOfEventValues({ ...input, providerId: providerRowId }, this.now());
   }
 
   /**
-   * A league's OPEN findings of the kind against a Provider (named by its source id) about one of
+   * A league's OPEN findings of the kind against a Provider (by its row id) about one of
    * `subjects`' events and provider values, but naming another participant than that subject
    * does, resolve in one statement (#2388): the subject raised now replaces them. Returns how
    * many did.
    */
-  async resolveMovedSubjectsOfSource(
-    providerSourceId: string,
+  async resolveMovedSubjectsOfProvider(
+    providerRowId: string,
     input: { kind: ProviderSyncFindingKind; sportLeagueId: string; subjects: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }> },
   ): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined || input.subjects.length === 0) return 0;
+    if (input.subjects.length === 0) return 0;
     return this.deps.repository.resolveOpenMovedSubjects(
-      { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: provider.id, subjects: input.subjects },
+      { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: providerRowId, subjects: input.subjects },
       this.now(),
     );
   }
 
   /**
-   * A league's OPEN findings of the kind against a Provider (named by its source id), those with
+   * A league's OPEN findings of the kind against a Provider (by its row id), those with
    * one of `providerValues`, take a new severity (#2355): what was waiting has now been missed.
    * None opens. Returns how many changed.
    */
-  async escalateOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[]; severity: ProviderSyncFindingSeverity }): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined || input.providerValues.length === 0) return 0;
+  async escalateOfProvider(providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[]; severity: ProviderSyncFindingSeverity }): Promise<number> {
+    if (input.providerValues.length === 0) return 0;
     return this.deps.repository.escalateOpenOfLeagueValues(
-      { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: provider.id, providerValues: input.providerValues },
+      { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: providerRowId, providerValues: input.providerValues },
       input.severity,
       this.now(),
     );
   }
 
   /**
-   * The sync tick found the Provider's (by its adapter's source id) Games with these provider
+   * The sync tick found the Provider's (by its row id) Games with these provider
    * game ids still holding a Game finding of `kind` (#2013): overdue, or postponed with no new date.
    * Every other OPEN finding of that kind of the Provider resolves, in one statement, since its Game
    * no longer holds it. Returns how many did.
    */
   async resolveGameFindingsNoLongerHeld(
     kind: GameFindingKind,
-    providerSourceId: string,
+    providerRowId: string,
     heldGameIds: readonly string[],
   ): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfProviderExceptValues({ kind, providerId: provider.id, exceptProviderValues: heldGameIds }, this.now());
+    return this.deps.repository.resolveOpenOfProviderExceptValues({ kind, providerId: providerRowId, exceptProviderValues: heldGameIds }, this.now());
   }
 
   /**
-   * The findings check found these of the Provider's (by its adapter's source id) covered Season
+   * The findings check found these of the Provider's (by its row id) covered Season
    * slots still holding a slot finding of `kind` (#2383, #3064): past their end with no Game,
    * started with no Game placed, or due with no posted start. Every other OPEN finding of that kind
    * of the Provider resolves, in one statement, since its slot no longer holds it. Returns how many did.
    */
-  async resolveSlotFindingsNoLongerHeld(kind: SlotFindingKind, providerSourceId: string, heldSeasonSlotIds: readonly string[]): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfProviderExceptSlots({ kind, providerId: provider.id, exceptSeasonSlotIds: heldSeasonSlotIds }, this.now());
+  async resolveSlotFindingsNoLongerHeld(kind: SlotFindingKind, providerRowId: string, heldSeasonSlotIds: readonly string[]): Promise<number> {
+    return this.deps.repository.resolveOpenOfProviderExceptSlots({ kind, providerId: providerRowId, exceptSeasonSlotIds: heldSeasonSlotIds }, this.now());
   }
 
   /**
-   * The findings check found these of the Provider's (by its adapter's source id) sport leagues
+   * The findings check found these of the Provider's (by its row id) sport leagues
    * still holding a league finding of `kind` (#3303). Every other OPEN finding of that kind of the
    * Provider resolves, in one statement, since its league no longer holds it. Returns how many did.
    */
-  async resolveLeagueFindingsNoLongerHeld(kind: LeagueFindingKind, providerSourceId: string, heldSportLeagueIds: readonly string[]): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfProviders({ kind, providers: [{ providerId: provider.id, exceptSportLeagueIds: heldSportLeagueIds }] }, this.now());
+  async resolveLeagueFindingsNoLongerHeld(kind: LeagueFindingKind, providerRowId: string, heldSportLeagueIds: readonly string[]): Promise<number> {
+    return this.deps.repository.resolveOpenOfProviders({ kind, providers: [{ providerId: providerRowId, exceptSportLeagueIds: heldSportLeagueIds }] }, this.now());
   }
 
   /**
-   * The findings check found these leagues and sync kinds of the Provider (by its adapter's source
+   * The findings check found these leagues and sync kinds of the Provider (by its row
    * id) still overdue for a load (#3282). Every other OPEN PROVIDER_LOAD_OVERDUE finding of the
    * Provider resolves, in one statement. Returns how many did.
    */
-  async resolveLoadOverdueNoLongerHeld(providerSourceId: string, held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]): Promise<number> {
-    const provider = await this.providerOfSourceId(providerSourceId);
-    if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfProviderExceptLeagueSyncKinds({ kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: provider.id, except: held }, this.now());
+  async resolveLoadOverdueNoLongerHeld(providerRowId: string, held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]): Promise<number> {
+    return this.deps.repository.resolveOpenOfProviderExceptLeagueSyncKinds({ kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE, providerId: providerRowId, except: held }, this.now());
   }
 
   /**
@@ -923,13 +859,6 @@ export class ProviderSyncFindingService {
     return { providerId: finding.provider.id, externalId: finding.providerValue };
   }
 
-  /** The Provider row of a feed's source id, read now (#3383); undefined for a feed with no row. */
-  private async providerOfSourceId(providerSourceId: string): Promise<{ id: string } | undefined> {
-    const code = providerCodeOfSourceId(providerSourceId);
-    if (code === undefined) return undefined;
-    const id = (await this.deps.providers.findIdsByCodes([code])).get(code);
-    return id === undefined ? undefined : { id };
-  }
 }
 
 function notFound(findingId: string): ProviderSyncFindingError {

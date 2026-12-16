@@ -12,7 +12,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -46,11 +46,14 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
+
 // The events sync matching a provider's games to Season slots by the code the provider names their
 // place by (league model slice 8, #2005), against real Postgres. The provider's slate is the one
 // stand-in: how the adapter reduces each league's games to codes is tested on its own.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -750,6 +753,27 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, ProviderSyncFindingSeverity.INFO, null, ProviderSeasonType.POSTSEASON, 4, 'NFL Playoffs', ProviderSyncFindingStatus.OPEN, 2],
     ]);
     expect((await eventsWithSlots(league.id)).map((event) => event.name)).toEqual(['NFL Playoffs']);
+  });
+
+  it('raises and resolves a run\'s findings under the Provider row the sync read with its league, reading providers no more for each finding it raises (#3406)', async () => {
+    const { league } = await footballLeague([{ place: post(1) }]);
+    // Unmapped places and a playoff dated after the Season: findings of several kinds, each raised
+    // and the league's others resolved, as every run does.
+    const sync = buildSync({ events: [
+      slateEvent('nfl-2027-postseason', 'NFL Playoffs', [play(post(1), '2028-01-08T21:30:00Z'), play(post(4), '2028-02-01T20:00:00Z')]),
+      slateEvent('nfl-2027-week-1', 'NFL Week 1', [play(reg(1), '2027-09-10T00:20:00Z')]),
+      slateEvent('nfl-2027-week-2', 'NFL Week 2', [play(reg(2), '2027-09-17T00:20:00Z')]),
+    ] });
+
+    const run = await recordStatements(() => runSync(sync, league.id));
+
+    const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
+    expect(new Set(raised.map((finding) => finding.kind))).toEqual(new Set([ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]));
+    expect(new Set(raised.map((finding) => finding.providerId))).toEqual(new Set([PROVIDER_ROW_ID]));
+    // The run's own reads of the league's selected mapping join its provider league and Provider
+    // (#3366): those are its only reads of providers. Before #3406 each findings call read its
+    // Provider again by the feed's code, 13 more here.
+    expect(Object.fromEntries(statementCounts(run.statements))['SELECT providers']).toBe(11);
   });
 
   it('deletes nothing when a later page lists fewer events or games: the event keeps its slots and the missing event stays', async () => {
@@ -1459,7 +1483,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
       ...feedSlate(slate), providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, venue: undefined, endDate: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
       games: [game('sec-title', 'sec-1', 'sec-2'), game('army-navy', 'army', 'navy'), game('quarterfinal', 'seed-1', 'seed-4')],
-    }, { sportEventId: event.id });
+    }, { sportEventId: event.id, providerRowId: PROVIDER_ROW_ID });
 
     const [job] = await getPrisma().backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId: event.id } });
     expect((job.payload as { games: Array<{ games: Array<{ providerGameId: string }> }> }).games.map((each) => each.games[0].providerGameId)).toEqual(['sec-title']);
@@ -2033,7 +2057,7 @@ describe('the sync jobs run twice over the same feed', () => {
     it('[run-twice] a second run over the same games makes no second match or Game and rewrites no tier or price', async () => {
       const { sportEventId, externalId } = await syncedWeek();
       await new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date())
-        .persistEventDetailWithDiagnostics(weekFiveDetail(externalId), { sportEventId });
+        .persistEventDetailWithDiagnostics(weekFiveDetail(externalId), { sportEventId, providerRowId: PROVIDER_ROW_ID });
       const [job] = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, sportEventId }, select: { payload: true } });
       const services = integrationSportEventServices(getAppPrisma());
       const followUps = new SyncedFieldFollowUps({

@@ -24,6 +24,9 @@ import { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
 import { timed } from '../../support/timed-starts';
 
+/** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
+const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
+
 /** The ports the persistence writes through, built over a Prisma double as the composition root builds them (#3004). */
 const portsOver = (prisma: object) => buildAdapters(asPrismaClient(prisma), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
 
@@ -86,7 +89,7 @@ function jobEventRead(rows: ReadonlyArray<Record<string, unknown>>, linked?: Rec
 }
 
 /** A field sync's job, about the event every double here stores. */
-const JOB_SCOPE = { sportEventId: 'sport-event-1' };
+const JOB_SCOPE = { sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_ID };
 
 /**
  * A Prisma double for one event's field sync: the event's two reads, one provider participant
@@ -365,7 +368,7 @@ describe('IngestionPersistence', () => {
       await new IngestionPersistence(portsOver(prisma), domainEvents, () => new Date(), fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
       expect(createField).toHaveBeenCalled();
-      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
+      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, providerRowId: PROVIDER_ROW_ID, games }));
     });
 
     it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync the feed\'s games, which date the matches its seated teams play', async () => {
@@ -709,32 +712,32 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     return { ...double, $transaction };
   }
 
-  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (_source: string, _input: unknown) => 0) }) =>
+  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_providerRowId: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_providerRowId: string, _input: unknown) => 0) }) =>
     new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');
-    const findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (_source: string, _input: unknown) => 0) };
+    const findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_providerRowId: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_providerRowId: string, _input: unknown) => 0) };
 
-    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) }))
+    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) }))
       .resolves.toEqual({ created: 1 });
 
     const created = prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ name: z.string(), sportLeagueId: z.string(), participantType: z.string() })).parse(data));
     expect(created.map((row) => [row.name, row.sportLeagueId, row.participantType])).toEqual([['Team 1', 'league-1', 'TEAM'], ['Team 2', 'league-1', 'TEAM']]);
     const rows = prisma.sportLeagueSeasonTeam.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ sportLeagueSeasonId: z.string(), conferenceId: z.string() })).parse(data));
     expect(rows.map((row) => [row.sportLeagueSeasonId, row.conferenceId])).toEqual([['season-1', 'conf-afc']]);
-    expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [expect.objectContaining({ providerValue: 'UFL' })]);
-    expect(findings.resolveValuesWithoutEventOfSource).toHaveBeenCalledWith('balldontlie', { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', providerValues: ['AFC'] });
-    expect(findings.resolveValuesWithoutEventOfSource).toHaveBeenCalledTimes(1);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, [expect.objectContaining({ providerValue: 'UFL' })]);
+    expect(findings.resolveValuesWithoutEventOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', providerValues: ['AFC'] });
+    expect(findings.resolveValuesWithoutEventOfProvider).toHaveBeenCalledTimes(1);
   });
 
   it('reads and writes nothing for no teams, and writes nothing for a league whose participants are not teams or a Season that is gone', async () => {
     const none = seasonPrisma('TEAM');
-    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
     expect(none.sportLeagueSeason.findUnique).not.toHaveBeenCalled();
 
     for (const prisma of [seasonPrisma('INDIVIDUAL'), seasonPrisma(null)]) {
-      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
       expect(prisma.participant.createMany).not.toHaveBeenCalled();
       expect(prisma.sportLeagueSeasonTeam.createMany).not.toHaveBeenCalled();
     }

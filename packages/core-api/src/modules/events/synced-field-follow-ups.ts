@@ -34,7 +34,7 @@ export interface SyncedFieldFollowUpsDeps {
   valuation: Pick<SyncedFieldValuationService, 'afterFieldLoad'>;
   /** The event's sport league, for its GAMES_NOT_SYNCED and FIELD_HAS_NO_ORDER findings. */
   sportEvents: Pick<SportEventRepository, 'findById'>;
-  findings: Pick<ProviderSyncFindingService, 'checkEventOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'checkEventOfProvider'>;
 }
 
 /**
@@ -55,6 +55,7 @@ export class SyncedFieldFollowUps {
     const ref = { sportEventId: payload.sportEventId, providerId: payload.providerId, externalId: payload.externalId };
     const slate = await this.deps.providerGames.afterFieldLoad({
       ...ref,
+      providerRowId: payload.providerRowId,
       ...(payload.games !== undefined && { games: payload.games.map((game) => ({ ...game, scheduledAt: game.scheduledAt === null ? null : startOf(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: startOf(startsAt) }) })) })) }),
     });
     const valuation = await this.deps.valuation.afterFieldLoad(ref);
@@ -91,11 +92,11 @@ export class SyncedFieldFollowUps {
   private async checkEventFinding(payload: SyncEventGamesAndTiersJobPayload, kind: ProviderSyncFindingKind, found: boolean): Promise<void> {
     const event = await this.deps.sportEvents.findById(payload.sportEventId);
     if (event === null) return;
-    await this.deps.findings.checkEventOfSource({
+    await this.deps.findings.checkEventOfProvider({
       kind,
       sportLeagueId: event.sportLeagueId,
       sportEventId: event.id,
-      providerSourceId: payload.providerId,
+      providerRowId: payload.providerRowId,
       found,
     });
   }
