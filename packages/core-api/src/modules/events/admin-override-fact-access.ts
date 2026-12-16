@@ -27,7 +27,8 @@ async function gameOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overri
 
 /**
  * Each override with its Game in its event's bracket: the brackets of all their events in one
- * read. An override's Game goes only with the override, so a miss is a broken read.
+ * read. An override's Game goes only with the override, so a miss is a broken row, which fails
+ * the read rather than answering for every override it reads.
  */
 async function gamesOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overrides: readonly AdminOverrideWhere[]): Promise<{ override: AdminOverrideWhere; match: SportEventRoundMatch; game: SportEventRoundMatchGame }[]> {
   if (overrides.length === 0) return [];
@@ -35,7 +36,7 @@ async function gamesOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overr
   const gameById = new Map(matches.flatMap((match) => match.games.map((game) => [game.id, { match, game }] as const)));
   return overrides.map((override) => {
     const found = gameById.get(override.gameId);
-    if (found === undefined) throw new SportEventError(`Sport event ${override.sportEventId} has no Game ${override.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (found === undefined) throw new Error(`Override ${override.id} names Game ${override.gameId}, which sport event ${override.sportEventId} does not hold.`);
     return { override, ...found };
   });
 }

@@ -91,7 +91,7 @@ describe('a Game\'s kickoff, for the override actions', () => {
     await expect(kickoff.read(override({ gameId: 'no-such-game' }))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
   });
 
-  it('reads many overrides\' kickoffs by override id in one read of their events\' brackets, none read for no overrides, and refuses a Game the events do not hold with 404', async () => {
+  it('reads many overrides\' kickoffs by override id in one read of their events\' brackets, none read for no overrides, and fails on an override whose Game the events do not hold, naming it', async () => {
     const { accesses, override, findBySportEvents } = setup();
     const kickoff = accesses[AdminOverrideFact.GAME_KICKOFF];
 
@@ -101,7 +101,7 @@ describe('a Game\'s kickoff, for the override actions', () => {
     expect(findBySportEvents.mock.calls).toEqual([[[EVENT_ID]]]);
     await expect(kickoff.readValues([])).resolves.toEqual(new Map());
     expect(findBySportEvents).toHaveBeenCalledTimes(1);
-    await expect(kickoff.readValues([override({ gameId: 'no-such-game' })])).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(kickoff.readValues([override({ gameId: 'no-such-game' })])).rejects.toThrow(/Override override-1 names Game no-such-game/);
   });
 
   it('clears Game 1\'s kickoff on its match and a later Game\'s on the Game itself, as the admin\'s write, and writes a kickoff back the same two ways', async () => {

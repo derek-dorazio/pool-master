@@ -40,12 +40,20 @@ async function footballLeague() {
   return insertTestSportLeague(getPrisma(), { sport: Sport.FOOTBALL, name: `Standing League ${randomUUID().slice(0, 8)}` });
 }
 
-/** An event of a head-to-head league (a new one unless named) with `games` matches, each one Game: match 1 kicking off at `KICKOFF`, the rest with no kickoff, every one with two periods played. */
-async function eventWithGames(games: number, sportLeagueId?: string) {
+/**
+ * An event of a head-to-head league (a new one unless named) with `games` matches, each one Game:
+ * match 1 kicking off at `KICKOFF`, the rest with no kickoff, every one with two periods played.
+ * `asWeek` makes it a week event, which stores no name and is named from its WEEK slot.
+ */
+async function eventWithGames(games: number, sportLeagueId?: string, asWeek = false) {
   const prisma = getPrisma();
   const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `standing-${randomUUID()}`, name: 'Standing Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId: sportLeagueId ?? (await footballLeague()).id });
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
-  const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+  const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
+  if (asWeek) {
+    await prisma.sportLeagueCompetitionSlot.update({ where: { id: slot.seasonSlot.sportLeagueCompetitionSlotId }, data: { slotKind: 'WEEK', weekNumber: 1 } });
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { name: null } });
+  }
   const rows = [];
   for (let matchNumber = 1; matchNumber <= games; matchNumber += 1) {
     const match = await createMatchRow(prisma, {
@@ -151,22 +159,27 @@ describe('GET /api/v1/admin-overrides/standing (#3283)', () => {
     zErrorEnvelope.parse(res.json());
   });
 
-  it('costs the same statements for 2 standing overrides as for 20, of both facts', async () => {
+  it('costs the same statements for 2 standing overrides as for 20, of both facts, on a named event and a week event', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     await expectConstantQueries({
       route: 'GET /api/v1/admin-overrides/standing',
       seed: async (rows) => {
-        const { event, games } = await eventWithGames(rows);
+        // Half on a week event, whose name is read from its WEEK slot: the one extra read, pinned here.
+        const named = await eventWithGames(rows / 2);
+        const week = await eventWithGames(rows / 2, undefined, true);
+        const games = [...named.games, ...week.games];
         for (const [index, game] of games.entries()) {
           const subject = index % 2 === 0 ? kickoffOf(game.gameId) : periodsOf(game.sideResultOf(1));
           await open(admin.user.id, subject, index % 2 === 0 ? AdminOverrideKind.FILL : AdminOverrideKind.CORRECTION, new Date());
         }
-        return { sportEventId: event.id };
+        return { sportEventIds: [named.event.id, week.event.id] };
       },
       call: () => get(admin.headers),
       rowsShown: (res) => {
         expect(res.statusCode).toBe(200);
-        return zStandingAdminOverridesResponse.parse(res.json()).standingOverrides.length;
+        const rows = zStandingAdminOverridesResponse.parse(res.json()).standingOverrides;
+        expect(rows.some((row) => row.sportEvent.weekName?.weekNumber === 1)).toBe(true);
+        return rows.length;
       },
     });
   });
