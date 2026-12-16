@@ -1,0 +1,39 @@
+/**
+ * A field sync's one unit of work (#3061): the event's field from the provider's detail, then the
+ * games the detail lists for it. Both commit together or not at all, so a sync never leaves a field
+ * without the games that came with it, and the games written are always the latest sync's.
+ */
+
+import type { UnitOfWork } from '@poolmaster/shared/db';
+import type { ProviderGameSlateService } from '../../events/provider-game-slate';
+import type { EventDetailPersisted, EventFeedScope } from '../core/event-feed-sync';
+import type { SportEventDetail } from '../core/provider-interface';
+import type { IngestionPersistence } from './ingestion-persistence';
+
+export interface EventDetailWriteDeps {
+  /** The field sync's unit of work: the field and its games are one. */
+  unitOfWork: Pick<UnitOfWork, 'run'>;
+  persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>;
+  providerGames: Pick<ProviderGameSlateService, 'syncGames'>;
+}
+
+export class EventDetailWrite {
+  constructor(private readonly deps: EventDetailWriteDeps) {}
+
+  /**
+   * Writes the event's field, then syncs the games the detail lists for it (domain-model-concepts §1
+   * *The sync owns events*, #1728), in one unit of work. A slate a domain rule refuses is the
+   * event's GAMES_NOT_SYNCED finding, written with the field (`ProviderGameSlateService.syncGames`);
+   * any other failure throws, so neither is written and the sync's run fails, for the next sync to
+   * write both. The field's tiers and prices follow in the VALUE_SYNCED_FIELD job written with it.
+   */
+  async write(detail: SportEventDetail, scope: EventFeedScope): Promise<EventDetailPersisted & { value: { eventsPersisted: number; participantsPersisted: number; sportEventParticipantsPersisted: number } }> {
+    return this.deps.unitOfWork.run(async () => {
+      const { games, ...persisted } = await this.deps.persistence.persistEventDetailWithDiagnostics(detail, scope);
+      if (games !== undefined) {
+        await this.deps.providerGames.syncGames({ sportEventId: scope.sportEventId, providerId: detail.providerId, providerRowId: scope.providerRowId, externalId: detail.externalId, games });
+      }
+      return persisted;
+    });
+  }
+}

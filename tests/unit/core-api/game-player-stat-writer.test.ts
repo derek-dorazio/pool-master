@@ -147,6 +147,7 @@ function harness() {
         }
       },
       runApart: () => Promise.reject(new Error('The writer never commits apart')),
+      runOrUndo: () => Promise.reject(new Error('The writer undoes no step on its own')),
     },
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },

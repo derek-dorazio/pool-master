@@ -27,7 +27,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.SETTLE_GAME_CONTEST]: false,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: false,
   [BackgroundJobType.REBUILD_LEADERBOARDS]: false,
-  [BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS]: false,
+  [BackgroundJobType.VALUE_SYNCED_FIELD]: false,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: false,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: false,
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: false,

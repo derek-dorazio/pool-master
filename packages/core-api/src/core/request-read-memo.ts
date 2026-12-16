@@ -47,6 +47,17 @@ class ReadMemo {
     return Promise.all(keys.map((key) => this.reads.get(key) as Promise<T | null>));
   }
 
+  /** What the memo holds now, for `restore` to put back. */
+  snapshot(): Map<string, Promise<unknown>> {
+    return new Map(this.reads);
+  }
+
+  /** Holds exactly `held` again: every read since the snapshot is forgotten, and every read forgotten since is back. */
+  restore(held: Map<string, Promise<unknown>>): void {
+    this.reads.clear();
+    for (const [key, read] of held) this.reads.set(key, read);
+  }
+
   forget(prefix: string): void {
     for (const key of this.reads.keys()) {
       if (key.startsWith(prefix)) {
@@ -57,6 +68,18 @@ class ReadMemo {
 }
 
 const scope = new AsyncLocalStorage<ReadMemo>();
+
+/**
+ * Takes what the open read memo holds and answers a function that puts it back, for a savepoint
+ * that is undone (`mayFailOnConstraint`): a read made inside the undone step saw rows that are
+ * gone, so it must not be served afterwards. With no memo open, putting back does nothing.
+ */
+export function readMemoMark(): () => void {
+  const memo = scope.getStore();
+  if (memo === undefined) return () => undefined;
+  const held = memo.snapshot();
+  return () => { memo.restore(held); };
+}
 
 /** Runs `work` with its own read memo: the request hook, and anything else that wants one. */
 export function runWithReadMemo<T>(work: () => T): T {

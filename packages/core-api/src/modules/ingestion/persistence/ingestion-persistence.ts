@@ -230,11 +230,16 @@ export class IngestionPersistence {
     return rows.map((mapping) => ({ ...mapping, providerId: providerSourceIdOf(mapping.providerCode) }));
   }
 
+  /**
+   * Writes an event's field from the provider's detail. Answers, beside what it wrote, the games of
+   * the event the detail lists, when it lists any: the event's own, not every game the provider's
+   * event reaches (`feedOfEvent`), which the caller syncs in the same unit of work (#3061).
+   */
   async persistEventDetailWithDiagnostics(detail: SportEventDetail, scope: { sportEventId: string; providerRowId: string }): Promise<PersistenceDiagnosticsResult<{
     eventsPersisted: number;
     participantsPersisted: number;
     sportEventParticipantsPersisted: number;
-  }>> {
+  }> & { games?: SportEventDetail['games'] }> {
     this.logger?.debug({
       providerId: detail.providerId,
       externalId: detail.externalId,
@@ -283,16 +288,14 @@ export class IngestionPersistence {
       await this.settleSeasonTeamFindings(scope.providerRowId, sportLeague.id, seasonTeams);
     }
     const seedsLocked = seedsLockedOn(persistedEvent);
-    // What follows the field (#1952): the provider's games, then the tiers and prices, in a job
-    // written with the field, so a task that stops after the write still has them run.
+    // What follows the field (#1952): its tiers and prices, in a job written with the field, so a
+    // task that stops after the write still has them run. Its games are the caller's to write, in
+    // the same unit of work (`EventDetailWrite`, #3061).
     const feed = feedOfEvent(detail, persistedEvent.slots);
     const followUps = await this.domainEvents.collect({
       type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
       sportEvent: { id: persistedEvent.id, status: persistedEvent.status },
-      providerId: detail.providerId,
       providerRowId: scope.providerRowId,
-      externalId: detail.externalId,
-      ...(feed.games !== undefined && { games: feed.games }),
     });
 
     // A draft's field is its placed games' teams alone (#2221): a team whose game left its slots
@@ -352,6 +355,7 @@ export class IngestionPersistence {
       count: sportEventParticipantsPersisted,
       value,
       writeDiagnostics: summarizeSyncWriteRows(detailRows),
+      ...(feed.games !== undefined && { games: feed.games }),
     };
   }
 

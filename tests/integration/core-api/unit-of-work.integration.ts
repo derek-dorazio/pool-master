@@ -27,6 +27,7 @@ import {
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
@@ -341,6 +342,59 @@ describe('a write whose constraint failure the caller answers', () => {
 
     expect(await suppressed(first)).toBe(false);
     expect(await suppressed(second)).toBe(false);
+  });
+});
+
+describe('a step undone in a unit of work (#3061)', () => {
+  it('drops the after-commit hooks queued inside an undone step and runs those of a kept step and of the unit around it', async () => {
+    const ran: string[] = [];
+    const kept = addressOf('hooks-kept');
+    await unitOfWork(refusing, async () => {
+      afterCommit(() => ran.push('before'));
+      await suppress(refusing, kept);
+      await expect(mayFailOnConstraint(async () => {
+        afterCommit(() => ran.push('undone'));
+        await suppress(refusing, kept);
+      })).rejects.toMatchObject({ code: 'P2002' });
+      await mayFailOnConstraint(async () => { afterCommit(() => ran.push('kept step')); });
+      afterCommit(() => ran.push('after'));
+    }, JOB_UNIT_OF_WORK);
+
+    expect(ran).toEqual(['before', 'kept step', 'after']);
+  });
+
+  it('forgets a read remembered inside an undone step, which saw rows that are gone, and keeps one from a kept step', async () => {
+    const loads: string[] = [];
+    const load = (label: string) => async () => { loads.push(label); return label; };
+    const taken = addressOf('memo');
+    await runWithReadMemo(() => unitOfWork(refusing, async () => {
+      await suppress(refusing, taken);
+      await expect(mayFailOnConstraint(async () => {
+        await memoizedRead(refusing, 'undone-read', load('undone'));
+        await suppress(refusing, taken);
+      })).rejects.toMatchObject({ code: 'P2002' });
+      await mayFailOnConstraint(() => memoizedRead(refusing, 'kept-read', load('kept')));
+
+      await expect(memoizedRead(refusing, 'undone-read', load('undone again'))).resolves.toBe('undone again');
+      await expect(memoizedRead(refusing, 'kept-read', load('kept again'))).resolves.toBe('kept');
+    }, JOB_UNIT_OF_WORK));
+
+    expect(loads).toEqual(['undone', 'kept', 'undone again']);
+  });
+
+  it('refuses UnitOfWork.runOrUndo with no unit of work open, and undoes only its step inside one', async () => {
+    const port = new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK);
+    const alone = addressOf('or-undo-alone');
+    const kept = addressOf('or-undo-kept');
+
+    await expect(port.runOrUndo(() => suppress(refusing, alone))).rejects.toThrow(/needs an open unit of work/);
+    await port.run(async () => {
+      await suppress(refusing, kept);
+      await expect(port.runOrUndo(() => suppress(refusing, kept))).rejects.toMatchObject({ code: 'P2002' });
+    });
+
+    expect(await suppressed(alone)).toBe(false);
+    expect(await suppressed(kept)).toBe(true);
   });
 });
 

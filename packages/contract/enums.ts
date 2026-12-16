@@ -1406,8 +1406,9 @@ export const ProviderSyncFindingKind = {
    */
   NO_PROVIDER_LIVE_SCORES: 'NO_PROVIDER_LIVE_SCORES',
   /**
-   * The provider listed games with the event's field, but they were not written to the event.
-   * Subject: league, event and Provider; the next field follow-up that writes them resolves it.
+   * The provider listed games with the event's field, but a domain rule refused writing them to the
+   * event (#3061). Subject: league, event and Provider; the next field sync whose games are not
+   * refused resolves it.
    */
   GAMES_NOT_SYNCED: 'GAMES_NOT_SYNCED',
   /**
@@ -3229,8 +3230,8 @@ export const BackgroundJobType = {
   SYNC_LEAGUE_EVENTS: 'SYNC_LEAGUE_EVENTS',
   /** Tries one synced DRAFT event's automatic release: every ready check passing releases it, any failing holds it (#1823). */
   RELEASE_SPORT_EVENT: 'RELEASE_SPORT_EVENT',
-  /** Syncs one event's games from its provider after a field sync, then tiers and prices its field (#1952). */
-  SYNC_EVENT_GAMES_AND_TIERS: 'SYNC_EVENT_GAMES_AND_TIERS',
+  /** Tiers and prices one event's field after a field sync wrote it and its games (#1952, #3061). */
+  VALUE_SYNCED_FIELD: 'VALUE_SYNCED_FIELD',
   /** Takes one event's contests live at their cutoffs once the event has started (#1952). */
   ACTIVATE_EVENT_CONTESTS: 'ACTIVATE_EVENT_CONTESTS',
   /** Resolves the OPEN unmapped participant findings of feed ids a mapping now names, however it was made (#2069). */

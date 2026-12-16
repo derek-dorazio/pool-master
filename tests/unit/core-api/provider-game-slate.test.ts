@@ -7,6 +7,8 @@ import { sportEventSlots } from '../../support/sport-play';
 import { expectDefined } from '../../support/expect-defined';
 import { homeAwayOf, MatchSide, sideNumberOfMatchSide, withHomeAway } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, SeriesFormat, type ProviderPlace } from '@poolmaster/shared/domain';
@@ -91,6 +93,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   const derivations = recordingDerivations();
   const service = calledVia(new ProviderGameSlateService({
     derivations,
+    unitOfWork: passThroughUnitOfWork,
     sportEvents: store.sportEventRepo(),
     matches: store.matchRepo(),
     games,
@@ -107,7 +110,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   }), viaJobHandler);
   const matchesNow = async () => (await store.matchRepo().findBySportEvent(event.id))
     .map((match) => [match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId, match.scheduledDate?.toISOString() ?? null]);
-  return { store, event, field, bracket, service, logger, matchesNow, games, derivations, released: holds.released, flagged: holds.flagged };
+  return { store, event, field, bracket, service, logger, matchesNow, games, derivations, released: holds.released, flagged: holds.flagged, checked: holds.checked };
 }
 
 /**
@@ -117,10 +120,12 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
 function kickoffHolds(entered: readonly string[] = [], mappedGames: () => Promise<{ game: { id: string }; externalId: string | null }[]> = async () => []) {
   const released: string[][] = [];
   const flagged: [string, string][] = [];
+  const checked: { kind: string; found: boolean }[] = [];
   const providerIdOf = new Map<string, string>();
   return {
     released,
     flagged,
+    checked,
     overrides: {
       standingOverridesForGames: async (gameIds: readonly string[]) => (await mappedGames()).flatMap(({ game, externalId }) => {
         if (externalId === null || !entered.includes(externalId) || !gameIds.includes(game.id) || released.flat().includes(externalId)) return [];
@@ -132,6 +137,7 @@ function kickoffHolds(entered: readonly string[] = [], mappedGames: () => Promis
     findings: {
       raiseOverrideFlags: async (providerRowId: string, input: { flags: readonly { overrideId: string; flag: string }[] }) => { flagged.push(...input.flags.map((each): [string, string] => [providerIdOf.get(each.overrideId) ?? each.overrideId, `${each.flag} under ${providerRowId}`])); },
       resolveOfClosedOverrides: async (overrideIds: readonly string[]) => { released.push(overrideIds.map((id) => providerIdOf.get(id) ?? id)); return overrideIds.length; },
+      checkEventOfProvider: async (check: { kind: string; found: boolean }) => { checked.push({ kind: check.kind, found: check.found }); },
     },
   };
 }
@@ -524,24 +530,30 @@ describe('ProviderGameSlateService', () => {
       .resolves.toEqual({ outcome: 'SKIPPED', reason: 'PLAYS_NO_GAMES' });
   });
 
-  describe('after a field load', () => {
-    it('does nothing for an event detail with no games, and syncs one with games', async () => {
-      const { service, event } = setup();
+  describe('a slate a domain rule refuses (#3061)', () => {
+    it('answers REFUSED and raises the event\'s GAMES_NOT_SYNCED finding, rather than failing the field sync it runs in', async () => {
+      const { service, event, bracket, checked } = setup();
+      jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new SportEventError('The bracket cannot be loaded: a team plays itself.', 'BRACKET_INVALID', 422));
 
-      await expect(service.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT })).resolves.toBeNull();
-      await expect(service.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-        .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
+      await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+        .resolves.toEqual({ outcome: 'REFUSED', sportEventId: event.id, code: 'BRACKET_INVALID', message: 'The bracket cannot be loaded: a team plays itself.' });
+      expect(checked).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: true }]);
     });
 
-    it('logs a slate the bracket refuses instead of failing the field load, so the next load tries again', async () => {
-      const { service, event, bracket, logger } = setup();
-      jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new Error('bracket refused'));
+    it('resolves the event\'s GAMES_NOT_SYNCED finding once a slate is not refused', async () => {
+      const { service, event, checked } = setup();
 
-      await expect(service.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK })).resolves.toBeNull();
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ externalId: WEEK_EVENT, error: 'bracket refused' }),
-        'Could not sync event games from provider',
-      );
+      await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+        .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
+      expect(checked).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: false }]);
+    });
+
+    it('throws any other failure, raising no finding, so the field sync rolls back and runs again', async () => {
+      const { service, event, bracket, checked } = setup();
+      jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new Error('The connection dropped'));
+
+      await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK })).rejects.toThrow('The connection dropped');
+      expect(checked).toEqual([]);
     });
   });
 
@@ -602,6 +614,7 @@ describe('ProviderGameSlateService', () => {
       const logger = fakeLogger();
       const service = calledVia(new ProviderGameSlateService({
     derivations: recordingDerivations(),
+        unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
         matches: store.matchRepo(),
         games: store.gameRepo(),
@@ -950,6 +963,7 @@ describe('ProviderGameSlateService', () => {
       });
       const service = calledVia(new ProviderGameSlateService({
     derivations: recordingDerivations(),
+        unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
         matches: store.matchRepo(),
         games: store.gameRepo(),
