@@ -3190,14 +3190,6 @@ export const BackgroundJobType = {
   REFRESH_EVENT_LOCKS: 'REFRESH_EVENT_LOCKS',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
-  /** Recomputes the Season slot status of each slot of one event from its Matches after one of them moved (#2013). */
-  REFRESH_SLOT_STATUS: 'REFRESH_SLOT_STATUS',
-  /** Recomputes one event's status from its slots after one of them moved (#2013). */
-  REFRESH_EVENT_STATUS: 'REFRESH_EVENT_STATUS',
-  /** Recomputes a Season competition's status and champion from its Season slots, after a slot moved or its FINAL's result was written; or every competition of one Season (#2158). */
-  REFRESH_SEASON_COMPETITION_STATUS: 'REFRESH_SEASON_COMPETITION_STATUS',
-  /** Recomputes a Season phase's status from its competitions after one of them moved (#2158). */
-  REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
   /** The year end of one league's championship year (#2021, #2666): queued by the year's CHECK_CHAMPIONSHIP_YEAR job once the year is past its settle date and every counted contest is final. */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
   /** Sends one league's year in review once its championship year closes (#2666): queued by the close. */

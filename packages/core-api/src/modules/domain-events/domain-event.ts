@@ -9,7 +9,7 @@
  * published unchanged if the delivery ever moves out of process.
  */
 
-import type { ContestEntryStatus, ContestStatus, ProviderCode, ProviderSyncStart, SeasonCompetitionStatus, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryStatus, ContestStatus, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
 import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
 
 export const DomainEventType = {
@@ -60,13 +60,6 @@ export const DomainEventType = {
    */
   PARTICIPANT_PROVIDER_MAPPED: 'PARTICIPANT_PROVIDER_MAPPED',
   /**
-   * What a sport event's slot statuses are computed from may have moved (#2013): a Match's status,
-   * written with its Games when one starts, finishes or is cancelled, or the feed's call that a
-   * stroke-play event is final. Said by every writer of a Match's status, from the feed or a test
-   * slot's result routes alike; the refresh writes only a slot that moved.
-   */
-  MATCH_STATUS_CHANGED: 'MATCH_STATUS_CHANGED',
-  /**
    * The feed postponed games of the event, or moved them out of it to another week (#2016): the
    * live scores write's. Picks on them are voided.
    */
@@ -84,23 +77,6 @@ export const DomainEventType = {
   SLOT_TIEBREAKER_GAMES_CHANGED: 'SLOT_TIEBREAKER_GAMES_CHANGED',
   /** A Season slot's status moved (#2013), by the slot status refresh's guarded write or a root admin's. */
   SEASON_SLOT_STATUS_CHANGED: 'SEASON_SLOT_STATUS_CHANGED',
-  /** A Season competition's status moved (#2158), by its status refresh's guarded write. */
-  SEASON_COMPETITION_STATUS_CHANGED: 'SEASON_COMPETITION_STATUS_CHANGED',
-  /**
-   * The feed moved Season slots that events play to a later start (#2015): the league events
-   * sync's write of the slots' dates. A slot moved earlier, or dated for the first time, is not one.
-   */
-  SEASON_SLOTS_RESCHEDULED: 'SEASON_SLOTS_RESCHEDULED',
-  /**
-   * A root admin set a Season slot's date window (#2149): the window service's write. A slot with no
-   * Game lock or start locks by its window (#3078), so its event's locks are worked out again.
-   */
-  SEASON_SLOT_WINDOW_SET: 'SEASON_SLOT_WINDOW_SET',
-  /**
-   * Sport events were made on their Season slots (#3078): a root admin's test event, or the events
-   * sync's new editions. Their slots and Games have no lock until the lock-time job works them out.
-   */
-  SPORT_EVENTS_CREATED: 'SPORT_EVENTS_CREATED',
   /**
    * The lock-time job moved the lock of some of an event's Season slots or Games (#3078): set first,
    * or moved earlier or later while it was still ahead. Said by `LockTimeService`, the one writer of
@@ -108,18 +84,6 @@ export const DomainEventType = {
    * reminders are worked out again from it.
    */
   CONTEST_LOCKS_MOVED: 'CONTEST_LOCKS_MOVED',
-  /**
-   * A Season slot no event plays and no contest covers was cancelled because its feed lists no game
-   * in it (#2030, 26.4c): a rating window's calendar week the read found empty, such as a week after
-   * the regular season ends. Said by `SlotStatusService.cancelUnplayedWeek`. Unlike
-   * SEASON_SLOT_STATUS_CHANGED it names no event, since the slot has none.
-   */
-  SEASON_SLOT_FOUND_UNPLAYED: 'SEASON_SLOT_FOUND_UNPLAYED',
-  /**
-   * A root admin switched a sport event's automatic lifecycle back on (#2013): its Matches went on
-   * while it held its slots, so its slots and it may be behind them. Said by the event edit.
-   */
-  SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: 'SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON',
   /**
    * The composite score writer wrote some Games' player scores (#2028): a box score write scored the
    * Games it changed in its unit of work (#3118), or a rating run asked for Games scored under the league's composite. Said by `GamePlayerScoreService`.
@@ -268,11 +232,6 @@ export interface ParticipantProviderMapped {
   externalIds: readonly string[];
 }
 
-export interface MatchStatusChanged {
-  type: typeof DomainEventType.MATCH_STATUS_CHANGED;
-  sportEventId: string;
-}
-
 export interface GamesPostponedOrMoved {
   type: typeof DomainEventType.GAMES_POSTPONED_OR_MOVED;
   sportEventId: string;
@@ -318,65 +277,9 @@ export interface SeasonSlotStatusChanged {
   changedAt: Date;
 }
 
-/** A Season competition's status moved (#2158). */
-export interface SeasonCompetitionStatusChanged {
-  type: typeof DomainEventType.SEASON_COMPETITION_STATUS_CHANGED;
-  sportLeagueId: string;
-  /** The Season competition (`SportLeagueSeasonCompetition`). */
-  seasonCompetitionId: string;
-  /** Its Season phase, whose status follows its competitions'. */
-  seasonPhaseId: string;
-  from: SeasonCompetitionStatus;
-  to: SeasonCompetitionStatus;
-}
-
-export interface SportEventAutoLifecycleSwitchedOn {
-  type: typeof DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON;
-  sportEventId: string;
-}
-
-/** A Season slot's window, as a root admin set it. */
-export interface SeasonSlotWindowSet {
-  type: typeof DomainEventType.SEASON_SLOT_WINDOW_SET;
-  seasonSlotId: string;
-  /** The event playing the slot; null while no event plays it, when no lock hangs on the window yet. */
-  sportEventId: string | null;
-}
-
-/** New sport events, each on its Season slots. */
-export interface SportEventsCreated {
-  type: typeof DomainEventType.SPORT_EVENTS_CREATED;
-  sportEventIds: readonly string[];
-}
-
 export interface ContestLocksMoved {
   type: typeof DomainEventType.CONTEST_LOCKS_MOVED;
   sportEventId: string;
-}
-
-/** Every domain event: one member per entity change, discriminated by `type`. */
-/**
- * Season slots whose dates changed (#2015, #2689): first set, moved earlier or moved later, by the
- * events playing them, whichever writer dated them (the events sync, or `SeasonSlotDatesService`).
- */
-export interface SeasonSlotsRescheduled {
-  type: typeof DomainEventType.SEASON_SLOTS_RESCHEDULED;
-  /** Each event playing a slot whose dates changed, once. */
-  events: readonly RescheduledSlotsEvent[];
-}
-
-/** An event whose slots' dates changed. */
-export interface RescheduledSlotsEvent {
-  sportEventId: string;
-}
-
-/** A Season slot no event plays and no contest covers, cancelled as its feed lists no game in it (26.4c). */
-export interface SeasonSlotFoundUnplayed {
-  type: typeof DomainEventType.SEASON_SLOT_FOUND_UNPLAYED;
-  sportLeagueId: string;
-  seasonSlotId: string;
-  /** The Season competition the slot is in, whose status follows its slots' (#2158). */
-  seasonCompetitionId: string;
 }
 
 /** Games whose player scores were written (#2028). */
@@ -464,7 +367,8 @@ export interface LeagueChampionshipYearClosed {
   championshipYear: number;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | SportEventsCreated | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
+/** Every domain event: one member per entity change, discriminated by `type`. */
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

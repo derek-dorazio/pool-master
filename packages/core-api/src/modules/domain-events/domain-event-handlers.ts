@@ -88,9 +88,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   ],
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [syncGamesThenTierFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
-  // A Match's status queues nothing: its writer derives its slot, event, competition and locks in
-  // its own unit of work (`EventDerivations`, #3111). The event is raised with no action until #3119, which deletes it unless an action has come to need it.
-  [DomainEventType.MATCH_STATUS_CHANGED]: [],
   // A postponed or moved Game voids the picks on it (#2016); its locks are derived by its writer (#3111).
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
   // Each contest the void reached reopens its own weeks in a job of its own (#2916).
@@ -103,20 +100,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   // finished slot can crown the cups that cover it (#2036). A championship year closes after its
   // settle date, by the hourly year check (#2666), never on an event.
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [settleFinishedSlotContestsHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
-  // A competition's phase follows it in the same unit of work (#3111); nothing else waits on the move.
-  // The event is raised with no action until #3119, which deletes it unless an action has come to need it.
-  [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [],
-  // A slot that moves reopens no contest: a passed lock stays (#3078). A new slot date, a window, a
-  // new event: each writer derives its event's locks and tiebreaker games (#3111). The event is raised with no action until #3119, which deletes it unless an action has come to need it.
-  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [],
-  [DomainEventType.SEASON_SLOT_WINDOW_SET]: [],
-  [DomainEventType.SPORT_EVENTS_CREATED]: [],
   // Locks set or moved: contests go live and are reminded by them (#3078).
   [DomainEventType.CONTEST_LOCKS_MOVED]: [timeMovedLocksGoLiveHandler, recheckRemindersOnLocksMovedHandler],
-  // An eventless, uncovered week the feed lists no game in is cancelled (26.4c), its competition
-  // moved with it (#3111). An event switched back on catches up in its writer's unit of work. The event is raised with no action until #3119, which deletes it unless an action has come to need it.
-  [DomainEventType.SEASON_SLOT_FOUND_UNPLAYED]: [],
-  [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [],
   // A Game's new box score rescores its players' composites (#2027).
   // Scores of a completed slot's Games, and a player field built, rate the league's players again
   // (#2028); scores a running contest reads rebuild its event's boards (#2681).

@@ -276,7 +276,6 @@ describe('Golf live-score persistence', () => {
 
     expect(persisted).toMatchObject({ updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0 });
     expect(await standingOf(expectDefined(sepByKey.get('rory')))).not.toBeNull();
-    expect(await getPrisma().backgroundJob.count({ where: { type: { in: ['REFRESH_SLOT_STATUS', 'REFRESH_EVENT_STATUS'] }, sportEventId: event.id } })).toBe(0);
     const slot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.IN_PROGRESS);
     await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { status: true } })).resolves.toEqual({ status: SportEventStatus.IN_PROGRESS });

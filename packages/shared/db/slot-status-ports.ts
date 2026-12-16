@@ -59,10 +59,11 @@ export interface SlotStatusRepository {
    */
   findUnplayedCandidate(seasonSlotId: string): Promise<UnplayedSlotCandidate | null>;
   /**
-   * Cancels the slot with the jobs that follow it, only while it is still such a slot; answers
-   * whether it moved. A move the feed made, so it clears whoever set the status last.
+   * Cancels the slot, only while it is still such a slot; answers whether it moved. A move the feed
+   * made, so it clears whoever set the status last. Its competition follows in the caller's unit
+   * of work (#3111).
    */
-  cancelUnplayed(seasonSlotId: string, jobs: readonly BackgroundJobRequest[], cancelledAt: Date): Promise<boolean>;
+  cancelUnplayed(seasonSlotId: string, cancelledAt: Date): Promise<boolean>;
 }
 
 /** A Season slot the feed may cancel as unplayed (26.4c): its league and its competition. */

@@ -1,7 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
-  BackgroundJobType,
   HomeAway,
   LEAGUE_PLAY_BY_SCORING_FAMILY,
   MatchSideOutcome,
@@ -35,10 +34,8 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { recordStatements, statementCounts } from '../statement-log';
 import {
   cleanupTestData,
-  drainBackgroundJobs,
   getAppPrisma,
   getPrisma,
-  integrationBackgroundJobs,
   integrationEventDerivations,
   integrationSeasonCompetitionStatuses,
   setupIntegrationTests,
@@ -166,10 +163,6 @@ const setSlot = (id: string, status: SeasonSlotStatus) => getPrisma().sportLeagu
 const competitionRow = (id: string) => getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id }, select: { status: true, championParticipantId: true } });
 const phaseStatus = async (id: string) => (await getPrisma().sportLeagueSeasonPhase.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
 const findings = (seasonSlotId: string, kind: ProviderSyncFindingKind) => getPrisma().providerSyncFinding.findMany({ where: { seasonSlotId, kind }, select: { status: true } });
-const queuedPhaseRefreshes = (seasonPhaseId: string) => getPrisma().backgroundJob.findMany({
-  where: { type: BackgroundJobType.REFRESH_SEASON_PHASE_STATUS, status: 'QUEUED', payload: { path: ['seasonPhaseId'], equals: seasonPhaseId } },
-  select: { dedupeKey: true },
-});
 const statuses = () => integrationSeasonCompetitionStatuses(getAppPrisma());
 
 describe('a Season competition\'s and phase\'s status (#2158)', () => {
@@ -195,7 +188,6 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);
     // BOWLS has no slot, so PLAYOFFS completing completes the phase, in the same call.
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.COMPLETED);
-    expect(await queuedPhaseRefreshes(phaseId)).toEqual([]);
   });
 
   it('writes nothing when another writer moved the competition between the read and the write', async () => {
@@ -206,7 +198,6 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     const moved = await new PrismaSeasonCompetitionStatusRepository(getAppPrisma()).moveCompetitionStatus(
       fixture.playoffs,
       { status: { from: [SeasonCompetitionStatus.IN_PROGRESS], to: SeasonCompetitionStatus.COMPLETED }, champion: { from: null, to: null } },
-      [],
     );
 
     expect(moved).toBe(false);
@@ -293,7 +284,7 @@ describe('the Season competition status reads and writes (#2158)', () => {
   it('[leaves-others] PrismaSeasonCompetitionStatusRepository.moveCompetitionStatus moves its own competition, leaving the Season\'s other competition', async () => {
     const fixture = await season();
 
-    expect(await repository().moveCompetitionStatus(fixture.playoffs, { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } }, [])).toBe(true);
+    expect(await repository().moveCompetitionStatus(fixture.playoffs, { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } })).toBe(true);
 
     const statuses = await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { id: { in: [fixture.playoffs, fixture.regular.id] } }, select: { id: true, status: true } });
     expect(new Map(statuses.map((row) => [row.id, row.status]))).toEqual(new Map([[fixture.playoffs, SeasonCompetitionStatus.IN_PROGRESS], [fixture.regular.id, SeasonCompetitionStatus.SCHEDULED]]));
@@ -443,7 +434,7 @@ describe('a Season competition\'s champion (#2158)', () => {
     expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: finalMatch.sides[1] });
     expect(await findings(final, ProviderSyncFindingKind.CHAMPION_CHANGED)).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
     // The champion's change alone moved no status, so its phase stayed as the completion left it.
-    expect(await queuedPhaseRefreshes(await fixture.phaseOf(fixture.playoffs))).toEqual([]);
+    expect(await phaseStatus(await fixture.phaseOf(fixture.playoffs))).toBe(SeasonCompetitionStatus.COMPLETED);
   });
 
   it('finds no competition for an event that plays no FINAL slot, so its results write nothing', async () => {
@@ -502,9 +493,9 @@ describe('an event\'s derivation of its competitions (#3111)', () => {
   });
 });
 
-describe('the Season status refresh jobs run twice (#2810)', () => {
-  describe('REFRESH_SEASON_COMPETITION_STATUS job', () => {
-    it('[run-twice] a second refresh of the playoffs after they completed with a champion moves nothing, names no champion again and queues no second phase refresh', async () => {
+describe('a Season competition\'s and phase\'s refresh run twice (#2810)', () => {
+  describe('a competition refresh', () => {
+    it('[run-twice] a second refresh of the playoffs after they completed with a champion moves nothing, names no champion again and leaves its phase as it was', async () => {
       const fixture = await season();
       const semi = await fixture.slot(SlotKind.SEMIFINAL);
       const final = await fixture.slot(SlotKind.FINAL);
@@ -517,22 +508,9 @@ describe('the Season status refresh jobs run twice (#2810)', () => {
 
       await expect(expectSecondRunWritesNothing(() => statuses().refreshCompetition(fixture.playoffs))).resolves.toEqual({ changedCount: 0 });
     });
-    it('a competition refresh still waiting from before an unplayed week moved its competition itself (#3117) runs through the app\'s runner and moves the competition its slots left behind', async () => {
-      const fixture = await season();
-      const semi = await fixture.slot(SlotKind.SEMIFINAL);
-      await fixture.slot(SlotKind.FINAL);
-      await setSlot(semi, SeasonSlotStatus.COMPLETED);
-      expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.SCHEDULED);
-      const { queue } = integrationBackgroundJobs();
-
-      await queue.enqueueAll([queue.request(BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, { sportLeagueId: fixture.sportLeagueId, seasonCompetitionId: fixture.playoffs }, { dedupeKey: null })]);
-      await drainBackgroundJobs();
-
-      expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.IN_PROGRESS);
-    });
   });
 
-  describe('REFRESH_SEASON_PHASE_STATUS job', () => {
+  describe('a phase refresh', () => {
     it('[run-twice] a refresh of a phase its competition already moved live, run twice, moves nothing and queues nothing', async () => {
       const fixture = await season();
       await fixture.slot(SlotKind.SEMIFINAL);
@@ -545,21 +523,6 @@ describe('the Season status refresh jobs run twice (#2810)', () => {
       await expect(statuses().refreshPhase(phaseId)).resolves.toEqual({ changedCount: 0 });
 
       await expect(expectSecondRunWritesNothing(() => statuses().refreshPhase(phaseId))).resolves.toEqual({ changedCount: 0 });
-    });
-
-    it('a phase refresh still waiting from before the phase moved with its competition (#3111) runs through the app\'s runner and moves the phase its competition left behind', async () => {
-      const fixture = await season();
-      await fixture.slot(SlotKind.SEMIFINAL);
-      const phaseId = await fixture.phaseOf(fixture.playoffs);
-      // The competition moved by its owner alone, as before #3111, with its phase's refresh still waiting.
-      await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } }));
-      expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.SCHEDULED);
-      const { queue } = integrationBackgroundJobs();
-
-      await queue.enqueueAll([queue.request(BackgroundJobType.REFRESH_SEASON_PHASE_STATUS, { sportLeagueId: fixture.sportLeagueId, seasonPhaseId: phaseId }, { dedupeKey: null })]);
-      await drainBackgroundJobs();
-
-      expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
     });
   });
 });
