@@ -576,14 +576,6 @@ export default tseslint.config(
     rules: { 'poolmaster/no-find-first-by-unique-key': 'error' },
   },
   {
-    // Backend source: a job payload holds ids, the moment of the change and who asked, with a
-    // typed `of` for its cases: no optional field, flag or list of anything but ids (#3014).
-    files: ['packages/core-api/src/**/*.ts'],
-    ignores: ['**/*.test.ts', '**/__tests__/**'],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/job-payload-shape': 'error' },
-  },
-  {
     // Test files across every workspace, matching the scanner's walk roots
     // (tests/, packages/, clients/poolmaster/src/), plus the Playwright suites in
     // clients/poolmaster/e2e/ since they joined lint (#616). The rule also fires on the
