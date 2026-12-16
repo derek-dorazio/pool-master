@@ -74,6 +74,11 @@ others. That advisory goes in the note to the owner with the PR's.
    An update that an open ticket already owns is taken out too and left to that ticket, so the
    two PRs do not conflict. `npm audit --json --package-lock-only` on `main` lists each
    advisory with its severity, the vulnerable range and the version that fixes it.
+   A zod update, minor or major, can rename the schema classes (`ZodOptional`, `ZodDefault`,
+   `ZodRecord`) that the job payload-shape type walks (`rules/architecture-rules.md` §4
+   *Background jobs run on one server task*). A renamed class makes that type refuse every
+   payload, or none, so check that `payload-shape.ts` still names the classes the new zod
+   exports and that its type tests pass.
 
 ## Step 3 — when a gate fails
 
