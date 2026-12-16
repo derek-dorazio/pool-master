@@ -20,6 +20,7 @@ import { sportPlay } from '../../support/sport-play';
 import { testSlotDefinitionId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { putBackCurrentSeasons } from '../../support/current-season';
+import { restoreSeededSlotWindow } from '../../support/teardown-writes';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -222,8 +223,7 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
         expect(target?.otherWindows.some((other) => other.seasonSlotId === sibling.id)).toBe(false);
       }
     } finally {
-      // poolmaster-allow-computed-write: teardown puts back a seeded slot's window as it was
-      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: windowed.id }, data: { windowStartsAt: windowed.windowStartsAt, windowEndsAt: windowed.windowEndsAt, windowStatus: windowed.windowStatus } });
+      await restoreSeededSlotWindow(prisma, windowed);
       await selectSyncProvider(prisma, NCAA_FOOTBALL_ID, eventsMappingId);
     }
   });
