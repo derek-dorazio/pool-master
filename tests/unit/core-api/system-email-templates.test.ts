@@ -154,7 +154,7 @@ describe('pool-master-98i system email templates', () => {
     expect(message.text).toContain('- Bills at Chiefs: Chiefs -3.5 (2)');
     expect(message.text).toContain('- Bears at Lions: Bears +7 (1)');
     expect(message.text).toContain('Tiebreaker: 45 total points (Bills at Chiefs)');
-    expect(message.text).toContain('You can change each pick until its game starts.');
+    expect(message.text).toContain('You can change each pick until it locks, just before its game starts.');
   });
 
   it('renders a bracket receipt round by round, the final first, with when the bracket locks', () => {
@@ -331,8 +331,8 @@ describe('pool-master-98i system email templates', () => {
       receipt: { kind: EntryReceiptKind.BRACKET, eventName: 'NCAA Tournament', rounds: [{ name: 'Championship', picks: ['Duke'] }], changeUntil: null },
     }, UTC);
 
-    expect(lineup.text).toContain('You can change your picks until the first game starts.');
-    expect(bracket.text).toContain('You can change your bracket until the first game starts.');
+    expect(lineup.text).toContain('You can change your picks until entries close, just before the first game starts.');
+    expect(bracket.text).toContain('You can change your bracket until entries close, just before the first game starts.');
   });
 
   it('lists a multi-event contest\'s events after the first in the new contest email, and says when the first picks close', () => {

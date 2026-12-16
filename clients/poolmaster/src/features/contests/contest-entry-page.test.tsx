@@ -749,7 +749,7 @@ describe('ContestEntryPage', () => {
       expect(screen.getByTestId('contest-entry-builder-heading')).toHaveTextContent('Saved lineup detail'),
     );
     expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument();
-    expect(screen.queryByText('Editable until the event starts')).not.toBeInTheDocument();
+    expect(screen.queryByText('Editable until entries close')).not.toBeInTheDocument();
   });
 
   it('shows the entry load failure state when the selection-state query fails', async () => {
@@ -1359,7 +1359,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
       const callout = within(await openStatusCallout());
       expect(callout.getByTestId('contest-entry-status-entry-status')).toHaveTextContent('Not submitted');
-      expect(callout.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Editable until the event starts');
+      expect(callout.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Editable until entries close');
       expect(callout.getByTestId('contest-entry-status-entries-close')).toHaveTextContent('Close when the event starts');
       // Labels stay one short word, so the dates beside them keep to one line on a phone.
       expect(callout.getByText('Entries')).toBeInTheDocument();
