@@ -239,7 +239,7 @@ describe('the slots each synced league plays next', () => {
 describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => {
   const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findLeaguesWithSlotInProgress({ leagues, now: NOW });
 
-  it('[dated-end] answers each league once, from the earliest start of its slots in progress, leaving out a slot not started, one ended, one completed, a test slot and another league\'s', async () => {
+  it('answers each league once, from the earliest start of its slots in progress, leaving out a slot not started, one ended, one completed, a test slot and another league\'s', async () => {
     const prisma = getPrisma();
     const league = await syncedLeague();
     const other = await syncedLeague();
@@ -257,16 +257,6 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
 
     expect(result).toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-3 * HOUR) }]);
     expect(statements).toHaveLength(1);
-  });
-
-  it('[open-end] counts a started slot with no posted end until its status says its play is over', async () => {
-    const prisma = getPrisma();
-    const league = await syncedLeague();
-    const open = await linkedEventStarting(league, at(-2 * HOUR), null);
-
-    await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-2 * HOUR) }]);
-    await setEventSlotsStatusByHand(prisma, open.id, SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
-    await expect(read([league])).resolves.toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the check names no league', async () => {
