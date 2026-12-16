@@ -38,8 +38,8 @@ export interface EventPageOfferView {
   offer: EventPageOffer;
   state: EventPageOfferState;
   nextSlot: EventPageNextSlot;
-  /** When the setup's cutoff on the slot's event falls, after which this offer no longer shows as it does now. */
-  closesAt: Date;
+  /** The setup's lock on the slot's event, after which this offer no longer shows as it does now; null while the slot has no lock yet (#3079). */
+  closesAt: Date | null;
   /** The composite a setup scoring players by one (a Clutch Card) scores by: its league's; null for any other setup (#2507). */
   scoringProfile: SportLeagueScoringProfile | null;
   /** How many teams the setup's league's weekly poll ranks, which bounds a ranked pick'em (#2165); null with no poll. */
@@ -225,8 +225,9 @@ async function showOffer(
       ...(slotDefinitionId !== undefined && { startSlot: { seasonSlotId: nextSlot.seasonSlotId, slotDefinitionId } }),
     };
     const { opening, closesAt } = await askOpening(nextSlot.sportEventId, setup);
-    if (opening !== ContestOpening.CLOSED && closesAt !== null) {
-      const state = opening === ContestOpening.OPEN ? EventPageOfferState.OPEN : EventPageOfferState.NOT_YET;
+    if (opening !== ContestOpening.CLOSED) {
+      // A slot with no lock yet takes no entries (#3078), so its offer waits as NOT_YET.
+      const state = opening === ContestOpening.OPEN && closesAt !== null ? EventPageOfferState.OPEN : EventPageOfferState.NOT_YET;
       return { offer, state, nextSlot, closesAt };
     }
   }
@@ -238,7 +239,7 @@ async function showOffer(
  * copy of it may be kept past it (#1181). Null when no page has an offer.
  */
 export function eventPagesChangeAt(views: readonly EventPageView[]): Date | null {
-  const cutoffs = views.flatMap((view) => view.offers.map((offer) => offer.closesAt.getTime()));
+  const cutoffs = views.flatMap((view) => view.offers.flatMap((offer) => (offer.closesAt === null ? [] : [offer.closesAt.getTime()])));
   return cutoffs.length === 0 ? null : new Date(Math.min(...cutoffs));
 }
 

@@ -207,17 +207,17 @@ describe('survivor rules', () => {
   it('names survivor and reads its rules as one winner a week, each team once (until all are picked where the contest allows it), out after a loss', () => {
     expect(formatContestTypeName(ContestType.SURVIVOR)).toBe('Survivor');
     expect(formatContestRules(ONE_LIFE, { tierCount: 0, rosterSize: null }, TEAM, null)).toBe(
-      'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
+      'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted before entries close puts the entry out; the last entries standing win.',
     );
     expect(formatContestRules({ ...ONE_LIFE, reuseTeamsOnceAllUsed: false }, { tierCount: 0, rosterSize: null }, TEAM, null)).toBe(
-      'Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted by its first kickoff puts the entry out; the last entries standing win.',
+      'Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted before entries close puts the entry out; the last entries standing win.',
     );
     expect(describeSurvivorRules(ONE_LIFE)).toBe(formatContestRules(ONE_LIFE, { tierCount: 0, rosterSize: null }, TEAM, null));
   });
 
   it('mentions the second life only in a two-life survivor contest, where a loss costs a life and a second puts the entry out', () => {
     expect(formatContestRules({ ...ONE_LIFE, lives: 2 }, { tierCount: 0, rosterSize: null }, TEAM, null)).toBe(
-      'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted by its first kickoff costs a life. You can lose once and stay in; a second loss puts you out. The last entries standing win.',
+      'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted before entries close costs a life. You can lose once and stay in; a second loss puts you out. The last entries standing win.',
     );
     expect(formatContestRules(ONE_LIFE, { tierCount: 0, rosterSize: null }, TEAM, null)).not.toContain('lose once');
   });

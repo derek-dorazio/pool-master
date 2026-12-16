@@ -137,7 +137,7 @@ describe('contest rules in the reader\'s language', () => {
     const survivor = rules({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, lives: 2 });
     expect(formatContestRules(tiered(1, 4), { tierCount: 6, rosterSize: 6 }, golfer, null, 'fr-FR')).toBe(formatContestRules(tiered(1, 4), { tierCount: 6, rosterSize: 6 }, golfer, null));
     expect(formatContestRules(survivor, { tierCount: 0, rosterSize: null }, golfer, null, 'fr-FR'))
-      .toBe('Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted by its first kickoff costs a life. You can lose once and stay in; a second loss puts you out. The last entries standing win.');
+      .toBe('Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted before entries close costs a life. You can lose once and stay in; a second loss puts you out. The last entries standing win.');
     expect(formatEntriesPerTeamSentence(3, 'en-GB')).toBe('3 entries per member');
     expect(formatEntriesPerTeamSentence(null, 'en-GB')).toBe('No limit on entries per member');
   });

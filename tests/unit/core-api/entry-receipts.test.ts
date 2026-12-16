@@ -67,6 +67,7 @@ function game(options: {
     }),
     kickoff: options.kickoff ?? KICKOFF,
     kickoffScheduled: true,
+    locksAt: null,
     sides: [
       {
         sideNumber: AWAY_SIDE,
@@ -178,7 +179,6 @@ describe('EntryReceipts', () => {
       status: ContestEntryStatus.SUBMITTED,
       submittedAt: SUBMITTED_AT,
       picksCloseAt: KICKOFF,
-      picksCloseInRound: null,
       ownEntry: true,
       canSubmit: false,
       missedWeek: false,
@@ -339,7 +339,6 @@ describe('EntryReceipts', () => {
     await submitted(view({ contestId: contest.id, entryId: entry.id, sportEventId: event.id }, {
       contestType: ContestType.BRACKET,
       picksCloseAt: new Date('2026-03-19T16:15:00.000Z'),
-      picksCloseInRound: null,
       games: [
         game({ id: 'r1', away: 'Duke', home: 'Vermont', picked: 'Duke', roundNumber: 1, kickoff: new Date('2026-03-19T16:15:00.000Z') }),
         game({ id: 'r2-1', away: 'TBD1', home: 'TBD2', predictedAway: 'Duke', predictedHome: 'Alabama', picked: 'Duke', roundNumber: 2, matchNumber: 1 }),

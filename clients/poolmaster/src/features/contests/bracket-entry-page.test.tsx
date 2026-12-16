@@ -89,6 +89,9 @@ vi.mock('@/lib/logger', () => ({
   getLogger: () => mockLogger,
 }));
 
+/** A second-chance bracket's lock: the Elite Eight's, as the API gives it on the contest (#3079). */
+const ELITE_EIGHT_LOCK = '2099-03-28T21:55:00.000Z';
+
 function renderBracketEntry(entryId = 'entry-1') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -135,7 +138,7 @@ describe('Bracket contest entry page', () => {
     expect(within(card).getByLabelText('Tiebreaker · total points in the final')).toBe(screen.getByTestId('bracket-tiebreaker-input'));
     expect(within(card).getByTestId('bracket-submit')).toHaveTextContent('Submit bracket');
     expect(screen.getByTestId('bracket-picks').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by the opening tip-off');
+    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by 3/19/2099, 3:55 PM UTC');
     expect(screen.getByTestId('bracket-progress')).toHaveTextContent('Picked0 of 7Points0 ptsMax0 pts');
   });
 
@@ -256,7 +259,7 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-submit')).toBeDisabled();
 
     fireEvent.change(screen.getByTestId('bracket-tiebreaker-input'), { target: { value: '141' } });
-    expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('Submit by the opening tip-off');
+    expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('Submit by 3/19/2099, 3:55 PM UTC');
     fireEvent.click(screen.getByTestId('bracket-submit'));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
@@ -340,11 +343,11 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('Tiebreaker: 141 total points in the final.');
   });
 
-  it('keeps another member\'s bracket hidden before the opening tip-off, under its entry name only', async () => {
+  it('keeps another member\'s bracket hidden until the contest\'s lock, under its entry name only', async () => {
     primeMocks({ gamePicks: gamePicksFixture({ entryId: 'entry-2', entryName: 'Chalk All The Way', ownEntry: false, games: emptyBracketGames(), points: null, maxPossiblePoints: null }) });
     renderBracketEntry('entry-2');
 
-    expect(await screen.findByTestId('bracket-picks-hidden')).toHaveTextContent('This bracket stays hidden until the opening tip-off.');
+    expect(await screen.findByTestId('bracket-picks-hidden')).toHaveTextContent('This bracket stays hidden until 3/19/2099, 3:55 PM UTC.');
     expect(screen.getByTestId('contest-entry-header-name')).toHaveTextContent('Chalk All The Way');
     expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Hidden until the event starts$/);
     expect(screen.queryByTestId('bracket-board')).not.toBeInTheDocument();
@@ -406,23 +409,23 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
     expect(screen.getByTestId('bracket-game-6-1-open-home')).toHaveTextContent('Final Four winner');
   });
 
-  it('says the bracket is open, and its picks lock, until the first game of the round the API names rather than the opening tip-off', async () => {
-    primeMocks({ gamePicks: gamePicksFixture({ games: secondChanceBracketGames(), picksCloseInRound: 4 }) });
+  it('says the bracket is open, and its picks lock, until the lock the API gives the contest on the round it starts in, never a time of its own', async () => {
+    primeMocks({ contest: bracketContestFixture({ locksAt: ELITE_EIGHT_LOCK }), gamePicks: gamePicksFixture({ games: secondChanceBracketGames() }) });
     renderBracketEntry();
 
     await screen.findByTestId('bracket-board');
     fireEvent.click(screen.getByTestId('contest-entry-status'));
-    expect(screen.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Open until the first game of the Elite Eight');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by the first game of the Elite Eight');
-    expect(screen.queryByText(/opening tip-off/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Open until 3/28/2099, 9:55 PM UTC');
+    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by 3/28/2099, 9:55 PM UTC');
+    expect(screen.queryByText(/3\/19\/2099/)).not.toBeInTheDocument();
   });
 
-  it('keeps another member\'s second-chance bracket hidden until the starting round\'s first game', async () => {
-    primeMocks({ gamePicks: gamePicksFixture({ entryId: 'entry-2', ownEntry: false, games: secondChanceBracketGames(), picksCloseInRound: 4, points: null, maxPossiblePoints: null }) });
+  it('keeps another member\'s second-chance bracket hidden until the contest\'s lock on the round it starts in', async () => {
+    primeMocks({ contest: bracketContestFixture({ locksAt: ELITE_EIGHT_LOCK }), gamePicks: gamePicksFixture({ entryId: 'entry-2', ownEntry: false, games: secondChanceBracketGames(), points: null, maxPossiblePoints: null }) });
     renderBracketEntry('entry-2');
 
     expect(await screen.findByTestId('bracket-picks-hidden'))
-      .toHaveTextContent('This bracket stays hidden until the first game of the Elite Eight.');
+      .toHaveTextContent('This bracket stays hidden until 3/28/2099, 9:55 PM UTC.');
     expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Hidden until the event starts');
   });
 });

@@ -10,16 +10,17 @@ describe('inCurrentContestOrder', () => {
   const openSoon = buildContest({ id: 'open-soon', status: ContestStatus.OPEN });
   const openNoStart = buildContest({ id: 'open-no-start', status: ContestStatus.OPEN });
   const draft = buildContest({ id: 'draft', status: ContestStatus.DRAFT });
-  const starts = new Map<string, Date | null>([
-    ['live-later', new Date('2026-04-02T12:00:00.000Z')],
-    ['live-sooner', new Date('2026-04-01T12:00:00.000Z')],
-    ['open-later', new Date('2026-05-20T12:00:00.000Z')],
-    ['open-soon', new Date('2026-05-01T12:00:00.000Z')],
-    ['open-no-start', null],
-    ['draft', new Date('2026-03-01T12:00:00.000Z')],
+  const lockOf = (locksAt: Date | null) => ({ locksAt });
+  const starts = new Map([
+    ['live-later', lockOf(new Date('2026-04-02T12:00:00.000Z'))],
+    ['live-sooner', lockOf(new Date('2026-04-01T12:00:00.000Z'))],
+    ['open-later', lockOf(new Date('2026-05-20T12:00:00.000Z'))],
+    ['open-soon', lockOf(new Date('2026-05-01T12:00:00.000Z'))],
+    ['open-no-start', lockOf(null)],
+    ['draft', lockOf(new Date('2026-03-01T12:00:00.000Z'))],
   ]);
 
-  it('lists open contests first, soonest start first with no start yet last, then live ones by start, then set-up ones', () => {
+  it('lists open contests first, soonest lock first with no lock yet last, then live ones by lock, then set-up ones', () => {
     const ordered = inCurrentContestOrder([draft, liveLater, openNoStart, openLater, liveSooner, openSoon], starts);
 
     expect(ordered.map((contest) => contest.id)).toEqual(['open-soon', 'open-later', 'open-no-start', 'live-sooner', 'live-later', 'draft']);

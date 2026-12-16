@@ -91,7 +91,7 @@ function build(options: {
   offers?: EventPageOffer[];
   slots?: Record<string, EventPageNextSlot[]>;
   openings?: Record<string, ContestOpening>;
-  closesAt?: Record<string, Date>;
+  closesAt?: Record<string, Date | null>;
   /** The leagues that offer the Clutch Card; every league asked about, by default. */
   offeringLeagueIds?: string[];
   profiles?: Record<string, SportLeagueScoringProfile>;
@@ -133,7 +133,8 @@ function build(options: {
         // Keyed by the event, or by the event and the setup's contest type for one setup alone.
         const key = `${sportEventId}:${setup.contestType}`;
         const opening = options.openings?.[key] ?? options.openings?.[sportEventId] ?? ContestOpening.OPEN;
-        const closesAt = opening === ContestOpening.CLOSED ? null : options.closesAt?.[key] ?? options.closesAt?.[sportEventId] ?? DEFAULT_CLOSES_AT;
+        const given = options.closesAt === undefined ? undefined : key in options.closesAt ? options.closesAt[key] : options.closesAt[sportEventId];
+        const closesAt = opening === ContestOpening.CLOSED ? null : given === undefined ? DEFAULT_CLOSES_AT : given;
         // A NOT_YET offer waits for release here; the reason is passed through as the API gives it.
         const reason = opening === ContestOpening.OPEN ? null : opening === ContestOpening.NOT_YET ? ContestOpeningReason.EVENT_NOT_RELEASED : ContestOpeningReason.EVENT_STARTED;
         return Promise.resolve({ opening, reason, closesAt });
@@ -221,6 +222,22 @@ describe('EventPageService', () => {
     ]);
   });
 
+  it('lists an offer whose next slot has no lock yet as NOT_YET with no close, never dropping it or naming a start, and leaves it out of when the pages change (#3079)', async () => {
+    const { service } = build({
+      slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] },
+      closesAt: { 'cw-2027:TIERED': null, 'cw-2027': new Date('2027-01-16T21:30:00.000Z') },
+    });
+
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
+
+    expect(view.offers.map((each) => [each.offer.id, each.state, each.closesAt?.toISOString() ?? null])).toEqual([
+      ['tiered', EventPageOfferState.NOT_YET, null],
+      ['bracket', EventPageOfferState.OPEN, '2027-01-16T21:30:00.000Z'],
+      ['squares', EventPageOfferState.OPEN, '2027-01-16T21:30:00.000Z'],
+    ]);
+    expect(eventPagesChangeAt([view])).toEqual(new Date('2027-01-16T21:30:00.000Z'));
+  });
+
   it('carries each offer\'s cutoff, and says the pages change at the soonest one, so no copy is kept past it (#1181)', async () => {
     const { service } = build({
       slots: {
@@ -232,7 +249,7 @@ describe('EventPageService', () => {
 
     const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
-    expect(view.offers.map((each) => each.closesAt.toISOString())).toEqual([
+    expect(view.offers.map((each) => each.closesAt?.toISOString())).toEqual([
       '2027-01-24T20:00:00.000Z', '2027-01-16T21:30:00.000Z', '2027-01-16T21:30:00.000Z',
     ]);
     expect(eventPagesChangeAt([view])).toEqual(new Date('2027-01-16T21:30:00.000Z'));

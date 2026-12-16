@@ -238,7 +238,7 @@ function NoEntriesYet({
   canCreateEntry: boolean;
   /** Whether the contest's members choose their picks, as the API says; false for a draw. */
   membersPick: boolean;
-  /** When entries close; null once they have, or for a contest with no start yet. */
+  /** When entries close, the contest's lock (#3079); null once they have, or for a contest with no lock yet. */
   closesAt: string | null;
   contest: Pick<ContestDto, 'id' | 'leagueId'>;
   leagueCode: string;
@@ -452,7 +452,7 @@ export function ContestEntryListPage() {
           ) : entries.length === 0 ? (
             <NoEntriesYet
               canCreateEntry={canCreateEntry}
-              closesAt={entriesOpen && schedule ? schedule.startsAt : null}
+              closesAt={entriesOpen ? contest.locksAt ?? null : null}
               contest={contest}
               leagueCode={leagueCode}
               membersPick={contest.membersPick}

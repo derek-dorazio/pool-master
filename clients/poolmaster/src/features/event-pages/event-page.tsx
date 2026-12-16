@@ -7,7 +7,7 @@ import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
-import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, StickyActionBar, useDisplayPreferences } from '@/features/shared/ui';
+import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, formatDateTimeDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, StickyActionBar, useDisplayPreferences } from '@/features/shared/ui';
 import { LandingDisclaimer } from './components/landing-disclaimer';
 import { LandingSection } from './components/landing-section';
 import { NextUpCard } from './components/next-up-card';
@@ -77,7 +77,7 @@ function EventPageContent({ page, nextUp }: { page: EventPageDto; nextUp: EventP
         {primary ? (
           <div className="flex flex-wrap gap-2" data-testid="event-page-when">
             <Chip>{formatDateDisplay(primary.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}</Chip>
-            <Chip>{copy.picksClose}</Chip>
+            <Chip data-testid="event-page-closes">{primary.closesAt === null ? displayString('word.opensOnceGameTimeSet') : displayString('page.eventPages.eventEntriesClose', { when: formatDateTimeDisplay(primary.closesAt, displayPreferences) })}</Chip>
           </div>
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="event-page-between-seasons">

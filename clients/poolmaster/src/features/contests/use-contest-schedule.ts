@@ -24,10 +24,10 @@ export function sportEventQueryOptions(eventId: string) {
 }
 
 /**
- * When a contest runs: its `startsAt`, the cutoff the API computes from its first covered Game
- * (#2015), and its own `endsAt` once it settles, else its last event's scheduled end (#713), both
- * carried on the contest, so the schedule reads no event (#1198). No start yet (its first game is
- * not scheduled) is no schedule.
+ * When a contest runs: its `startsAt`, the real first start the API gives (#3079), and its own
+ * `endsAt` once it settles, else its last event's scheduled end (#713), both carried on the
+ * contest, so the schedule reads no event (#1198). No start yet (its first game is not placed) is
+ * no schedule. When entries close is the contest's `locksAt`, read as given, never this start.
  */
 export function contestSchedule(contest: ScheduledContest | undefined): ContestSchedule | null {
   const startsAt = contest?.startsAt;
@@ -35,11 +35,6 @@ export function contestSchedule(contest: ScheduledContest | undefined): ContestS
     return null;
   }
   return { startsAt, endsAt: contest.endsAt ?? eventOfLastSlot(contest)?.endDate ?? null };
-}
-
-/** When a listed contest closes to entries and goes live: the API's computed `startsAt` (#2015), or null before its first game is scheduled. */
-export function listedContestStartsAt(contest: Pick<ContestDto, 'startsAt'>): string | null {
-  return contest.startsAt ?? null;
 }
 
 /** One event, the shared read a contest's pages use; an empty `eventId` reads nothing. */
