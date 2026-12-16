@@ -4049,7 +4049,7 @@ export interface paths {
         head?: never;
         /**
          * Change a provider's settings
-         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderSettings"];
         trace?: never;
@@ -4069,7 +4069,7 @@ export interface paths {
         head?: never;
         /**
          * Change one of a provider's leagues
-         * @description The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. loadExpectations, when given, replaces the league's expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind's newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's league edit (#1997); omitted fields are left alone. Every task reads the league with each sync, so a change takes effect at the next one. loadExpectations, when given, replaces the league's expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind's newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderLeague"];
         trace?: never;
@@ -4085,7 +4085,7 @@ export interface paths {
         put?: never;
         /**
          * Make the test data provider
-         * @description Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. The provider is never called over the network, syncs when a document is loaded, and names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes. The task that takes the request serves it at once, and every other task within a minute. Its leagues are added with createProviderLeague. 403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. The provider is never called over the network, syncs when a document is loaded, and names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes. Every task serves it from its next request. Its leagues are added with createProviderLeague. 403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["createTestDataProvider"];
         delete?: never;
@@ -36672,7 +36672,7 @@ export interface components {
                 /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                 expectedGapMinutes: number;
             }[];
-            /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+            /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
             isEnabled: boolean;
         };
         /** @description A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager. */
@@ -36698,10 +36698,10 @@ export interface components {
             connection: {
                 /**
                  * Format: uri
-                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 * @description Where the adapter calls the provider. Read with each call.
                  */
                 baseUrl: string;
-                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                 requestsPerMinute: number;
                 /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                 webhookPollMinutes: number;
@@ -36716,7 +36716,7 @@ export interface components {
             hasPlayerStats: boolean;
             /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
             namesOurKeys: boolean;
-            /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+            /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
             isEnabled: boolean;
             /** @description The provider's own leagues, by code. */
             leagues: {
@@ -36755,7 +36755,7 @@ export interface components {
                     /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                     expectedGapMinutes: number;
                 }[];
-                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
             }[];
         };
@@ -36810,10 +36810,10 @@ export interface components {
                 connection: {
                     /**
                      * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     * @description Where the adapter calls the provider. Read with each call.
                      */
                     baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                     requestsPerMinute: number;
                     /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                     webhookPollMinutes: number;
@@ -36828,7 +36828,7 @@ export interface components {
                 hasPlayerStats: boolean;
                 /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
                 namesOurKeys: boolean;
-                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
                 /** @description The provider's own leagues, by code. */
                 leagues: {
@@ -36867,7 +36867,7 @@ export interface components {
                         /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                         expectedGapMinutes: number;
                     }[];
-                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                    /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                     isEnabled: boolean;
                 }[];
             };
@@ -36915,10 +36915,10 @@ export interface components {
                 connection: {
                     /**
                      * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     * @description Where the adapter calls the provider. Read with each call.
                      */
                     baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                     requestsPerMinute: number;
                     /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                     webhookPollMinutes: number;
@@ -36933,7 +36933,7 @@ export interface components {
                 hasPlayerStats: boolean;
                 /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
                 namesOurKeys: boolean;
-                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
                 /** @description The provider's own leagues, by code. */
                 leagues: {
@@ -36972,7 +36972,7 @@ export interface components {
                         /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                         expectedGapMinutes: number;
                     }[];
-                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                    /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                     isEnabled: boolean;
                 }[];
             };
@@ -37048,7 +37048,7 @@ export interface components {
                     /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                     expectedGapMinutes: number;
                 }[];
-                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
             };
         };
@@ -37150,10 +37150,10 @@ export interface components {
                     connection: {
                         /**
                          * Format: uri
-                         * @description Where the adapter calls the provider. Taken by each task within a minute.
+                         * @description Where the adapter calls the provider. Read with each call.
                          */
                         baseUrl: string;
-                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                         requestsPerMinute: number;
                         /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                         webhookPollMinutes: number;
@@ -37168,7 +37168,7 @@ export interface components {
                     hasPlayerStats: boolean;
                     /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
                     namesOurKeys: boolean;
-                    /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                    /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
                     isEnabled: boolean;
                     /** @description The provider's own leagues, by code. */
                     leagues: {
@@ -37207,7 +37207,7 @@ export interface components {
                             /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                             expectedGapMinutes: number;
                         }[];
-                        /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                        /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                         isEnabled: boolean;
                     }[];
                 };

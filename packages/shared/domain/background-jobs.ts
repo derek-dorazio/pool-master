@@ -232,7 +232,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
  * reads box scores for ratings gives way while one is due, so the feed's own syncs go first.
  * Exhaustive over the type, so a new type must say whether it is one.
  */
-export const BACKGROUND_JOB_IS_PROVIDER_SYNC = {
+const BACKGROUND_JOB_IS_PROVIDER_SYNC = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: true,
   [BackgroundJobType.SYNC_EVENT_SCORES]: true,
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: true,
@@ -332,7 +332,7 @@ export function canRetryBackgroundJob(status: BackgroundJobStatus): boolean {
 }
 
 /** The job types of one Activity kind. */
-export function backgroundJobTypesOfKind(kind: BackgroundJobKind): BackgroundJobType[] {
+function backgroundJobTypesOfKind(kind: BackgroundJobKind): BackgroundJobType[] {
   return (Object.keys(BACKGROUND_JOB_KINDS) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_KINDS[type] === kind);
 }
 

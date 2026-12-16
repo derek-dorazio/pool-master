@@ -5,7 +5,7 @@
  */
 
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BACKGROUND_JOB_IS_PROVIDER_SYNC, BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import { currentJobStart, JobStartMissingError } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
@@ -61,7 +61,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     claimLimits,
     enqueueAll: (requests) => Promise.resolve(requests.filter((request) => enqueueOne(request)).length),
     enqueueReturning: (request) => Promise.resolve({ ...enqueueReturningOne(request).job }),
-    hasDueProviderSync: (at) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && BACKGROUND_JOB_IS_PROVIDER_SYNC[row.type])),
+    hasDueProviderSync: (at) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && providerSyncJobTypes().includes(row.type))),
     hasActiveJob: ({ type, sportEventId, now: at }) => Promise.resolve(rows.some((row) => row.type === type && row.sportEventId === sportEventId
       && (row.status === BackgroundJobStatus.RUNNING || (row.status === BackgroundJobStatus.QUEUED && row.runAt <= at)))),
     claimDue: ({ now: at, limit, leaseUntil }) => {

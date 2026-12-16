@@ -79,7 +79,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
     schema: {
       tags: ['Ingestion'],
       summary: 'Change a provider\'s settings',
-      description: 'The Providers page\'s edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. '
+      description: 'The Providers page\'s edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. '
         + '404 PROVIDER_NOT_FOUND when there is no such Provider row. '
         + '422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider\'s signing secret is not set in this environment. '
         + '422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only.',
@@ -96,7 +96,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
     schema: {
       tags: ['Ingestion'],
       summary: 'Change one of a provider\'s leagues',
-      description: 'The Providers page\'s league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. '
+      description: 'The Providers page\'s league edit (#1997); omitted fields are left alone. Every task reads the league with each sync, so a change takes effect at the next one. '
         + 'loadExpectations, when given, replaces the league\'s expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind\'s newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. '
         + '404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only.',
       operationId: 'updateProviderLeague',
@@ -121,7 +121,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       summary: 'Make the test data provider',
       description: 'Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. '
         + 'The provider is never called over the network, syncs when a document is loaded, and names a league\'s slots, positions, conferences, divisions and seed groups by our own keys and codes. '
-        + 'The task that takes the request serves it at once, and every other task within a minute. Its leagues are added with createProviderLeague. '
+        + 'Every task serves it from its next request. Its leagues are added with createProviderLeague. '
         + '403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only.',
       operationId: 'createTestDataProvider',
       response: { 200: schemaRef('ProviderCreatedResponse'), ...errors() },

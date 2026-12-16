@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
@@ -20,6 +20,7 @@ import { errorRateText, requestsPerMinuteText, webhooksText } from './provider-f
 import { ProviderStatusChip } from './provider-status-chip';
 import { useUpdateProviderSettings } from './use-update-provider';
 import { wholeNumberIn } from './whole-number-field';
+import { useDetailEditState } from './detail-edit-state';
 
 /**
  * The settings form, held to the ranges the API sends. A provider the API never calls
@@ -96,7 +97,6 @@ export function ProviderDialog({
 }) {
   const testId = 'root-admin-provider-dialog';
   const settings = provider.settings;
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
   const current = valuesOf(settings);
   const isCalled = settings.connection !== null;
   const settingsSchema = useMemo(() => settingsSchemaOf(ranges, isCalled), [ranges, isCalled]);
@@ -105,6 +105,7 @@ export function ProviderDialog({
     defaultValues: current,
     mode: 'onChange',
   });
+  const { mode, setMode, modalProps } = useDetailEditState({ form, current, onClose });
   const updateMutation = useUpdateProviderSettings({
     providerId: settings.id,
     onSuccess: () => {
@@ -134,12 +135,6 @@ export function ProviderDialog({
     { id: 'player-stats', label: 'Player stats', value: settings.hasPlayerStats ? 'In its plan' : 'Not in its plan', testId: `${testId}-player-stats` },
   ];
 
-  const cancelEdit = () => {
-    form.reset(current);
-    updateMutation.reset();
-    setMode('view');
-  };
-
   const title = (
     <span className="inline-flex items-center gap-2">
       {mode === 'view' ? provider.providerName : `${provider.providerName} · Edit`}
@@ -154,16 +149,9 @@ export function ProviderDialog({
   return (
     <DetailEditModal
       editLabel="Change provider settings"
-      canSave={form.formState.isValid && form.formState.isDirty}
-      error={updateMutation.error}
+      {...modalProps(updateMutation)}
       errorFallback="We could not save these settings."
       facts={facts}
-      isPending={updateMutation.isPending}
-      mode={mode}
-      onCancel={onClose}
-      onCancelEdit={cancelEdit}
-      onEdit={() => setMode('edit')}
-      onOpenChange={(open) => (open ? undefined : onClose())}
       onSave={() => void form.handleSubmit((values) => updateMutation.mutate(changesOf(values, current)))()}
       open
       pendingLabel="Saving..."

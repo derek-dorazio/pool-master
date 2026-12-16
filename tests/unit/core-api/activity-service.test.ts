@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ACTIVITY_ATTENTION, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, backgroundJobTypesOfKind, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
+import { ACTIVITY_ATTENTION, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, BACKGROUND_JOB_KINDS, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import type { BackgroundJobRequeue } from '@poolmaster/shared/db';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
@@ -52,7 +52,7 @@ describe('ActivityService', () => {
       ACTIVITY_ATTENTION,
     );
     expect(ACTIVITY_ATTENTION.statuses).toEqual([BackgroundJobStatus.FAILED]);
-    expect(ACTIVITY_ATTENTION.types).toEqual(backgroundJobTypesOfKind(BackgroundJobKind.SYNC));
+    expect(ACTIVITY_ATTENTION.types).toEqual((Object.keys(BACKGROUND_JOB_KINDS) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_KINDS[type] === BackgroundJobKind.SYNC));
     expect(ACTIVITY_ATTENTION.triggers).toEqual([JobTrigger.ADMIN, JobTrigger.COMMISSIONER]);
     expect(listed.map((row) => row.job.id)).toEqual(['job-1']);
   });

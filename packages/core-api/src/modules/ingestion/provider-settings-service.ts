@@ -1,6 +1,6 @@
 /**
- * The Providers page's edits (#1997): a provider's settings and its leagues'. A save is taken by
- * this task at once and by every other task on its next read of the rows, within a minute.
+ * The Providers page's edits (#1997): a provider's settings and its leagues'. Nothing holds the
+ * rows (#3383): every task reads them for each sync, so a save takes effect at the next one.
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';

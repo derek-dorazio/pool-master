@@ -20,6 +20,7 @@ import { ParticipantService } from '../../../packages/core-api/src/modules/parti
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -474,7 +475,11 @@ describe('one sync tick', () => {
       const live = await linkedEventStarting(league, at(-HOUR));
       await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
       // Its last live-score sync ran six minutes ago: past the admin's five, inside the webhook pace's ten.
-      await getPrisma().backgroundJob.create({ data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: live.id }, sportEventId: live.id, status: 'SUCCEEDED', runAt: at(-6 * MINUTE), startedAt: at(-6 * MINUTE), completedAt: at(-6 * MINUTE), trigger: JobTrigger.SCHEDULE } });
+      const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+      const queue = new BackgroundJobQueue({ now: () => at(-6 * MINUTE), jobs, currentStart: testCurrentJobStart });
+      // A run already finished, so it holds no dedupe key.
+      const ran = await queue.enqueueRequestReturning(queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.id }, { runAt: at(-6 * MINUTE), dedupeKey: null }));
+      await getPrisma().backgroundJob.update({ where: { id: ran.id }, data: { status: 'SUCCEEDED', startedAt: at(-6 * MINUTE), completedAt: at(-6 * MINUTE) } });
       return live;
     };
     await lastScoresRun(notified);

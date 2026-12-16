@@ -269,6 +269,7 @@ describe('Sport and SportLeague repositories', () => {
       const rows = await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findEventSynced();
 
       expect(rows.find((row) => row.id === league.id)?.providerLeaguePace).toEqual({
+        isEnabled: true,
         webhookEventSet: 'NONE',
         quietAfterMinutes: 41,
         typicalGameMinutes: 243,
