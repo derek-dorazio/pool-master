@@ -1350,6 +1350,7 @@ export const enUS = {
     BRACKET_SEAT_FED_BY_PLAY_IN: 'That seat takes its play-in game\'s winner, so it can\'t hold a team of its own.',
     BRACKET_SEATS_SET_IN_FUTURE: 'The bracket cannot have been announced in the future.',
     BRACKET_SEED_GROUP_UNKNOWN: 'That region or conference is not one of this competition\'s.',
+    BUSY_TRY_AGAIN: 'We\'re busy saving something else here. Try again in a moment.',
     CHAMPIONSHIP_PROFILE_NOT_FOUND: 'That choice of which contests count is not one we offer.',
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand and cannot be re-settled.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',

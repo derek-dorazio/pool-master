@@ -105,8 +105,11 @@ const STATEMENT_TARGETS: ReadonlyArray<readonly [StatementVerb, RegExp]> = [
   [StatementVerb.DELETE, /^DELETE FROM (?:"public"\.)?"(\w+)"/],
 ];
 
-/** A transaction's control statements, which act on no table. */
-const TRANSACTION_CONTROL = /^(?:BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
+/**
+ * A transaction's control statements, which act on no table: with them, the lock limit every unit
+ * of work sets as its first statement (#3071).
+ */
+const TRANSACTION_CONTROL = /^(?:(?:BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b|SELECT set_config\('lock_timeout')/i;
 
 /**
  * The verb and table of a statement, as `SELECT sport_events`, or null for transaction control.
