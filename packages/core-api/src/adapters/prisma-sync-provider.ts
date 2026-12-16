@@ -256,8 +256,23 @@ export function ourKeysMappingsOf(rows: readonly SyncMappingWithProviderRow[]): 
 }
 
 /**
+ * Every mapping of a `SYNC_MAPPINGS_WITH_PROVIDER_SELECT` read at a provider that names our keys,
+ * once each: where a Game gets its row named by our own id. Unlike `ourKeysMappingsOf`, not one per
+ * provider, since a Game holds one id per mapping: two sync kinds reading two provider leagues of one
+ * such provider each read the Game at their own mapping.
+ */
+export function ourKeysGameMappingsOf(rows: readonly SyncMappingWithProviderRow[]): OurKeysSyncMapping[] {
+  const byMapping = new Map<string, OurKeysSyncMapping>();
+  for (const row of inSyncKindOrder(rows.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys))) {
+    const mapping = row.sportLeagueProviderMapping;
+    if (!byMapping.has(mapping.id)) byMapping.set(mapping.id, { sportLeagueProviderMappingId: mapping.id, providerRowId: mapping.providerLeague.provider.id });
+  }
+  return [...byMapping.values()];
+}
+
+/**
  * The mappings at a provider naming our keys that some sync of a league reads (#3288 slice c3), in
- * one read: where a participant or Game the league gains gets its row named by our own id.
+ * one read: where a participant the league gains gets its row named by our own id.
  */
 export async function ourKeysMappingsOfLeague(prisma: Pick<RepositoryTransactionClient, 'sportLeagueSyncProvider'>, sportLeagueId: string): Promise<OurKeysSyncMapping[]> {
   return ourKeysMappingsOf(await prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId }, ...SYNC_MAPPINGS_WITH_PROVIDER_SELECT }));

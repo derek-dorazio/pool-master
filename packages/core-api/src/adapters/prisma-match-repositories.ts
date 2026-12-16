@@ -34,7 +34,7 @@ import { rewriteStandings } from './prisma-standing-rewrite';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import { ourKeysGameRows, ourKeysMappingsOf, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, type OurKeysSyncMapping } from './prisma-sync-provider';
+import { ourKeysGameMappingsOf, ourKeysGameRows, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, type OurKeysSyncMapping } from './prisma-sync-provider';
 
 /** What a Game is read with (#2046): each side's result, with the side's number and its period scores in order. */
 export const GAME_SIDE_RESULTS_INCLUDE = {
@@ -451,10 +451,10 @@ function toProviderMappedGame({ providerMappings, ...game }: Prisma.SportEventRo
  * by (`leagueMappingsOf`): the mapping its syncs read, or its one mapping of the provider while it
  * selects none. Throws where that is not a mapping of the provider, or is not one.
  */
-/** The league of an event, and the mappings at a provider naming our keys some sync of it reads (#3288 slice c3): one read. */
+/** The league of an event, and every mapping at a provider naming our keys some sync of it reads (#3288 slice c3): one read. */
 async function ourKeysMappingsOfEvent(tx: RepositoryTransactionClient, sportEventId: string): Promise<{ sportLeagueId: string; mappings: OurKeysSyncMapping[] }> {
   const event = await tx.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true, sportLeague: { select: { syncProviders: SYNC_MAPPINGS_WITH_PROVIDER_SELECT } } } });
-  return { sportLeagueId: event.sportLeagueId, mappings: ourKeysMappingsOf(event.sportLeague.syncProviders) };
+  return { sportLeagueId: event.sportLeagueId, mappings: ourKeysGameMappingsOf(event.sportLeague.syncProviders) };
 }
 
 async function eventLeagueMappingOf(tx: RepositoryTransactionClient, sportEventId: string, providerCode: ProviderCode): Promise<{ sportLeagueId: string; sportLeagueProviderMappingId: string }> {

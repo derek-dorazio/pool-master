@@ -10097,7 +10097,7 @@ export type SyncProviderChangeDto = {
         rankedTopN: number;
     }>;
     /**
-     * Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one.
+     * Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now.
      */
     remapOffered: boolean;
     /**

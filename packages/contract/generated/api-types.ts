@@ -12133,7 +12133,7 @@ export interface components {
                 /** @description How many ranked teams its games count. */
                 rankedTopN: number;
             }[];
-            /** @description Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one. */
+            /** @description Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now. */
             remapOffered: boolean;
             /** @description The standing admin overrides of facts a switching sync writes, by Game; empty when nothing switches. */
             overrides: {
