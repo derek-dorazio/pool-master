@@ -1,12 +1,12 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { selectSyncProvider, SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
@@ -27,13 +27,16 @@ import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/ad
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406). */
+let PROVIDER_ROW_ID: string;
+
 // A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), and a playoff
 // its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
 // through the bracket's own load, each side the field row of the team the provider names, a
 // released week's moved kickoff written to its match, and a released playoff's reseeded round
 // placed from the provider's games.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -284,7 +287,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId: externalId, games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)] }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)] }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     expect(await matchesOf(event.id)).toEqual([
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
@@ -292,7 +295,7 @@ describe('Provider game slate (#1728)', () => {
     ]);
 
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId: externalId, games: [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 7)] }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, games: [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 7)] }))
       .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
     expect(await matchesOf(event.id)).toEqual([
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
@@ -310,7 +313,7 @@ describe('Provider game slate (#1728)', () => {
       const { providerGames } = integrationSportEventServices();
       const admin = await createTestUser({ isRootAdmin: true });
       const untimed = { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) };
-      const sync = (games: ProviderScheduledGame[]) => providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+      const sync = (games: ProviderScheduledGame[]) => providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
       await sync([untimed]);
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
       const gameOne = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1 }, select: { id: true } });
@@ -463,7 +466,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
     const teamless: ProviderScheduledGame = { ...game('g9', 'Bears', 'Lions', 9), teams: null };
-    const sync = () => providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0), teamless] });
+    const sync = () => providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0), teamless] });
 
     await expect(sync()).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     await expect(sync()).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
@@ -476,11 +479,11 @@ describe('Provider game slate (#1728)', () => {
   it('writes each synced game with its away team on side 1 and its home team on side 2, and a released game the provider lists the other way round keeps its sides and changes only where each plays Game 1 (#2046)', async () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [game('g1', 'Bears', 'Lions', 0)] });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('g1', 'Bears', 'Lions', 0)] });
     const loaded = await sidesOf(event.id);
 
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [game('g1', 'Lions', 'Bears', 0)] });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('g1', 'Lions', 'Bears', 0)] });
 
     expect(loaded).toEqual([[1, field.Lions, 'AWAY'], [2, field.Bears, 'HOME']]);
     expect(await sidesOf(event.id)).toEqual([[1, field.Lions, 'HOME'], [2, field.Bears, 'AWAY']]);
@@ -490,14 +493,14 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames } = integrationSportEventServices();
     const { event, externalId, slate } = await codedRound(2);
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: slate }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     const rounds = await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { sportEventRound: { select: { roundNumber: true } } } });
     expect(rounds.map((row) => row.sportEventRound.roundNumber)).toEqual([1, 1]);
 
     await expectSameStatementCount({
       seed: (games) => codedRound(games === SMALL_SEED ? 2 : 6),
-      call: (fixture) => providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: PROVIDER, externalId: fixture.externalId, games: fixture.slate }),
+      call: (fixture) => providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: fixture.slate }),
       rowsShown: (outcome) => (outcome?.outcome === 'LOADED' ? outcome.matchCount : 0),
     });
   });
@@ -507,7 +510,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, uncoded, confirmAll } = await codedRound(2);
     await confirmAll();
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: uncoded }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: uncoded }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     const rounds = await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { sportEventRound: { select: { roundNumber: true } } } });
     expect(rounds.map((row) => row.sportEventRound.roundNumber)).toEqual([1, 1]);
@@ -518,7 +521,7 @@ describe('Provider game slate (#1728)', () => {
         await fixture.confirmAll();
         return fixture;
       },
-      call: (fixture) => providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: PROVIDER, externalId: fixture.externalId, games: fixture.uncoded }),
+      call: (fixture) => providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: fixture.uncoded }),
       rowsShown: (outcome) => (outcome?.outcome === 'LOADED' ? outcome.matchCount : 0),
     });
   });
@@ -528,7 +531,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, uncoded, confirmAll } = await codedRound(2, { seasonSlate: true });
     await confirmAll();
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: uncoded }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: uncoded }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
   });
 
@@ -536,7 +539,7 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames } = integrationSportEventServices();
     const { event, externalId, uncoded } = await codedRound(2);
 
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: uncoded });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: uncoded });
 
     expect(await getPrisma().sportEventRoundMatch.count({ where: { sportEventId: event.id } })).toBe(0);
   });
@@ -546,7 +549,7 @@ describe('Provider game slate (#1728)', () => {
     await selectSyncProvider(getPrisma(), event.sportLeagueId, null);
     const { providerGames } = integrationSportEventServices();
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId: externalId, games: [game('g1', 'Bears', 'Lions', 0)] }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, games: [game('g1', 'Bears', 'Lions', 0)] }))
       .resolves.toEqual({ outcome: 'SKIPPED', reason: 'NOT_SYNCED' });
     expect(await matchesOf(event.id)).toEqual([]);
   });
@@ -630,7 +633,7 @@ describe('Provider game slate (#1728)', () => {
     const divisionalKickoff = new Date(KICKOFF.getTime() + WEEK);
     await expect(providerGames.afterFieldLoad({
       sportEventId: event.id,
-      providerId: PROVIDER,
+      providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       externalId: externalId,
       games: [...wildCard, game('d1', 2, 1, 6, divisionalKickoff), game('d2', 2, 2, 4, divisionalKickoff)],
     })).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
@@ -706,7 +709,7 @@ describe('Provider game slate (#1728)', () => {
 
     await expect(providerGames.afterFieldLoad({
       sportEventId: event.id,
-      providerId: PROVIDER,
+      providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       externalId,
       games: [game('c1', 3, team('AFC', 1), team('AFC', 3), KICKOFF), game('c2', 3, team('NFC', 1), team('NFC', 3), KICKOFF), game('sb', 4, team('AFC', 3), team('NFC', 1), finalKickoff)],
     })).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }] });
@@ -723,7 +726,7 @@ describe('Provider game slate (#1728)', () => {
     }));
     const { providerGames } = integrationSportEventServices();
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
 
     const matches = await prisma.sportEventRoundMatch.findMany({
@@ -751,11 +754,11 @@ describe('Provider game slate (#1728)', () => {
       games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(at),
     });
     const { providerGames } = integrationSportEventServices();
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [series('g1', 2, 1, KICKOFF), series('g2', 4, 3, KICKOFF)] });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [series('g1', 2, 1, KICKOFF), series('g2', 4, 3, KICKOFF)] });
     const later = new Date(KICKOFF.getTime() + 60 * 60 * 1000);
 
     await expect(providerGames.afterFieldLoad({
-      sportEventId: event.id, providerId: PROVIDER, externalId, games: [series('g1', 2, 1, later), series('g2', 4, 3, KICKOFF), series('g3', 1, 3, later)],
+      sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [series('g1', 2, 1, later), series('g2', 4, 3, KICKOFF), series('g3', 1, 3, later)],
     // The seats' bracket took its games' kickoffs as it loaded (#2773), so only the semifinal whose game moved takes a new one.
     })).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
 
@@ -776,7 +779,7 @@ describe('Provider game slate (#1728)', () => {
     const games: ProviderScheduledGame[] = [{ games: [{ providerGameId: 's0', gameNumber: 1 }], teams: { homeExternalId: team(2), awayExternalId: team(1) }, scheduledAt: timed(KICKOFF) }];
     const { providerGames } = integrationSportEventServices();
 
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
 
     expect(await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.count({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seasonTeamId: { not: null } } })).toBe(0);
     expect(await prisma.sportEventRoundMatchSide.count({ where: { sportEventId: event.id, sportEventParticipantId: { not: null } } })).toBe(0);
@@ -791,7 +794,7 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames, seats } = integrationSportEventServices();
     const openWarnings = () => prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } });
 
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
     expect(await openWarnings()).toBe(1);
 
     const slot = await seats.seasonSlotSeats(semifinal.id);
@@ -801,7 +804,7 @@ describe('Provider game slate (#1728)', () => {
     ], 'root-admin');
     expect(await openWarnings()).toBe(0);
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
     const second = await prisma.sportEventRoundMatch.findFirstOrThrow({
       where: { sportEventId: event.id, matchNumber: 2, sportEventRound: { roundNumber: 1 } },
@@ -828,13 +831,13 @@ describe('Provider game slate (#1728)', () => {
     const fourth = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: 4 } });
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: 4 } });
 
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
     expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR, providerId: null }]);
     expect(await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } })).toBe(0);
 
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({ data: fourth });
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
     expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
@@ -848,14 +851,14 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames } = integrationSportEventServices();
     const findings = () => prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: { in: [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH] } }, select: { kind: true, status: true, severity: true } });
 
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
     expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR }]);
 
     // Semifinals 3 and 4 lose their seats: the semifinals are 1 and 2, whose losers the third-place match takes.
     const dropped = [5, 6, 7, 8];
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: { in: dropped } } });
     await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: { in: dropped.map((seed) => expectDefined(participantOf.get(seed), `seed ${String(seed)}'s team`)) } } });
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 4 });
     expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, status: ProviderSyncFindingStatus.RESOLVED, severity: ProviderSyncFindingSeverity.ERROR }]);
   });
@@ -867,7 +870,7 @@ describe('Provider game slate (#1728)', () => {
       games: [{ providerGameId: `s${String(index)}`, gameNumber: 1 }], teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(KICKOFF),
     }));
     const { providerGames } = integrationSportEventServices();
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
     const sidesOf = () => prisma.sportEventRoundMatchSide.findMany({ where: { sportEventId: event.id }, orderBy: [{ sportEventRoundMatchId: 'asc' }, { sideNumber: 'asc' }], select: { sportEventRoundMatchId: true, sideNumber: true, sportEventParticipantId: true } });
     const loaded = await sidesOf();
     expect(loaded.filter((side) => side.sportEventParticipantId !== null)).toHaveLength(4);
@@ -875,7 +878,7 @@ describe('Provider game slate (#1728)', () => {
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id }, data: { seasonTeamId: null, teamSetAt: null } });
 
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
       .resolves.not.toEqual(expect.objectContaining({ outcome: 'LOADED' }));
     expect(await sidesOf()).toEqual(loaded);
   });
@@ -919,7 +922,7 @@ describe('Provider game slate (#1728)', () => {
       expect(await prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } })).toBe(1);
 
       const games: ProviderScheduledGame[] = [{ games: [{ providerGameId: 's0', gameNumber: 1 }], teams: { homeExternalId: team(2), awayExternalId: team(1) }, scheduledAt: timed(KICKOFF) }];
-      await integrationSportEventServices().providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+      await integrationSportEventServices().providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
       const first = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, matchNumber: 1, sportEventRound: { roundNumber: 1 } }, select: { sides: { orderBy: { sideNumber: 'asc' }, select: { sportEventParticipantId: true } } } });
       expect(first.sides.map((side) => side.sportEventParticipantId)).toEqual([row.get(1), row.get(2)]);
     });
@@ -1013,7 +1016,7 @@ describe('Provider game slate (#1728)', () => {
       const { providerGames } = integrationSportEventServices();
       const semifinals = [listed('semi-1', 1, KICKOFF, { homeExternalId: team(1), awayExternalId: team(2) }), listed('semi-2', 1, KICKOFF, { homeExternalId: team(3), awayExternalId: team(4) })];
 
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [...semifinals, listed('final', 2, FINAL_KICKOFF)] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, listed('final', 2, FINAL_KICKOFF)] });
 
       const final = await finalOf(event.id);
       expect([final.scheduledDate, final.scheduledDatePrecision, final.sides.map((side) => side.sportEventParticipantId)]).toEqual([FINAL_KICKOFF, 'DATE_TIME', [null, null]]);
@@ -1032,7 +1035,7 @@ describe('Provider game slate (#1728)', () => {
       }
       expect((await finalOf(event.id)).sides.map((side) => side.sportEventParticipantId)).toEqual([row.get(1), row.get(3)]);
       const moved = new Date(FINAL_KICKOFF.getTime() + HOUR);
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [...semifinals, listed('final', 2, moved, { homeExternalId: team(3), awayExternalId: team(1) })] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, listed('final', 2, moved, { homeExternalId: team(3), awayExternalId: team(1) })] });
 
       const paired = await finalOf(event.id);
       expect(paired.scheduledDate).toEqual(moved);
@@ -1043,7 +1046,7 @@ describe('Provider game slate (#1728)', () => {
       const { event, externalId } = await seatedPlayoff(new Set());
       const prisma = getPrisma();
       const { providerGames } = integrationSportEventServices();
-      await expect(providerGames.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [listed('semi-1', 1, KICKOFF), listed('semi-2', 1, KICKOFF)] }))
+      await expect(providerGames.syncGames({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [listed('semi-1', 1, KICKOFF), listed('semi-2', 1, KICKOFF)] }))
         .resolves.toMatchObject({ sportEventId: event.id });
       const semifinals = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, select: { scheduledDate: true } });
       expect(semifinals.map((match) => match.scheduledDate)).toEqual([null, null]);
@@ -1052,17 +1055,17 @@ describe('Provider game slate (#1728)', () => {
     it('keeps a root admin\'s timed kickoff on the not-yet-linked final while the feed lists it before its teams with a day only, and takes the feed\'s timed listing (#3063)', async () => {
       const { event, externalId } = await placedPlayoff();
       const { providerGames } = integrationSportEventServices();
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
       const [finalGame] = (await finalOf(event.id)).games;
       const admin = await createTestUser({ isRootAdmin: true });
       const entered = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${finalGame.id}/kickoff`, headers: admin.headers, payload: { kickoff: '2027-02-14T22:00:00.000Z', note: 'The league published it.' } });
       expect(entered.statusCode).toBe(200);
 
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [listed('final', 2, FINAL_KICKOFF, null, false)] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [listed('final', 2, FINAL_KICKOFF, null, false)] });
       expect(await finalOf(event.id)).toMatchObject({ scheduledDate: new Date('2027-02-14T22:00:00.000Z'), scheduledDatePrecision: 'DATE_TIME' });
 
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [listed('final', 2, FINAL_KICKOFF)] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [listed('final', 2, FINAL_KICKOFF)] });
       expect(await finalOf(event.id)).toMatchObject({ scheduledDate: FINAL_KICKOFF, scheduledDatePrecision: 'DATE_TIME' });
       // The fill is on the Game itself, so it stood before any provider id was linked, and the feed's timed kickoff closed it.
       await expect(getPrisma().adminOverride.findMany({ where: { sportEventRoundMatchGameId: finalGame.id }, select: { kind: true, status: true, closeReason: true } }))
@@ -1099,7 +1102,7 @@ describe('Provider game slate (#1728)', () => {
       const { providerGames } = integrationSportEventServices();
 
       // A seats-fed event takes no game from the feed (the field load passes none), so its bracket is its seats'.
-      await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] }))
+      await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] }))
         .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
@@ -1112,7 +1115,7 @@ describe('Provider game slate (#1728)', () => {
       const announced = new Date('2026-01-11T18:00:00.000Z');
 
       await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin', announced);
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
 
       const sides = await getPrisma().sportEventRoundMatchSide.findMany({
         where: { sportEventId: event.id, sportEventParticipantId: { not: null } },
@@ -1126,14 +1129,14 @@ describe('Provider game slate (#1728)', () => {
     it('settles the field in one sync after a seat is emptied: the row the old bracket held goes once the new bracket loads', async () => {
       const { event, semifinal, externalId, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3, 4]), new Set([1, 2, 3, 4]));
       const { seats, providerGames } = integrationSportEventServices();
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
       const slot = await seats.seasonSlotSeats(semifinal.id);
 
       await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: null, seedGroupId: null }], 'root-admin');
       // The old bracket's side still holds seed 4's row, so the seat write keeps it.
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
 
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
@@ -1160,12 +1163,12 @@ describe('Provider game slate (#1728)', () => {
         orderBy: { matchNumber: 'asc' },
       })).map((match) => [match.matchNumber, match.scheduledDate]);
 
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: feed(semifinalKickoff) });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: feed(semifinalKickoff) });
       expect(await kickoffs()).toEqual([[1, semifinalKickoff], [2, null]]);
 
       // The feed moves the semifinal an hour later: the match follows it.
       const moved = new Date(semifinalKickoff.getTime() + 60 * 60 * 1000);
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: feed(moved) });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: feed(moved) });
       expect(await kickoffs()).toEqual([[1, moved], [2, null]]);
     });
 
@@ -1180,10 +1183,10 @@ describe('Provider game slate (#1728)', () => {
         select: { scheduledDate: true },
       }))?.scheduledDate;
 
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [game('regular-season-meeting', new Date('2025-11-01T18:00:00.000Z')), game('semifinal-1', semifinalKickoff)] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('regular-season-meeting', new Date('2025-11-01T18:00:00.000Z')), game('semifinal-1', semifinalKickoff)] });
       expect(await kickoffOfMatchOne()).toBeNull();
 
-      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [game('semifinal-1', semifinalKickoff)] });
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('semifinal-1', semifinalKickoff)] });
       expect(await kickoffOfMatchOne()).toEqual(semifinalKickoff);
     });
 
@@ -1212,7 +1215,7 @@ describe('Provider game slate over a tournament whose group matchdays are placed
       match('m4', 'Brazil', 'Japan', '2026-06-27T22:00:00Z'),
     ];
 
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: groupStage });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: groupStage });
     const roundsOf = async () => (await getPrisma().sportEventRoundMatch.findMany({
       where: { sportEventId: event.id }, include: { sides: true, sportEventRound: { select: { roundNumber: true } } }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     })).map((row) => [row.sportEventRound.roundNumber, row.id, rowSideTeam(row, HOME_SIDE), rowSideTeam(row, AWAY_SIDE)]);
@@ -1224,7 +1227,7 @@ describe('Provider game slate over a tournament whose group matchdays are placed
     ]);
 
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [...groupStage, match('k1', 'Japan', 'Argentina', '2026-06-28T16:00:00Z', post(2))] }))
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...groupStage, match('k1', 'Japan', 'Argentina', '2026-06-28T16:00:00Z', post(2))] }))
       .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 4, matchNumber: 1 }] });
 
     const after = await roundsOf();

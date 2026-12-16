@@ -218,6 +218,8 @@ export interface SportEventFieldSynced {
   sportEvent: Pick<SportEvent, 'id' | 'status'>;
   /** The provider and its event id the field came from. */
   providerId: string;
+  /** The Provider row the sync's feed scope joined (#3406): what the follow-up's findings are raised against. */
+  providerRowId: string;
   externalId: string;
   /** The provider's games of the event that came with the field, when it listed any (domain-model-concepts §1 *The sync owns events*, #1728). */
   games?: readonly ProviderScheduledGame[];

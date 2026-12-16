@@ -75,7 +75,7 @@ export class IngestionPersistence {
      * A released rest-of-phase event's teams with no game left in its slots are a finding (#2223),
      * and so is a team's conference or division code the league has no row for (#2052).
      */
-    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource' | 'resolveValuesWithoutEventOfSource'>,
+    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfProvider' | 'raiseOfProvider' | 'resolveValuesWithoutEventOfProvider'>,
   ) {}
 
   /**
@@ -90,7 +90,7 @@ export class IngestionPersistence {
    */
   async persistSeasonTeams(
     teams: readonly ProviderParticipant[],
-    scope: { sportLeagueSeasonId: string; providerId: string; playing: ReadonlySet<string> },
+    scope: { sportLeagueSeasonId: string; providerId: string; providerRowId: string; playing: ReadonlySet<string> },
   ): Promise<{ created: number }> {
     if (teams.length === 0) return { created: 0 };
     const season = await this.ports.sportLeagueSeasons.findLeagueOfSeason(scope.sportLeagueSeasonId);
@@ -107,7 +107,7 @@ export class IngestionPersistence {
         return participantId === undefined ? [] : [{ participantId, participant }];
       }),
     });
-    await this.settleSeasonTeamFindings(scope.providerId, sportLeague.id, written);
+    await this.settleSeasonTeamFindings(scope.providerRowId, sportLeague.id, written);
     return { created: written.created };
   }
 
@@ -120,14 +120,14 @@ export class IngestionPersistence {
    * Raises the codes a Season team write could not place, and settles the open CONFERENCE_UNMAPPED
    * and DIVISION_UNMAPPED findings about codes it did place: a code placed now is mapped (#2621).
    */
-  private async settleSeasonTeamFindings(providerId: string, sportLeagueId: string, written: SeasonTeamWrite): Promise<void> {
-    if (written.findings.length > 0) await this.findings?.raiseOfSource(providerId, written.findings);
+  private async settleSeasonTeamFindings(providerRowId: string, sportLeagueId: string, written: SeasonTeamWrite): Promise<void> {
+    if (written.findings.length > 0) await this.findings?.raiseOfProvider(providerRowId, written.findings);
     const placed = [
       { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, codes: written.placedCodes.conference },
       { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, codes: written.placedCodes.division },
     ];
     for (const { kind, codes } of placed) {
-      if (codes.length > 0) await this.findings?.resolveValuesWithoutEventOfSource(providerId, { kind, sportLeagueId, providerValues: codes });
+      if (codes.length > 0) await this.findings?.resolveValuesWithoutEventOfProvider(providerRowId, { kind, sportLeagueId, providerValues: codes });
     }
   }
 
@@ -230,7 +230,7 @@ export class IngestionPersistence {
     return rows.map((mapping) => ({ ...mapping, providerId: providerSourceIdOf(mapping.providerCode) }));
   }
 
-  async persistEventDetailWithDiagnostics(detail: SportEventDetail, scope: { sportEventId: string }): Promise<PersistenceDiagnosticsResult<{
+  async persistEventDetailWithDiagnostics(detail: SportEventDetail, scope: { sportEventId: string; providerRowId: string }): Promise<PersistenceDiagnosticsResult<{
     eventsPersisted: number;
     participantsPersisted: number;
     sportEventParticipantsPersisted: number;
@@ -280,7 +280,7 @@ export class IngestionPersistence {
           return participantId === undefined ? [] : [{ participantId, participant }];
         }),
       });
-      await this.settleSeasonTeamFindings(detail.providerId, sportLeague.id, seasonTeams);
+      await this.settleSeasonTeamFindings(scope.providerRowId, sportLeague.id, seasonTeams);
     }
     const seedsLocked = seedsLockedOn(persistedEvent);
     // What follows the field (#1952): the provider's games, then the tiers and prices, in a job
@@ -290,6 +290,7 @@ export class IngestionPersistence {
       type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
       sportEvent: { id: persistedEvent.id, status: persistedEvent.status },
       providerId: detail.providerId,
+      providerRowId: scope.providerRowId,
       externalId: detail.externalId,
       ...(feed.games !== undefined && { games: feed.games }),
     });
@@ -319,11 +320,11 @@ export class IngestionPersistence {
         }, this.domainEvents);
       }
       if (unlisted === UnlistedTeams.REPORT) {
-        await this.findings?.checkEventParticipantsOfSource({
+        await this.findings?.checkEventParticipantsOfProvider({
           kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
           sportLeagueId: sportLeague.id,
           sportEventId: persistedEvent.id,
-          providerSourceId: detail.providerId,
+          providerRowId: scope.providerRowId,
           found: written.unlistedTeams,
         });
       }

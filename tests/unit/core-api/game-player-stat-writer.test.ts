@@ -5,6 +5,9 @@ import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/mod
 import type { ScoreGamesInput } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import type { UnmappedFeedParticipant } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
+/** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
+const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
+
 /**
  * The box score writer (#2026, #2340): each line goes on its player's own side; else the side their
  * stored rows in the Game are on; else, first time, the side of the team the feed's line names, the
@@ -147,13 +150,13 @@ function harness() {
     },
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
-      raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
+      raiseOfProvider: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: (input) => { unmapped.push(...input.participants); return Promise.resolve(); },
-      resolveMovedSubjectsOfSource: (_source, input) => { moved.push(input); return Promise.resolve(0); },
-      resolveOfEventValuesOfSource: (_source, input) => { closed.push(input); return Promise.resolve(0); },
+      resolveMovedSubjectsOfProvider: (_source, input) => { moved.push(input); return Promise.resolve(0); },
+      resolveOfEventValuesOfProvider: (_source, input) => { closed.push(input); return Promise.resolve(0); },
     },
   });
-  const write = (games: StatGame[], lines: ProviderPlayerGameStats[], readStartedAt = READ_STARTED_AT) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines, readStartedAt });
+  const write = (games: StatGame[], lines: ProviderPlayerGameStats[], readStartedAt = READ_STARTED_AT) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, games, lines, readStartedAt });
   return { stats, players, raised, unmapped, moved, closed, write, scored, units };
 }
 
