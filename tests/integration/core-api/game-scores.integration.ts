@@ -20,7 +20,7 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations } from '../helpers';
+import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute } from '../helpers';
 import { expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
 import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -956,8 +956,9 @@ describe('period scores from the feed (#2476)', () => {
   async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
     const [game] = await viewsOf(matches, sportEventId);
     const contestId = await squaresContestOn(sportEventId, expectDefined(game, 'g1').id);
-    // poolmaster-allow-computed-write: digits in order, so the test knows which box each score lands in; the draw itself shuffles them
-    await getPrisma().contestSquaresDraw.create({ data: { contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } });
+    // Digits in order, so the test knows which box each score lands in, recorded through the draw's
+    // own writer; the draw itself shuffles them.
+    await asWriteRoute(() => integrationAdapters().squares.recordDraw({ contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawnByUserId: null, drawnAt: new Date() }));
     return contestId;
   }
 
