@@ -95,7 +95,7 @@ import {
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import { contestLiveStandingsJob } from './live-standings-job-requests';
+import { contestLiveStandingsJob, contestStandingsMomentJob, sameStandingsAbout, type ContestStandingsAbout } from './live-standings-job-requests';
 import type { SportEventParticipantService, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
 import { scoredRoundsOf } from '../scoring-families/stroke-play/scored-rounds';
@@ -208,49 +208,74 @@ export class LiveStandings {
   }
 
   /**
-   * The CONTEST_LIVE_STANDINGS job (#2849): the standings emails of one live contest due at `now`.
-   * A contest no longer live, or with none due, leaves no row. A read or a send that fails fails the
-   * job, and the runner tries it again: no sweep looks again, and the moment stays due for its hour.
+   * The CONTEST_LIVE_STANDINGS job (#2849): which standings emails of one live contest are due at
+   * `now` and not told yet, each queued as a CONTEST_STANDINGS_MOMENT job of its own (#3069), so a
+   * moment whose email fails retries alone and never holds back another. It tells none itself. A
+   * contest no longer live, or with none due, leaves no row.
    */
   async tellContest(contestId: string, now: Date): Promise<BackgroundJobAnswer> {
     const contest = await this.deps.contests.findById(contestId);
     if (contest?.status !== ContestStatus.ACTIVE || !isLiveStandingsContest(contest)) return DISCARD_BACKGROUND_JOB;
     try {
-      const contestEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
-      const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
-      const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
-      const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
-      // Still to tell: due now, or not yet due, rather than past its hour.
-      const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
-      const fieldOf = (sportEventId: string): Promise<SportEventParticipantView[]> => this.deps.eventParticipants.listEventParticipants(sportEventId);
-      const due = isRosterContestType(contest.contestType)
-        ? [
-          ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
-          ...await this.dueEventResults(contest, contestEvents, window),
-        ]
-        : contest.contestType === ContestType.BRACKET
-          ? await this.dueBracketRound(contest, contestEvents, isDue)
-          : await this.dueWeekResults(contest, contestEvents, window);
-      // Every due moment is tried, so one that cannot be queued never holds back another; the
-      // job then fails with the first error, and the runner's retry finds the rest already told.
-      let queued = 0;
-      let failure: { error: unknown } | null = null;
-      for (const standings of due) {
-        try {
-          if (await this.queueStandings(standings)) queued += 1;
-        } catch (error) {
-          failure ??= { error };
-        }
-      }
-      if (failure !== null) throw failure.error;
-      return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
+      const due = await this.dueOf(contest, now);
+      if (due.length === 0) return DISCARD_BACKGROUND_JOB;
+      const told = await this.deps.email.toldAbout('CONTEST_STANDINGS', due.map(({ about }) => about));
+      const untold = due.filter((_standings, index) => !told[index]);
+      if (untold.length === 0) return DISCARD_BACKGROUND_JOB;
+      return new QueuesJobs(
+        untold.map(({ about }) => contestStandingsMomentJob(this.deps.jobs, about)),
+        (queuedCount) => ({ changedCount: queuedCount, result: { moments: untold.length } }),
+      );
     } catch (error) {
-      this.deps.logger?.error({
-        action: 'email.liveStandings.failed',
-        data: { contestId: contest.id, leagueId: contest.leagueId, error: errorMessage(error) },
-      }, 'Failed to queue live standings emails for a contest');
+      this.failed(contest, error);
       throw error;
     }
+  }
+
+  private failed(contest: Contest, error: unknown, about?: ContestStandingsAbout): void {
+    this.deps.logger?.error({
+      action: 'email.liveStandings.failed',
+      data: { contestId: contest.id, leagueId: contest.leagueId, ...(about && { about: about.kind }), error: errorMessage(error) },
+    }, 'Failed to queue live standings emails for a contest');
+  }
+
+  /**
+   * The CONTEST_STANDINGS_MOMENT job (#3069): one standings email of one live contest, `about` the
+   * moment its contest's check found due. The moment is worked out again as the job runs, so one no
+   * longer due (past its hour, or the contest no longer live) leaves no row. A read or a send that
+   * fails fails this job alone, and the runner tries it again: the moment stays due for its hour.
+   */
+  async tellMoment(about: ContestStandingsAbout, now: Date): Promise<BackgroundJobAnswer> {
+    const contest = await this.deps.contests.findById(about.contestId);
+    if (contest?.status !== ContestStatus.ACTIVE || !isLiveStandingsContest(contest)) return DISCARD_BACKGROUND_JOB;
+    try {
+      const standings = (await this.dueOf(contest, now)).find((due) => sameStandingsAbout(due.about, about));
+      if (standings === undefined || !(await this.queueStandings(standings))) return DISCARD_BACKGROUND_JOB;
+      return { changedCount: 1 };
+    } catch (error) {
+      this.failed(contest, error, about);
+      throw error;
+    }
+  }
+
+  /** The standings emails of a live contest due at `now`, told or not. */
+  private async dueOf(contest: Contest, now: Date): Promise<DueStandings[]> {
+    const contestEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
+    const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
+    const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
+    const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
+    // Still to tell: due now, or not yet due, rather than past its hour.
+    const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
+    const fieldOf = (sportEventId: string): Promise<SportEventParticipantView[]> => this.deps.eventParticipants.listEventParticipants(sportEventId);
+    if (isRosterContestType(contest.contestType)) {
+      return [
+        ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
+        ...await this.dueEventResults(contest, contestEvents, window),
+      ];
+    }
+    return contest.contestType === ContestType.BRACKET
+      ? this.dueBracketRound(contest, contestEvents, isDue)
+      : this.dueWeekResults(contest, contestEvents, window);
   }
 
   /** E2: the last finished round of each stroke-play event under way, unless it is the event's last. */

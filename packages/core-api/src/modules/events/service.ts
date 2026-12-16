@@ -29,6 +29,7 @@ import type {
   SportLeagueSeasonRepository,
   SportRepository,
   SyncedSlotsRecord,
+  UnitOfWork,
 } from '@poolmaster/shared/db';
 import {
   type AutoReleaseCheck,
@@ -360,6 +361,11 @@ function isSlotConflict(error: unknown): boolean {
 
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
+  /**
+   * The events sync's step per event (#3069): a domain rule's refusal of one event's update undoes
+   * that update alone, and the sync carries on with the rest.
+   */
+  unitOfWork: Pick<UnitOfWork, 'runOrUndo'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
@@ -942,10 +948,12 @@ export class SportEventService {
     for (const { event, externalId, changed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        await this.applyEventUpdate(event.id, update, { membersToldRecently });
+        await this.deps.unitOfWork.runOrUndo(() => this.applyEventUpdate(event.id, update, { membersToldRecently }));
         changes.push({ sportEventId: event.id, externalId, changed, membersToldRecently });
       } catch (error) {
-        // One event's refused update must not hold back the rest; the next sweep tries it again.
+        // One event's update a domain rule refuses is undone alone and must not hold back the
+        // rest; the next sweep tries it again. Any other failure fails the sync (#3069).
+        if (!(error instanceof SportEventError)) throw error;
         this.deps.logger?.error(
           { sportLeagueId: input.sportLeagueId, sportEventId: event.id, externalId, changed, error: error instanceof Error ? error.message : String(error) },
           'Could not keep a synced event current with its provider',

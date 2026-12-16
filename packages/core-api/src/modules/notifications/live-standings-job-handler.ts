@@ -5,7 +5,7 @@
  */
 
 import type { BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import type { ContestLiveStandingsJobPayload, SportEventLiveStandingsJobPayload } from './live-standings-job-requests';
+import type { ContestLiveStandingsJobPayload, ContestStandingsAbout, SportEventLiveStandingsJobPayload } from './live-standings-job-requests';
 import type { LiveStandings } from './live-standings';
 
 /** SPORT_EVENT_LIVE_STANDINGS: queues each live contest's check on the event. */
@@ -13,7 +13,12 @@ export function sportEventLiveStandingsJobHandler(standings: Pick<LiveStandings,
   return ({ sportEventId }: SportEventLiveStandingsJobPayload): Promise<BackgroundJobAnswer> => standings.queueEventContests(sportEventId, now());
 }
 
-/** CONTEST_LIVE_STANDINGS: tells one live contest the standings emails due when the job runs. */
+/** CONTEST_LIVE_STANDINGS: queues one live contest's standings emails due and untold when the job runs, a job each. */
 export function contestLiveStandingsJobHandler(standings: Pick<LiveStandings, 'tellContest'>, now: () => Date) {
   return ({ contestId }: ContestLiveStandingsJobPayload): Promise<BackgroundJobAnswer> => standings.tellContest(contestId, now());
+}
+
+/** CONTEST_STANDINGS_MOMENT: tells one live contest one standings email, if still due (#3069). */
+export function contestStandingsMomentJobHandler(standings: Pick<LiveStandings, 'tellMoment'>, now: () => Date) {
+  return (about: ContestStandingsAbout): Promise<BackgroundJobAnswer> => standings.tellMoment(about, now());
 }

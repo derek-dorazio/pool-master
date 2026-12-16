@@ -938,8 +938,9 @@ when it answers and roll back together when it throws, so no failure leaves half
   undone step leaves the unit as it was when the step began: its `afterCommit` hooks are dropped
   and the request's read memo forgets the reads made inside it (`afterUnitOfWork` hooks and kept
   records stay, by their own promise). With no unit open it throws: a write route or job always
-  has one. A catch-and-continue loop that keeps the items that pass (#3069) uses it too, and adds
-  no second savepoint entry.
+  has one.
+- **Independent items in a job are one job each** (a fan-out answer, #3069); a loop never catches
+  an item's error and carries on writing. `runOrUndo` is for one step a typed refusal may undo.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.
