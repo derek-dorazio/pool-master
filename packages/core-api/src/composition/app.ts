@@ -230,6 +230,7 @@ import {
   buildSelectionService,
   buildSlotResettleService,
   buildSlotStatusService,
+  buildAdminSlotStatusService,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildSquaresService,
@@ -390,8 +391,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     eventLifecycle: eventLifecycleService,
     domainEvents,
     findings: syncFindings,
-    locks: lockTimes,
-    tiebreakers: slotTiebreakers,
     competitions: seasonCompetitionStatuses,
     unitOfWork: jobUnitOfWork,
     logger: app.log,
@@ -404,6 +403,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     unitOfWork: jobUnitOfWork,
+  });
+  // A root admin's slot status move by hand (#2013), derived through the same derivation (#3389).
+  const adminSlotStatuses = buildAdminSlotStatusService(adapters, {
+    now,
+    domainEvents,
+    derivations: eventDerivations,
+    logger: app.log,
   });
   // The one writer of players' composite Game scores (#2027): a box score write calls it in its
   // unit of work (#3118), and a rating run's SCORE_GAME_PLAYERS job calls it.
@@ -1077,7 +1083,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       logger: app.log.child({ module: 'events.slot-window' }),
     }),
     slotTiebreakers,
-    slotStatuses,
+    slotStatuses: adminSlotStatuses,
     slotResettles,
     jobs: backgroundJobs,
   });

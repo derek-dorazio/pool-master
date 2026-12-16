@@ -4,6 +4,7 @@ import { EventWrite, type EventChange } from '../../../packages/core-api/src/mod
 import { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { buildSportEvent } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import type { SlotSetByAdmin } from '../../../packages/core-api/src/modules/events/slot-status-service';
 
 // An event's derived facts are written in its writer's unit of work, each step reading what the
 // last wrote (#3111): the facts the writer's change can move first, then every status.
@@ -18,9 +19,10 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
     locks: { refreshEventLocks: step('locks', 1) },
     tiebreakers: { refresh: step('tiebreakers', 1) },
     slotStatuses: {
-      refreshSlots: async (sportEventIds, held?: readonly SportEvent[]) => {
+      refreshSlots: async (sportEventIds, held?: readonly SportEvent[], setByAdmin?: readonly SlotSetByAdmin[]) => {
         const heldIds = (held ?? []).map((event) => event.id);
-        steps.push(`slots(${JSON.stringify(sportEventIds)}${heldIds.length > 0 ? `, held ${JSON.stringify(heldIds)}` : ''})`);
+        const setIds = (setByAdmin ?? []).map((set) => set.seasonSlotId);
+        steps.push(`slots(${JSON.stringify(sportEventIds)}${heldIds.length > 0 ? `, held ${JSON.stringify(heldIds)}` : ''}${setIds.length > 0 ? `, set ${JSON.stringify(setIds)}` : ''})`);
         if (slotsFail) throw new Error('lost a deadlock');
         return { changedCount: 1, movedCompetitionIds: ['playoffs'], events: sportEventIds.map((id) => buildSportEvent({ id })), followEvents: () => step('event', 1)(sportEventIds) };
       },
@@ -156,5 +158,25 @@ describe('EventDerivations.writeAndDerive', () => {
     const { service } = derivations(passThroughUnitOfWork, true);
 
     await expect(service.writeAndDerive(async () => ({ changed: [{ sportEventId: 'event-1', wrote: [EventWrite.MATCH_STATUS_MOVED] }] }))).rejects.toThrow('lost a deadlock');
+  });
+});
+
+describe('EventDerivations.afterAdminSlotSet', () => {
+  const set: SlotSetByAdmin = { sportEventId: 'event-1', seasonSlotId: 'slot-1', slots: [] };
+
+  it('hands the slot step the slot the admin set with the event it holds, and reads the competitions\' champion, since a slot set COMPLETED can finish a FINAL', async () => {
+    const { service, steps } = derivations();
+
+    await service.afterAdminSlotSet(set, buildSportEvent({ id: 'event-1' }), { startsNow: false });
+
+    expect(steps).toEqual(['slots(["event-1"], held ["event-1"], set ["slot-1"])', 'event(["event-1"])', 'competitions(["event-1"], ["playoffs"])']);
+  });
+
+  it('works out the locks and tiebreaker games again first for a test slot started now, as a reschedule does', async () => {
+    const { service, steps } = derivations();
+
+    await service.afterAdminSlotSet(set, buildSportEvent({ id: 'event-1' }), { startsNow: true });
+
+    expect(steps.slice(0, 3)).toEqual(['locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
   });
 });

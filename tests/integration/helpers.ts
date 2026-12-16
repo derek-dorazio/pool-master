@@ -55,6 +55,7 @@ import {
   buildSelectionService,
   buildSlotResettleService,
   buildSlotStatusService,
+  buildAdminSlotStatusService,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildSquaresService,
@@ -124,6 +125,7 @@ import { IngestionPersistence } from '../../packages/core-api/src/modules/ingest
 import { type SlotResettleService } from '../../packages/core-api/src/modules/events/slot-resettle-service';
 import type { ContestSettlementService } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { type SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
+import { type AdminSlotStatusService } from '../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
@@ -455,8 +457,8 @@ export function integrationSlotResettles(
 }
 
 /**
- * The slot status service (#2013) as index.ts builds it: the refresh jobs' and a root admin's slot
- * status, over the event lifecycle and the sync findings.
+ * The slot status service (#2013) as index.ts builds it: the system's slot status from Matches,
+ * over the event lifecycle and the sync findings.
  */
 export function integrationSlotStatuses(
   prisma: PrismaClient = getAppPrisma(),
@@ -467,10 +469,21 @@ export function integrationSlotStatuses(
     eventLifecycle: wiring.eventLifecycle ?? integrationEventLifecycle(prisma),
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
-    locks: integrationLockTimes(prisma),
-    tiebreakers: integrationSlotTiebreakers(prisma),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
+  });
+}
+
+/** A root admin's slot status move by hand (#2013) as index.ts builds it, derived through the event derivations (#3389). */
+export function integrationAdminSlotStatuses(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
+): AdminSlotStatusService {
+  const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
+  return buildAdminSlotStatusService(integrationAdapters(prisma), {
+    now: () => new Date(),
+    domainEvents,
+    derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
   });
 }
 
