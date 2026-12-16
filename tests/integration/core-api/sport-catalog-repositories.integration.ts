@@ -2,13 +2,14 @@ import { randomUUID } from 'crypto';
 import {
   cleanupTestData,
   getAppPrisma,
+  createTestUser,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests, integrationTiers } from '../helpers';
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
+import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -26,7 +27,8 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
+import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -990,15 +992,15 @@ describe('SportEvent core repositories', () => {
       const { sport, slate, scheduled, scheduledSlotId, sportEventIds } = await gameNotifiedEvents();
       const events = new PrismaSportEventRepository(getAppPrisma());
       const later = new Date(scheduled.startDate.getTime() + 7 * 24 * 60 * 60 * 1000);
-      // poolmaster-allow-computed-write: the slot's start, later than the event's, is the case under test; its games are not
-      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: scheduledSlotId }, data: { startsAt: later } });
+      // The sync dates the slot a week after the event's computed start.
+      await dateSyncedSlot(getPrisma(), scheduledSlotId, { startsAt: later, endsAt: new Date(later.getTime() + 3 * 60 * 60 * 1000) });
 
       const startedBy = async (at: Date) => (await events.findNotifiedEventsOfGames({ providerId: 'balldontlie', sport, sportEventIds, startedBy: at })).map((each) => each.sportEventId).sort();
 
       expect(await startedBy(scheduled.startDate)).toEqual([slate.id]);
       expect(await startedBy(later)).toEqual([slate.id, scheduled.id].sort());
-      // poolmaster-allow-computed-write: a cancelled slot is the case under test; its games are not
-      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: scheduledSlotId }, data: { status: 'CANCELLED' } });
+      // A root admin calls the slot off.
+      await setSlotStatusByHand(getPrisma(), [scheduledSlotId], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
       expect(await startedBy(later)).toEqual([slate.id]);
     });
 
