@@ -204,11 +204,14 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   return { sweep, logger, liveStandings, draftEventNotices };
 }
 
-async function contestOn(leagueId: string, sportEventIds: readonly string[], status: ContestStatus) {
+async function contestOn(leagueId: string, sportEventIds: readonly string[], status: ContestStatus, coveredSlotIds?: readonly string[]) {
+  const coverage = await contestOnEvents(getPrisma(), sportEventIds);
   return getPrisma().contest.create({
     data: {
       leagueId,
-      ...(await contestOnEvents(getPrisma(), sportEventIds)),
+      // Covering only the slots named, when some are.
+      ...coverage,
+      ...(coveredSlotIds !== undefined && { seasonSlots: { create: coveredSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) } }),
       name: `Sweep ${randomUUID().slice(0, 8)}`,
       status,
       contestType: ContestType.PICK_EM,
@@ -369,14 +372,11 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
   it('keeps a contest open on an event under way whose covered round the sync has not scheduled yet, so it has no lock, rather than at the event\'s start or when the feed calls the round under way, and takes it live once the round\'s posted kickoff passes its lock (#2013, #3010, #3078)', async () => {
     const { league } = await seedLeagueWithTeams(1);
-    const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS });
-    const { sportLeagueSeasonCompetitionSlotId: slotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: week.event.id }, data: { scheduledDate: null, scheduledDatePrecision: null } });
-    // poolmaster-allow-computed-write: an undated synced slot not yet started, with no lock as the lock-time job leaves a slot with no start or window, a state the sweep must read
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: null, endsAt: null, status: 'SCHEDULED', isTestData: false, label: null, locksAt: null, lockSource: null } });
-    // poolmaster-allow-computed-write: its Game too has no kickoff, so no lock
-    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: week.event.id }, data: { locksAt: null, lockSource: null } });
-    const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN);
+    // The event is under way in its first round; its later round is in a slot the feed has not dated
+    // yet, its game with no kickoff, so the lock-time job gives neither a lock.
+    const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS, undatedRound: true });
+    const slotId = expectDefined(week.undated).seasonSlotId;
+    const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN, [slotId]);
     const statusOf = async () => getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } });
 
     await lifecycleSweep(new Date(Date.now() + 24 * HOUR)).sweep();

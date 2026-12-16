@@ -165,6 +165,16 @@ export async function testSlotIdIn(
 }
 
 /**
+ * A slot the sync keeps in the league's Season that no game or date from the feed has reached yet
+ * (a later round whose matchups are not set): it has no start, so the lock-time job gives it no
+ * lock. Answers its id.
+ */
+export async function undatedSyncedSlotIdIn(prisma: PrismaClient | Prisma.TransactionClient, sportLeagueId: string, sportLeagueSeasonId: string): Promise<string> {
+  const { definitionId } = await syncedSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
+  return seasonSlotOfDefinition(prisma, { sportLeagueId, sportLeagueSeasonId }, definitionId, { isTestData: false, label: '' });
+}
+
+/**
  * Dates a slot the sync keeps through the events sync's own write of a slot's dates (the call
  * `SeasonSlotDatesService` also makes from placed Games' kickoffs). Test data has no feed, so the
  * test names the dates the provider's games would give.
