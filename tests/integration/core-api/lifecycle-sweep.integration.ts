@@ -13,7 +13,8 @@ import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { recordStatements, statementCounts, statementTarget, StatementVerb, statementsOn } from '../statement-log';
-import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
@@ -40,7 +41,7 @@ import { SportEventStillDraftEmailsJobPayloadSchema } from '../../../packages/co
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
-import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
+import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
 import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, integrationEventPages, deliverQueuedIntegrationEmail, integrationAdapters, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailOutboxDeps, integrationOfferings, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
@@ -133,7 +134,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
   const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, readConfig, appBaseUrl, logger });
-  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationOfferings(), email, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
+  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
   const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl, logger });
   const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, readConfig, appBaseUrl, logger, planEntitlements });
   const plans = new LeaguePlanService({ now: () => now, leagues: integrationAdapters(prisma).leagues, planEntitlements, logger });
@@ -147,6 +148,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(plans, () => now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, () => now),
+    LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(commissionerNotices, () => now),
     // Each draft's warning is a job the draft event sweep queues (#2917); the notices need the event service built below.
     SPORT_EVENT_STILL_DRAFT_EMAILS: (payload) => sportEventStillDraftEmailsJobHandler(draftEventNotices, () => now)(payload),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
@@ -197,7 +199,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     await runner.drain();
   };
   // Live standings have no sweep (#2849): the job a results write queued tells a contest its standings.
-  const liveStandings = createLiveStandings(integrationAdapters(prisma), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
+  const liveStandings = calledVia(createLiveStandings(integrationAdapters(prisma), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements }), viaJobHandler);
   return { sweep, logger, liveStandings, draftEventNotices };
 }
 
@@ -295,8 +297,12 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const { sweep, logger, liveStandings } = lifecycleSweep(monday);
 
     await sweep();
-    // The week's settlement wrote its results, which queued the season contest's check for 30 minutes later.
-    await liveStandings.tellContest(season.id, monday);
+    // The week's settlement wrote its results, which queued the season contest's check for 30 minutes
+    // later; the check queues one job per moment due, and each tells its standings (#3069).
+    const due = await liveStandings.tellContest(season.id, monday);
+    for (const job of due instanceof QueuesJobs ? due.jobs : []) {
+      await liveStandings.tellMoment(ContestStandingsMomentJobPayloadSchema.parse(job.payload), monday);
+    }
 
     expect(logger.error).not.toHaveBeenCalled();
     // The event starts when its slot does, on the feed's first score; its contest goes live on the clock.

@@ -5,8 +5,14 @@
  * docs/BACKGROUND-JOBS.md's "Why a retry is safe" column is the claim each test holds the job to.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, EmailTemplateKey, matchPlaceOf } from '@poolmaster/shared/domain';
-import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
+import { BackgroundJobStatus, BackgroundJobType, EmailSubjectKind, EmailTemplateKey, matchPlaceOf } from '@poolmaster/shared/domain';
+import { createEmailOutbox, EMAIL_SETTINGS, type EmailService } from '../../../packages/core-api/src/modules/email';
+import { QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
+import { contestStandingsMomentJobHandler } from '../../../packages/core-api/src/modules/notifications/live-standings-job-handler';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { whileTableRefuses } from '../refused-writes';
+import { integrationPlanEntitlements } from '../plan-entitlements';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
 import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters';
@@ -15,7 +21,7 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEventFieldCache } from '../helpers';
+import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEventFieldCache, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { matchResults, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -102,19 +108,31 @@ describe('CLOSE_RESETTLED_SLOT_FINDINGS job', () => {
 });
 
 describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
-  it('[late-data] a week whose games went final two hours before its settle runs still sends its week results email once, timed from the settle', async () => {
-    const finishedAt = new Date(Date.now() - 2 * 60 * 60_000);
-    const season = await seasonPlayed(finishedAt);
-    const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const standings = createLiveStandings(integrationAdapters(), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(),
-      email: emailServiceOver({ providerName: 'smtp', send }),
+  /** The live standings over `email`, each job's handler in its job's scope (#3414). */
+  function liveStandingsOver(email: EmailService, readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })) {
+    return calledVia(createLiveStandings(integrationAdapters(), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(),
+      email,
       jobs: integrationBackgroundJobs().queue,
       readConfig,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
       planEntitlements: new PlanEntitlementsService({ leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), readConfig: () => PLAN_SETTINGS.defaults({}) }),
-    });
+    }), viaJobHandler);
+  }
+
+  /** The moments a contest's check queued, one CONTEST_STANDINGS_MOMENT job each (#3069). */
+  const momentsOf = (answer: unknown) => (answer instanceof QueuesJobs ? answer.jobs.map((job) => ContestStandingsMomentJobPayloadSchema.parse(job.payload)) : []);
+
+  it('[late-data] a week whose games went final two hours before its settle runs still sends its week results email once, timed from the settle', async () => {
+    const finishedAt = new Date(Date.now() - 2 * 60 * 60_000);
+    const season = await seasonPlayed(finishedAt);
+    const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const standings = liveStandingsOver(emailServiceOver({ providerName: 'smtp', send }), readConfig);
+    /** The contest's check at `at`, then each standings job it queued, as the runner would run them (#3069). */
+    const tellDue = async (at: Date) => {
+      for (const about of momentsOf(await standings.tellContest(season.contest.id, at))) await standings.tellMoment(about, at);
+    };
     const league = await getPrisma().league.findUniqueOrThrow({ where: { id: season.contest.leagueId }, select: { name: true } });
     // Other suites' contests may be due too; only this league's emails are this test's.
     const sentHere = () => send.mock.calls.map(([message]) => message).filter((message) => message.from.name === league.name);
@@ -124,11 +142,11 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
     const afterBuffer = new Date(settledFrom.getTime() + (readConfig().standingsBufferMinutes + 1) * 60_000);
 
     // Timed from the games' final time, the buffer would be long past: the contest's job run right at the settle sends nothing (#2849).
-    await standings.tellContest(season.contest.id, settledFrom);
+    await tellDue(settledFrom);
     await deliverQueuedEmail();
     expect(sentHere()).toHaveLength(0);
 
-    await standings.tellContest(season.contest.id, afterBuffer);
+    await tellDue(afterBuffer);
     await deliverQueuedEmail();
     expect(sentHere().length).toBeGreaterThan(0);
     const told = sentHere().length;
@@ -137,5 +155,32 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
     await expectSecondRunWritesNothing(() => standings.tellContest(season.contest.id, new Date(afterBuffer.getTime() + 5 * 60_000)));
     await deliverQueuedEmail();
     expect(sentHere()).toHaveLength(told);
+  });
+
+  it('sends a contest\'s standings in a job apart from its check: a refused email write fails that job, keeps nothing told, and the next check queues it again (#3069)', async () => {
+    const prisma = getPrisma();
+    const season = await seasonPlayed(new Date(Date.now() - 2 * 60 * 60_000));
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    // The email tables, so the refused write is a real one.
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const standings = liveStandingsOver(email, readConfig);
+    await season.completeWeek(season.week1);
+    const afterBuffer = new Date(Date.now() + (readConfig().standingsBufferMinutes + 1) * 60_000);
+    const runner = integrationBackgroundJobs().runWith({ CONTEST_STANDINGS_MOMENT: contestStandingsMomentJobHandler(standings, () => afterBuffer) });
+
+    const check = await standings.tellContest(season.contest.id, afterBuffer);
+    const due = momentsOf(check);
+    expect(due).toEqual([{ kind: EmailSubjectKind.CONTEST_SLOT, contestId: season.contest.id, contestSeasonSlotId: season.week1.input.contestSeasonSlotId }]);
+    await endJobAnswer(async () => check);
+    await whileTableRefuses(prisma, 'email_subject_contest_slots', 'INSERT', () => runner.drain(), `NEW.contest_id = '${season.contest.id}'`);
+
+    await expect(prisma.emailSubjectContestSlot.count({ where: { contestId: season.contest.id } })).resolves.toBe(0);
+    await expect(prisma.emailMessage.count({ where: { contestId: season.contest.id, templateKey: EmailTemplateKey.CONTEST_STANDINGS } })).resolves.toBe(0);
+    const job = (await prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_STANDINGS_MOMENT }, select: { payload: true, status: true, lastError: true } }))
+      .find(({ payload }) => ContestStandingsMomentJobPayloadSchema.parse(payload).contestId === season.contest.id);
+    // The refused one is kept for its retry, never marked done.
+    expect(job?.status).toBe(BackgroundJobStatus.QUEUED);
+    expect(job?.lastError).toContain('test refuses INSERT');
+    await expect(standings.tellContest(season.contest.id, afterBuffer).then(momentsOf)).resolves.toEqual(due);
   });
 });

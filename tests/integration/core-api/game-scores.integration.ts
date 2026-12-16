@@ -1,5 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { whileTableRefuses } from '../refused-writes';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
@@ -573,6 +575,22 @@ describe('game scores from a provider', () => {
     await publish(externalId, final);
     expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'c1')).toMatchObject({ status: MatchStatus.COMPLETED });
     expect(await eventStatus(event.id)).toBe(SportEventStatus.COMPLETED);
+  });
+
+  it('takes a batch back when raising its findings fails, so no score of the batch is kept and the run fails to be tried again (#3069)', async () => {
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Refused Finding League ${randomUUID().slice(0, 8)}`);
+    const reissued: GameScoreUpdate = { providerGameId: 'g1-reissued', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 };
+
+    // In the scores job's own unit, as the runner runs it.
+    const inJobUnit = () => new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK).run(() => publish(externalId, [reissued]));
+
+    await expect(whileTableRefuses(getPrisma(), 'provider_sync_findings', 'INSERT', inJobUnit)).rejects.toThrow('test refuses INSERT on provider_sync_findings');
+    expect((await gamesOf(event.id)).find((each) => each.providerGameId === 'g1-reissued')).toBeUndefined();
+    expect((await gamesOf(event.id)).filter((each) => each.status === MatchStatus.COMPLETED)).toEqual([]);
+    await expect(getPrisma().providerSyncFinding.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
+
+    await inJobUnit();
+    expect((await gamesOf(event.id))[0]).toMatchObject({ providerGameId: 'g1-reissued', status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
   });
 
   it('moves a re-issued game id to the Game its teams and game number place it at, scores that Game, and raises a GAME_ID_REISSUED finding', async () => {
