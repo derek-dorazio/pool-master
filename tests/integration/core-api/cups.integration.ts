@@ -26,6 +26,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { adaptersOver } from '../../support/adapters-over';
 import { dateSyncedSlot, testSlotIdIn, undateSyncedSlot } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { writeSettledStandings, writeSquadFinishes } from '../../support/settled-standings';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -63,11 +64,12 @@ async function seedLeague() {
         endsAt: status === 'COMPLETED' ? new Date('2026-04-12T23:00:00.000Z') : null,
       },
     });
+    const places = [];
     for (const [index, [squadId, position]] of (options.places ?? []).entries()) {
       const entry = await prisma.contestEntry.create({ data: { contestId: row.id, squadId, entryNumber: index + 1, name: `Entry ${index + 1}` } });
-      // poolmaster-allow-computed-write: settled places are the cup read's input, not its subject
-      await prisma.contestEntryStanding.create({ data: { contestId: row.id, contestEntryId: entry.id, position, scoredPickCount: 4, settledAt: new Date() } });
+      places.push({ contestEntryId: entry.id, position, displayPosition: null, scoredPickCount: 4 });
     }
+    await writeSettledStandings(prisma, row.id, places);
     // A cup is a Season's (#2014): each year these tests name a cup for has one.
     for (const year of [2024, 2025, 2026, 2027]) {
       await fixtureSeasonId(prisma, edition.sportLeagueId, year);
@@ -230,14 +232,10 @@ describe('PrismaCupRepository (#841)', () => {
     const repo = new PrismaCupRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
     const { contest: masters } = await contest('Masters');
-    await prisma.contestSquadFinish.createMany({
-      data: [
-        // poolmaster-allow-computed-write: settled finishes are the cup read's input, not its subject
-        { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: masters.id, place: 1, tiedCount: 1, rankedEntryCount: 3 },
-        // poolmaster-allow-computed-write: settled finishes are the cup read's input, not its subject
-        { leagueId: league.id, championshipYear: 2026, squadId: squads.birdies.id, contestId: masters.id, place: 2, tiedCount: 2, rankedEntryCount: 3 },
-      ],
-    });
+    await writeSquadFinishes(prisma, masters.id, [
+      { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: masters.id, place: 1, tiedCount: 1, rankedEntryCount: 3 },
+      { leagueId: league.id, championshipYear: 2026, squadId: squads.birdies.id, contestId: masters.id, place: 2, tiedCount: 2, rankedEntryCount: 3 },
+    ]);
 
     const finishes = await repo.findFinishes([masters.id]);
 
