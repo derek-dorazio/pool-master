@@ -51,6 +51,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { rowLocksOver } from '../../support/lock-code';
+import { drawRecordedOnAnotherConnection } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -298,10 +299,7 @@ describe('a draw racing an entry write', () => {
     const firstEntry = await prisma.contestEntry.findUniqueOrThrow({ where: { id: first } });
 
     // Another connection recording a draw, holding the contest's lock while it writes the draw's row.
-    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestDraw.create({
-      // poolmaster-allow-computed-write: stands in for a draw recorded on another connection; the race, not the draw's orders, is the subject
-      data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
-    }));
+    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => drawRecordedOnAnotherConnection(tx, { contestId: fixture.contestId, drawnByUserId: fixture.userId }));
     const holderPid = await holder.ready;
     const created = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({
       contestId: fixture.contestId,
@@ -321,10 +319,7 @@ describe('a draw racing an entry write', () => {
     const [first] = fixture.entryIds;
 
     // Another connection recording a draw, holding the contest's lock while it writes the draw's row.
-    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestDraw.create({
-      // poolmaster-allow-computed-write: stands in for a draw recorded on another connection; the race, not the draw's orders, is the subject
-      data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
-    }));
+    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => drawRecordedOnAnotherConnection(tx, { contestId: fixture.contestId, drawnByUserId: fixture.userId }));
     const holderPid = await holder.ready;
     const deleted = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).delete(first);
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());

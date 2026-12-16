@@ -63,6 +63,8 @@ import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringC
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
+import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
 
 // No mocks.
 
@@ -218,6 +220,7 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
       },
     });
     const settledAt = new Date();
+    const frozen: SettledPlace[] = [];
     for (const [place, squad] of [mySquad, rivalSquad].entries()) {
       const entry = await prisma.contestEntry.create({
         data: {
@@ -233,19 +236,17 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
           entryId: entry.id, sportEventParticipantId: row.id, pickedAt: settledAt,
         }))),
       });
-      await prisma.contestEntrySlotStanding.create({
-        // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
-        data: { contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, played.event.id), position: place + 1, displayPosition: String(place + 1), scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: place },
-      });
+      frozen.push({ contestEntryId: entry.id, position: place + 1, scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: place });
     }
+    // Frozen standings at set places are the leaderboard read's input, not its subject.
+    await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, played.event.id), frozen);
     contestIds.push(contest.id);
   }
   if (boards !== 'computed') {
     for (const contestId of contestIds) await get(`/api/v1/contests/${contestId}/leaderboard`, seeded.viewer);
   }
   if (boards === 'stale') {
-    // poolmaster-allow-computed-write: stands in for boards an earlier deploy stored under an older format
-    await prisma.contestLeaderboardSnapshot.updateMany({ where: { contestId: { in: contestIds } }, data: { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 } });
+    await boardsStoredByAnEarlierDeploy(prisma, contestIds, { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });
   }
   return seeded;
 }

@@ -2,6 +2,8 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
+import { createEventOnSlots } from '../../support/slotted-events';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -474,13 +476,19 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     });
 
     it('locks a slot with no start yet by its sports league\'s profile in the league\'s own time zone (an early-start league\'s Thursday window locks at midnight Eastern going into it), then by the start once the feed sends one', async () => {
-      const { slotId, sportEventId, match, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
-      const sportLeagueId = (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } })).sportLeagueId;
-      const earlyStart = await getPrisma().platformLockProfile.findUniqueOrThrow({ where: { code: 'EARLY_START' }, select: { id: true } });
-      await getPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { timeZone: 'America/New_York', platformLockProfileId: earlyStart.id } });
-      // poolmaster-allow-computed-write: stands in for a whole-field slot the feed has dated only by its window, with no start yet, so never locked by one; the test is about the lock, not the slot dating
-      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: null, endsAt: null, locksAt: null, lockSource: null, windowStartsAt: new Date('2027-10-07T11:00:00Z'), windowEndsAt: new Date('2027-10-11T00:00:00Z'), windowStatus: SlotWindowStatus.CONFIRMED } });
-      await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: null, scheduledDatePrecision: null } });
+      const prisma = getPrisma();
+      const { league, seasonId } = await footballLeague([]);
+      const earlyStart = await prisma.platformLockProfile.findUniqueOrThrow({ where: { code: 'EARLY_START' }, select: { id: true } });
+      await prisma.sportLeague.update({ where: { id: league.id }, data: { timeZone: 'America/New_York', platformLockProfileId: earlyStart.id } });
+      // An event whose later slot is a whole-field slot the feed has dated only by its window, with no
+      // start yet, and its game with no kickoff.
+      const dated = await testSlotIdIn(prisma, league.id, seasonId, new Date('2027-10-01T00:15:00Z'), new Date('2027-10-01T03:15:00Z'), false);
+      const slotId = await undatedSyncedSlotIdIn(prisma, league.id, seasonId);
+      await new PrismaSportLeagueSeasonRepository(prisma).setSlotWindow(slotId, { startsAt: new Date('2027-10-07T11:00:00Z'), endsAt: new Date('2027-10-11T00:00:00Z'), status: SlotWindowStatus.CONFIRMED });
+      const { id: sportEventId } = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: `Window Week ${randomUUID().slice(0, 8)}`, seasonSlotIds: [dated, slotId], rounds: 2 });
+      const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId, eventSlot: { sportLeagueSeasonCompetitionSlotId: slotId } } });
+      const match = await createMatchRow(prisma, { sportEventId, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: false });
+      const { id: gameId } = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
 
       await lockTimes(BEFORE).refreshEventLocks([sportEventId]);
       expect(await locksOf(slotId, gameId)).toEqual({

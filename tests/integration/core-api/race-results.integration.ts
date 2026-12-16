@@ -221,27 +221,17 @@ describe('FieldGameRepository — the race as a FIELD match', () => {
     await expect(raceRepository().findBySportEvent(event.id)).resolves.toEqual([]);
   });
 
-  it('reads back only the race\'s runners, skipping a side with no field row, and numbers the next runner after the highest side', async () => {
+  it('reads back a runner with no result yet beside a placed one, and numbers the next runner after the race\'s sides', async () => {
     const { prisma, event, arrow, bolt, comet } = await seedRace();
     const repo = raceRepository();
-    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: false, at: AT, standings: [] });
-    const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportEventRoundMatchId: true } });
-    // poolmaster-allow-computed-write: an unfilled side, a state the reader must skip
-    const open = await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: game.sportEventRoundMatchId, sideNumber: 8, sportEventParticipantId: null } });
-    // poolmaster-allow-computed-write: a side whose runner has no result, a state the reader must skip
-    const unplaced = await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: game.sportEventRoundMatchId, sideNumber: 9, sportEventParticipantId: bolt.id } });
-    await prisma.sportEventRoundMatchGameSideResult.createMany({
-      data: [
-        { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, sportEventRoundMatchSideId: open.id, status: GameSideStatus.FINISHED, position: 2 },
-        { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, sportEventRoundMatchSideId: unplaced.id, status: null },
-      ],
-    });
+    // A runner the feed names with no result yet, beside a placed one.
+    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1), { ...write(bolt.id, null), status: null }], isOfficial: false, at: AT, standings: [] });
 
     await expect(repo.findBySportEvent(event.id).then((results) => results.map((result) => [result.sportEventParticipantId, result.status])))
       .resolves.toEqual(expect.arrayContaining([[arrow.id, GameSideStatus.FINISHED], [bolt.id, null]]));
 
     await repo.applyOrder(event.id, { sides: [write(comet.id, 3)], isOfficial: false, at: AT, standings: [] });
-    await expect(prisma.sportEventRoundMatchSide.findFirstOrThrow({ where: { sportEventParticipantId: comet.id }, select: { sideNumber: true } })).resolves.toEqual({ sideNumber: 10 });
+    await expect(prisma.sportEventRoundMatchSide.findFirstOrThrow({ where: { sportEventParticipantId: comet.id }, select: { sideNumber: true } })).resolves.toEqual({ sideNumber: 3 });
   });
 
   it('refuses a race on an event with no round, writing nothing', async () => {

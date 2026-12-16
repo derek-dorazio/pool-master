@@ -9,7 +9,7 @@ import {
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, eventDatesFromSlots, syncProviderOf } from '@poolmaster/shared/domain';
+import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, type SportEventStatus, eventDatesFromSlots, syncProviderOf } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -39,6 +39,8 @@ import { valueByHand } from '../../support/event-tier-sets';
 import { recordStatements, statementTarget } from '../statement-log';
 import { rowLocksOver } from '../../support/lock-code';
 import { eventsMappingOf } from '../../support/selected-mapping';
+import { eventOnNoSlot } from '../../support/unreachable-states';
+import type { Prisma } from '@prisma/client';
 
 // The catalog and event-core ports against real Postgres: each query returns the right
 // rows, scoping actually scopes, ordering is what the port promises, and the bulk writes
@@ -59,9 +61,13 @@ async function golfSport() {
   });
 }
 
-async function createEvent(tag: string, overrides: Record<string, unknown> = {}) {
-  // poolmaster-allow-computed-write: an event on no slot yet; the tests below put it in the slots each needs (linkTestSlot, eventRoundSlots), and its start stands for theirs
-  return getPrisma().sportEvent.create({ data: { ...(await freshEventEdition(getPrisma())), name: `Catalog ${tag}`, startDate: new Date('2026-05-07T12:00:00.000Z'), ...overrides } });
+/**
+ * An event on no slot yet (`eventOnNoSlot`): the tests below put it in the slots each needs
+ * (linkTestSlot, eventRoundSlots), or read it as the slotless event a reader must answer, and its
+ * start stands for theirs.
+ */
+async function createEvent(tag: string, overrides: Partial<Prisma.SportEventUncheckedCreateInput> = {}) {
+  return eventOnNoSlot(getPrisma(), { ...(await freshEventEdition(getPrisma())), name: `Catalog ${tag}`, startDate: new Date('2026-05-07T12:00:00.000Z'), ...overrides });
 }
 
 /** An event's sport league and that league's Season named for `championshipYear`. */
@@ -438,7 +444,7 @@ describe('PrismaSportEventRepository event lists (#2983)', () => {
     await prisma.sportLeague.update({ where: { id: inactive.id }, data: { isActive: false } });
     const basketball = await insertTestSportLeague(prisma, { sport: Sport.BASKETBALL, name: `List C ${tag}`, championshipYear: 2026 });
     const startingAt = (iso: string) => expectDefined(eventDatesFromSlots([{ startsAt: new Date(iso), endsAt: null }]));
-    const event = async (name: string, sportLeagueId: string, championshipYear: number, status: string, iso: string) =>
+    const event = async (name: string, sportLeagueId: string, championshipYear: number, status: SportEventStatus, iso: string) =>
       createEvent(name, { status, ...(await inSeason(sportLeagueId, championshipYear)), ...startingAt(iso) });
     const slotted = await event('slotted', active.id, 2026, 'SCHEDULED', '2026-05-07T12:00:00.000Z');
     const hoops = await event('hoops', basketball.id, 2026, 'SCHEDULED', '2026-05-08T12:00:00.000Z');

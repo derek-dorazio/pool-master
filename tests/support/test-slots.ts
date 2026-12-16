@@ -165,6 +165,16 @@ export async function testSlotIdIn(
 }
 
 /**
+ * A slot the sync keeps in the league's Season that no game or date from the feed has reached yet
+ * (a later round whose matchups are not set): it has no start, so the lock-time job gives it no
+ * lock. Answers its id.
+ */
+export async function undatedSyncedSlotIdIn(prisma: PrismaClient | Prisma.TransactionClient, sportLeagueId: string, sportLeagueSeasonId: string): Promise<string> {
+  const { definitionId } = await syncedSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
+  return seasonSlotOfDefinition(prisma, { sportLeagueId, sportLeagueSeasonId }, definitionId, { isTestData: false, label: '' });
+}
+
+/**
  * Dates a slot the sync keeps through the events sync's own write of a slot's dates (the call
  * `SeasonSlotDatesService` also makes from placed Games' kickoffs). Test data has no feed, so the
  * test names the dates the provider's games would give.
@@ -172,35 +182,25 @@ export async function testSlotIdIn(
 export async function dateSyncedSlot(
   prisma: PrismaClient | Prisma.TransactionClient,
   seasonSlotId: string,
-  dates: { startsAt: Date; endsAt: Date | null },
+  dates: { startsAt: Date; endsAt: Date },
 ): Promise<void> {
   await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { id: true } });
-  if (dates.endsAt === null) {
-    await prisma.sportLeagueSeasonCompetitionSlot.update({
-      where: { id: seasonSlotId },
-      // poolmaster-allow-computed-write: a start with its end still open; the sync's write dates both ends from its games' kickoffs, and tests read the open end
-      data: { startsAt: dates.startsAt, endsAt: null },
-    });
-  } else {
-    if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-    await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({
-      eventSlots: [], slotDates: [{ seasonSlotId, startsAt: dates.startsAt, endsAt: dates.endsAt }], confirmedWindows: [],
-    });
-  }
+  if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
+  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, ...dates }], confirmedWindows: [] });
   // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
   await refreshSlotLockRows(prisma, seasonSlotId);
 }
 
 /**
- * Takes a synced slot's posted start away, as for a slot whose feed has sent no games or dates yet
- * (a later round whose matchups are not set). Test data has no feed to leave it undated.
+ * Puts the event in a further slot the sync keeps that no game or date from the feed has reached yet
+ * (a later round whose matchups are not set), as the events sync adds a Season's unplayed slots to
+ * the event that plays its dated ones. Answers the slot's id.
  */
-export async function undateSyncedSlot(prisma: PrismaClient | Prisma.TransactionClient, seasonSlotId: string): Promise<void> {
-  await prisma.sportLeagueSeasonCompetitionSlot.update({
-    where: { id: seasonSlotId, isTestData: false },
-    // poolmaster-allow-computed-write: a synced slot the feed has not dated yet; the sync writes its dates only once it has games or dates for it
-    data: { startsAt: null, endsAt: null },
-  });
+export async function linkUndatedSyncedSlot(prisma: PrismaClient | Prisma.TransactionClient, event: { id: string; sportLeagueSeasonId: string }): Promise<string> {
+  const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: event.sportLeagueSeasonId }, select: { sportLeagueId: true } });
+  const slotId = await undatedSyncedSlotIdIn(prisma, sportLeagueId, event.sportLeagueSeasonId);
+  await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slotId }, select: { id: true } });
+  return slotId;
 }
 
 /** The key prefix of a slot definition a test adds to a seeded league (a synced event's copy of a test definition, or a scaling test's own), which test cleanup removes. */
@@ -216,8 +216,11 @@ async function syncedSlotPlaceIn(prisma: Db, sportLeagueId: string, sportLeagueS
   const { definitionId: sourceId, seasonCompetitionId } = await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
   const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: sourceId }, omit: { id: true, createdAt: true, updatedAt: true } });
   syncedPlaceCount += 1;
-  // A key no other test file or worker takes: each file counts from 1 again.
-  const key = `${SYNCED_SLOT_KEY_PREFIX}${String(randomInt(1, 1_000_000))}_${String(syncedPlaceCount)}`;
+  // A key no other test file or worker takes (each file counts from 1 again, so a random tail
+  // keeps two files apart). The count leads, zero-padded, so a file's slots sort by key in the
+  // order it made them: a Season's play orders definitions of one kind and week by key, the way a
+  // league's later rounds come after its earlier ones.
+  const key = `${SYNCED_SLOT_KEY_PREFIX}${String(syncedPlaceCount).padStart(6, '0')}_${String(randomInt(1, 1_000_000))}`;
   const { id: definitionId } = await prisma.sportLeagueCompetitionSlot.create({
     data: { ...definition, key, slotKind: 'TOURNAMENT', weekNumber: null, name: null },
     select: { id: true },

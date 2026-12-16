@@ -17,6 +17,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
+  SeasonSlotStatus,
   Sport,
   StartPrecision,
   StartWatchAction,
@@ -37,7 +38,8 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
+import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
@@ -65,15 +67,23 @@ async function syncedLeague({ active = true }: { active?: boolean } = {}): Promi
   return league.id;
 }
 
-/** An event of the league with its one synced slot posted to start at `startsAt` (null: undated). */
+/**
+ * An event of the league with a synced slot posted to start at `startsAt`; with null, its slot the
+ * sync has not dated yet, beside its first round, played and completed a month ago.
+ */
 async function eventStarting(sportLeagueId: string, startsAt: Date | null) {
   const prisma = getPrisma();
   const event = await linkedProviderEvent(prisma, {
-    providerId: 'balldontlie', externalId: `starts-${randomUUID()}`, name: 'Starts Open', startDate: startsAt ?? NOW, sportLeagueId,
+    providerId: 'balldontlie', externalId: `starts-${randomUUID()}`, name: 'Starts Open', startDate: startsAt ?? at(-30 * 24 * HOUR), sportLeagueId,
   });
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-  if (startsAt === null) await undateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId);
-  else await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: at(4 * HOUR, startsAt) });
+  if (startsAt === null) {
+    await setSlotStatusByHand(prisma, [slot.sportLeagueSeasonCompetitionSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    const undatedId = await linkUndatedSyncedSlot(prisma, event);
+    const undated = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: undatedId }, select: { id: true } });
+    return { id: event.id, sportEventSlotId: undated.id, seasonSlotId: undatedId };
+  }
+  await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: at(4 * HOUR, startsAt) });
   return { id: event.id, sportEventSlotId: slot.id, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
 }
 

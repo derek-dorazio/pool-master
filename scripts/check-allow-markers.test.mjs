@@ -5,9 +5,9 @@ import { findMarkers, findPlacementProblems, findTicketProblems, findWaitingForm
 
 const RULE_OWNER = { marker: 'poolmaster-allow-query-in-loop', rule: 'poolmaster/no-query-in-loop' };
 const SCRIPT_OWNER = {
-  marker: 'poolmaster-allow-computed-write',
-  script: 'scripts/check-computed-test-writes.mjs',
-  readsMarkersIn: (path) => path.startsWith('tests/'),
+  marker: 'poolmaster-allow-league-name',
+  script: 'scripts/check-balldontlie-league-names.mjs',
+  readsMarkersIn: (path) => path.startsWith('packages/core-api/src/modules/ingestion/adapters/balldontlie/'),
 };
 const owners = [RULE_OWNER, SCRIPT_OWNER];
 // The fake ESLint config: no-query-in-loop runs on production source only.
@@ -40,15 +40,15 @@ describe('findPlacementProblems', () => {
     assert.deepEqual(await findPlacementProblems([{ path: 'packages/core-api/src/modules/a.ts', text: LOOP }], { owners, ruleRuns }), []);
   });
 
-  it('passes a marker that a script reads in a file that script scans, a computed write in a test file', async () => {
-    const text = 'await db.row.create({\n  // poolmaster-allow-computed-write: the settle job is not under test here\n  data: { rank: 1 },\n});\n';
-    assert.deepEqual(await findPlacementProblems([{ path: 'tests/integration/a.integration.ts', text }], { owners, ruleRuns }), []);
+  it('passes a marker that a script reads in a file that script scans, a league name in a feed adapter', async () => {
+    const text = 'const paths = {\n  // poolmaster-allow-league-name: the feed names its paths by league\n  nba: \'/nba/v1\',\n};\n';
+    assert.deepEqual(await findPlacementProblems([{ path: 'packages/core-api/src/modules/ingestion/adapters/balldontlie/paths.ts', text }], { owners, ruleRuns }), []);
   });
 
   it('reports a script-read marker in a file that script does not scan', async () => {
-    const text = '// poolmaster-allow-computed-write: copied from a test\nconst x = 1;\n';
+    const text = '// poolmaster-allow-league-name: copied from a feed adapter\nconst x = 1;\n';
     const problems = await findPlacementProblems([{ path: 'packages/core-api/src/modules/a.ts', text }], { owners, ruleRuns });
-    assert.match(problems.join('\n'), /packages\/core-api\/src\/modules\/a\.ts:1: .*scripts\/check-computed-test-writes\.mjs does not read this file/);
+    assert.match(problems.join('\n'), /packages\/core-api\/src\/modules\/a\.ts:1: .*scripts\/check-balldontlie-league-names\.mjs does not read this file/);
   });
 
   it('reports a marker word with its colon that does not start its comment, which no rule reads, as in a doc block or after other words', async () => {
@@ -68,7 +68,7 @@ describe('findPlacementProblems', () => {
 describe('the real owners and ESLint config', () => {
   it('takes each rule marker word from the rule itself, and each script marker word from its script', async () => {
     const markers = (await markerOwners()).map((owner) => owner.marker);
-    for (const marker of ['poolmaster-allow-query-in-loop', 'poolmaster-allow-position', 'poolmaster-allow-list-lookup', 'poolmaster-allow-computed-write', 'poolmaster-allow-league-name']) {
+    for (const marker of ['poolmaster-allow-query-in-loop', 'poolmaster-allow-position', 'poolmaster-allow-list-lookup', 'poolmaster-allow-league-name']) {
       assert.ok(markers.includes(marker), `${marker} has no owner`);
     }
   });
