@@ -210,6 +210,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId, sportEventId, submittedAt: new Date('2026-06-01T12:00:00.000Z') }, { leagueId, contestId, entryId }],
       ['CONTEST_STANDINGS', { kind: EmailSubjectKind.CONTEST_ROUND, contestId, sportEventRoundId: rows.sportEventRoundId }, { leagueId, contestId }],
       ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId, backgroundJobId: randomUUID(), startsAt: new Date(rows.startDate.getTime() + DAY) }, { leagueId, contestId }],
+      ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_LOCK_MOVED, contestId, sportEventId, backgroundJobId: randomUUID(), locksAt: new Date(rows.startDate.getTime() + DAY) }, { leagueId, contestId }],
       ['CONTEST_REOPENED', { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId, sportEventId, startsAt: rows.startDate }, { leagueId, contestId }],
       ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_TIEBREAKER_GAME, contestId, seasonSlotId: rows.seasonSlotId, sportEventRoundMatchGameId: rows.gameId }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: rows.contestSeasonSlotId, hoursBefore: 24 }, { leagueId, contestId }],
