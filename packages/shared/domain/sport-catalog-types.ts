@@ -5,7 +5,7 @@
  * particulars live in sport extension rows and are not part of these types.
  */
 
-import type { ScoringFamily, ProviderCode, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
+import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
@@ -30,6 +30,12 @@ export interface SportLeagueProviderMapping {
   providerIsEnabled: boolean;
   /** Whether the provider's plan includes player stats, as the mapping's own read found its row (#3383). */
   providerHasPlayerStats: boolean;
+  /**
+   * What starts the provider's syncs, as the mapping's own read found its row (#3393): only a
+   * provider the clock starts has syncs queued by the app itself; one that starts on load syncs
+   * when a document is loaded.
+   */
+  providerSyncStart: ProviderSyncStart;
   /**
    * The provider's adapter id, as its feed's events and participants name it, read through
    * `providerSourceIdOf`.

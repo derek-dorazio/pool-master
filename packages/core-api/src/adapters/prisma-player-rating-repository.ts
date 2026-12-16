@@ -25,7 +25,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         currentSeasonId: true,
         platformScoringProfileId: true,
         platformRatingProfile: { select: { gamesCounted: true, lowestDropped: true, baselineFillPercent: true } },
-        selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } },
+        selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true, syncStart: true } } } } } },
       },
     });
     if (league === null) return null;
@@ -35,6 +35,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       platformScoringProfileId: league.platformScoringProfileId,
       ratingProfile: league.platformRatingProfile,
       providerCode: league.selectedProviderMapping?.providerLeague.provider.code ?? null,
+      providerSyncStart: league.selectedProviderMapping?.providerLeague.provider.syncStart ?? null,
     };
   }
 
