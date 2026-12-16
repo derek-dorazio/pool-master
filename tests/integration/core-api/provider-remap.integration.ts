@@ -47,7 +47,7 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -318,6 +318,7 @@ describe('Provider switch (#2032)', () => {
     await enter(kept.sportEventId, kept.gameId, keptKickoff);
     await enter(moved.sportEventId, moved.gameId, movedKickoff);
     await enter(kept.sportEventId, second.id, secondKickoff);
+    await drainBackgroundJobs();
     const opened = await prisma.adminOverride.findMany({ where: { sportEventRoundMatchGameId: { in: [kept.gameId, moved.gameId, second.id] } }, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }], select: { id: true, sportEventRoundMatchGameId: true } });
     expect(opened.map((override) => override.sportEventRoundMatchGameId)).toEqual([kept.gameId, moved.gameId, second.id]);
     // The new provider league (of the same provider, so each Game's id is copied) sends the same kickoff
@@ -329,7 +330,8 @@ describe('Provider switch (#2032)', () => {
       { providerGameId: 'g-second', providerEventId: 'week-1', start: timed(secondKickoff), teams: ['a', 'b'] },
     ];
 
-    await runRemapJob(league, () => NOW, feed);
+    // The app's shared runner, which ran the jobs the entries queued, is held while the re-map's own runner runs it.
+    await holdingBackgroundJobs(() => runRemapJob(league, () => NOW, feed));
 
     const job = await prisma.backgroundJob.findFirstOrThrow({ where: { sportLeagueId: league.id, type: BackgroundJobType.REMAP_PROVIDER }, orderBy: { createdAt: 'desc' }, select: { result: true } });
     expect(job.result).toEqual(expect.objectContaining({ kickoffOverrides: [{ adminOverrideId: opened[0]?.id, agrees: true }, { adminOverrideId: opened[1]?.id, agrees: false }, { adminOverrideId: opened[2]?.id, agrees: true }] }));
