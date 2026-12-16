@@ -63,11 +63,6 @@ export function squaresDrawWithRepeatedDigits(prisma: Db, contestId: string) {
   });
 }
 
-/** Refused: a second pick of the same golfer on one entry (the pick table's unique key). */
-export function secondPickOfTheSameGolfer(prisma: Db, data: { entryId: string; sportEventParticipantId: string; lineupSlot: number; pickSequence: number; pickedAt: Date }) {
-  return prisma.contestEntryPick.create({ data: { ...data, isAutoPicked: false } });
-}
-
 // ── race: another connection writes it mid-race ──────────────────────────────────────────────
 
 /** Race: a random draw recorded on another connection, holding the contest's lock while its row is written. */
