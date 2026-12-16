@@ -13,7 +13,7 @@ import {
   SectionNote,
   SectionStack,
 } from '@/features/shared/ui';
-import { buildInvitePath } from './league-routing';
+import { buildTypedInvitePath } from './league-routing';
 
 type FirstRunChoice = 'join' | 'start';
 
@@ -32,7 +32,7 @@ export function WelcomeFirstRun({ onStartLeague }: { onStartLeague: () => void }
     event.preventDefault();
     const code = formText().parse(inviteCode);
     if (code) {
-      void navigate(buildInvitePath(encodeURIComponent(code)));
+      void navigate(buildTypedInvitePath(code));
     }
   }
 

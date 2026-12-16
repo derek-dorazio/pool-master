@@ -142,8 +142,8 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
           predictions.filter((pick) => entryIds.includes(pick.contestEntryId) && sportEventIds.includes(pick.sportEventId)),
       },
       tiers: {
-        getEffectiveTiersForSportEvent: async (sportEventId) =>
-          (world.eventTiers.get(sportEventId) ?? []).map((tier) => ({ ...tier, participants: [] })),
+        listTiers: async (sportEventId) =>
+          world.eventTiers.get(sportEventId) ?? [],
         salaryCaps: async () => new Map(),
       },
       sportLeagues: {

@@ -68,6 +68,7 @@ export type {
   LockedPredictionWeek,
   ContestHead,
   ContestRepository,
+  ContestSquadYetToEnter,
   SeasonSlotOfSeason,
   EmailChangeRepositories,
   EmailChangeTransaction,

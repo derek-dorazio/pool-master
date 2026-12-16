@@ -209,6 +209,11 @@ export function buildInvitePath(inviteCode: string) {
   return `/invite/${inviteCode}`;
 }
 
+/** The join page for an invite code someone typed (#3436): Welcome's and the league menu's one way in. */
+export function buildTypedInvitePath(typedCode: string) {
+  return buildInvitePath(encodeURIComponent(typedCode));
+}
+
 export function buildTeamInvitePath(inviteCode: string) {
   return `/team-invite/${inviteCode}`;
 }

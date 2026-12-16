@@ -228,8 +228,8 @@ function HeroStandingRow({ row, testId }: { row: StandingRow; testId: string }) 
 
 /**
  * A contest taking entries: "Open for entries" and its kind, its name, when entries close and a
- * countdown, then the viewer's next step in gold (Make your picks, or Edit picks and Add entry)
- * with a muted note: how many have entered, or which of the viewer's entries is in.
+ * countdown, then the viewer's next step in gold (Make your picks, or Edit picks and Add entry),
+ * View contest, and a muted note: how many have entered, or which of the viewer's entries is in.
  */
 function OpenHero({
   contest,
@@ -280,6 +280,10 @@ function OpenHero({
               ) : null}
             </>
           ) : null}
+          {/* The contest page, in plain sight (#3438): who else is in, and the rules. */}
+          <LinkButton data-testid={`${testId}-view`} size="sm" to={buildLeagueContestPath(leagueCode, contest.id)} variant="inverse">
+            {displayString('page.leagues.homeHeroesViewContest')}
+          </LinkButton>
           <Text data-testid={`${testId}-note`} tone="onInverseMuted">{note}</Text>
         </>
       )}

@@ -9,6 +9,7 @@ import type {
   ContestCreateResult,
   ContestHead,
   ContestRepository,
+  ContestSquadYetToEnter,
   ContestYearFull,
   ContestYearLimits,
   ContestStatusMoveWrite,
@@ -27,7 +28,7 @@ import { rulesConfigurationCreate } from './contest-rules-rows';
 import { scoringConfigurationCreate } from './contest-scoring-rows';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
-import { createEntrySlots } from './contest-entry-slot-status';
+import { createEntrySlots, SUBMITTED_ENTRY_WHERE } from './contest-entry-slot-status';
 import type { WithoutStatus } from './without-status';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
@@ -186,6 +187,21 @@ export class PrismaContestRepository implements ContestRepository {
       include: CONTEST_INCLUDE,
     });
     return rows.map(mapToContest);
+  }
+
+  async findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]> {
+    // One read: the league's active teams with no submitted entry in the contest, each with at
+    // most one of its unsubmitted entries there, so a draft says "started" without a second read.
+    const rows = await this.prisma.squad.findMany({
+      where: {
+        isActive: true,
+        league: { contests: { some: { id: contestId } } },
+        entries: { none: { contestId, ...SUBMITTED_ENTRY_WHERE } },
+      },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true, entries: { where: { contestId }, select: { id: true }, take: 1 } },
+    });
+    return rows.map((row) => ({ squadId: row.id, name: row.name, hasUnsubmittedEntry: row.entries.length > 0 }));
   }
 
   async countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>> {
