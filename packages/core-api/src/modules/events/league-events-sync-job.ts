@@ -6,7 +6,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, ProviderSyncStart } from '@poolmaster/shared/domain';
+import { BackgroundJobType, syncsOnSchedule } from '@poolmaster/shared/domain';
 import type { BackgroundJobOptions, JobRequests } from '../background-jobs/background-job-queue';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -54,6 +54,6 @@ export function syncLeagueEventsJob(
 export const syncCreatedSeasonHandler: DomainEventHandler<typeof DomainEventType.SPORT_LEAGUE_SEASON_CREATED> = {
   key: 'sync-created-season',
   queues: [BackgroundJobType.SYNC_LEAGUE_EVENTS],
-  when: (event) => event.syncStart === ProviderSyncStart.SCHEDULED,
+  when: (event) => syncsOnSchedule(event.syncStart),
   jobs: (event, { queue }) => [syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, {})],
 };

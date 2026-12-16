@@ -31,6 +31,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   playerRating,
+  syncsOnSchedule,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -108,7 +109,9 @@ export class PlayerRatingService {
       type: DomainEventType.PLAYER_RATINGS_WRITTEN,
       sportLeagueId,
       unscoredGames: [...unscoredByEvent].map(([sportEventId, gameIds]) => ({ sportEventId, sportEventRoundMatchGameIds: [...gameIds] })),
-      missingHistoryProviderCode: missingTeams.size === 0 ? null : league.providerCode,
+      // A missing history is read from the league's provider only when the app starts its syncs: an
+      // on-load provider's box scores come with its loaded documents (#3393).
+      missingHistoryProviderCode: missingTeams.size === 0 || league.providerSyncStart === null || !syncsOnSchedule(league.providerSyncStart) ? null : league.providerCode,
       asOfSeasonSlotId,
       ratedAt,
     });

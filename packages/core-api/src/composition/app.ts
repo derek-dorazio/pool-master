@@ -92,7 +92,7 @@ import { ProviderNotificationService } from '../modules/ingestion/provider-notif
 import { GamePlayerScoreService } from '../modules/player-scores/game-player-score-service';
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
-import { ProviderSyncKind, ProviderSyncStart } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, syncsOnSchedule } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf, providerLeagueLoadExpectations, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from '../modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from '../modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
@@ -836,7 +836,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats` (#2026). */
   const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
-  const providerSyncsOnSchedule = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.syncStart === ProviderSyncStart.SCHEDULED;
+  const providerSyncsOnSchedule = (providerCode: ProviderCode) => {
+    const syncStart = providerSettings.byCode(providerCode)?.syncStart;
+    return syncStart !== undefined && syncsOnSchedule(syncStart);
+  };
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
     now: now,
